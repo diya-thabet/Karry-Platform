@@ -68,7 +68,7 @@ describe("company settings (US-P1-TEN-04)", () => {
     const api = fakeApi({ permissions: manager, tenant: { language: "en" } });
     await renderAt("/settings/company", api);
     const legalName = await screen.findByRole("textbox", { name: /Legal name/ });
-    api.changeTenantElsewhere({ legalName: "Carrières Réunies SA" });
+    api.elsewhere.tenant({ legalName: "Carrières Réunies SA" });
 
     fireEvent.change(legalName, { target: { value: "Carrières du Nord SA" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the settings" }));
@@ -86,7 +86,7 @@ describe("company settings (US-P1-TEN-04)", () => {
     const api = fakeApi({ permissions: manager, tenant: { language: "en" } });
     await renderAt("/settings/company", api);
     const legalName = await screen.findByRole("textbox", { name: /Legal name/ });
-    api.changeTenantElsewhere({ legalName: "Carrières Réunies SA" });
+    api.elsewhere.tenant({ legalName: "Carrières Réunies SA" });
     fireEvent.change(legalName, { target: { value: "Carrières du Nord SA" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the settings" }));
 

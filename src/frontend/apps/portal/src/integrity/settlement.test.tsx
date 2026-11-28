@@ -55,7 +55,7 @@ describe("settling a continuity gap in the portal (US-P2-FO-08, ADR-0037 §7)", 
     const api = fakeApi({ permissions: settler, sites: [site()], integrityFlags: [{ ...gap, settlement: proposal }] });
     await renderAt("/assets/integrity", api);
     await screen.findByRole("button", { name: "Decline" });
-    api.changeFlagElsewhere(gap.id);
+    api.elsewhere.integrityFlags(gap.id);
 
     fireEvent.click(screen.getByRole("button", { name: "Decline" }));
 

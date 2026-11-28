@@ -101,14 +101,18 @@ export function user(overrides: Partial<User> = {}): User {
   };
 }
 
-export function siteFrom(id: string, input: SiteInput): Site {
+/** A site's address as the API keeps it (empty text and nulls for what the form left out). */
+function addressFrom(address: SiteInput["address"]): Site["address"] {
   return {
-    id, code: (input.code ?? "").toUpperCase(), name: input.name ?? "", type: input.type ?? "quarry",
-    address: {
-      line: input.address?.line ?? "", city: input.address?.city ?? "", region: input.address?.region ?? null,
-      postalCode: input.address?.postalCode ?? null, country: input.address?.country ?? "",
-    },
-    location: { latitude: Number(input.location?.latitude ?? 0), longitude: Number(input.location?.longitude ?? 0) },
+    line: address?.line ?? "", city: address?.city ?? "", region: address?.region ?? null, postalCode: address?.postalCode ?? null, country: address?.country ?? "",
+  };
+}
+
+/** The site the API makes of a form: active, version 1. */
+export function siteFrom(id: string, input: SiteInput): Site {
+  const location = { latitude: Number(input.location?.latitude ?? 0), longitude: Number(input.location?.longitude ?? 0) };
+  return {
+    id, code: (input.code ?? "").toUpperCase(), name: input.name ?? "", type: input.type ?? "quarry", address: addressFrom(input.address), location,
     boundary: input.boundary ? { type: "Polygon", coordinates: input.boundary } : null,
     timeZone: input.timeZone ?? "UTC", currency: input.currency ?? null, status: "active",
     createdAt: "2026-10-26T08:00:00Z", changedAt: "2026-10-26T08:00:00Z", archivedAt: null, version: '"1"',
@@ -127,14 +131,16 @@ export function site(overrides: Partial<Site> = {}): Site {
   };
 }
 
+/** A number the API took as text or number; null for nothing. */
+const numberOrNull = (x: number | string | null | undefined) => (x === null || x === undefined ? null : Number(x));
+
+/** Loose volume per bank volume minus one, to 6 decimals (both densities needed). */
+const swellOf = (bank: number | null, loose: number | null) => (bank !== null && loose !== null ? Math.round((bank / loose - 1) * 1e6) / 1e6 : null);
+
+/** A density version as the API makes it from the form, from `effectiveFrom`. */
 export function versionFrom(effectiveFrom: string, input: DensityInput | null | undefined): DensityVersion {
-  const value = (x: number | string | null | undefined) => (x === null || x === undefined ? null : Number(x));
-  const bank = value(input?.bank);
-  const loose = value(input?.loose);
-  return {
-    effectiveFrom, bank, loose, compacted: value(input?.compacted), moisture: value(input?.moisture) ?? 0,
-    swell: bank !== null && loose !== null ? Math.round((bank / loose - 1) * 1e6) / 1e6 : null,
-  };
+  const [bank, loose] = [numberOrNull(input?.bank), numberOrNull(input?.loose)];
+  return { effectiveFrom, bank, loose, compacted: numberOrNull(input?.compacted), moisture: numberOrNull(input?.moisture) ?? 0, swell: swellOf(bank, loose) };
 }
 
 /** A material as the API answers it: 0/31.5 with 2.2 bank, 1.6 loose, 3 % moisture from 1 January 2026. */

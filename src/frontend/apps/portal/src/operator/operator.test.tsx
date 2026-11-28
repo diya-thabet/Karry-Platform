@@ -287,7 +287,7 @@ describe("operator console: one company (US-P1-OPS-03 AC1, US-P1-BIL-02)", () =>
     const api = fakeApi({ permissions: [], operatorTenants: [nord], tenantSubscriptions: { [nord.id]: subscriptionOf({ status: "active" }) } });
     await renderAs(nordPage, api);
     const sites = await screen.findByLabelText("Sites");
-    api.changeSubscriptionElsewhere(nord.id, { sites: 2 });
+    api.elsewhere.subscriptions(nord.id, { sites: 2 });
 
     fireEvent.change(sites, { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the terms" }));

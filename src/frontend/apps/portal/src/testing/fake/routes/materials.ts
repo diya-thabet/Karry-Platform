@@ -1,71 +1,57 @@
-import type { ConversionInput, DensityInput, Material, MaterialInput } from "../types";
-import { json, problem, nextVersion, type Route } from "../http";
+import type { ConversionInput, DensityInput, MaterialInput } from "../types";
+import { json, noContent, on, problem, stale, testId, versioned, type Route } from "../http";
 import { convert, material, versionFrom } from "../factories";
 import type { FakeState } from "../state";
 
+const materialsPath = /^\/api\/v1\/materials$/;
+const materialPath = /^\/api\/v1\/materials\/([^/]+)$/;
+const materialAction = /^\/api\/v1\/materials\/([^/]+)\/(archive|restore)$/;
+const densityPath = /^\/api\/v1\/materials\/([^/]+)\/densities\/([^/]+)$/;
+const conversionPath = /^\/api\/v1\/materials\/([^/]+)\/conversions$/;
+
 /** Materials with their density versions and conversions. */
 export function materialsRoutes(s: FakeState): Route[] {
-  const { materials } = s;
-  function materialsRoute(method: string, url: URL, body: unknown, ifMatch: string | null): Response | null {
-    const match = /^\/api\/v1\/materials(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(url.pathname);
-    if (!match) {
-      return null;
+  // As the API: every saved change is a new version (densities included), and a save for an older one is refused (H-C1).
+  const materials = versioned(s.materials, "materials.material_not_found", (index) => ({ changedAt: `2026-10-26T09:00:${String(index).padStart(2, "0")}Z` }));
+
+  const list = on("GET", materialsPath, ({ url }) => {
+    const all = url.searchParams.get("includeArchived") === "true";
+    return json(200, { items: s.materials.filter((m) => all || m.status === "active") });
+  });
+
+  const create = on("POST", materialsPath, ({ body }) => {
+    const input = body as MaterialInput;
+    return materials.add(material({
+      id: testId(0, s.materials.length + 1), code: (input.code ?? "").toUpperCase(), name: input.name ?? "",
+      kind: input.kind ?? "raw-rock", densities: [versionFrom(input.effectiveFrom ?? "2026-10-26", input.densities)],
+    }));
+  });
+
+  const one = on("*", materialPath, ({ method, body, ifMatch }, [id = ""]) => materials.with(id, (found, save) => {
+    if (method === "GET") {
+      return json(200, found);
     }
 
-    const [, id, part, key] = match;
-    if (!id) {
-      if (method === "GET") {
-        const all = url.searchParams.get("includeArchived") === "true";
-        return json(200, { items: materials.filter((m) => all || m.status === "active") });
-      }
+    return stale(ifMatch, found.version) ? problem(409, "request.version_conflict") : save({ ...found, ...(body as { name: string; kind: string }) });
+  }));
 
-      const input = body as MaterialInput;
-      const created = material({
-        id: `0192f0c1-0000-7000-8000-${String(materials.length + 1).padStart(12, "0")}`, code: (input.code ?? "").toUpperCase(), name: input.name ?? "",
-        kind: input.kind ?? "raw-rock", densities: [versionFrom(input.effectiveFrom ?? "2026-10-26", input.densities)],
-      });
-      materials.push(created);
-      return json(201, created);
-    }
+  const archive = on("*", materialAction, (_, [id = "", action]) => materials.with(id, (found, save) => save(action === "archive"
+    ? { ...found, status: "archived", archivedAt: "2026-10-26T09:00:00Z" }
+    : { ...found, status: "active", archivedAt: null })));
 
-    const index = materials.findIndex((m) => m.id === id);
-    const found = materials[index];
-    if (!found) {
-      return problem(404, "materials.material_not_found");
-    }
+  const saveDensity = on("PUT", densityPath, ({ body }, [id = "", from = ""]) => materials.with(id, (found, save) => {
+    const version = versionFrom(from, body as DensityInput);
+    save({ ...found, densities: [...found.densities.filter((v) => v.effectiveFrom !== from), version].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)) });
+    return json(200, version);
+  }));
 
-    // As the API: every saved change is a new version (densities included), and a save for an older one is refused (H-C1).
-    const save = (next: Material) => {
-      materials[index] = { ...next, version: nextVersion(found.version), changedAt: `2026-10-26T09:00:${String(index).padStart(2, "0")}Z` };
-      return json(200, materials[index]);
-    };
-    if (method === "PUT" && part === undefined && ifMatch !== null && ifMatch !== found.version) {
-      return problem(409, "request.version_conflict");
-    }
+  const deleteDensity = on("DELETE", densityPath, (_, [id = "", from]) => materials.with(id, (found, save) => {
+    save({ ...found, densities: found.densities.filter((v) => v.effectiveFrom !== from) });
+    return noContent();
+  }));
 
-    switch (true) {
-      case part === undefined && method === "GET":
-        return json(200, found);
-      case part === undefined && method === "PUT":
-        return save({ ...found, ...(body as { name: string; kind: string }) });
-      case part === "archive":
-        return save({ ...found, status: "archived", archivedAt: "2026-10-26T09:00:00Z" });
-      case part === "restore":
-        return save({ ...found, status: "active", archivedAt: null });
-      case part === "densities" && method === "PUT": {
-        const version = versionFrom(key ?? "", body as DensityInput);
-        save({ ...found, densities: [...found.densities.filter((v) => v.effectiveFrom !== key), version].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)) });
-        return json(200, version);
-      }
-      case part === "densities" && method === "DELETE":
-        save({ ...found, densities: found.densities.filter((v) => v.effectiveFrom !== key) });
-        return new Response(null, { status: 204 });
-      case part === "conversions":
-        return json(200, convert(found, body as ConversionInput));
-      default:
-        return problem(404, "test.unknown_route");
-    }
-  }
+  const conversion = on("*", conversionPath, ({ body }, [id = ""]) =>
+    materials.with(id, (found) => json(200, convert(found, body as ConversionInput))));
 
-  return [(ctx) => materialsRoute(ctx.method, ctx.url, ctx.body, ctx.ifMatch)];
+  return [list, create, one, archive, saveDensity, deleteDensity, conversion];
 }

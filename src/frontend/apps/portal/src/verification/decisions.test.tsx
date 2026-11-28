@@ -77,7 +77,7 @@ describe("deciding on an entry (US-P2-VER-02 … 04, ADR-0038 §4)", () => {
   it("closes the panel and refreshes the list when someone else decided meanwhile, without an error dialog", async () => {
     const api = setup();
     const panel = await openReview(api);
-    api.changeReviewItemElsewhere(item.id);
+    api.elsewhere.reviewItems(item.id);
 
     fireEvent.click(within(panel).getByRole("button", { name: "Approve" }));
 

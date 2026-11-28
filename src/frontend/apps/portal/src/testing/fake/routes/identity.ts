@@ -1,194 +1,188 @@
 import type { components } from "@karry/api-client";
-import type { Role, User } from "../types";
-import { json, problem, nextVersion, type Route } from "../http";
+import type { Role, SupportSession, User } from "../types";
+import { json, nextVersion, noContent, on, problem, stale, type Ctx, type Route } from "../http";
 import { supportSession } from "../factories";
 import type { FakeState } from "../state";
 import type { FakeApiOptions } from "../types";
 
-/** Identity: access, roles, users, support sessions and tablets (the catch-all: any other path is unknown). */
+/** Identity paths are matched without their `/api/v1/identity` prefix (`ctx.path`). */
+const id = (path: string) => new RegExp(`^\\/api\\/v1\\/identity${path}$`);
+
+const permissions = {
+  permissions: [
+    { code: "identity.users.read", module: "identity", scope: "site", privileged: false },
+    { code: "identity.users.manage", module: "identity", scope: "site", privileged: true },
+    { code: "identity.roles.read", module: "identity", scope: "tenant", privileged: false },
+    { code: "identity.roles.manage", module: "identity", scope: "tenant", privileged: true },
+    { code: "audit.ledger.read", module: "audit", scope: "site", privileged: false },
+    { code: "audit.ledger.verify", module: "audit", scope: "site", privileged: false },
+  ],
+  sensitiveFields: [{ code: "probe.quote.unit-price", module: "probe", fallback: "masked" }],
+};
+
+const consentCode = "4HQX-2M7D-9RKA-TP3B";
+
+/** The person's access, the permissions and the roles. */
+function roleRoutes(s: FakeState, options: FakeApiOptions): Route[] {
+  const { roles } = s;
+  const create = on("POST", id("/roles"), ({ body }) => {
+    const draft = body as components["schemas"]["CreateRole"];
+    const created: Role = {
+      code: "custom-0001", isDefault: false, name: draft.name, description: draft.description, basedOn: draft.basedOn, office: draft.office ?? true,
+      privileged: false, permissions: draft.permissions ?? [], fieldLevels: draft.fieldLevels ?? {}, version: '"1"',
+    };
+    roles.push(created);
+    return json(201, created);
+  });
+
+  const change = on("*", id("/roles/([^/]+)(?:/field-levels)?"), ({ method, body, ifMatch }, [code]) => {
+    const index = roles.findIndex((r) => r.code === code);
+    const role = roles[index];
+    if (!role) {
+      return problem(404, "identity.role_not_found");
+    }
+
+    if (method === "GET") {
+      return json(200, role);
+    }
+
+    if (stale(ifMatch, role.version)) {
+      return problem(409, "request.version_conflict");
+    }
+
+    if (method === "DELETE") {
+      roles.splice(index, 1);
+      return noContent();
+    }
+
+    return json(200, (roles[index] = { ...role, ...(body as object), version: nextVersion(role.version) }));
+  });
+
+  return [
+    on("GET", id("/me/field-account"), () => json(200, options.fieldAccount ?? { linked: true, unlinkedNamesake: false })),
+    on("GET", id("/me/access"), () => json(200, { permissions: options.permissions })),
+    on("GET", id("/permissions"), () => json(200, permissions)),
+    on("GET", id("/roles"), () => json(200, { items: roles })),
+    create, change,
+  ];
+}
+
+/** Office users: their roles, the link to their field account and their PIN. */
+function userRoutes(s: FakeState): Route[] {
+  const { users } = s;
+  /** Calls `then` with the user's index and record, or answers 404. */
+  const withUser = (userId: string | undefined, then: (index: number, found: User) => Response) => {
+    const index = users.findIndex((u) => u.id === userId);
+    const found = users[index];
+    return found ? then(index, found) : problem(404, "identity.user_not_found");
+  };
+
+  const roles = on("PUT", id("/users/([^/]+)/roles"), ({ body, ifMatch }, [userId]) => withUser(userId, (index, found) => (stale(ifMatch, found.version)
+    ? problem(409, "request.version_conflict")
+    : json(200, (users[index] = { ...found, roles: (body as { roles: User["roles"] }).roles, version: nextVersion(found.version) })))));
+
+  // An office account's link to the same person's field account (ADR-0037 §4): one office account per field account.
+  const fieldAccount = on("PUT", id("/users/([^/]+)/field-account"), ({ body }, [userId]) => withUser(userId, (index, found) => {
+    const fieldUserId = (body as { fieldUserId: string | null }).fieldUserId;
+    if (fieldUserId && users.some((u) => u.id !== found.id && u.linkedFieldUserId === fieldUserId)) {
+      return problem(409, "identity.field_account_linked");
+    }
+
+    users[index] = { ...found, linkedFieldUserId: fieldUserId };
+    return noContent();
+  }));
+
+  const pin = on("PUT", id("/users/([^/]+)/pin"), ({ body }, [userId]) => withUser(userId, (index, found) => {
+    if (/^(\d)\1+$/.test((body as { pin: string }).pin)) {
+      return problem(400, "identity.pin_too_simple");
+    }
+
+    users[index] = { ...found, pinSet: true };
+    return noContent();
+  }));
+
+  return [
+    on("GET", id("/users"), () => json(200, { items: users, nextCursor: null })),
+    on("GET", id("/users/([^/]+)"), (_, [userId]) => withUser(userId, (_index, found) => json(200, found))),
+    roles, fieldAccount, pin,
+  ];
+}
+
+/** Support sessions (ADR-0029): the company's consent code, its sessions, and the operator's sessions with a company. */
+function supportRoutes(s: FakeState): Route[] {
+  const { supportSessions } = s;
+  /** Ends a running session; 404 for an unknown one, 422 for one already ended. */
+  const end = (sessionId: string | undefined, endedAt: string) => {
+    const index = supportSessions.findIndex((x) => x.id === sessionId);
+    const found = supportSessions[index];
+    if (!found?.active) {
+      return found ? problem(422, "support.session_ended") : problem(404, "support.session_not_found");
+    }
+
+    supportSessions[index] = { ...found, active: false, endedAt };
+    return json(200, supportSessions[index]);
+  };
+
+  /** A session the operator opens: with the company's consent code, or break-glass with a reason of 30 characters or more. */
+  const open = ({ body }: Ctx, [tenantId = ""]: string[]) => {
+    const input = body as { code: string | null; reason: string | null };
+    if (input.code !== null && input.code !== consentCode) {
+      return problem(422, "support.consent_invalid");
+    }
+
+    if (input.code === null && (input.reason ?? "").trim().length < 30) {
+      return problem(400, "support.reason_required");
+    }
+
+    const breakGlass = input.code === null;
+    const opened: SupportSession = supportSession({
+      id: `0192f0c1-0000-7000-8000-00000000d${String(supportSessions.length + 101)}`, tenantId, mode: breakGlass ? "break_glass" : "consent",
+      operatorName: "Ops Karry", reason: breakGlass ? input.reason : null, startedAt: new Date().toISOString(), endsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+    });
+    supportSessions.unshift(opened);
+    return json(201, opened);
+  };
+
+  return [
+    on("POST", id("/support/consents"), () => json(201, { consentId: "0192f0c1-0000-7000-8000-00000000c001", code: consentCode, expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() })),
+    on("GET", id("/support/sessions"), () => json(200, { items: supportSessions })),
+    on("POST", id("/support/sessions/([^/]+)/end"), (_, [sessionId]) => end(sessionId, "2026-10-29T10:20:00Z")),
+    on("GET", id("/tenants/([^/]+)/support-sessions"), (_, [tenantId]) => json(200, { items: supportSessions.filter((x) => x.tenantId === tenantId) })),
+    on("POST", id("/tenants/([^/]+)/support-sessions"), open),
+    on("POST", id("/tenants/[^/]+/support-sessions/([^/]+)/end"), (_, [sessionId]) => end(sessionId, new Date().toISOString())),
+  ];
+}
+
+/** The company's tablets: the list, an enrolment code for a site, and revoking one. */
+function deviceRoutes(s: FakeState): Route[] {
+  const { devices, sites } = s;
+  const enroll = on("POST", id("/devices/enrollments"), ({ body }) => {
+    const siteId = (body as { siteId: string }).siteId;
+    if (!sites.some((site) => site.id === siteId)) {
+      return problem(400, "devices.site_invalid");
+    }
+
+    return json(201, {
+      enrollmentId: "0192f0c1-0000-7000-8000-00000000e001", siteId, code: "7KQ2-M9XD-4RTA-0PZB",
+      url: `https://${s.tenant.slug}.field.karry.test/enroll#7KQ2-M9XD-4RTA-0PZB`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+    });
+  });
+
+  const revoke = on("POST", id("/devices/([^/]+)/revoke"), (_, [deviceId]) => {
+    const index = devices.findIndex((d) => d.id === deviceId);
+    const found = devices[index];
+    if (!found) {
+      return problem(404, "devices.not_found");
+    }
+
+    devices[index] = { ...found, status: "revoked", revokedAt: "2026-10-28T10:00:00Z" };
+    return json(200, devices[index]);
+  });
+
+  return [on("GET", id("/devices"), () => json(200, devices)), enroll, revoke];
+}
+
+/** Identity: access, roles, users, support sessions and tablets. */
 export function identityRoutes(s: FakeState, options: FakeApiOptions): Route[] {
-  const { roles, users, sites, devices, supportSessions } = s;
-  const fieldAccount: Route = ({ request, url }) => {
-    if (request.method === "GET" && url.pathname === "/api/v1/identity/me/field-account") {
-      return json(200, options.fieldAccount ?? { linked: true, unlinkedNamesake: false });
-    }
-    return null;
-  };
-
-  const identity: Route = ({ request, path, body }) => {
-    const roleMatch = /^\/roles\/([^/]+)(\/field-levels)?$/.exec(path);
-    switch (true) {
-      case request.method === "GET" && path === "/me/access":
-        return json(200, { permissions: options.permissions });
-      case request.method === "GET" && path === "/permissions":
-        return json(200, {
-          permissions: [
-            { code: "identity.users.read", module: "identity", scope: "site", privileged: false },
-            { code: "identity.users.manage", module: "identity", scope: "site", privileged: true },
-            { code: "identity.roles.read", module: "identity", scope: "tenant", privileged: false },
-            { code: "identity.roles.manage", module: "identity", scope: "tenant", privileged: true },
-            { code: "audit.ledger.read", module: "audit", scope: "site", privileged: false },
-            { code: "audit.ledger.verify", module: "audit", scope: "site", privileged: false },
-          ],
-          sensitiveFields: [{ code: "probe.quote.unit-price", module: "probe", fallback: "masked" }],
-        });
-      case request.method === "GET" && path === "/roles":
-        return json(200, { items: roles });
-      case request.method === "POST" && path === "/roles": {
-        const draft = body as components["schemas"]["CreateRole"];
-        const created: Role = {
-          code: "custom-0001", isDefault: false, name: draft.name, description: draft.description, basedOn: draft.basedOn, office: draft.office ?? true,
-          privileged: false, permissions: draft.permissions ?? [], fieldLevels: draft.fieldLevels ?? {}, version: '"1"',
-        };
-        roles.push(created);
-        return json(201, created);
-      }
-      case roleMatch !== null && request.method === "GET": {
-        const role = roles.find((r) => r.code === roleMatch[1]);
-        return role ? json(200, role) : problem(404, "identity.role_not_found");
-      }
-      case roleMatch !== null && (request.method === "PUT" || request.method === "DELETE"): {
-        const index = roles.findIndex((r) => r.code === roleMatch[1]);
-        const role = roles[index];
-        if (!role) {
-          return problem(404, "identity.role_not_found");
-        }
-
-        const ifMatch = request.headers.get("If-Match");
-        if (ifMatch !== null && ifMatch !== role.version) {
-          return problem(409, "request.version_conflict");
-        }
-
-        if (request.method === "DELETE") {
-          roles.splice(index, 1);
-          return new Response(null, { status: 204 });
-        }
-
-        return json(200, (roles[index] = { ...role, ...(body as object), version: nextVersion(role.version) }));
-      }
-      case request.method === "GET" && path === "/users":
-        return json(200, { items: users, nextCursor: null });
-      case request.method === "GET" && /^\/users\/[^/]+$/.test(path): {
-        const user = users.find((u) => path.endsWith(u.id));
-        return user ? json(200, user) : problem(404, "identity.user_not_found");
-      }
-      case request.method === "PUT" && /^\/users\/[^/]+\/roles$/.test(path): {
-        const index = users.findIndex((u) => path.includes(u.id));
-        const user = users[index];
-        if (!user) {
-          return problem(404, "identity.user_not_found");
-        }
-
-        const ifMatch = request.headers.get("If-Match");
-        if (ifMatch !== null && ifMatch !== user.version) {
-          return problem(409, "request.version_conflict");
-        }
-
-        return json(200, (users[index] = { ...user, roles: (body as { roles: User["roles"] }).roles, version: nextVersion(user.version) }));
-      }
-      case request.method === "PUT" && /^\/users\/[^/]+\/field-account$/.test(path): {
-        // An office account's link to the same person's field account (ADR-0037 §4): one office account per field account.
-        const index = users.findIndex((u) => path.includes(u.id));
-        const found = users[index];
-        if (!found) {
-          return problem(404, "identity.user_not_found");
-        }
-
-        const fieldUserId = (body as { fieldUserId: string | null }).fieldUserId;
-        if (fieldUserId && users.some((u) => u.id !== found.id && u.linkedFieldUserId === fieldUserId)) {
-          return problem(409, "identity.field_account_linked");
-        }
-
-        users[index] = { ...found, linkedFieldUserId: fieldUserId };
-        return new Response(null, { status: 204 });
-      }
-      case request.method === "PUT" && /^\/users\/[^/]+\/pin$/.test(path): {
-        const index = users.findIndex((u) => path.includes(u.id));
-        const found = users[index];
-        if (!found) {
-          return problem(404, "identity.user_not_found");
-        }
-
-        if (/^(\d)\1+$/.test((body as { pin: string }).pin)) {
-          return problem(400, "identity.pin_too_simple");
-        }
-
-        users[index] = { ...found, pinSet: true };
-        return new Response(null, { status: 204 });
-      }
-      case request.method === "POST" && path === "/support/consents":
-        return json(201, { consentId: "0192f0c1-0000-7000-8000-00000000c001", code: "4HQX-2M7D-9RKA-TP3B", expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() });
-      case request.method === "GET" && path === "/support/sessions":
-        return json(200, { items: supportSessions });
-      case request.method === "POST" && /^\/support\/sessions\/[^/]+\/end$/.test(path): {
-        const index = supportSessions.findIndex((s) => path.includes(s.id));
-        const found = supportSessions[index];
-        if (!found) {
-          return problem(404, "support.session_not_found");
-        }
-
-        if (!found.active) {
-          return problem(422, "support.session_ended");
-        }
-
-        supportSessions[index] = { ...found, active: false, endedAt: "2026-10-29T10:20:00Z" };
-        return json(200, supportSessions[index]);
-      }
-      case request.method === "GET" && /^\/tenants\/[^/]+\/support-sessions$/.test(path):
-        return json(200, { items: supportSessions.filter((s) => path.includes(s.tenantId)) });
-      case request.method === "POST" && /^\/tenants\/[^/]+\/support-sessions$/.test(path): {
-        const input = body as { code: string | null; reason: string | null };
-        if (input.code !== null && input.code !== "4HQX-2M7D-9RKA-TP3B") {
-          return problem(422, "support.consent_invalid");
-        }
-
-        if (input.code === null && (input.reason ?? "").trim().length < 30) {
-          return problem(400, "support.reason_required");
-        }
-
-        const opened = supportSession({
-          id: `0192f0c1-0000-7000-8000-00000000d${String(supportSessions.length + 101)}`, tenantId: path.split("/")[2] ?? "",
-          mode: input.code === null ? "break_glass" : "consent", operatorName: "Ops Karry", reason: input.code === null ? input.reason : null,
-          startedAt: new Date().toISOString(), endsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
-        });
-        supportSessions.unshift(opened);
-        return json(201, opened);
-      }
-      case request.method === "POST" && /^\/tenants\/[^/]+\/support-sessions\/[^/]+\/end$/.test(path): {
-        const index = supportSessions.findIndex((s) => path.includes(s.id));
-        const found = supportSessions[index];
-        if (!found?.active) {
-          return problem(found ? 422 : 404, found ? "support.session_ended" : "support.session_not_found");
-        }
-
-        supportSessions[index] = { ...found, active: false, endedAt: new Date().toISOString() };
-        return json(200, supportSessions[index]);
-      }
-      case request.method === "GET" && path === "/devices":
-        return json(200, devices);
-      case request.method === "POST" && path === "/devices/enrollments": {
-        const siteId = (body as { siteId: string }).siteId;
-        return sites.some((s) => s.id === siteId)
-          ? json(201, {
-              enrollmentId: "0192f0c1-0000-7000-8000-00000000e001", siteId, code: "7KQ2-M9XD-4RTA-0PZB",
-              url: `https://${s.tenant.slug}.field.karry.test/enroll#7KQ2-M9XD-4RTA-0PZB`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
-            })
-          : problem(400, "devices.site_invalid");
-      }
-      case request.method === "POST" && /^\/devices\/[^/]+\/revoke$/.test(path): {
-        const index = devices.findIndex((d) => path.includes(d.id));
-        const found = devices[index];
-        if (!found) {
-          return problem(404, "devices.not_found");
-        }
-
-        devices[index] = { ...found, status: "revoked", revokedAt: "2026-10-28T10:00:00Z" };
-        return json(200, devices[index]);
-      }
-      default:
-        return problem(404, "test.unknown_route");
-    }
-  };
-
-  return [fieldAccount, identity];
+  return [...roleRoutes(s, options), ...userRoutes(s), ...supportRoutes(s), ...deviceRoutes(s)];
 }

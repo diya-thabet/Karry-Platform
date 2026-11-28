@@ -1,83 +1,75 @@
-import type { NonWorkingDay, ShiftPattern, Site, SiteInput } from "../types";
-import { json, problem, type Route } from "../http";
+import type { NonWorkingDay, ShiftPattern, SiteInput } from "../types";
+import { json, noContent, on, problem, stale, testId, versioned, type Route } from "../http";
 import { siteFrom } from "../factories";
 import type { FakeState } from "../state";
 import type { FakeApiOptions } from "../types";
 
+const sitesPath = /^\/api\/v1\/organization\/sites$/;
+const sitePath = /^\/api\/v1\/organization\/sites\/([^/]+)$/;
+const siteAction = /^\/api\/v1\/organization\/sites\/([^/]+)\/(archive|restore)$/;
+const patternsPath = /^\/api\/v1\/organization\/sites\/([^/]+)\/shift-patterns(?:\/([^/]+))?$/;
+const daysPath = /^\/api\/v1\/organization\/sites\/([^/]+)\/non-working-days(?:\/([^/]+))?$/;
+const instancesPath = /^\/api\/v1\/organization\/sites\/([^/]+)\/shift-instances$/;
+
+/** Dated versions keyed by a date: one replaced (or added), kept in date order. */
+function replaced<T>(list: T[] | undefined, dateOf: (item: T) => string, date: string, item: T): T[] {
+  return [...(list ?? []).filter((x) => dateOf(x) !== date), item].sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
+}
+
 /** Sites with their shift patterns, non-working days and shift instances. */
 export function organizationRoutes(s: FakeState, options: FakeApiOptions): Route[] {
-  const { sites, patterns, days } = s;
-  function organizationRoute(method: string, url: URL, body: unknown, ifMatch: string | null): Response | null {
-    const match = /^\/api\/v1\/organization\/sites(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(url.pathname);
-    if (!match) {
-      return null;
+  const { patterns, days } = s;
+  // As the API: every saved change is a new version, and a save for an older one is refused (H-C1).
+  const sites = versioned(s.sites, "organization.site_not_found", (index) => ({ changedAt: `2026-10-26T09:00:${String(index).padStart(2, "0")}Z` }));
+
+  const listSites = on("GET", sitesPath, ({ url }) => {
+    const all = url.searchParams.get("includeArchived") === "true";
+    return json(200, { items: s.sites.filter((site) => all || site.status === "active") });
+  });
+
+  const createSite = on("POST", sitesPath, ({ body }) => sites.add(siteFrom(testId(0, s.sites.length + 1), body as SiteInput)));
+
+  const siteRoute = on("*", sitePath, ({ method, body, ifMatch }, [id = ""]) => sites.with(id, (site, save) => {
+    if (method === "GET") {
+      return json(200, site);
     }
 
-    const [, id, part, key] = match;
-    if (!id) {
-      if (method === "GET") {
-        const all = url.searchParams.get("includeArchived") === "true";
-        return json(200, { items: sites.filter((site) => all || site.status === "active") });
-      }
+    return stale(ifMatch, site.version)
+      ? problem(409, "request.version_conflict")
+      : save({ ...siteFrom(site.id, body as SiteInput), code: site.code, status: site.status, archivedAt: site.archivedAt });
+  }));
 
-      const created = siteFrom(`0192f0c1-0000-7000-8000-${String(sites.length + 1).padStart(12, "0")}`, body as SiteInput);
-      sites.push(created);
-      return json(201, created);
-    }
+  const archiveSite = on("*", siteAction, (_, [id = "", action]) => sites.with(id, (site, save) => save(action === "archive"
+    ? { ...site, status: "archived", archivedAt: "2026-10-26T09:00:00Z" }
+    : { ...site, status: "active", archivedAt: null })));
 
-    const index = sites.findIndex((site) => site.id === id);
-    const site = sites[index];
-    if (!site) {
-      return problem(404, "organization.site_not_found");
-    }
+  const listPatterns = on("GET", patternsPath, (_, [id = ""]) => json(200, { items: patterns[id] ?? [] }));
 
-    // As the API: every saved change is a new version, and a save for an older one is refused (H-C1).
-    const save = (next: Site) => {
-      const version = `"${String(Number(site.version.replaceAll('"', "")) + 1)}"`;
-      sites[index] = { ...next, version, changedAt: `2026-10-26T09:00:${String(index).padStart(2, "0")}Z` };
-      return json(200, sites[index]);
-    };
-    if (method === "PUT" && part === undefined && ifMatch !== null && ifMatch !== site.version) {
-      return problem(409, "request.version_conflict");
-    }
-    switch (true) {
-      case part === undefined && method === "GET":
-        return json(200, site);
-      case part === undefined && method === "PUT":
-        return save({ ...siteFrom(site.id, body as SiteInput), code: site.code, status: site.status, archivedAt: site.archivedAt });
-      case part === "archive":
-        return save({ ...site, status: "archived", archivedAt: "2026-10-26T09:00:00Z" });
-      case part === "restore":
-        return save({ ...site, status: "active", archivedAt: null });
-      case part === "shift-patterns" && method === "GET":
-        return json(200, { items: patterns[id] ?? [] });
-      case part === "shift-patterns" && method === "PUT": {
-        const version: ShiftPattern = {
-          id: `pattern-${key ?? ""}`, effectiveFrom: key ?? "", changedAt: "2026-10-26T09:00:00Z",
-          shifts: (body as { shifts: ShiftPattern["shifts"] }).shifts,
-        };
-        patterns[id] = [...(patterns[id] ?? []).filter((p) => p.effectiveFrom !== key), version].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
-        return json(200, version);
-      }
-      case part === "shift-patterns" && method === "DELETE":
-        patterns[id] = (patterns[id] ?? []).filter((p) => p.effectiveFrom !== key);
-        return new Response(null, { status: 204 });
-      case part === "non-working-days" && method === "GET":
-        return json(200, { items: days[id] ?? [] });
-      case part === "non-working-days" && method === "PUT": {
-        const day: NonWorkingDay = { date: key ?? "", ...(body as { kind: string; name: string }) };
-        days[id] = [...(days[id] ?? []).filter((d) => d.date !== key), day].sort((a, b) => a.date.localeCompare(b.date));
-        return json(200, day);
-      }
-      case part === "non-working-days" && method === "DELETE":
-        days[id] = (days[id] ?? []).filter((d) => d.date !== key);
-        return new Response(null, { status: 204 });
-      case part === "shift-instances":
-        return json(200, { items: options.instances ?? [] });
-      default:
-        return problem(404, "test.unknown_route");
-    }
-  }
+  const savePattern = on("PUT", patternsPath, ({ body }, [id = "", from = ""]) => {
+    const version: ShiftPattern = { id: `pattern-${from}`, effectiveFrom: from, changedAt: "2026-10-26T09:00:00Z", shifts: (body as { shifts: ShiftPattern["shifts"] }).shifts };
+    patterns[id] = replaced(patterns[id], (p) => p.effectiveFrom, from, version);
+    return json(200, version);
+  });
 
-  return [(ctx) => organizationRoute(ctx.method, ctx.url, ctx.body, ctx.ifMatch)];
+  const deletePattern = on("DELETE", patternsPath, (_, [id = "", from]) => {
+    patterns[id] = (patterns[id] ?? []).filter((p) => p.effectiveFrom !== from);
+    return noContent();
+  });
+
+  const listDays = on("GET", daysPath, (_, [id = ""]) => json(200, { items: days[id] ?? [] }));
+
+  const saveDay = on("PUT", daysPath, ({ body }, [id = "", date = ""]) => {
+    const day: NonWorkingDay = { date, ...(body as { kind: string; name: string }) };
+    days[id] = replaced(days[id], (d) => d.date, date, day);
+    return json(200, day);
+  });
+
+  const deleteDay = on("DELETE", daysPath, (_, [id = "", date]) => {
+    days[id] = (days[id] ?? []).filter((d) => d.date !== date);
+    return noContent();
+  });
+
+  const instances = on("*", instancesPath, () => json(200, { items: options.instances ?? [] }));
+
+  return [listSites, createSite, siteRoute, archiveSite, listPatterns, savePattern, deletePattern, listDays, saveDay, deleteDay, instances];
 }

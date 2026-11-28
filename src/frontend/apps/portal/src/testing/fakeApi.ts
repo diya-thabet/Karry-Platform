@@ -1,5 +1,5 @@
 import { createApiClient, type ApiClient } from "@karry/api-client";
-import { nextVersion, subscriptionOf } from "./fake/factories";
+import { elsewhere } from "./fake/elsewhere";
 import { answer, problem, type Ctx } from "./fake/http";
 import { assetsRoutes } from "./fake/routes/assets";
 import { auditRoutes } from "./fake/routes/audit";
@@ -17,7 +17,7 @@ import { tenancyRoutes } from "./fake/routes/tenancy";
 import { verificationRoutes } from "./fake/routes/verification";
 import { weighbridgeRoutes } from "./fake/routes/weighbridge";
 import { createState } from "./fake/state";
-import type { Asset, IntegrityRule, Material, ReviewItem, Role, ShiftEntry, Site, Subscription, Tenant, User, FakeApiOptions } from "./fake/types";
+import type { FakeApiOptions, ReviewItem, ShiftEntry } from "./fake/types";
 
 export * from "./fake/factories";
 export type { FakeApiOptions, Sent } from "./fake/types";
@@ -29,7 +29,7 @@ export type { FakeApiOptions, Sent } from "./fake/types";
  */
 export function fakeApi(options: FakeApiOptions) {
   const s = createState(options);
-  const { roles, users, sent, sites, integrityRules, assets, reviewItems, entries, queueCalls, decisions, settlements, integrityFlags, materials, supportSessions, supportCalls, auditCalls, entryCalls, shiftReportCalls, requested, tenantSubscriptions } = s;
+  const { sent, reviewItems, entries, supportSessions, supportCalls, requested } = s;
   const early = sessionRoutes(s, options);
   // Identity last: its routes answer any other path as unknown.
   const routes = [
@@ -94,35 +94,23 @@ export function fakeApi(options: FakeApiOptions) {
     client,
     sent,
     /** Calls of the audit API with their query (filters, cursor). */
-    auditCalls,
+    auditCalls: s.auditCalls,
     /** Searches of shift entries with their query (the history's period, the export's pages). */
-    entryCalls,
+    entryCalls: s.entryCalls,
     /** Shift reports issued, with their query (site, date, shift, language). */
-    shiftReportCalls,
+    shiftReportCalls: s.shiftReportCalls,
     /** Every path asked, in order (reads included). */
     requested,
     /** Every ask of the review queue with its query and `If-None-Match`. */
-    queueCalls,
+    queueCalls: s.queueCalls,
     /** Every decision on a review item: approve, reject, correct or second-approve, with its `If-Match` and body. */
-    decisions,
+    decisions: s.decisions,
     /** Every step of a gap settlement: settle, settlement/approve or settlement/decline, with its `If-Match` and body. */
-    settlements,
-    /** Someone else acts on the flag meanwhile: the version the page holds is out of date. */
-    changeFlagElsewhere: (id: string) => {
-      const index = integrityFlags.findIndex((f) => f.id === id);
-      const found = integrityFlags[index];
-      if (found) {
-        integrityFlags[index] = { ...found, version: nextVersion(found.version ?? '"1"') };
-      }
-    },
-    /** Someone else decides on the item meanwhile: the version the open panel holds is out of date. */
-    changeReviewItemElsewhere: (id: string) => {
-      const index = reviewItems.findIndex((i) => i.id === id);
-      const found = reviewItems[index];
-      if (found) {
-        reviewItems[index] = { ...found, version: nextVersion(found.version) };
-      }
-    },
+    settlements: s.settlements,
+    /** Every call with its `Karry-Support-Session` header (null without one). */
+    supportCalls,
+    /** Someone else saves a record meanwhile (a new version): the open form or panel is now out of date (H-C1). */
+    elsewhere: elsewhere(s),
     /** An entry ends on a tablet and syncs: its review item joins the queue. */
     addReviewItem: (item: ReviewItem, entry?: ShiftEntry) => {
       reviewItems.push(item);
@@ -130,74 +118,15 @@ export function fakeApi(options: FakeApiOptions) {
         entries.push(entry);
       }
     },
-    /** Every call with its `Karry-Support-Session` header (null without one). */
-    supportCalls,
     /** The company ends a session (Settings › Support access): its next call is refused. */
-    endSupport: (id: string) => {
-      const index = supportSessions.findIndex((s) => s.id === id);
+    endSupport: (sessionId: string) => {
+      const index = supportSessions.findIndex((session) => session.id === sessionId);
       const found = supportSessions[index];
       if (found) {
         supportSessions[index] = { ...found, active: false, endedAt: new Date().toISOString() };
       }
     },
-    /** Another person saves the site meanwhile (a new version): the open form is now out of date (H-C1). */
-    changeSiteElsewhere: (id: string, change: Partial<Site>) => {
-      const index = sites.findIndex((s) => s.id === id);
-      const found = sites[index];
-      if (found) {
-        sites[index] = { ...found, ...change, version: `"${String(Number(found.version.replaceAll('"', "")) + 1)}"` };
-      }
-    },
-    /** Another administrator saves the rule meanwhile (a new version): the open form is now out of date (H-C1). */
-    changeRuleElsewhere: (code: string, change: Partial<IntegrityRule>) => {
-      const index = integrityRules.findIndex((r) => r.rule === code);
-      const found = integrityRules[index];
-      if (found) {
-        integrityRules[index] = { ...found, ...change, version: nextVersion(found.version) };
-      }
-    },
-    /** Another person saves the material meanwhile (a new version): the open form is now out of date (H-C1). */
-    changeMaterialElsewhere: (id: string, change: Partial<Material>) => {
-      const index = materials.findIndex((m) => m.id === id);
-      const found = materials[index];
-      if (found) {
-        materials[index] = { ...found, ...change, version: nextVersion(found.version) };
-      }
-    },
-    /** Another operator changes the company's subscription meanwhile (a new version): the open terms form is now out of date (H-C1). */
-    changeSubscriptionElsewhere: (tenantId: string, change: Partial<Subscription>) => {
-      const found = tenantSubscriptions[tenantId] ?? subscriptionOf();
-      tenantSubscriptions[tenantId] = { ...found, ...change, version: nextVersion(found.version) };
-    },
-    /** Another administrator saves the company settings meanwhile (a new version): the open form is now out of date (H-C1). */
-    changeTenantElsewhere: (change: Partial<Tenant>) => {
-      s.tenant = { ...s.tenant, ...change, version: nextVersion(s.tenant.version) };
-    },
-    /** Another administrator changes the person's roles meanwhile (a new version): the open form is now out of date (H-C1). */
-    changeUserElsewhere: (id: string, change: Partial<User>) => {
-      const index = users.findIndex((u) => u.id === id);
-      const found = users[index];
-      if (found) {
-        users[index] = { ...found, ...change, version: nextVersion(found.version) };
-      }
-    },
-    /** Another administrator saves the role meanwhile (a new version): the open form is now out of date (H-C1). */
-    changeRoleElsewhere: (code: string, change: Partial<Role>) => {
-      const index = roles.findIndex((r) => r.code === code);
-      const found = roles[index];
-      if (found) {
-        roles[index] = { ...found, ...change, version: nextVersion(found.version) };
-      }
-    },
-    /** Another person saves the machine meanwhile (a new version): the open form is now out of date (H-C1). */
-    changeAssetElsewhere: (id: string, change: Partial<Asset>) => {
-      const index = assets.findIndex((a) => a.id === id);
-      const found = assets[index];
-      if (found) {
-        assets[index] = { ...found, ...change, version: nextVersion(found.version) };
-      }
-    },
     /** Changes sent (a conversion is a POST but stores nothing). */
-    writes: () => sent.filter((s) => s.method !== "GET" && !s.path.endsWith("/conversions")),
+    writes: () => sent.filter((call) => call.method !== "GET" && !call.path.endsWith("/conversions")),
   };
 }
