@@ -109,7 +109,7 @@ describe("materials (US-P1-AST-04)", () => {
     const api = fakeApi({ permissions: manager, materials: [material()] });
     await renderAt(`/settings/materials/${materialId}`, api);
     const name = await screen.findByDisplayValue("Grave 0/31.5");
-    api.changeMaterialElsewhere(materialId, { name: "Grave lavée" });
+    api.elsewhere.materials(materialId, { name: "Grave lavée" });
 
     fireEvent.change(name, { target: { value: "Grave concassée" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the material" }));
@@ -128,7 +128,7 @@ describe("materials (US-P1-AST-04)", () => {
     const api = fakeApi({ permissions: manager, materials: [material()] });
     await renderAt(`/settings/materials/${materialId}`, api);
     const name = await screen.findByDisplayValue("Grave 0/31.5");
-    api.changeMaterialElsewhere(materialId, { name: "Grave lavée" });
+    api.elsewhere.materials(materialId, { name: "Grave lavée" });
     fireEvent.change(name, { target: { value: "Grave concassée" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the material" }));
 
@@ -162,7 +162,7 @@ describe("materials (US-P1-AST-04)", () => {
     await renderAt(`/settings/materials/${materialId}`, api);
     const name = await screen.findByDisplayValue("Grave 0/31.5");
     fireEvent.change(name, { target: { value: "Grave concassée" } });
-    api.changeMaterialElsewhere(materialId, { name: "Grave lavée" });
+    api.elsewhere.materials(materialId, { name: "Grave lavée" });
     fireEvent.click(screen.getByRole("button", { name: "New density version" }));
     fireEvent.change(screen.getByRole("textbox", { name: /^Loose density/ }), { target: { value: "1.65" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the version" }));
@@ -178,7 +178,7 @@ describe("materials (US-P1-AST-04)", () => {
     const api = fakeApi({ permissions: manager, materials: [material()] });
     await renderAt(`/settings/materials/${materialId}`, api);
     await screen.findByDisplayValue("Grave 0/31.5");
-    api.changeMaterialElsewhere(materialId, { name: "Grave lavée" });
+    api.elsewhere.materials(materialId, { name: "Grave lavée" });
     fireEvent.click(screen.getByRole("button", { name: "New density version" }));
     fireEvent.change(screen.getByRole("textbox", { name: /^Loose density/ }), { target: { value: "1.65" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the version" }));

@@ -74,7 +74,7 @@ describe("integrity rules (US-P2-INT-01 AC3)", () => {
     await renderAt("/settings/integrity", api);
     const geofence = await form("Site boundary");
     fireEvent.change(within(geofence).getByRole("textbox", { name: "Margin outside the site (m)" }), { target: { value: "350" } });
-    api.changeRuleElsewhere("RULE-FO-04", { thresholds: [{ name: "marginMetres", value: 500, default: 200, min: 0, max: 5000, decimals: 0, unit: "m" }] });
+    api.elsewhere.integrityRules("RULE-FO-04", { thresholds: [{ name: "marginMetres", value: 500, default: 200, min: 0, max: 5000, decimals: 0, unit: "m" }] });
 
     fireEvent.click(within(geofence).getByRole("button", { name: "Save" }));
     fireEvent.click(await within(geofence).findByRole("button", { name: "Save my changes over theirs" }));

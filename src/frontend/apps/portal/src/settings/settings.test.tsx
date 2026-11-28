@@ -125,7 +125,7 @@ describe("settings (US-P1-IAM-04/05/06/07)", () => {
     await vi.waitFor(() => {
       expect(add).toBeEnabled();
     });
-    api.changeUserElsewhere(user().id, { roles: [{ role: "executive", siteId: null }] });
+    api.elsewhere.users(user().id, { roles: [{ role: "executive", siteId: null }] });
 
     fireEvent.click(add);
     fireEvent.click(screen.getByRole("button", { name: "Save roles" }));
@@ -145,7 +145,7 @@ describe("settings (US-P1-IAM-04/05/06/07)", () => {
     await vi.waitFor(() => {
       expect(screen.getByRole("combobox", { name: "probe.quote.unit-price" })).toBeEnabled();
     });
-    api.changeRoleElsewhere("site-manager", { fieldLevels: { "probe.quote.unit-price": "hidden" } });
+    api.elsewhere.roles("site-manager", { fieldLevels: { "probe.quote.unit-price": "hidden" } });
 
     await choose("probe.quote.unit-price", "Read");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
