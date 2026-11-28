@@ -72,139 +72,104 @@ public sealed class AssetImport(
     private async Task<(ImportValidation Validation, Action Create)> PrepareAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var today = await assets.TodayAsync(cancellationToken).ConfigureAwait(false);
-        var managedSites = await ManagedSitesAsync(cancellationToken).ConfigureAwait(false);
-        var manage = caller.Current.ScopeOf(AssetsPermissions.RegistryManage);
-        var issues = ImportCodes.Duplicates(rows, "code", CodeOf).ToList();
-        var duplicated = issues.Select(i => i.Row).ToHashSet();
-        var codes = rows.Select(CodeOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
-        var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(a => a.Code, StringComparer.Ordinal);
-
-        var plans = new List<ImportRowPlan>();
-        var creates = new List<(string Code, AssetDetails Details, Guid SiteId)>();
+        var context = await ContextAsync(rows, cancellationToken).ConfigureAwait(false);
+        var planner = new ImportPlanner(rows, "code", CodeOf);
+        var creates = new List<NewAsset>();
         foreach (var row in rows)
         {
-            var rowIssues = new List<ImportIssue>();
-            foreach (var column in Columns.Where(c => c.Required && row[c.Key] is null))
-            {
-                rowIssues.Add(ImportIssue.Error(row, column.Key, ImportCodes.ValueRequired));
-            }
-
-            string? code = null;
-            if (row["code"] is not null)
-            {
-                var checkedCode = AssetRules.Code(row["code"]);
-                if (checkedCode.IsSuccess)
-                {
-                    code = checkedCode.Value;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "code", checkedCode.Error!));
-                }
-            }
-
-            Guid? siteId = null;
-            if (row["site"] is { } siteCode)
-            {
-                if (managedSites.TryGetValue(siteCode.Trim(), out var site))
-                {
-                    siteId = site;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "site", AssetOperations.SiteInvalid));
-                }
-            }
-
-            int? year = null;
-            if (row["year"] is { } yearText)
-            {
-                if (ImportValues.TryInteger(yearText, out var parsed))
-                {
-                    year = parsed;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "year", ImportCodes.NumberInvalid));
-                }
-            }
-
-            DateOnly? acquiredOn = null;
-            if (row["acquiredOn"] is { } dateText)
-            {
-                if (ImportValues.TryDate(dateText, out var parsed))
-                {
-                    acquiredOn = parsed;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "acquiredOn", ImportCodes.DateInvalid));
-                }
-            }
-
-            AssetDetails? details = null;
-            if (row["name"] is not null && row["type"] is not null)
-            {
-                var checkedDetails = AssetRules.Details(row["name"], row["type"], row["make"], row["model"], row["serialNumber"], row["plate"], year, acquiredOn, today);
-                if (checkedDetails.IsSuccess)
-                {
-                    details = checkedDetails.Value;
-                }
-                else if (!rowIssues.Any(i => i.Column is "year" or "acquiredOn"))
-                {
-                    rowIssues.Add(ImportIssue.Error(row, ColumnOf(checkedDetails.Error!), checkedDetails.Error!));
-                }
-            }
-
-            var asset = code is null ? null : existing.GetValueOrDefault(code);
-            if (asset is { Status: AssetStatus.Disposed })
-            {
-                rowIssues.Add(ImportIssue.Error(row, "code", AssetRules.Disposed));
-            }
-            else if (asset is not null && !manage.CoversSite(asset.SiteId))
-            {
-                rowIssues.Add(ImportIssue.Error(row, "site", AssetOperations.SiteForbidden));
-            }
-
-            issues.AddRange(rowIssues);
-            if (rowIssues.Count > 0 || duplicated.Contains(row.Number) || code is null || details is null || siteId is null)
+            if (Read(new RowReader(row), context, planner) is not { } read)
             {
                 continue;
             }
 
-            if (asset is null)
+            if (read.Existing is not { } asset)
             {
-                creates.Add((code, details, siteId.Value));
-                plans.Add(new ImportRowPlan(row.Number, code, ImportAction.Create));
+                creates.Add(new NewAsset(read.Code, read.Details, read.SiteId));
+                planner.Plan(row, read.Code, ImportAction.Create);
                 continue;
             }
 
             // Both run: a row can change the details and move the asset at once.
-            var detailsChanged = asset.Change(clock, details, caller.Subject).Value;
-            var moved = asset.MoveTo(clock, siteId.Value, caller.Subject).Value;
-            plans.Add(new ImportRowPlan(row.Number, asset.Code, detailsChanged || moved ? ImportAction.Update : ImportAction.Unchanged));
+            var detailsChanged = asset.Change(clock, read.Details, caller.Subject).Value;
+            var moved = asset.MoveTo(clock, read.SiteId, caller.Subject).Value;
+            planner.Plan(row, asset.Code, detailsChanged || moved);
         }
 
         if (creates.Count > 0 && await limits.CheckCreateAsync(Metrics.Assets, creates.Count, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            issues.Add(ImportIssue.ForFile(refused));
+            planner.FileIssue(refused);
         }
 
-        void Create()
+        return (planner.Validation, () => Create(creates, context.Today));
+    }
+
+    /// <summary>What every row is checked against: today, the sites the importer manages, and the assets the file names.</summary>
+    private sealed record AssetContext(DateOnly Today, Dictionary<string, Guid> Sites, Func<Guid, bool> Manages, Dictionary<string, Asset> Existing);
+
+    /// <summary>A row read without issue: the asset's code, details and site, and the asset when the code is known.</summary>
+    private sealed record AssetRow(string Code, AssetDetails Details, Guid SiteId, Asset? Existing);
+
+    private sealed record NewAsset(string Code, AssetDetails Details, Guid SiteId);
+
+    private async Task<AssetContext> ContextAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
+    {
+        var today = await assets.TodayAsync(cancellationToken).ConfigureAwait(false);
+        var managedSites = await ManagedSitesAsync(cancellationToken).ConfigureAwait(false);
+        var manage = caller.Current.ScopeOf(AssetsPermissions.RegistryManage);
+        var codes = rows.Select(CodeOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(a => a.Code, StringComparer.Ordinal);
+        return new AssetContext(today, managedSites, manage.CoversSite, existing);
+    }
+
+    /// <summary>
+    /// The row read and checked: its cells, a disposed asset (an error) and an asset on a site the importer does not
+    /// manage (an error); null when it has an issue, which the planner keeps.
+    /// </summary>
+    private AssetRow? Read(RowReader reader, AssetContext context, ImportPlanner planner)
+    {
+        reader.Required(Columns);
+        var code = reader.Text("code", AssetRules.Code);
+        var siteId = reader.Lookup("site", context.Sites, AssetOperations.SiteInvalid);
+        var details = Details(reader, context.Today);
+        var asset = code is null ? null : context.Existing.GetValueOrDefault(code);
+        reader.AddIf(asset is { Status: AssetStatus.Disposed }, "code", AssetRules.Disposed);
+        reader.AddIf(asset is { Status: not AssetStatus.Disposed } && !context.Manages(asset.SiteId), "site", AssetOperations.SiteForbidden);
+        var accepted = planner.Accept(reader);
+        return accepted && code is not null && details is not null && siteId is { } site ? new AssetRow(code, details, site, asset) : null;
+    }
+
+    /// <summary>The asset's details as the API checks them; a details error is not repeated over a year or date that did not read.</summary>
+    private static AssetDetails? Details(RowReader reader, DateOnly today)
+    {
+        var year = reader.WholeNumber("year");
+        var acquiredOn = reader.Date("acquiredOn");
+        if (reader["name"] is null || reader["type"] is null)
         {
-            foreach (var (code, details, siteId) in creates)
+            return null;
+        }
+
+        var details = AssetRules.Details(reader["name"], reader["type"], reader["make"], reader["model"], reader["serialNumber"], reader["plate"], year, acquiredOn, today);
+        if (details.IsSuccess)
+        {
+            return details.Value;
+        }
+
+        reader.AddIf(!reader.HasIssueOn("year") && !reader.HasIssueOn("acquiredOn"), ColumnOf(details.Error!), details.Error!);
+        return null;
+    }
+
+    /// <summary>The new assets, each with its type's default meters, as on screen.</summary>
+    private void Create(List<NewAsset> creates, DateOnly today)
+    {
+        foreach (var (code, details, siteId) in creates)
+        {
+            var asset = Asset.Register(clock, Tenant, code, details, siteId, caller.Subject);
+            store.Add(asset);
+            foreach (var kind in AssetTypes.Find(details.Type)!.DefaultMeters)
             {
-                var asset = Asset.Register(clock, Tenant, code, details, siteId, caller.Subject);
-                store.Add(asset);
-                foreach (var kind in AssetTypes.Find(details.Type)!.DefaultMeters)
-                {
-                    meters.Add(Meter.Add(clock, Tenant, asset.Id, kind, 0m, details.AcquiredOn ?? today, caller.Subject));
-                }
+                meters.Add(Meter.Add(clock, Tenant, asset.Id, kind, 0m, details.AcquiredOn ?? today, caller.Subject));
             }
         }
-
-        return (new ImportValidation(issues, plans), Create);
     }
 
     private static string? CodeOf(ImportRow row) => AssetRules.Code(row["code"]) is { IsSuccess: true } code ? code.Value : null;
@@ -274,130 +239,119 @@ public sealed class MeterImport(IAssetStore store, IMeterStore meters, AssetOper
     private async Task<(ImportValidation Validation, Action Create)> PrepareAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var today = await assets.TodayAsync(cancellationToken).ConfigureAwait(false);
-        var now = clock.GetUtcNow();
-        var manage = caller.Current.ScopeOf(AssetsPermissions.RegistryManage);
-        var issues = ImportCodes.Duplicates(rows, "asset", KeyOf).ToList();
-        var duplicated = issues.Select(i => i.Row).ToHashSet();
-        var codes = rows.Select(r => AssetRules.Code(r["asset"])).Where(c => c.IsSuccess).Select(c => c.Value).Distinct(StringComparer.Ordinal).ToList();
-        var byCode = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(a => a.Code, StringComparer.Ordinal);
-        var loaded = await meters.ForAssetsAsync([.. byCode.Values.Select(a => a.Id)], cancellationToken).ConfigureAwait(false);
-
-        var plans = new List<ImportRowPlan>();
-        var creates = new List<(AssetId Asset, MeterKind Kind, decimal Initial, DateOnly On)>();
+        var context = await ContextAsync(rows, cancellationToken).ConfigureAwait(false);
+        var planner = new ImportPlanner(rows, "asset", KeyOf);
+        var creates = new List<NewMeter>();
         foreach (var row in rows)
         {
-            var rowIssues = new List<ImportIssue>();
-            foreach (var column in Columns.Where(c => c.Required && row[c.Key] is null))
+            var reader = new RowReader(row);
+            var read = Read(reader, context);
+            if (!planner.Accept(reader) || read is null)
             {
-                rowIssues.Add(ImportIssue.Error(row, column.Key, ImportCodes.ValueRequired));
-            }
-
-            Asset? asset = null;
-            if (row["asset"] is not null)
-            {
-                var code = AssetRules.Code(row["asset"]);
-                asset = code.IsSuccess ? byCode.GetValueOrDefault(code.Value) : null;
-                if (asset is null || !manage.CoversSite(asset.SiteId))
-                {
-                    // An asset on a site the importer does not manage answers as unknown, as through the API.
-                    rowIssues.Add(ImportIssue.Error(row, "asset", AssetOperations.NotFound));
-                }
-                else if (asset.Status == AssetStatus.Disposed)
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "asset", AssetRules.Disposed));
-                }
-            }
-
-            MeterKind? kind = null;
-            if (row["meter"] is { } meterText)
-            {
-                var checkedKind = MeterRules.Kind(meterText.Trim().ToLowerInvariant());
-                if (checkedKind.IsSuccess)
-                {
-                    kind = checkedKind.Value;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "meter", checkedKind.Error!));
-                }
-            }
-
-            decimal? value = null;
-            if (row["reading"] is { } readingText)
-            {
-                if (ImportValues.TryDecimal(readingText, out var parsed))
-                {
-                    value = parsed;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "reading", ImportCodes.NumberInvalid));
-                }
-            }
-
-            DateOnly? readOn = null;
-            if (row["readOn"] is { } dateText)
-            {
-                if (ImportValues.TryDate(dateText, out var parsed))
-                {
-                    readOn = parsed;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "readOn", ImportCodes.DateInvalid));
-                }
-            }
-
-            if (rowIssues.Count > 0 || duplicated.Contains(row.Number) || asset is null || kind is not { } meterKind || value is not { } reading)
-            {
-                issues.AddRange(rowIssues);
                 continue;
             }
 
-            var key = $"{asset.Code}/{AssetRules.MeterKindCode(meterKind)}";
-            var meter = loaded.FirstOrDefault(m => m.AssetId == asset.Id && m.Kind == meterKind && m.Status == MeterStatus.Ok);
-            if (meter is null)
+            var meter = context.Loaded.FirstOrDefault(m => m.AssetId == read.Asset.Id && m.Kind == read.Kind && m.Status == MeterStatus.Ok);
+            var outcome = meter is null ? Added(read, context.Today, creates) : Recorded(meter, read, context);
+            if (outcome.IsSuccess)
             {
-                var added = MeterOperations.Validate(new MeterInput(AssetRules.MeterKindCode(meterKind), reading, readOn), today);
-                if (!added.IsSuccess)
-                {
-                    issues.Add(ImportIssue.Error(row, ColumnOf(added.Error!), added.Error!));
-                    continue;
-                }
-
-                creates.Add((asset.Id, added.Value.Kind, added.Value.Initial, added.Value.On));
-                plans.Add(new ImportRowPlan(row.Number, key, ImportAction.Create));
-            }
-            else if (reading == meter.LastValue)
-            {
-                plans.Add(new ImportRowPlan(row.Number, key, ImportAction.Unchanged));
+                planner.Plan(row, $"{read.Asset.Code}/{AssetRules.MeterKindCode(read.Kind)}", outcome.Value);
             }
             else
             {
-                // A reading dated today is taken now; an earlier date, at noon that day.
-                var readAt = readOn is not { } on || on == today ? now : new DateTimeOffset(on, new TimeOnly(12, 0), TimeSpan.Zero);
-                var recorded = meter.Record(clock, reading, readAt, caller.Subject);
-                if (!recorded.IsSuccess)
-                {
-                    issues.Add(ImportIssue.Error(row, ColumnOf(recorded.Error!), recorded.Error!));
-                    continue;
-                }
-
-                meters.Stage(meter);
-                plans.Add(new ImportRowPlan(row.Number, key, ImportAction.Update));
+                planner.Refuse(row, ColumnOf(outcome.Error!), outcome.Error!);
             }
         }
 
-        void Create()
+        return (planner.Validation, () => Create(creates));
+    }
+
+    /// <summary>What every row is checked against: today, now, the sites the importer manages, the assets the file names and their meters.</summary>
+    private sealed record MeterContext(DateOnly Today, DateTimeOffset Now, Func<Guid, bool> Manages, Dictionary<string, Asset> ByCode, IReadOnlyList<Meter> Loaded);
+
+    /// <summary>A row read without issue: the asset, the meter kind, the reading and its day.</summary>
+    private sealed record MeterRow(Asset Asset, MeterKind Kind, decimal Reading, DateOnly? ReadOn);
+
+    private sealed record NewMeter(AssetId Asset, MeterKind Kind, decimal Initial, DateOnly On);
+
+    private async Task<MeterContext> ContextAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
+    {
+        var today = await assets.TodayAsync(cancellationToken).ConfigureAwait(false);
+        var manage = caller.Current.ScopeOf(AssetsPermissions.RegistryManage);
+        var codes = rows.Select(r => AssetRules.Code(r["asset"])).Where(c => c.IsSuccess).Select(c => c.Value).Distinct(StringComparer.Ordinal).ToList();
+        var byCode = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(a => a.Code, StringComparer.Ordinal);
+        var loaded = await meters.ForAssetsAsync([.. byCode.Values.Select(a => a.Id)], cancellationToken).ConfigureAwait(false);
+        return new MeterContext(today, clock.GetUtcNow(), manage.CoversSite, byCode, loaded);
+    }
+
+    private MeterRow? Read(RowReader reader, MeterContext context)
+    {
+        reader.Required(Columns);
+        var asset = AssetOf(reader, context);
+        var kind = reader.Value("meter", text => MeterRules.Kind(text.Trim().ToLowerInvariant()));
+        var reading = reader.Number("reading");
+        var readOn = reader.Date("readOn");
+        return asset is not null && kind is { } meterKind && reading is { } value ? new MeterRow(asset, meterKind, value, readOn) : null;
+    }
+
+    /// <summary>The asset the row names; one on a site the importer does not manage answers as unknown, as through the API.</summary>
+    private static Asset? AssetOf(RowReader reader, MeterContext context)
+    {
+        if (reader["asset"] is not { } text)
         {
-            foreach (var (asset, kind, initial, on) in creates)
-            {
-                meters.Add(Meter.Add(clock, Tenant, asset, kind, initial, on, caller.Subject));
-            }
+            return null;
         }
 
-        return (new ImportValidation(issues, plans), Create);
+        var code = AssetRules.Code(text);
+        var asset = code.IsSuccess ? context.ByCode.GetValueOrDefault(code.Value) : null;
+        if (asset is null || !context.Manages(asset.SiteId))
+        {
+            reader.Add("asset", AssetOperations.NotFound);
+            return null;
+        }
+
+        reader.AddIf(asset.Status == AssetStatus.Disposed, "asset", AssetRules.Disposed);
+        return asset;
+    }
+
+    /// <summary>A meter the asset does not have yet, with the row's value as its first reading.</summary>
+    private static Result<ImportAction> Added(MeterRow read, DateOnly today, List<NewMeter> creates)
+    {
+        var added = MeterOperations.Validate(new MeterInput(AssetRules.MeterKindCode(read.Kind), read.Reading, read.ReadOn), today);
+        if (!added.IsSuccess)
+        {
+            return added.Error!;
+        }
+
+        creates.Add(new NewMeter(read.Asset.Id, added.Value.Kind, added.Value.Initial, added.Value.On));
+        return ImportAction.Create;
+    }
+
+    /// <summary>A reading of a working meter: the same value is left as it is; a reading dated today is taken now, an earlier date at noon that day.</summary>
+    private Result<ImportAction> Recorded(Meter meter, MeterRow read, MeterContext context)
+    {
+        if (read.Reading == meter.LastValue)
+        {
+            return ImportAction.Unchanged;
+        }
+
+        var readAt = read.ReadOn is not { } on || on == context.Today ? context.Now : new DateTimeOffset(on, new TimeOnly(12, 0), TimeSpan.Zero);
+        var recorded = meter.Record(clock, read.Reading, readAt, caller.Subject);
+        if (!recorded.IsSuccess)
+        {
+            return recorded.Error!;
+        }
+
+        meters.Stage(meter);
+        return ImportAction.Update;
+    }
+
+    private void Create(List<NewMeter> creates)
+    {
+        foreach (var (asset, kind, initial, on) in creates)
+        {
+            meters.Add(Meter.Add(clock, Tenant, asset, kind, initial, on, caller.Subject));
+        }
     }
 
     private static string? KeyOf(ImportRow row) =>

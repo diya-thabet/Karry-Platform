@@ -86,99 +86,87 @@ public sealed class CustomerImport(ICustomerStore store, ISiteDirectory sites, I
         IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var issues = ImportCodes.Duplicates(rows, "code", CodeOf).ToList();
-        var duplicated = issues.Select(i => i.Row).ToHashSet();
         var codes = rows.Select(CodeOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(c => c.Code, StringComparer.Ordinal);
         var siteByCode = (await sites.ListAsync(cancellationToken).ConfigureAwait(false))
             .Where(s => !s.Archived).ToDictionary(s => s.Code, s => s.Id, StringComparer.OrdinalIgnoreCase);
-
-        var plans = new List<ImportRowPlan>();
+        var planner = new ImportPlanner(rows, "code", CodeOf);
         var creates = new List<(string, CustomerDetails)>();
         foreach (var row in rows)
         {
-            var rowIssues = Columns.Where(c => c.Required && row[c.Key] is null).Select(c => ImportIssue.Error(row, c.Key, ImportCodes.ValueRequired)).ToList();
-            var code = CustomerRules.Code(row["code"]);
-            if (row["code"] is not null && !code.IsSuccess)
-            {
-                rowIssues.Add(ImportIssue.Error(row, "code", code.Error!));
-            }
-
-            int? terms = null;
-            if (row["paymentTermsDays"] is { } termsText)
-            {
-                if (ImportValues.TryInteger(termsText, out var parsed))
-                {
-                    terms = parsed;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "paymentTermsDays", ImportCodes.NumberInvalid));
-                }
-            }
-
-            List<Guid>? siteIds = null;
-            if (row["sites"] is { } siteText)
-            {
-                siteIds = [];
-                foreach (var siteCode in siteText.Split(SiteSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    if (siteByCode.TryGetValue(siteCode, out var siteId))
-                    {
-                        siteIds.Add(siteId);
-                    }
-                    else
-                    {
-                        rowIssues.Add(ImportIssue.Error(row, "sites", CustomerOperations.SiteUnknown));
-                        break;
-                    }
-                }
-            }
-
-            var customer = code.IsSuccess ? existing.GetValueOrDefault(code.Value) : null;
-            CustomerDetails? details = null;
-            if (rowIssues.Count == 0)
-            {
-                var addressGiven = row["address"] is not null || row["city"] is not null || row["country"] is not null;
-                var contactGiven = row["contactName"] is not null || row["contactPhone"] is not null || row["contactEmail"] is not null;
-                IReadOnlyList<CustomerAddress> addresses = addressGiven
-                    ? [new CustomerAddress("billing", row["address"]!, null, row["city"]!, null, null, row["country"]!)]
-                    : customer?.Addresses ?? [];
-                IReadOnlyList<CustomerContact> contacts = contactGiven
-                    ? [new CustomerContact(row["contactName"]!, null, row["contactPhone"], row["contactEmail"])]
-                    : customer?.Contacts ?? [];
-                var basis = row["basis"]?.Trim().ToLowerInvariant() ?? (customer is null ? null : CustomerRules.BasisCode(customer.Basis));
-                var checkedDetails = CustomerRules.Details(row["legalName"], row["taxId"], addresses, contacts, terms ?? customer?.PaymentTermsDays, basis,
-                    siteIds ?? customer?.AllowedSiteIds);
-                if (checkedDetails.IsSuccess)
-                {
-                    details = checkedDetails.Value;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, ColumnOfError.GetValueOrDefault(checkedDetails.Error!.Code, "code"), checkedDetails.Error!));
-                }
-            }
-
-            issues.AddRange(rowIssues);
-            if (rowIssues.Count > 0 || duplicated.Contains(row.Number) || details is null)
+            var reader = new RowReader(row);
+            reader.Required(Columns);
+            var code = reader.Text("code", CustomerRules.Code);
+            var terms = reader.WholeNumber("paymentTermsDays");
+            var siteIds = AllowedSites(reader, siteByCode);
+            var customer = code is null ? null : existing.GetValueOrDefault(code);
+            var details = reader.Issues.Count == 0 ? Details(reader, customer, terms, siteIds) : null;
+            if (!planner.Accept(reader) || code is null || details is null)
             {
                 continue;
             }
 
             if (customer is null)
             {
-                creates.Add((code.Value, details));
-                plans.Add(new ImportRowPlan(row.Number, code.Value, ImportAction.Create));
+                creates.Add((code, details));
+                planner.Plan(row, code, ImportAction.Create);
                 continue;
             }
 
-            var changed = customer.Change(clock, details, caller.Subject);
-            plans.Add(new ImportRowPlan(row.Number, code.Value, changed ? ImportAction.Update : ImportAction.Unchanged));
+            planner.Plan(row, code, customer.Change(clock, details, caller.Subject));
         }
 
-        return (new ImportValidation(issues, plans), creates);
+        return (planner.Validation, creates);
     }
+
+    /// <summary>The sites the row allows, by code (comma or semicolon separated); the first unknown one is an error.</summary>
+    private static List<Guid>? AllowedSites(RowReader reader, Dictionary<string, Guid> siteByCode)
+    {
+        if (reader["sites"] is not { } text)
+        {
+            return null;
+        }
+
+        var ids = new List<Guid>();
+        foreach (var siteCode in text.Split(SiteSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!siteByCode.TryGetValue(siteCode, out var siteId))
+            {
+                reader.Add("sites", CustomerOperations.SiteUnknown);
+                break;
+            }
+
+            ids.Add(siteId);
+        }
+
+        return ids;
+    }
+
+    /// <summary>
+    /// The customer's details as the API checks them: the row's billing address and contact when it gives any, else the
+    /// known customer's; empty optional cells keep what the customer has. Null with an issue.
+    /// </summary>
+    private static CustomerDetails? Details(RowReader reader, Customer? customer, int? terms, List<Guid>? siteIds)
+    {
+        IReadOnlyList<CustomerAddress> addresses = AnyGiven(reader, "address", "city", "country")
+            ? [new CustomerAddress("billing", reader["address"]!, null, reader["city"]!, null, null, reader["country"]!)]
+            : customer?.Addresses ?? [];
+        IReadOnlyList<CustomerContact> contacts = AnyGiven(reader, "contactName", "contactPhone", "contactEmail")
+            ? [new CustomerContact(reader["contactName"]!, null, reader["contactPhone"], reader["contactEmail"])]
+            : customer?.Contacts ?? [];
+        var basis = reader["basis"]?.Trim().ToLowerInvariant() ?? (customer is null ? null : CustomerRules.BasisCode(customer.Basis));
+        var details = CustomerRules.Details(reader["legalName"], reader["taxId"], addresses, contacts, terms ?? customer?.PaymentTermsDays, basis,
+            siteIds ?? customer?.AllowedSiteIds);
+        if (details.IsSuccess)
+        {
+            return details.Value;
+        }
+
+        reader.Add(ColumnOfError.GetValueOrDefault(details.Error!.Code, "code"), details.Error!);
+        return null;
+    }
+
+    private static bool AnyGiven(RowReader reader, params string[] columns) => columns.Any(column => reader[column] is not null);
 
     private static string? CodeOf(ImportRow row) => CustomerRules.Code(row["code"]) is { IsSuccess: true } code ? code.Value : null;
 }

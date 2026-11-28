@@ -95,43 +95,18 @@ public sealed class SiteImport(ISiteStore store, ShiftInstances shifts, ITenantD
     {
         ArgumentNullException.ThrowIfNull(rows);
         var companyZone = (await tenants.FindAsync(Tenant, cancellationToken).ConfigureAwait(false))?.TimeZone;
-        var issues = ImportCodes.Duplicates(rows, "code", CodeOf).ToList();
-        var duplicated = issues.Select(i => i.Row).ToHashSet();
         var codes = rows.Select(CodeOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(s => s.Code, StringComparer.Ordinal);
-
-        var plans = new List<ImportRowPlan>();
+        var planner = new ImportPlanner(rows, "code", CodeOf);
         var creates = new List<SiteDetails>();
         var changed = new List<Site>();
         foreach (var row in rows)
         {
-            var rowIssues = Columns.Where(c => c.Required && row[c.Key] is null).Select(c => ImportIssue.Error(row, c.Key, ImportCodes.ValueRequired)).ToList();
-            var latitude = Number(row, "latitude", rowIssues);
-            var longitude = Number(row, "longitude", rowIssues);
-
-            SiteDetails? details = null;
-            if (rowIssues.Count == 0)
-            {
-                var checkedDetails = SiteRules.Validate(row["code"], row["name"], row["type"]?.Trim().ToLowerInvariant(), row["address"], row["city"], row["region"],
-                    row["postalCode"], row["country"], latitude!.Value, longitude!.Value, boundary: null, row["timeZone"]?.Trim() ?? companyZone, row["currency"]);
-                if (checkedDetails.IsSuccess)
-                {
-                    details = checkedDetails.Value;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, ColumnOfError.GetValueOrDefault(checkedDetails.Error!.Code, "code"), checkedDetails.Error!));
-                }
-            }
-
+            var reader = new RowReader(row);
+            var details = Details(reader, companyZone);
             var site = details is null ? null : existing.GetValueOrDefault(details.Code);
-            if (site is { Status: SiteStatus.Archived })
-            {
-                rowIssues.Add(ImportIssue.Error(row, "code", Archived));
-            }
-
-            issues.AddRange(rowIssues);
-            if (rowIssues.Count > 0 || duplicated.Contains(row.Number) || details is null)
+            reader.AddIf(site is { Status: SiteStatus.Archived }, "code", Archived);
+            if (!planner.Accept(reader) || details is null)
             {
                 continue;
             }
@@ -139,7 +114,7 @@ public sealed class SiteImport(ISiteStore store, ShiftInstances shifts, ITenantD
             if (site is null)
             {
                 creates.Add(details);
-                plans.Add(new ImportRowPlan(row.Number, details.Code, ImportAction.Create));
+                planner.Plan(row, details.Code, ImportAction.Create);
                 continue;
             }
 
@@ -149,33 +124,38 @@ public sealed class SiteImport(ISiteStore store, ShiftInstances shifts, ITenantD
                 changed.Add(site);
             }
 
-            plans.Add(new ImportRowPlan(row.Number, site.Code, change.Value ? ImportAction.Update : ImportAction.Unchanged));
+            planner.Plan(row, site.Code, change.Value);
         }
 
         if (creates.Count > 0 && await limits.CheckCreateAsync(Metrics.Sites, creates.Count, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            issues.Add(ImportIssue.ForFile(refused));
+            planner.FileIssue(refused);
         }
 
-        return (new ImportValidation(issues, plans), creates, changed);
+        return (planner.Validation, creates, changed);
     }
 
-    private static double? Number(ImportRow row, string column, List<ImportIssue> issues)
+    /// <summary>The site's details as the API checks them (the company's time zone when the row gives none); null with an issue.</summary>
+    private SiteDetails? Details(RowReader reader, string? companyZone)
     {
-        if (row[column] is not { } text)
+        reader.Required(Columns);
+        var latitude = reader.Number("latitude");
+        var longitude = reader.Number("longitude");
+        if (reader.Issues.Count > 0)
         {
             return null;
         }
 
-        if (ImportValues.TryDecimal(text, out var value))
+        var details = SiteRules.Validate(reader["code"], reader["name"], reader["type"]?.Trim().ToLowerInvariant(), reader["address"], reader["city"], reader["region"],
+            reader["postalCode"], reader["country"], (double)latitude!.Value, (double)longitude!.Value, boundary: null, reader["timeZone"]?.Trim() ?? companyZone, reader["currency"]);
+        if (details.IsSuccess)
         {
-            return (double)value;
+            return details.Value;
         }
 
-        issues.Add(ImportIssue.Error(row, column, ImportCodes.NumberInvalid));
+        reader.Add(ColumnOfError.GetValueOrDefault(details.Error!.Code, "code"), details.Error!);
         return null;
     }
 
-    // The same normalisation as the rules (trimmed, upper case), so duplicates and existing sites are found by it.
     private static string? CodeOf(ImportRow row) => row["code"]?.Trim().ToUpperInvariant() is { Length: > 0 } code ? code : null;
 }

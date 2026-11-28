@@ -1,0 +1,86 @@
+---
+title: "Code Health: CodeScene Targets, How to Read the Analysis, and the Backlog"
+area: quality
+tags: [code-health, codescene, sonarcloud, refactoring, hotspots, technical-debt, quality-gates]
+source: "Owner request 2026-11-28 (sub-phase P3.Q)"
+status: live
+last_updated: 2026-11-28
+---
+
+# Code health
+
+> [Docs index](../README.md) › [05-quality](README.md)
+
+CodeScene scores every file from 1 to 10 on 25+ factors (complex methods, long methods, complex conditionals, deep
+nesting, argument lists, duplication, file size). SonarCloud covers bugs, vulnerabilities and security hotspots;
+CodeScene covers how expensive the code is to change. Both run on every pull request.
+
+## 1. Targets (owner, 2026-11-28)
+
+| Measure | Target | First analysis (28 Nov) | Latest |
+|---|---|---|---|
+| Red code (health below 4) | none | 1.4 % (`fakeApi.ts` 2.84) | none |
+| Every hotspot | 9 or more | 2 refactoring targets | see §3 |
+| Average code health | 9.5 or more | 9.25 | 9.37 (after P3.Q steps 1–3) |
+| A pull request | never lowers code health | — | enforced by the gate (§2) |
+
+## 2. The pull request gate
+
+Profile *The Bare Minimum (Minimal Safety Net)*, posted as a check run and a comment on every PR; the merge guard
+blocks on it like any check.
+
+- **Prevent hotspot decline:** a file that changes often may not get worse, and *Overall Code Complexity* counts for
+  the whole file: a file holding many types fails even when every method improves; split it, one type per file.
+- **New code is healthy:** every new file must score **10.0**. Moved code is new code: moving or splitting is not
+  enough, the moved code must be simplified too.
+- **Enforce critical rules:** no *Bumpy Road* (several nested condition blocks in one function), no *Brain Method*.
+
+What fails a new file in practice:
+
+| Finding | Threshold seen | Fix used |
+|---|---|---|
+| Excess Number of Function Arguments | 5 or more (a `CancellationToken` counts) | a context record (`SignedCall`, `RecordKey`), `[AsParameters]` service records on endpoints |
+| Complex Conditional | 3 or more logical operators in one condition | named sub-checks, a list of predicates (`tests.All(...)`) |
+| Complex Method | cyclomatic complexity about 9 or more | accept-then-write handlers, one function per case |
+| Large Method | about 70 lines | split by step (map endpoints per group) |
+| Nested functions (TypeScript) | their complexity counts in the enclosing function | top-level functions, not handlers declared inside a module function |
+| String Heavy Function Arguments / Primitive Obsession | many `string` parameters in one file | union types (`Method`), objects instead of IDs, one generic function |
+
+## 3. Reading the whole analysis
+
+The PR check shows only what a change touches. The project's analysis (hotspots, health per file) is on codescene.io;
+without an API token it is read from the owner's signed-in session in the app's browser pane. The results pages load
+JSON the page itself can fetch (the job number changes with each analysis; the dashboard redirects to the latest):
+
+- `/projects/88453/jobs/<job>/results/code/hotspots/systemmap.json`: every file with `high-resolution-score` (its
+  health), `revs`, `is-hotspot`, `refactoring-target-type`, `friction`;
+- `/projects/88453/jobs/<job>/results/code/biomarkersdetails.json?team=`: the findings of the hotspots, with the
+  functions and lines.
+
+**Owner action pending:** in CodeScene, *Exclusions & Filters*: `**/Migrations/**`,
+`src/frontend/packages/api-client/src/schema.ts`, `tests/load/lib/crypto.gen.js`, `spikes/**`, then re-run the
+analysis. Generated files lower the average without being debt (16 of them are below 9).
+
+## 4. Backlog (analysis of 28 Nov, job 8644925)
+
+Done in P3.Q: the portal's fake API (2.84 → 10.0, #291), `ShiftEntries` (7.60, #292), `IdentityModule` (8.34, #293),
+the seven Excel imports on a shared `RowReader` and `ImportPlanner` (step 4).
+
+Next, in this order:
+
+1. **Hotspots:** `TenantIsolationSuite.cs` 7.16 (step 5), `ShiftEntryHandlersTests.cs` 8.92,
+   `EndpointAuthorizationTests.cs` 8.96, `IdentityInfrastructure.cs` 9.60, portal `ErrorDialog.tsx` 9.66,
+   field `App.tsx` 9.66, field `App.test.tsx` 9.54.
+2. **Product code below 8:** `packages/crypto/src/envelope.ts` 6.12, `Organization.Domain/Sites.cs` 6.40,
+   `Trust.Contracts/SignatureEnvelopes.cs` 6.40, field `shiftRules.ts` 7.22, `Sync.Domain/Inbox.cs` 7.28,
+   `Materials.Application/Materials.cs` 7.33, `Sales.Domain/Customers.cs` 7.55, `Notifications.Application/Push.cs`
+   7.55, `Sync.Application/SyncBlobs.cs` 7.55, `Weighbridge.Domain/Trucks.cs` 7.55, `Assets.Application/Assets.cs` 7.56,
+   `FieldOps.Application/EntryReading.cs` 7.79, `BuildingBlocks/Authorization/FieldMasking.cs` 7.87,
+   `BuildingBlocks/Devices/DeviceAuthentication.cs` 7.91, portal `SalesPages.tsx` 7.96, `Sync.Application/SyncUploads.cs` 7.97.
+3. **Product code 8 to 9** (about 45 files): module by module, when a feature touches them (the gate keeps them from
+   getting worse in the meantime).
+4. **Tests below 9:** `tests/load/shift-change.js` 7.86, `ArchitectureTests/TypeRules.cs` 8.03, portal
+   `operator.test.tsx` 8.55, `AssetImportsTests.cs`, `PresignedChecksumTests.cs`, `EntryPhotosTests.cs` (8.82).
+5. **Tooling below 9:** `tools/demo/generate_shifts.py` 6.91, `generate_fuel.py` 7.05, `generate_weighbridge.py` 7.31,
+   `deploy/keycloak/upgrade_realm.py` 8.15, `tools/i18n/nko_from_latin.py` 8.29, `tools/ci/coverage_gate.py` 8.38,
+   `tools/demo/fuel_oracle.py` 8.56, `deploy/observability/verify_stack.py` 8.71, `tools/docs/check_links.py` 8.91.
