@@ -103,65 +103,104 @@ public sealed class DeviceAuthenticationHandler(
 
     private async Task<(ClaimsPrincipal? Principal, string Failure)> AuthenticateAsync(string jws)
     {
-        var parts = jws.Split('.');
-        if (parts.Length != 3
-            || Decode(parts[0]) is not { } headerJson || Decode(parts[1]) is not { } payloadJson || Decode(parts[2]) is not { Length: 64 } signature
-            || Read<AssertionHeader>(headerJson) is not { Alg: "ES256", Typ: "karry-device+jwt" } header
-            || !Guid.TryParseExact(header.Kid, "D", out var deviceId)
-            || Read<AssertionClaims>(payloadJson) is not { } claims
-            || !Guid.TryParseExact(claims.Tid, "D", out var tenantValue) || tenantValue == Guid.Empty
-            || claims.Jti is not { Length: > 0 and <= 64 })
-        {
-            return (null, InvalidCode);
-        }
-
         // Bound to this request: an assertion captured for one call cannot be used for another.
-        if (!string.Equals(claims.Htm, Request.Method, StringComparison.Ordinal)
-            || !string.Equals(claims.Htu, (Request.PathBase + Request.Path).Value, StringComparison.Ordinal))
+        if (Parse(jws) is not { } assertion || !IsBoundToThisRequest(assertion.Claims))
         {
             return (null, InvalidCode);
         }
 
-        var now = clock.GetUtcNow();
-        var issuedAt = DateTimeOffset.FromUnixTimeSeconds(claims.Iat);
-        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(claims.Exp);
-        if (expiresAt <= issuedAt || expiresAt - issuedAt > MaxLifetime)
+        if (TimeProblem(assertion.Claims, clock.GetUtcNow()) is { } problem)
+        {
+            return (null, problem);
+        }
+
+        if (await FindVerifiedAsync(assertion).ConfigureAwait(false) is not { } device)
         {
             return (null, InvalidCode);
         }
 
-        if (issuedAt > now + Leeway || expiresAt <= now)
-        {
-            return (null, ClockSkewCode);
-        }
-
-        // The device is looked up under the tenant its assertion names (row-level security): a device of another
-        // tenant is simply not found.
-        var tenant = new TenantId(tenantValue);
-        Context.RequestServices.GetRequiredService<ITenantContext>().Set(tenant);
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(assertion.Claims.Exp);
         var directory = Context.RequestServices.GetRequiredService<IDeviceDirectory>();
-        if (await directory.FindAsync(deviceId, Context.RequestAborted).ConfigureAwait(false) is not { } device
-            || !Verifies(device, Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), signature))
-        {
-            return (null, InvalidCode);
-        }
-
-        if (!await directory.RememberAssertionAsync(deviceId, claims.Jti, expiresAt, Context.RequestAborted).ConfigureAwait(false))
+        if (!await directory.RememberAssertionAsync(assertion.DeviceId, assertion.Claims.Jti!, expiresAt, Context.RequestAborted).ConfigureAwait(false))
         {
             return (null, ReplayedCode);
         }
 
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(
+        return (PrincipalOf(assertion, device), string.Empty);
+    }
+
+    /// <summary>A well-formed assertion: its signed part (header.payload), its 64-byte signature, the device and tenant it names, and its claims.</summary>
+    private sealed record Assertion(string SignedPart, byte[] Signature, Guid DeviceId, TenantId Tenant, AssertionClaims Claims);
+
+    /// <summary>Three base64url parts: an ES256 <c>karry-device+jwt</c> header naming the device, claims naming the tenant and an ID, a 64-byte signature.</summary>
+    private static Assertion? Parse(string jws)
+    {
+        var parts = jws.Split('.');
+        if (parts.Length != 3 || Decode(parts[2]) is not { Length: 64 } signature)
+        {
+            return null;
+        }
+
+        var header = Decode(parts[0]) is { } headerJson ? Read<AssertionHeader>(headerJson) : null;
+        if (header is not { Alg: "ES256", Typ: "karry-device+jwt" } || !Guid.TryParseExact(header.Kid, "D", out var deviceId))
+        {
+            return null;
+        }
+
+        var claims = Decode(parts[1]) is { } payloadJson ? Read<AssertionClaims>(payloadJson) : null;
+        return TenantOf(claims) is { } tenant && claims!.Jti is { Length: > 0 and <= 64 }
+            ? new Assertion($"{parts[0]}.{parts[1]}", signature, deviceId, tenant, claims!)
+            : null;
+    }
+
+    /// <summary>The tenant the claims name (a UUID, never empty).</summary>
+    private static TenantId? TenantOf(AssertionClaims? claims) =>
+        claims is not null && Guid.TryParseExact(claims.Tid, "D", out var value) && value != Guid.Empty ? new TenantId(value) : null;
+
+    /// <summary>The method and path the tablet signed are this request's.</summary>
+    private bool IsBoundToThisRequest(AssertionClaims claims) =>
+        string.Equals(claims.Htm, Request.Method, StringComparison.Ordinal)
+        && string.Equals(claims.Htu, (Request.PathBase + Request.Path).Value, StringComparison.Ordinal);
+
+    /// <summary>
+    /// A lifetime that is not positive or longer than <see cref="MaxLifetime"/> is invalid; an assertion issued too far
+    /// ahead of the server's clock, or already expired, is a clock problem (the tablet corrects its offset).
+    /// </summary>
+    private static string? TimeProblem(AssertionClaims claims, DateTimeOffset now)
+    {
+        var issuedAt = DateTimeOffset.FromUnixTimeSeconds(claims.Iat);
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds(claims.Exp);
+        if (expiresAt <= issuedAt || expiresAt - issuedAt > MaxLifetime)
+        {
+            return InvalidCode;
+        }
+
+        return issuedAt > now + Leeway || expiresAt <= now ? ClockSkewCode : null;
+    }
+
+    /// <summary>
+    /// The device, looked up under the tenant its assertion names (row-level security: a device of another tenant is
+    /// simply not found), when the signature is its own.
+    /// </summary>
+    private async Task<DeviceKey?> FindVerifiedAsync(Assertion assertion)
+    {
+        Context.RequestServices.GetRequiredService<ITenantContext>().Set(assertion.Tenant);
+        var directory = Context.RequestServices.GetRequiredService<IDeviceDirectory>();
+        var device = await directory.FindAsync(assertion.DeviceId, Context.RequestAborted).ConfigureAwait(false);
+        return device is not null && Verifies(device, Encoding.ASCII.GetBytes(assertion.SignedPart), assertion.Signature) ? device : null;
+    }
+
+    /// <summary>The device's principal: its tenant (so tenant resolution and row-level security apply), its ID, site, status, and when it signed.</summary>
+    private static ClaimsPrincipal PrincipalOf(Assertion assertion, DeviceKey device) =>
+        new(new ClaimsIdentity(
         [
-            new Claim(TenantResolutionMiddleware.TenantClaim, tenant.Value.ToString("D")),
-            new Claim("sub", $"device:{deviceId:D}"),
-            new Claim(DeviceIdClaim, deviceId.ToString("D")),
+            new Claim(TenantResolutionMiddleware.TenantClaim, assertion.Tenant.Value.ToString("D")),
+            new Claim("sub", $"device:{assertion.DeviceId:D}"),
+            new Claim(DeviceIdClaim, assertion.DeviceId.ToString("D")),
             new Claim(SiteIdClaim, device.SiteId.ToString("D")),
             new Claim(StatusClaim, device.Revoked ? "revoked" : "active"),
-            new Claim(IssuedAtClaim, claims.Iat.ToString(CultureInfo.InvariantCulture)),
+            new Claim(IssuedAtClaim, assertion.Claims.Iat.ToString(CultureInfo.InvariantCulture)),
         ], SchemeName, "sub", null));
-        return (principal, string.Empty);
-    }
 
     private static bool Verifies(DeviceKey device, byte[] data, byte[] signature)
     {
