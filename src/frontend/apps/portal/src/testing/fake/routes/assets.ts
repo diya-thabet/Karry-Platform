@@ -107,7 +107,7 @@ export function assetsRoutes(s: FakeState): Route[] {
         return json(200, found);
       }
 
-      return stale(ifMatch, found.version) ? problem(409, "request.version_conflict") : save({ ...found, ...(body as object) });
+      return stale(ifMatch, found) ? problem(409, "request.version_conflict") : save({ ...found, ...(body as object) });
     })),
     on("GET", /^\/api\/v1\/assets\/([^/]+)\/photo$/, () => file([0x89, 0x50, 0x4e, 0x47], "image/png")),
     on("*", assetPart, (ctx, [id = "", part = ""]) => assets.with(id, (found, save) => save(changedPart(found, part, ctx)))),

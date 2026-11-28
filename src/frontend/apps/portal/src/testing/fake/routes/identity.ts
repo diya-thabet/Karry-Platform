@@ -46,7 +46,7 @@ function roleRoutes(s: FakeState, options: FakeApiOptions): Route[] {
       return json(200, role);
     }
 
-    if (stale(ifMatch, role.version)) {
+    if (stale(ifMatch, role)) {
       return problem(409, "request.version_conflict");
     }
 
@@ -77,14 +77,14 @@ function userRoutes(s: FakeState): Route[] {
     return found ? then(index, found) : problem(404, "identity.user_not_found");
   };
 
-  const roles = on("PUT", id("/users/([^/]+)/roles"), ({ body, ifMatch }, [userId]) => withUser(userId, (index, found) => (stale(ifMatch, found.version)
+  const roles = on("PUT", id("/users/([^/]+)/roles"), ({ body, ifMatch }, [userId]) => withUser(userId, (index, found) => (stale(ifMatch, found)
     ? problem(409, "request.version_conflict")
     : json(200, (users[index] = { ...found, roles: (body as { roles: User["roles"] }).roles, version: nextVersion(found.version) })))));
 
   // An office account's link to the same person's field account (ADR-0037 §4): one office account per field account.
   const fieldAccount = on("PUT", id("/users/([^/]+)/field-account"), ({ body }, [userId]) => withUser(userId, (index, found) => {
     const fieldUserId = (body as { fieldUserId: string | null }).fieldUserId;
-    if (fieldUserId && users.some((u) => u.id !== found.id && u.linkedFieldUserId === fieldUserId)) {
+    if (linkedElsewhere(users, found, fieldUserId)) {
       return problem(409, "identity.field_account_linked");
     }
 
@@ -108,48 +108,58 @@ function userRoutes(s: FakeState): Route[] {
   ];
 }
 
+/** Another office account is already linked to this field account (ADR-0037 §4: one office account per field account). */
+const linkedElsewhere = (users: User[], found: User, fieldUserId: string | null) =>
+  fieldUserId !== null && fieldUserId !== "" && users.some((u) => u.id !== found.id && u.linkedFieldUserId === fieldUserId);
+
+/** Ends a running session; 404 for an unknown one, 422 for one already ended. */
+function endSession(sessions: SupportSession[], sessionId: string | undefined, endedAt: string): Response {
+  const index = sessions.findIndex((x) => x.id === sessionId);
+  const found = sessions[index];
+  if (!found?.active) {
+    return found ? problem(422, "support.session_ended") : problem(404, "support.session_not_found");
+  }
+
+  sessions[index] = { ...found, active: false, endedAt };
+  return json(200, sessions[index]);
+}
+
+/** Why an operator may not open a session: a wrong consent code, or break-glass without a reason of 30 characters or more. */
+function refusal(input: { code: string | null; reason: string | null }): Response | null {
+  if (input.code !== null && input.code !== consentCode) {
+    return problem(422, "support.consent_invalid");
+  }
+
+  return input.code === null && (input.reason ?? "").trim().length < 30 ? problem(400, "support.reason_required") : null;
+}
+
+/** A session the operator opens with a company: with its consent code, or break-glass with a reason. */
+function openSession(sessions: SupportSession[], { body }: Ctx, [tenantId = ""]: string[]): Response {
+  const input = body as { code: string | null; reason: string | null };
+  const refused = refusal(input);
+  if (refused) {
+    return refused;
+  }
+
+  const breakGlass = input.code === null;
+  const opened: SupportSession = supportSession({
+    id: `0192f0c1-0000-7000-8000-00000000d${String(sessions.length + 101)}`, tenantId, mode: breakGlass ? "break_glass" : "consent",
+    operatorName: "Ops Karry", reason: breakGlass ? input.reason : null, startedAt: new Date().toISOString(), endsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+  });
+  sessions.unshift(opened);
+  return json(201, opened);
+}
+
 /** Support sessions (ADR-0029): the company's consent code, its sessions, and the operator's sessions with a company. */
 function supportRoutes(s: FakeState): Route[] {
   const { supportSessions } = s;
-  /** Ends a running session; 404 for an unknown one, 422 for one already ended. */
-  const end = (sessionId: string | undefined, endedAt: string) => {
-    const index = supportSessions.findIndex((x) => x.id === sessionId);
-    const found = supportSessions[index];
-    if (!found?.active) {
-      return found ? problem(422, "support.session_ended") : problem(404, "support.session_not_found");
-    }
-
-    supportSessions[index] = { ...found, active: false, endedAt };
-    return json(200, supportSessions[index]);
-  };
-
-  /** A session the operator opens: with the company's consent code, or break-glass with a reason of 30 characters or more. */
-  const open = ({ body }: Ctx, [tenantId = ""]: string[]) => {
-    const input = body as { code: string | null; reason: string | null };
-    if (input.code !== null && input.code !== consentCode) {
-      return problem(422, "support.consent_invalid");
-    }
-
-    if (input.code === null && (input.reason ?? "").trim().length < 30) {
-      return problem(400, "support.reason_required");
-    }
-
-    const breakGlass = input.code === null;
-    const opened: SupportSession = supportSession({
-      id: `0192f0c1-0000-7000-8000-00000000d${String(supportSessions.length + 101)}`, tenantId, mode: breakGlass ? "break_glass" : "consent",
-      operatorName: "Ops Karry", reason: breakGlass ? input.reason : null, startedAt: new Date().toISOString(), endsAt: new Date(Date.now() + 60 * 60_000).toISOString(),
-    });
-    supportSessions.unshift(opened);
-    return json(201, opened);
-  };
-
   return [
     on("POST", id("/support/consents"), () => json(201, { consentId: "0192f0c1-0000-7000-8000-00000000c001", code: consentCode, expiresAt: new Date(Date.now() + 30 * 60_000).toISOString() })),
     on("GET", id("/support/sessions"), () => json(200, { items: supportSessions })),
-    on("POST", id("/support/sessions/([^/]+)/end"), (_, [sessionId]) => end(sessionId, "2026-10-29T10:20:00Z")),
+    on("POST", id("/support/sessions/([^/]+)/end"), (_, [sessionId]) => endSession(supportSessions, sessionId, "2026-10-29T10:20:00Z")),
     on("GET", id("/tenants/([^/]+)/support-sessions"), (_, [tenantId]) => json(200, { items: supportSessions.filter((x) => x.tenantId === tenantId) })),
-    on("POST", id("/tenants/([^/]+)/support-sessions"), open),
-    on("POST", id("/tenants/[^/]+/support-sessions/([^/]+)/end"), (_, [sessionId]) => end(sessionId, new Date().toISOString())),
+    on("POST", id("/tenants/([^/]+)/support-sessions"), (ctx, params) => openSession(supportSessions, ctx, params)),
+    on("POST", id("/tenants/[^/]+/support-sessions/([^/]+)/end"), (_, [sessionId]) => endSession(supportSessions, sessionId, new Date().toISOString())),
   ];
 }
 

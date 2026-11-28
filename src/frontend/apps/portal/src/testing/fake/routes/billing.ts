@@ -18,7 +18,7 @@ export function billingRoutes(s: FakeState): Route[] {
   // As the API: every saved change (a state action included) is a new version; terms for an older one are refused (H-C1).
   const changeTerms = on("PUT", tenant("subscription"), ({ body, ifMatch }, [id = ""]) => {
     const current = subscriptionOfTenant(id);
-    if (stale(ifMatch, current.version)) {
+    if (stale(ifMatch, current)) {
       return problem(409, "request.version_conflict");
     }
 

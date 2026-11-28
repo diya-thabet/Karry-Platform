@@ -5,13 +5,13 @@ import type { FakeState } from "../state";
 
 const base = "^\\/api\\/v1\\/weighbridge";
 const haulersPath = new RegExp(`${base}\\/haulers$`);
-const haulerPath = new RegExp(`${base}\\/haulers\\/([^/]+)$`);
 const trucksPath = new RegExp(`${base}\\/trucks(\\/unknown)?$`);
-const truckPath = new RegExp(`${base}\\/trucks\\/([^/]+)$`);
-const truckAction = new RegExp(`${base}\\/trucks\\/([^/]+)\\/(verify|archive|restore)$`);
 
 /** A plate or a name as the API compares them: letters and digits only, upper case. */
 const key = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** Another hauler of the company has this name, however it is written. */
+const nameTaken = (s: FakeState, name: string | null | undefined, except: string) => s.haulers.some((h) => h.id !== except && key(h.name) === key(name ?? ""));
 
 /** A truck's details as the API takes them (tare, payload, axles, hauler). */
 function truckDetails(input: TruckInput): Partial<Truck> {
@@ -26,66 +26,67 @@ const statusAfter = (action: string, status: string) => {
   return action === "archive" ? "archived" : "active";
 };
 
-/** Trucks and haulers (P3.2): a plate and a name are matched on their letters and digits, as the API does. */
-export function weighbridgeRoutes(s: FakeState): Route[] {
-  const haulers = versioned(s.haulers, "weighbridge.hauler_not_found");
-  const trucks = versioned(s.trucks, "weighbridge.truck_not_found");
-  const nameTaken = (name: string | null | undefined, except: string) => s.haulers.some((h) => h.id !== except && key(h.name) === key(name ?? ""));
+const listHaulers = (s: FakeState) => on("GET", haulersPath, ({ url }) => {
+  const all = url.searchParams.get("includeArchived") === "true";
+  return json(200, { items: s.haulers.filter((h) => all || h.status === "active") });
+});
 
-  const listHaulers = on("GET", haulersPath, ({ url }) => {
-    const all = url.searchParams.get("includeArchived") === "true";
-    return json(200, { items: s.haulers.filter((h) => all || h.status === "active") });
-  });
+const createHauler = (s: FakeState) => on("POST", haulersPath, ({ body }) => {
+  const input = body as HaulerInput;
+  return nameTaken(s, input.name, "")
+    ? problem(409, "weighbridge.hauler_name_taken")
+    : versioned(s.haulers, "").add(hauler({ id: testId(9500, s.haulers.length + 1), name: input.name ?? "", phone: input.phone ?? null }));
+});
 
-  const createHauler = on("POST", haulersPath, ({ body }) => {
-    const input = body as HaulerInput;
-    return nameTaken(input.name, "")
-      ? problem(409, "weighbridge.hauler_name_taken")
-      : haulers.add(hauler({ id: testId(9500, s.haulers.length + 1), name: input.name ?? "", phone: input.phone ?? null }));
-  });
+const changeHauler = (s: FakeState) => on("PUT", new RegExp(`${base}\\/haulers\\/([^/]+)$`), ({ body }, [id = ""]) => {
+  const input = body as HaulerInput;
+  if (nameTaken(s, input.name, id)) {
+    return problem(409, "weighbridge.hauler_name_taken");
+  }
 
-  const changeHauler = on("PUT", haulerPath, ({ body }, [id = ""]) => {
-    const input = body as HaulerInput;
-    if (nameTaken(input.name, id)) {
-      return problem(409, "weighbridge.hauler_name_taken");
-    }
+  const changed = { name: input.name ?? "", phone: input.phone ?? null, status: input.status ?? "active" };
+  return versioned(s.haulers, "weighbridge.hauler_not_found").with(id, (found, save) => save({ ...found, ...changed }));
+});
 
-    return haulers.with(id, (found, save) => save({ ...found, name: input.name ?? "", phone: input.phone ?? null, status: input.status ?? "active" }));
-  });
+/** Trucks by any part of the plate (spaces, dashes and case ignored) and status. */
+const searchTrucks = (s: FakeState) => on("GET", trucksPath, ({ url }) => {
+  const plate = key(url.searchParams.get("plate") ?? "");
+  const status = query(url, "status");
+  return json(200, { items: s.trucks.filter((t) => matches(status, t.status) && t.plateKey.includes(plate)) });
+});
 
-  const searchTrucks = on("GET", trucksPath, ({ url }) => {
-    const plate = key(url.searchParams.get("plate") ?? "");
-    const status = query(url, "status");
-    return json(200, { items: s.trucks.filter((t) => matches(status, t.status) && t.plateKey.includes(plate)) });
-  });
+/** A registered truck, or an unknown one met at the desk (unverified). */
+const createTruck = (s: FakeState) => on("POST", trucksPath, ({ body }, [unknown]) => {
+  const input = body as TruckInput;
+  const plate = (input.plate ?? "").trim().toUpperCase();
+  if (key(plate).length < 2) {
+    return problem(400, "weighbridge.truck_plate_invalid");
+  }
 
-  const createTruck = on("POST", trucksPath, ({ body }, [unknown]) => {
-    const input = body as TruckInput;
-    const plate = (input.plate ?? "").trim().toUpperCase();
-    if (key(plate).length < 2) {
-      return problem(400, "weighbridge.truck_plate_invalid");
-    }
+  if (s.trucks.some((t) => t.plateKey === key(plate))) {
+    return problem(409, "weighbridge.truck_plate_taken");
+  }
 
-    if (s.trucks.some((t) => t.plateKey === key(plate))) {
-      return problem(409, "weighbridge.truck_plate_taken");
-    }
+  const status = unknown ? "unverified" : "active";
+  return versioned(s.trucks, "").add(truck({ ...truckDetails(input), id: testId(9600, s.trucks.length + 1), plate, plateKey: key(plate), status }));
+});
 
-    const status = unknown ? "unverified" : "active";
-    return trucks.add(truck({ ...truckDetails(input), id: testId(9600, s.trucks.length + 1), plate, plateKey: key(plate), status }));
-  });
-
-  const truckRoute = on("*", truckPath, ({ method, body, ifMatch }, [id = ""]) => trucks.with(id, (found, save) => {
+const truckRoute = (s: FakeState) => on("*", new RegExp(`${base}\\/trucks\\/([^/]+)$`), ({ method, body, ifMatch }, [id = ""]) =>
+  versioned(s.trucks, "weighbridge.truck_not_found").with(id, (found, save) => {
     if (method === "GET") {
       return json(200, found);
     }
 
-    return stale(ifMatch, found.version) ? problem(409, "request.version_conflict") : save({ ...found, ...truckDetails(body as TruckInput) });
+    return stale(ifMatch, found) ? problem(409, "request.version_conflict") : save({ ...found, ...truckDetails(body as TruckInput) });
   }));
 
-  const transition = on("POST", truckAction, (_, [id = "", action = ""]) => trucks.with(id, (found, save) => {
+const transition = (s: FakeState) => on("POST", new RegExp(`${base}\\/trucks\\/([^/]+)\\/(verify|archive|restore)$`), (_, [id = "", action = ""]) =>
+  versioned(s.trucks, "weighbridge.truck_not_found").with(id, (found, save) => {
     const status = statusAfter(action, found.status);
     return status === found.status ? json(200, found) : save({ ...found, status });
   }));
 
-  return [listHaulers, createHauler, changeHauler, searchTrucks, createTruck, transition, truckRoute];
+/** Trucks and haulers (P3.2): a plate and a name are matched on their letters and digits, as the API does. */
+export function weighbridgeRoutes(s: FakeState): Route[] {
+  return [listHaulers, createHauler, changeHauler, searchTrucks, createTruck, transition, truckRoute].map((route) => route(s));
 }

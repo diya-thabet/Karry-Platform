@@ -35,7 +35,7 @@ export function tenancyRoutes(s: FakeState, options: FakeApiOptions): Route[] {
   });
 
   const settings = on("PUT", /^\/api\/v1\/tenancy\/settings$/, ({ body, ifMatch }) =>
-    stale(ifMatch, s.tenant.version) ? problem(409, "request.version_conflict") : json(200, s.changed(body as Partial<Tenant>)));
+    stale(ifMatch, s.tenant) ? problem(409, "request.version_conflict") : json(200, s.changed(body as Partial<Tenant>)));
 
   const logo = on("*", /^\/api\/v1\/tenancy\/settings\/logo$/, ({ method }) => {
     // The next change number names the new logo, as the API's cache-busting version does.

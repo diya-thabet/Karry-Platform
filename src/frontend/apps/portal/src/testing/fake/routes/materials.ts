@@ -32,7 +32,7 @@ export function materialsRoutes(s: FakeState): Route[] {
       return json(200, found);
     }
 
-    return stale(ifMatch, found.version) ? problem(409, "request.version_conflict") : save({ ...found, ...(body as { name: string; kind: string }) });
+    return stale(ifMatch, found) ? problem(409, "request.version_conflict") : save({ ...found, ...(body as { name: string; kind: string }) });
   }));
 
   const archive = on("*", materialAction, (_, [id = "", action]) => materials.with(id, (found, save) => save(action === "archive"

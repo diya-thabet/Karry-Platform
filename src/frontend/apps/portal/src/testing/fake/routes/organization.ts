@@ -34,7 +34,7 @@ export function organizationRoutes(s: FakeState, options: FakeApiOptions): Route
       return json(200, site);
     }
 
-    return stale(ifMatch, site.version)
+    return stale(ifMatch, site)
       ? problem(409, "request.version_conflict")
       : save({ ...siteFrom(site.id, body as SiteInput), code: site.code, status: site.status, archivedAt: site.archivedAt });
   }));

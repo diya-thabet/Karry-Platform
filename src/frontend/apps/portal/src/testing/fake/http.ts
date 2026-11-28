@@ -10,6 +10,9 @@ export interface Ctx {
   ifMatch: string | null;
 }
 
+/** An HTTP method a route answers; `*` answers any. */
+export type Method = "GET" | "POST" | "PUT" | "DELETE" | "*";
+
 /** Answers a call it knows, or null so the next route is asked. */
 export type Route = (ctx: Ctx) => Response | null;
 
@@ -39,7 +42,7 @@ export { nextVersion };
 export const testId = (series: number, n: number) => `0192f0c1-0000-7000-8000-${String(series + n).padStart(12, "0")}`;
 
 /** A route for one method (`*`: any) and a path pattern matched on the whole path. */
-export function on(method: string, pattern: RegExp, handler: Handler): Route {
+export function on(method: Method, pattern: RegExp, handler: Handler): Route {
   return (ctx) => {
     if (method !== "*" && ctx.method !== method) {
       return null;
@@ -64,7 +67,7 @@ export function answer(routes: readonly Route[], ctx: Ctx): Response | null {
 }
 
 /** As the API: a save on an older version than the one held is refused (H-C1); no `If-Match` is not checked. */
-export const stale = (ifMatch: string | null, version: string) => ifMatch !== null && ifMatch !== version;
+export const stale = (ifMatch: string | null, held: { version?: string | null }) => ifMatch !== null && ifMatch !== held.version;
 
 /** The query parameter, or null when it is missing or empty. */
 export function query(url: URL, name: string): string | null {
