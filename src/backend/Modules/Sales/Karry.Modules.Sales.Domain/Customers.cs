@@ -301,29 +301,14 @@ public static partial class CustomerRules
             return parsedBasis.Error;
         }
 
-        var tidyAddresses = new List<CustomerAddress>();
-        foreach (var address in addresses ?? [])
+        if (TidyAddresses(addresses) is not { } tidyAddresses)
         {
-            if (address is null || address.Kind is not ("billing" or "delivery") || Blank(address.Line1) || Blank(address.City) || Blank(address.Country) ||
-                TooLong(address.Line1, address.Line2, address.City, address.Region, address.PostalCode, address.Country))
-            {
-                return AddressInvalid;
-            }
-
-            tidyAddresses.Add(new CustomerAddress(address.Kind, address.Line1.Trim(), Optional(address.Line2), address.City.Trim(), Optional(address.Region),
-                Optional(address.PostalCode), address.Country.Trim().ToUpperInvariant()));
+            return AddressInvalid;
         }
 
-        var tidyContacts = new List<CustomerContact>();
-        foreach (var contact in contacts ?? [])
+        if (TidyContacts(contacts) is not { } tidyContacts)
         {
-            if (contact is null || Blank(contact.Name) || TooLong(contact.Name, contact.Role, contact.Phone, contact.Email) ||
-                (Optional(contact.Email) is { } email && !MailAddress.TryCreate(email, out _)))
-            {
-                return ContactInvalid;
-            }
-
-            tidyContacts.Add(new CustomerContact(contact.Name.Trim(), Optional(contact.Role), Optional(contact.Phone), Optional(contact.Email)));
+            return ContactInvalid;
         }
 
         if (tidyAddresses.Count > MaxAddresses || tidyContacts.Count > MaxContacts)
@@ -334,6 +319,42 @@ public static partial class CustomerRules
         var sites = (allowedSiteIds ?? []).Distinct().Order().ToList();
         return new CustomerDetails(name, tax, tidyAddresses, tidyContacts, terms, parsedBasis.Value, sites);
     }
+
+    /// <summary>The addresses trimmed, country codes in capitals; null when one is not a valid address (the count is checked after the contacts).</summary>
+    private static List<CustomerAddress>? TidyAddresses(IReadOnlyList<CustomerAddress>? addresses)
+    {
+        var list = addresses ?? [];
+        if (!list.All(IsAddress))
+        {
+            return null;
+        }
+
+        return [.. list.Select(a => new CustomerAddress(a.Kind, a.Line1.Trim(), Optional(a.Line2), a.City.Trim(), Optional(a.Region), Optional(a.PostalCode),
+            a.Country.Trim().ToUpperInvariant()))];
+    }
+
+    /// <summary>A billing or delivery address with a first line, a city and a country, every part within <see cref="TextMaxLength"/>.</summary>
+    private static bool IsAddress(CustomerAddress? address) =>
+        address is { Kind: "billing" or "delivery" } && !new[] { address.Line1, address.City, address.Country }.Any(Blank)
+        && !TooLong(address.Line1, address.Line2, address.City, address.Region, address.PostalCode, address.Country);
+
+    /// <summary>The contacts trimmed; null when one is not a valid contact.</summary>
+    private static List<CustomerContact>? TidyContacts(IReadOnlyList<CustomerContact>? contacts)
+    {
+        var list = contacts ?? [];
+        if (!list.All(IsContact))
+        {
+            return null;
+        }
+
+        return [.. list.Select(c => new CustomerContact(c.Name.Trim(), Optional(c.Role), Optional(c.Phone), Optional(c.Email)))];
+    }
+
+    /// <summary>A contact with a name, every part within <see cref="TextMaxLength"/>, and a valid e-mail when one is given.</summary>
+    private static bool IsContact(CustomerContact? contact) =>
+        contact is not null && !Blank(contact.Name) && !TooLong(contact.Name, contact.Role, contact.Phone, contact.Email) && EmailReads(contact.Email);
+
+    private static bool EmailReads(string? email) => Optional(email) is not { } text || MailAddress.TryCreate(text, out _);
 
     public static Result<Money?> CreditLimit(decimal? amount, string? currency)
     {
@@ -362,9 +383,14 @@ public static partial class CustomerRules
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
-        return a.LegalName == b.LegalName && a.TaxId == b.TaxId && a.PaymentTermsDays == b.PaymentTermsDays && a.Basis == b.Basis &&
-               a.Addresses.SequenceEqual(b.Addresses) && a.Contacts.SequenceEqual(b.Contacts) && a.AllowedSiteIds.SequenceEqual(b.AllowedSiteIds);
+        return SameTerms(a, b) && SameLists(a, b);
     }
+
+    private static bool SameTerms(CustomerDetails a, CustomerDetails b) =>
+        (a.LegalName, a.TaxId, a.PaymentTermsDays, a.Basis) == (b.LegalName, b.TaxId, b.PaymentTermsDays, b.Basis);
+
+    private static bool SameLists(CustomerDetails a, CustomerDetails b) =>
+        a.Addresses.SequenceEqual(b.Addresses) && a.Contacts.SequenceEqual(b.Contacts) && a.AllowedSiteIds.SequenceEqual(b.AllowedSiteIds);
 
     public static string? Text(Money? money) =>
         money is { } value ? string.Create(CultureInfo.InvariantCulture, $"{value.Amount} {value.Currency.Code}") : null;
