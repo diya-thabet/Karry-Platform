@@ -92,7 +92,7 @@ describe("sites (US-P1-ORG-01)", () => {
     const api = fakeApi({ permissions: manager, sites: [site()] });
     await renderAt(`/sites/${siteId}`, api);
     const name = await screen.findByDisplayValue("Carrière Nord");
-    api.changeSiteElsewhere(siteId, { name: "Carrière de Amina" });
+    api.elsewhere.sites(siteId, { name: "Carrière de Amina" });
 
     fireEvent.change(name, { target: { value: "Carrière de Karim" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the site" }));
@@ -111,7 +111,7 @@ describe("sites (US-P1-ORG-01)", () => {
     const api = fakeApi({ permissions: manager, sites: [site()] });
     await renderAt(`/sites/${siteId}`, api);
     const name = await screen.findByDisplayValue("Carrière Nord");
-    api.changeSiteElsewhere(siteId, { name: "Carrière de Amina" });
+    api.elsewhere.sites(siteId, { name: "Carrière de Amina" });
     fireEvent.change(name, { target: { value: "Carrière de Karim" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the site" }));
 

@@ -233,7 +233,7 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
     const api = fakeApi({ permissions: manager, sites: [nord], assets: [pel] });
     await renderAt(`/assets/${pel.id}`, api);
     const model = await screen.findByRole("textbox", { name: "Model" });
-    api.changeAssetElsewhere(pel.id, { model: "336 GC" });
+    api.elsewhere.assets(pel.id, { model: "336 GC" });
 
     fireEvent.change(model, { target: { value: "336 NEXT" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the machine" }));
@@ -253,7 +253,7 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
     const api = fakeApi({ permissions: manager, sites: [nord], assets: [pel] });
     await renderAt(`/assets/${pel.id}`, api);
     const model = await screen.findByRole("textbox", { name: "Model" });
-    api.changeAssetElsewhere(pel.id, { model: "336 GC" });
+    api.elsewhere.assets(pel.id, { model: "336 GC" });
     fireEvent.change(model, { target: { value: "336 NEXT" } });
     fireEvent.click(screen.getByRole("button", { name: "Save the machine" }));
 
@@ -287,7 +287,7 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
     await renderAt(`/assets/${pel.id}`, api);
     const model = await screen.findByRole("textbox", { name: "Model" });
     fireEvent.change(model, { target: { value: "336 NEXT" } });
-    api.changeAssetElsewhere(pel.id, { model: "336 GC" });
+    api.elsewhere.assets(pel.id, { model: "336 GC" });
     await choose("Status", "In repair");
     expect(await screen.findByText("Status saved.")).toBeInTheDocument();
 
