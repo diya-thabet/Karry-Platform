@@ -54,102 +54,118 @@ public sealed class EndShiftEntry(
     {
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(transaction);
-        if (!command.Payload.TryGetProperty("record", out var json) || ReadRecord(json) is not { } record)
-        {
-            return SignedRecord.Invalid;
-        }
-
-        var (rootId, version, endedAt, endValue, fuel, photo, remarks, stoppages) = record;
-        var (signed, problem) = SignedRecord.Read(command.Payload, rootId, version);
-        if (signed is null)
+        var (accepted, problem) = await AcceptAsync(command, transaction, cancellationToken).ConfigureAwait(false);
+        if (accepted is null)
         {
             return problem!;
         }
 
-        await store.JoinAsync(transaction, cancellationToken).ConfigureAwait(false);
-        if (await store.LatestAsync(rootId, cancellationToken).ConfigureAwait(false) is not { } start)
-        {
-            return EntryUnknown;
-        }
-
-        if (start.Status != ShiftEntryStatus.Open || version != start.Version + 1)
-        {
-            return VersionConflict;
-        }
-
-        if (await signed.RecordAsync(envelopes, tenant, command, transaction, cancellationToken).ConfigureAwait(false) is { } refused)
-        {
-            return refused;
-        }
-
+        var (start, end, call) = accepted;
         // A version carries the entry's flags as of that version: the start's, then what the end raises (ADR-0034 §6).
-        var raised = new List<string>(ShiftEntryRules.EndFlags(start.MeterKind, start.StartedAt, start.StartValue, endedAt, endValue));
-        if (await StartShiftEntry.OverlapsAsync(store, start.OperatorId, rootId, start.StartedAt, endedAt, cancellationToken).ConfigureAwait(false))
+        var raised = new List<string>(ShiftEntryRules.EndFlags(start.MeterKind, start.StartedAt, start.StartValue, end.EndedAt, end.EndValue));
+        if (await StartShiftEntry.OverlapsAsync(store, start, end.EndedAt, cancellationToken).ConfigureAwait(false))
         {
             raised.Add(ShiftEntryFlags.Overlap);
         }
 
-        var ended = Ended(start, record, signed, command, [.. start.Flags.Union(raised, StringComparer.Ordinal)]);
+        var ended = Ended(accepted, [.. start.Flags.Union(raised, StringComparer.Ordinal)]);
         store.Add(ended);
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
-        await FindingsAsync(start, ended, signed, command, transaction, cancellationToken).ConfigureAwait(false);
+        await FindingsAsync(accepted, ended, cancellationToken).ConfigureAwait(false);
+        await SubmitForReviewAsync(ended, call, cancellationToken).ConfigureAwait(false);
+        return raised.Count == 0 ? new HandlerOutcome.Accepted(end.RootId) : new HandlerOutcome.Conflict(end.RootId, raised);
+    }
 
-        // The ended version is what a controller decides on (ADR-0037 §1): submitted in this transaction, bound to the
-        // hash the operator signed.
-        await reviews.SubmitAsync(transaction.Connection, transaction.Transaction, new ReviewSubmission(
-            ReviewRecordTypes.ShiftEntry, rootId, ended.Version, signed.Envelope.GetProperty("payloadHash").GetString()!, ended.SiteId, ended.OperatorId,
-            ended.AssetId, ended.StartedAt, ended.EndedAt, ended.Flags), cancellationToken).ConfigureAwait(false);
-        return raised.Count == 0 ? new HandlerOutcome.Accepted(rootId) : new HandlerOutcome.Conflict(rootId, raised);
+    /// <summary>An end that passed every check: the open start it ends, the end record, and the signed call.</summary>
+    private sealed record AcceptedEnd(ShiftEntryVersion Start, EndRecord End, SignedCall Call);
+
+    /// <summary>
+    /// The checks before anything is written: the record's shape and signature binding, its start here and open, the
+    /// next version, and the envelope accepted by Trust.
+    /// </summary>
+    private async Task<(AcceptedEnd? Accepted, HandlerOutcome.Rejected? Problem)> AcceptAsync(VerifiedCommand command, ISyncTransaction transaction, CancellationToken cancellationToken)
+    {
+        if (!command.Payload.TryGetProperty("record", out var json) || ReadRecord(json) is not { } record)
+        {
+            return (null, SignedRecord.Invalid);
+        }
+
+        var (signed, problem) = SignedRecord.Read(command.Payload, record.RootId, record.Version);
+        if (signed is null)
+        {
+            return (null, problem);
+        }
+
+        await store.JoinAsync(transaction, cancellationToken).ConfigureAwait(false);
+        var start = await store.LatestAsync(record.RootId, cancellationToken).ConfigureAwait(false);
+        if (start is null)
+        {
+            return (null, EntryUnknown);
+        }
+
+        if (start.Status != ShiftEntryStatus.Open || record.Version != start.Version + 1)
+        {
+            return (null, VersionConflict);
+        }
+
+        var call = new SignedCall(signed, command, transaction);
+        var refused = await call.RecordEnvelopeAsync(envelopes, tenant, cancellationToken).ConfigureAwait(false);
+        return refused is null ? (new AcceptedEnd(start, record, call), null) : (null, refused);
     }
 
     /// <summary>The next version: the start as it was, closed with the end the operator signed and the flags as of now.</summary>
-    private static ShiftEntryVersion Ended(ShiftEntryVersion start, EndRecord end, SignedRecord signed, VerifiedCommand command, List<string> flags) => new()
+    private static ShiftEntryVersion Ended(AcceptedEnd accepted, List<string> flags)
     {
-        TenantId = start.TenantId,
-        RootId = start.RootId,
-        Version = end.Version,
-        Status = ShiftEntryStatus.Closed,
-        SiteId = start.SiteId,
-        AssetId = start.AssetId,
-        MeterId = start.MeterId,
-        MeterKind = start.MeterKind,
-        OperatorId = start.OperatorId,
-        SegmentNo = start.SegmentNo,
-        PreviousRootId = start.PreviousRootId,
-        ShiftDate = start.ShiftDate,
-        ShiftCode = start.ShiftCode,
-        ShiftStartsAt = start.ShiftStartsAt,
-        ShiftEndsAt = start.ShiftEndsAt,
-        StartedAt = start.StartedAt,
-        StartValue = start.StartValue,
-        StartPosition = start.StartPosition,
-        FuelStartPercent = start.FuelStartPercent,
-        StartPhoto = start.StartPhoto,
-        EndedAt = end.EndedAt,
-        EndValue = end.EndValue,
-        EndPosition = signed.Position,
-        FuelEndPercent = end.FuelPercent,
-        EndPhoto = end.Photo,
-        Stoppages = end.Stoppages,
-        Remarks = end.Remarks ?? start.Remarks,
-        Estimated = start.Estimated,
-        Flags = flags,
-        EnvelopeId = signed.EnvelopeId,
-        CommandId = command.CommandId,
-        DeviceId = command.DeviceId,
-        ReceivedAt = command.ReceivedAt,
-    };
+        var (start, end, call) = accepted;
+        return new()
+        {
+            TenantId = start.TenantId,
+            RootId = start.RootId,
+            Version = end.Version,
+            Status = ShiftEntryStatus.Closed,
+            SiteId = start.SiteId,
+            AssetId = start.AssetId,
+            MeterId = start.MeterId,
+            MeterKind = start.MeterKind,
+            OperatorId = start.OperatorId,
+            SegmentNo = start.SegmentNo,
+            PreviousRootId = start.PreviousRootId,
+            ShiftDate = start.ShiftDate,
+            ShiftCode = start.ShiftCode,
+            ShiftStartsAt = start.ShiftStartsAt,
+            ShiftEndsAt = start.ShiftEndsAt,
+            StartedAt = start.StartedAt,
+            StartValue = start.StartValue,
+            StartPosition = start.StartPosition,
+            FuelStartPercent = start.FuelStartPercent,
+            StartPhoto = start.StartPhoto,
+            EndedAt = end.EndedAt,
+            EndValue = end.EndValue,
+            EndPosition = call.Evidence.Position,
+            FuelEndPercent = end.FuelPercent,
+            EndPhoto = end.Photo,
+            Stoppages = end.Stoppages,
+            Remarks = end.Remarks ?? start.Remarks,
+            Estimated = start.Estimated,
+            Flags = flags,
+            EnvelopeId = call.Evidence.EnvelopeId,
+            CommandId = call.Command.CommandId,
+            DeviceId = call.Command.DeviceId,
+            ReceivedAt = call.Command.ReceivedAt,
+        };
+    }
 
     /// <summary>
     /// The integrity rules a saved end feeds, in the upload's transaction: continuity, photo, clock, geofence, signer, Δ
     /// against the shift; and a "missing end" raised meanwhile no longer holds (ADR-0038 §5).
     /// </summary>
-    private async Task FindingsAsync(
-        ShiftEntryVersion start, ShiftEntryVersion ended, SignedRecord signed, VerifiedCommand command, ISyncTransaction transaction, CancellationToken cancellationToken)
+    private async Task FindingsAsync(AcceptedEnd accepted, ShiftEntryVersion ended, CancellationToken cancellationToken)
     {
-        var (rootId, siteId) = (ended.RootId, start.SiteId); // the end photo was just set from the signed end
+        var (start, end, call) = accepted;
+        var (signed, command, transaction) = (call.Evidence, call.Command, call.Transaction);
+        var (rootId, siteId) = (ended.RootId, start.SiteId);
         await IntegrityFindings.SyncContinuityAsync(store, meterEvents, integrity, transaction, start.MeterId, start.MeterKind, siteId, cancellationToken).ConfigureAwait(false);
-        await IntegrityFindings.SyncPhotoAsync(store, integrity, transaction, command.Payload, signed.EnvelopeId, rootId, "end", ended.EndPhoto!, start.StartPhoto, siteId, cancellationToken)
+        await IntegrityFindings.SyncPhotoAsync(store, integrity, transaction, command.Payload, signed.EnvelopeId, rootId, "end", end.Photo, start.StartPhoto, siteId, cancellationToken)
             .ConfigureAwait(false);
         await IntegrityFindings.SyncClockAsync(integrity, transaction, signed, StartShiftEntry.ClockOffset(command), command.ReceivedAt, rootId, "end", siteId, cancellationToken)
             .ConfigureAwait(false);
@@ -161,6 +177,15 @@ public sealed class EndShiftEntry(
             .ConfigureAwait(false);
         await integrity.SyncAsync(transaction.Connection, transaction.Transaction, subject, IntegrityRules.MissingEnd, siteId, [], cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// The ended version is what a controller decides on (ADR-0037 §1): submitted in this transaction, bound to the hash
+    /// the operator signed.
+    /// </summary>
+    private Task SubmitForReviewAsync(ShiftEntryVersion ended, SignedCall call, CancellationToken cancellationToken) =>
+        reviews.SubmitAsync(call.Transaction.Connection, call.Transaction.Transaction, new ReviewSubmission(
+            ReviewRecordTypes.ShiftEntry, ended.RootId, ended.Version, call.Evidence.Envelope.GetProperty("payloadHash").GetString()!, ended.SiteId, ended.OperatorId,
+            ended.AssetId, ended.StartedAt, ended.EndedAt, ended.Flags), cancellationToken);
 
     private static bool Stoppages(JsonElement record, out IReadOnlyList<Stoppage> stoppages)
     {

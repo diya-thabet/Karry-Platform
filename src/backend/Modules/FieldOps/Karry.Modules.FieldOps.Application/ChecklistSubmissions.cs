@@ -104,7 +104,7 @@ public sealed class SubmitChecklist(
             return Invalid;
         }
 
-        var (signed, problem) = SignedRecord.Read(command.Payload, record.RootId, 1, ChecklistRules.RecordType, Invalid);
+        var (signed, problem) = SignedPayloads.Read(command.Payload, new RecordKey(ChecklistRules.RecordType, record.RootId, 1), Invalid);
         if (signed is null)
         {
             return problem!;
@@ -128,7 +128,7 @@ public sealed class SubmitChecklist(
             return Exists;
         }
 
-        if (await signed.RecordAsync(envelopes, tenant, command, transaction, cancellationToken).ConfigureAwait(false) is { } refused)
+        if (await new SignedCall(signed, command, transaction).RecordEnvelopeAsync(envelopes, tenant, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }

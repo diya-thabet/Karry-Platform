@@ -7,6 +7,9 @@ using Karry.Modules.Trust.Contracts;
 
 namespace Karry.Modules.FieldOps.Application;
 
+/// <summary>What a signed envelope must name: the record's type, ID and version.</summary>
+public readonly record struct RecordKey(string Type, Guid Id, int Version);
+
 /// <summary>
 /// A signed record as a command carries it (ADR-0034 §5): <c>{record, envelope, deviceSignature}</c>, where the
 /// envelope names this record and its version and holds the hash of the record's RFC 8785 form.
@@ -26,89 +29,15 @@ public sealed record SignedRecord(JsonElement Record, JsonElement Envelope, stri
     /// </summary>
     public const string ClockMember = "clock";
 
-    /// <summary>
-    /// The members a shift command's payload may have: the record, its envelope and the device signature, plus the
-    /// evidence list the sync module checks before the handler (ADR-0032 §7), the capture records and the clock.
-    /// Anything else is refused, so nothing unread travels in a signed command.
-    /// </summary>
-    private static readonly HashSet<string> PayloadMembers = new(["record", "envelope", "deviceSignature", "evidence", CapturesMember, ClockMember], StringComparer.Ordinal);
-
-    /// <summary>The signed record, or a final rejection when the payload or the envelope's binding to the record is wrong.</summary>
+    /// <summary>The signed shift entry record, or a final rejection when the payload or the envelope's binding to the record is wrong.</summary>
     public static (SignedRecord? Signed, HandlerOutcome.Rejected? Problem) Read(JsonElement payload, Guid rootId, int version) =>
-        Read(payload, rootId, version, ShiftEntryRules.RecordType, Invalid);
-
-    /// <summary>The same for another record type (a checklist, ADR-0035 §3), refused with <paramref name="invalid"/> when the payload's shape is wrong.</summary>
-    public static (SignedRecord? Signed, HandlerOutcome.Rejected? Problem) Read(JsonElement payload, Guid rootId, int version, string recordType, HandlerOutcome.Rejected invalid)
-    {
-        if (!HasShape(payload, out var record, out var envelope, out var signature))
-        {
-            return (null, invalid);
-        }
-
-        return BindsTo(envelope, record, recordType, rootId, version) ? (new SignedRecord(record, envelope, signature), null) : (null, EnvelopeMismatch);
-    }
-
-    /// <summary>
-    /// The payload is <c>{record, envelope, deviceSignature}</c> (an object and a string for the last two), with no other
-    /// member than <see cref="PayloadMembers"/>, the captures as a list and a well-formed clock.
-    /// </summary>
-    private static bool HasShape(JsonElement payload, out JsonElement record, out JsonElement envelope, out string signature)
-    {
-        record = default;
-        envelope = default;
-        signature = string.Empty;
-        if (payload.ValueKind != JsonValueKind.Object || !payload.EnumerateObject().All(m => PayloadMembers.Contains(m.Name))
-            || !payload.TryGetProperty("record", out record)
-            || !payload.TryGetProperty("envelope", out envelope) || envelope.ValueKind != JsonValueKind.Object
-            || StringMember(payload, "deviceSignature") is not { } signed)
-        {
-            return false;
-        }
-
-        signature = signed;
-        var capturesListed = !payload.TryGetProperty(CapturesMember, out var captures) || captures.ValueKind == JsonValueKind.Array;
-        return capturesListed && TryClockOffset(payload, out _);
-    }
-
-    /// <summary>The envelope names this record (type, ID and version) and holds the hash of the record's RFC 8785 form.</summary>
-    private static bool BindsTo(JsonElement envelope, JsonElement record, string recordType, Guid rootId, int version) =>
-        StringMember(envelope, "recordType") == recordType
-        && StringMember(envelope, "recordId") == rootId.ToString()
-        && envelope.TryGetProperty("recordVersion", out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n == version
-        && StringMember(envelope, "payloadHash") == SignatureEnvelopes.PayloadHash(record);
-
-    private static string? StringMember(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    /// <summary>
-    /// Records the envelope with the device's signature in the upload's transaction (Trust checks and stores it); a final
-    /// rejection with Trust's code when it is refused (a revoked tablet, a bad signature, a replay).
-    /// </summary>
-    internal async Task<HandlerOutcome.Rejected?> RecordAsync(
-        IEnvelopeRecorder envelopes, ITenantContext tenant, VerifiedCommand command, ISyncTransaction transaction, CancellationToken cancellationToken)
-    {
-        var tenantId = tenant.Current ?? throw new InvalidOperationException("A sync command is handled in its tenant.");
-        var outcome = await envelopes.RecordAsync(transaction.Connection, transaction.Transaction,
-            new EnvelopeSubmission(tenantId.Value, command.DeviceId, command.CommandId, Envelope, DeviceSignature, command.ReceivedAt), cancellationToken).ConfigureAwait(false);
-        return outcome is EnvelopeOutcome.Refused refused ? new HandlerOutcome.Rejected(refused.Code, Retryable: false) : null;
-    }
+        SignedPayloads.Read(payload, new RecordKey(ShiftEntryRules.RecordType, rootId, version), Invalid);
 
     /// <summary>
     /// The clock offset the command reports (0 when it has no <see cref="ClockMember"/>); false when the member is there
     /// but is not exactly <c>{"offsetMs": whole number}</c> within <see cref="ClockSkew.MaxOffsetMs"/>.
     /// </summary>
-    public static bool TryClockOffset(JsonElement payload, out long offsetMs)
-    {
-        offsetMs = 0;
-        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty(ClockMember, out var clock))
-        {
-            return true;
-        }
-
-        return clock.ValueKind == JsonValueKind.Object && clock.EnumerateObject().Count() == 1
-            && clock.TryGetProperty("offsetMs", out var offset) && offset.ValueKind == JsonValueKind.Number && offset.TryGetInt64(out offsetMs)
-            && Math.Abs(offsetMs) <= ClockSkew.MaxOffsetMs;
-    }
+    public static bool TryClockOffset(JsonElement payload, out long offsetMs) => SignedPayloads.TryClockOffset(payload, out offsetMs);
 
     /// <summary>When the tablet's own clock says it signed (the envelope's <c>context.deviceTime</c>); read after the envelope was accepted.</summary>
     public DateTimeOffset DeviceTime =>
@@ -123,11 +52,21 @@ public sealed record SignedRecord(JsonElement Record, JsonElement Envelope, stri
     /// Where the tablet was (the envelope's <c>context.geo</c>, ADR-0033), degrees rounded to 6 decimals and accuracy
     /// up to the next whole metre; null without one. Read after the envelope was accepted (its ranges are checked there).
     /// </summary>
-    public Position? Position =>
-        Envelope.TryGetProperty("context", out var context) && context.TryGetProperty("geo", out var geo)
-            ? new Position(
-                Math.Round(geo.GetProperty("lat").GetDecimal(), 6, MidpointRounding.AwayFromZero),
-                Math.Round(geo.GetProperty("lon").GetDecimal(), 6, MidpointRounding.AwayFromZero),
-                (int)Math.Ceiling(geo.GetProperty("acc").GetDecimal()))
-            : null;
+    public Position? Position => SignedPayloads.PositionOf(Envelope);
+}
+
+/// <summary>A signed command being handled: its signed record (the evidence), the command, and the upload's transaction.</summary>
+public sealed record SignedCall(SignedRecord Evidence, VerifiedCommand Command, ISyncTransaction Transaction)
+{
+    /// <summary>
+    /// Records the envelope with the device's signature in the upload's transaction (Trust checks and stores it); a final
+    /// rejection with Trust's code when it is refused (a revoked tablet, a bad signature, a replay).
+    /// </summary>
+    internal async Task<HandlerOutcome.Rejected?> RecordEnvelopeAsync(IEnvelopeRecorder envelopes, ITenantContext tenant, CancellationToken cancellationToken)
+    {
+        var tenantId = tenant.Current ?? throw new InvalidOperationException("A sync command is handled in its tenant.");
+        var submission = new EnvelopeSubmission(tenantId.Value, Command.DeviceId, Command.CommandId, Evidence.Envelope, Evidence.DeviceSignature, Command.ReceivedAt);
+        var outcome = await envelopes.RecordAsync(Transaction.Connection, Transaction.Transaction, submission, cancellationToken).ConfigureAwait(false);
+        return outcome is EnvelopeOutcome.Refused refused ? new HandlerOutcome.Rejected(refused.Code, Retryable: false) : null;
+    }
 }
