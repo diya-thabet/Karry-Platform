@@ -146,8 +146,13 @@ public sealed class SiteImport(ISiteStore store, ShiftInstances shifts, ITenantD
             return null;
         }
 
-        var details = SiteRules.Validate(reader["code"], reader["name"], reader["type"]?.Trim().ToLowerInvariant(), reader["address"], reader["city"], reader["region"],
-            reader["postalCode"], reader["country"], (double)latitude!.Value, (double)longitude!.Value, boundary: null, reader["timeZone"]?.Trim() ?? companyZone, reader["currency"]);
+        var details = SiteRules.Validate(new SiteFields
+        {
+            Code = reader["code"], Name = reader["name"], Type = reader["type"]?.Trim().ToLowerInvariant(),
+            AddressLine = reader["address"], City = reader["city"], Region = reader["region"], PostalCode = reader["postalCode"], Country = reader["country"],
+            Latitude = (double)latitude!.Value, Longitude = (double)longitude!.Value,
+            TimeZone = reader["timeZone"]?.Trim() ?? companyZone, Currency = reader["currency"],
+        });
         if (details.IsSuccess)
         {
             return details.Value;

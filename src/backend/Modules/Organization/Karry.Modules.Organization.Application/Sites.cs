@@ -38,9 +38,13 @@ public sealed record SiteInput(
     string? Code, string? Name, string? Type, AddressInput? Address, LocationInput? Location,
     IReadOnlyList<IReadOnlyList<IReadOnlyList<double>>>? Boundary, string? TimeZone, string? Currency)
 {
-    public Result<SiteDetails> Validate() =>
-        SiteRules.Validate(Code, Name, Type, Address?.Line, Address?.City, Address?.Region, Address?.PostalCode, Address?.Country,
-            Location?.Latitude ?? double.NaN, Location?.Longitude ?? double.NaN, Boundary, TimeZone, Currency);
+    public Result<SiteDetails> Validate() => SiteRules.Validate(new SiteFields
+    {
+        Code = Code, Name = Name, Type = Type,
+        AddressLine = Address?.Line, City = Address?.City, Region = Address?.Region, PostalCode = Address?.PostalCode, Country = Address?.Country,
+        Latitude = Location?.Latitude ?? double.NaN, Longitude = Location?.Longitude ?? double.NaN,
+        Boundary = Boundary, TimeZone = TimeZone, Currency = Currency,
+    });
 }
 
 public sealed record AddressInput(string? Line, string? City, string? Region, string? PostalCode, string? Country);

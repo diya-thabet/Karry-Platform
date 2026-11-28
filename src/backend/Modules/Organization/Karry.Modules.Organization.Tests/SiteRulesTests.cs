@@ -17,7 +17,11 @@ public sealed class SiteRulesTests
     private static Karry.SharedKernel.Results.Result<SiteDetails> Valid(
         string code = "car-nord", string type = "quarry", string country = "tn", double latitude = 36.8, double longitude = 10.0,
         IReadOnlyList<IReadOnlyList<IReadOnlyList<double>>>? boundary = null, string zone = "Africa/Tunis", string? currency = null, string name = "Carrière Nord") =>
-        SiteRules.Validate(code, name, type, "Route de Bizerte km 12", "Tunis", null, "1000", country, latitude, longitude, boundary, zone, currency);
+        SiteRules.Validate(new SiteFields
+        {
+            Code = code, Name = name, Type = type, AddressLine = "Route de Bizerte km 12", City = "Tunis", PostalCode = "1000", Country = country,
+            Latitude = latitude, Longitude = longitude, Boundary = boundary, TimeZone = zone, Currency = currency,
+        });
 
     [Fact]
     public void Valid_input_is_normalised()
