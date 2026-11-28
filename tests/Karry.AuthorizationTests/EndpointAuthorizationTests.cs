@@ -83,56 +83,65 @@ public sealed class EndpointAuthorizationTests
     {
         using var factory = new HostFactory();
         var catalog = factory.Services.GetRequiredService<AuthorizationCatalog>();
-        var problems = new List<string>();
-        var named = new HashSet<string>(StringComparer.Ordinal);
+        var endpoints = ModuleEndpoints(factory).Select(EndpointFacts.Of).ToList();
 
-        foreach (var endpoint in ModuleEndpoints(factory))
+        endpoints.SelectMany(e => ProblemsOf(e, catalog)).Should().BeEmpty();
+        endpoints.Select(e => e.Name).Should().Contain(AnyMember.Keys.Concat(WithoutTenant.Keys).Concat(DeviceOnly.Keys),
+            "a stale review entry suggests a review that did not happen");
+    }
+
+    /// <summary>What the checks read from an endpoint's metadata.</summary>
+    private sealed record EndpointFacts(RouteEndpoint Endpoint, string Name, IReadOnlyList<PermissionRequirement> Permissions, bool AnyMember)
+    {
+        public static EndpointFacts Of(RouteEndpoint endpoint) =>
+            new(endpoint, endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName ?? endpoint.DisplayName ?? "?",
+                endpoint.Metadata.GetOrderedMetadata<PermissionRequirement>(), endpoint.Metadata.GetMetadata<AnyTenantMember>() is not null);
+
+        public bool Has<TMetadata>()
+            where TMetadata : class => Endpoint.Metadata.GetMetadata<TMetadata>() is not null;
+    }
+
+    /// <summary>An endpoint without a tenant or for devices must be reviewed; any other is checked as a tenant endpoint.</summary>
+    private static IEnumerable<string> ProblemsOf(EndpointFacts endpoint, AuthorizationCatalog catalog)
+    {
+        if (endpoint.Has<AllowWithoutTenant>())
         {
-            var name = endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName ?? endpoint.DisplayName ?? "?";
-            named.Add(name);
-            var permissions = endpoint.Metadata.GetOrderedMetadata<PermissionRequirement>();
-            var anyMember = endpoint.Metadata.GetMetadata<AnyTenantMember>() is not null;
-            var withoutTenant = endpoint.Metadata.GetMetadata<AllowWithoutTenant>() is not null;
-
-            if (withoutTenant)
-            {
-                if (!WithoutTenant.ContainsKey(name))
-                {
-                    problems.Add($"{name} works without a tenant but is not in the reviewed list.");
-                }
-
-                continue;
-            }
-
-            if (endpoint.Metadata.GetMetadata<DeviceEndpoint>() is not null)
-            {
-                if (!DeviceOnly.ContainsKey(name) || permissions.Count > 0 || anyMember)
-                {
-                    problems.Add($"{name} is a device endpoint but is not in the reviewed list (or also names permissions).");
-                }
-
-                continue;
-            }
-
-            if (permissions.Count == 0 && !anyMember)
-            {
-                problems.Add($"{name} declares no permission (it is refused at run time).");
-            }
-
-            if (anyMember && (!AnyMember.ContainsKey(name) || permissions.Count > 0))
-            {
-                problems.Add($"{name} is open to any member but is not in the reviewed list (or also names permissions).");
-            }
-
-            problems.AddRange(permissions.Where(p => catalog.Permission(p.Permission) is null).Select(p => $"{name} requires undeclared permission {p.Permission}."));
-            if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-            {
-                problems.Add($"{name} allows anonymous callers but requires a tenant.");
-            }
+            return WithoutTenant.ContainsKey(endpoint.Name) ? [] : [$"{endpoint.Name} works without a tenant but is not in the reviewed list."];
         }
 
-        problems.Should().BeEmpty();
-        named.Should().Contain(AnyMember.Keys.Concat(WithoutTenant.Keys).Concat(DeviceOnly.Keys), "a stale review entry suggests a review that did not happen");
+        if (endpoint.Has<DeviceEndpoint>())
+        {
+            var reviewed = DeviceOnly.ContainsKey(endpoint.Name) && endpoint.Permissions.Count == 0;
+            return reviewed && !endpoint.AnyMember ? [] : [$"{endpoint.Name} is a device endpoint but is not in the reviewed list (or also names permissions)."];
+        }
+
+        return TenantProblems(endpoint, catalog);
+    }
+
+    /// <summary>A tenant endpoint names declared permissions, or is a reviewed any-member endpoint; it never allows anonymous callers.</summary>
+    private static IEnumerable<string> TenantProblems(EndpointFacts endpoint, AuthorizationCatalog catalog)
+    {
+        var name = endpoint.Name;
+        if (endpoint.Permissions.Count == 0 && !endpoint.AnyMember)
+        {
+            yield return $"{name} declares no permission (it is refused at run time).";
+        }
+
+        var reviewedAnyMember = AnyMember.ContainsKey(name) && endpoint.Permissions.Count == 0;
+        if (endpoint.AnyMember && !reviewedAnyMember)
+        {
+            yield return $"{name} is open to any member but is not in the reviewed list (or also names permissions).";
+        }
+
+        foreach (var undeclared in endpoint.Permissions.Where(p => catalog.Permission(p.Permission) is null))
+        {
+            yield return $"{name} requires undeclared permission {undeclared.Permission}.";
+        }
+
+        if (endpoint.Has<IAllowAnonymous>())
+        {
+            yield return $"{name} allows anonymous callers but requires a tenant.";
+        }
     }
 
     private static IEnumerable<RouteEndpoint> ModuleEndpoints(HostFactory factory) =>
