@@ -81,7 +81,24 @@ export function meterText(tenths: number): string {
   return `${String(Math.trunc(tenths / 10))}.${String(tenths % 10)}`;
 }
 
-const daysIn = (year: number, month: number) => (month === 2 ? (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31);
+const isLeap = (year: number) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+
+function daysIn(year: number, month: number): number {
+  if (month === 2) {
+    return isLeap(year) ? 29 : 28;
+  }
+
+  return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+const between = (value: number, min: number, max: number) => value >= min && value <= max;
+
+/** A calendar date and a time of day that exist (no 31 April, no 24:00). */
+const isDateTime = (year: number, month: number, day: number, time: [number, number, number]) =>
+  between(month, 1, 12) && between(day, 1, daysIn(year, month)) && between(time[0], 0, 23) && time.slice(1).every((part) => between(part, 0, 59));
+
+/** An offset of at most ±14:00 with whole minutes below 60. */
+const isOffset = (hours: number, minutes: number) => minutes <= 59 && hours * 60 + minutes <= 14 * 60;
 
 /** An ISO 8601 time with its offset (`2026-11-09T06:00:00Z`, `…+01:00`, up to 7 decimals) in 100 ns ticks since 1970; null otherwise. */
 export function instantTicks(text: unknown): bigint | null {
@@ -97,8 +114,7 @@ export function instantTicks(text: unknown): bigint | null {
   const [year, month, day, hour, minute, second] = [m[1], m[2], m[3], m[4], m[5], m[6]].map(Number) as [number, number, number, number, number, number];
   const offsetHours = m[9] === undefined ? 0 : Number(m[9]);
   const offsetMinutes = m[10] === undefined ? 0 : Number(m[10]);
-  if (month < 1 || month > 12 || day < 1 || day > daysIn(year, month) || hour > 23 || minute > 59 || second > 59
-    || offsetMinutes > 59 || offsetHours * 60 + offsetMinutes > 14 * 60) {
+  if (!isDateTime(year, month, day, [hour, minute, second]) || !isOffset(offsetHours, offsetMinutes)) {
     return null;
   }
 
@@ -118,12 +134,16 @@ export function endFlags(meterKind: MeterKind, startedAt: bigint, startTenths: n
   }
 
   const delta = endTenths - startTenths;
-  const tooLarge = meterKind === "hours" && endedAt > startedAt && BigInt(delta) * ticksPerTenthHour > endedAt - startedAt + deltaToleranceTicks;
-  if (delta < 0 || tooLarge) {
+  if (delta < 0 || (meterKind === "hours" && beyondLength(delta, startedAt, endedAt))) {
     raised.push(flags.delta);
   }
 
   return raised;
+}
+
+/** An hour meter that ran longer than the segment lasted, plus the half-hour tolerance (a segment that ends in time only). */
+function beyondLength(deltaTenths: number, startedAt: bigint, endedAt: bigint): boolean {
+  return endedAt > startedAt && BigInt(deltaTenths) * ticksPerTenthHour > endedAt - startedAt + deltaToleranceTicks;
 }
 
 /** The flag of a start (RULE-FO-01): its value differs from the end it continues; nothing to compare with, nothing to flag. */
@@ -133,30 +153,40 @@ export function startFlags(continuesFromTenths: number | null, startTenths: numb
 
 /** Whether two segments `[start, end)` share time; a segment without an end still runs, one ending at or before its start holds none. */
 export function overlaps(aStart: bigint, aEnd: bigint | null, bStart: bigint, bEnd: bigint | null): boolean {
-  if ((aEnd !== null && aEnd <= aStart) || (bEnd !== null && bEnd <= bStart)) {
+  if (holdsNoTime(aStart, aEnd) || holdsNoTime(bStart, bEnd)) {
     return false;
   }
 
-  return (bEnd === null || aStart < bEnd) && (aEnd === null || bStart < aEnd);
+  return startsBefore(aStart, bEnd) && startsBefore(bStart, aEnd);
 }
+
+/** A segment that ends at or before its start holds no time. */
+const holdsNoTime = (start: bigint, end: bigint | null) => end !== null && end <= start;
+
+/** A segment starting at `start` begins before the other one's end (an open segment never ends). */
+const startsBefore = (start: bigint, otherEnd: bigint | null) => otherEnd === null || start < otherEnd;
 
 type Fields = Record<string, unknown>;
 
+const isPlainObject = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A member is known (required or optional) and has a value (never null). */
+const isKnownMember = (name: string, value: unknown, known: readonly string[]) => known.includes(name) && value !== null && value !== undefined;
+
 function hasOnly(record: unknown, required: readonly string[], optional: readonly string[]): record is Fields {
-  if (typeof record !== "object" || record === null || Array.isArray(record)) {
+  if (!isPlainObject(record)) {
     return false;
   }
 
-  const members = Object.entries(record);
-  return required.every((name) => Object.hasOwn(record, name))
-    && members.every(([name, value]) => (required.includes(name) || optional.includes(name)) && value !== null && value !== undefined);
+  const known = [...required, ...optional];
+  return required.every((name) => Object.hasOwn(record, name)) && Object.entries(record).every(([name, value]) => isKnownMember(name, value, known));
 }
 
 const isUuid = (value: unknown) => typeof value === "string" && uuidPattern.test(value);
 const isHash = (value: unknown) => typeof value === "string" && hashPattern.test(value);
-const isWhole = (value: unknown, min: number, max: number) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-const isOptionalText = (record: Fields, name: string) =>
-  !Object.hasOwn(record, name) || (typeof record[name] === "string" && record[name].length <= maxRemarks && record[name].trim().length > 0);
+const isWhole = (value: unknown, min: number, max: number) => typeof value === "number" && Number.isInteger(value) && between(value, min, max);
+const isRemark = (value: unknown) => typeof value === "string" && value.length <= maxRemarks && value.trim().length > 0;
+const isOptionalText = (record: Fields, name: string) => !Object.hasOwn(record, name) || isRemark(record[name]);
 
 /** Why a start record would be refused (`fieldops.entry_invalid`): the first member at fault, or null when the server reads it. */
 export function startRecordProblem(record: unknown): string | null {
@@ -199,7 +229,12 @@ export function endRecordProblem(record: unknown): string | null {
 }
 
 function stoppagesValid(list: unknown): boolean {
-  return Array.isArray(list) && list.length <= maxStoppages
-    && list.every((item) => hasOnly(item, ["reason", "minutes"], [])
-      && typeof item.reason === "string" && (stoppageReasons as readonly string[]).includes(item.reason) && isWhole(item.minutes, 1, 24 * 60));
+  return Array.isArray(list) && list.length <= maxStoppages && list.every(isStoppage);
 }
+
+/** A stoppage: a reason of the list and whole minutes within a day. */
+function isStoppage(item: unknown): boolean {
+  return hasOnly(item, ["reason", "minutes"], []) && isReason(item.reason) && isWhole(item.minutes, 1, 24 * 60);
+}
+
+const isReason = (value: unknown) => typeof value === "string" && (stoppageReasons as readonly string[]).includes(value);

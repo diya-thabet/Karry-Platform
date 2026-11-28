@@ -87,63 +87,6 @@ public sealed class InboxCommand : ITenantOwned
     }
 }
 
-public enum UploadOutcome
-{
-    /// <summary>Stored now.</summary>
-    Accepted,
-
-    /// <summary>Already stored (a batch sent again after a lost answer): the tablet marks it sent.</summary>
-    Duplicate,
-
-    /// <summary>
-    /// Refused; <see cref="UploadDecision.Code"/> says why. A retryable rejection is not stored and the tablet sends the
-    /// command again; a final one from its handler or the evidence check is kept with its code and takes its place in
-    /// the sequence (<see cref="UploadDecision.Kept"/>), so the tablet's later commands are not blocked behind it.
-    /// </summary>
-    Rejected,
-
-    /// <summary>Stored now and flagged for review (<see cref="UploadDecision.Flags"/>); final, the tablet marks it sent.</summary>
-    Conflict,
-
-    /// <summary>
-    /// Kept, waiting for an earlier number (ADR-0031 §4): the server has it, so the tablet does not send it again, but
-    /// keeps its evidence until the final answer comes through the status pull.
-    /// </summary>
-    Waiting,
-}
-
-/// <summary>
-/// A command as far as the decision needs it. <see cref="Index"/> is its place in the batch, or -1 for a command that
-/// was already waiting from an earlier upload.
-/// </summary>
-public sealed record UploadCandidate(CommandId Id, long Sequence, bool SignatureValid, int Index = -1);
-
-/// <summary>
-/// The decisions of a batch, in its order, and what follows from them: the device's last sequence, the numbers the
-/// tablet must send again (<see cref="MissingSequences"/>), the batch's commands to keep as waiting
-/// (<see cref="Held"/>), and the outcomes of earlier waiting commands handled now (<see cref="Promoted"/>).
-/// </summary>
-public sealed record UploadPlan(
-    IReadOnlyList<UploadDecision> Decisions, long LastSequence, IReadOnlyList<long> MissingSequences, IReadOnlyList<UploadCandidate> Held,
-    IReadOnlyList<UploadDecision> Promoted);
-
-/// <summary>
-/// What happened to one command. A rejection is <see cref="Retryable"/> when sending the same command later can
-/// succeed (a missing earlier command, a type the server learns in an update, a handler failure).
-/// </summary>
-public sealed record UploadDecision(CommandId Id, UploadOutcome Outcome, string? Code, bool Retryable = false, IReadOnlyList<string>? Flags = null, bool Kept = false)
-{
-    public static UploadDecision Accepted(CommandId id) => new(id, UploadOutcome.Accepted, null);
-
-    public static UploadDecision Rejected(CommandId id, string code, bool retryable) => new(id, UploadOutcome.Rejected, code, retryable);
-
-    /// <summary>A final rejection kept with its code in the device's sequence (ADR-0031 §3).</summary>
-    public static UploadDecision RejectedAndKept(CommandId id, string code) => new(id, UploadOutcome.Rejected, code, Kept: true);
-
-    /// <summary>Stored in the device's sequence (accepted, flagged, or a kept final rejection): the next number is due.</summary>
-    public bool Stored => Outcome is UploadOutcome.Accepted or UploadOutcome.Conflict || Kept;
-}
-
 /// <summary>The rules of an upload (ADR-0028 §6): command shape, duplicates and the gap-free sequence of a device.</summary>
 public static partial class InboxRules
 {
@@ -187,7 +130,12 @@ public static partial class InboxRules
     public static bool TryParseCommandId(string? text, out CommandId id)
     {
         id = default;
-        if (text is null || !LowercaseUuidPattern().IsMatch(text) || !Guid.TryParseExact(text, "D", out var value) || value.Version != 7)
+        if (text is null || !LowercaseUuidPattern().IsMatch(text))
+        {
+            return false;
+        }
+
+        if (!Guid.TryParseExact(text, "D", out var value) || value.Version != 7)
         {
             return false;
         }
@@ -219,112 +167,14 @@ public static partial class InboxRules
         ArgumentNullException.ThrowIfNull(waiting);
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(handle);
-        var accepted = new HashSet<CommandId>();
-        var held = new SortedDictionary<long, UploadCandidate>();
-        foreach (var command in waiting.Where(w => w.Sequence > lastSequence && !stored.Contains(w.Id)))
-        {
-            held.TryAdd(command.Sequence, command);
-        }
-
-        var heldIds = held.Values.Select(h => h.Id).ToHashSet();
-        var decisions = new List<UploadDecision>();
-        var promoted = new List<UploadDecision>();
-        var finals = new Dictionary<CommandId, UploadDecision>();
+        var decider = new UploadDecider(lastSequence, stored, waiting, handle);
         var index = -1;
         foreach (var listed in commands)
         {
-            var command = listed with { Index = ++index };
-            if (stored.Contains(command.Id) || accepted.Contains(command.Id))
-            {
-                decisions.Add(new UploadDecision(command.Id, UploadOutcome.Duplicate, null));
-            }
-            else if (heldIds.Contains(command.Id))
-            {
-                decisions.Add(new UploadDecision(command.Id, UploadOutcome.Waiting, null));
-            }
-            else if (!command.SignatureValid)
-            {
-                decisions.Add(UploadDecision.Rejected(command.Id, SignatureInvalid, retryable: false));
-            }
-            else if (command.Sequence <= lastSequence || held.ContainsKey(command.Sequence))
-            {
-                decisions.Add(UploadDecision.Rejected(command.Id, SequenceReused, retryable: false));
-            }
-            else if (command.Sequence > lastSequence + 1)
-            {
-                if (held.Count >= MaxWaiting)
-                {
-                    decisions.Add(UploadDecision.Rejected(command.Id, TooFarAhead, retryable: true));
-                }
-                else
-                {
-                    held.Add(command.Sequence, command);
-                    heldIds.Add(command.Id);
-                    decisions.Add(new UploadDecision(command.Id, UploadOutcome.Waiting, null));
-                }
-            }
-            else
-            {
-                var decision = await handle(command).ConfigureAwait(false);
-                decisions.Add(decision);
-                if (decision.Stored)
-                {
-                    lastSequence = command.Sequence;
-                    accepted.Add(command.Id);
-                    await DrainAsync().ConfigureAwait(false);
-                }
-            }
+            await decider.DecideAsync(listed with { Index = ++index }).ConfigureAwait(false);
         }
 
-        var missing = new List<long>();
-        if (held.Count > 0)
-        {
-            for (var n = lastSequence + 1; n < held.Keys.Max() && missing.Count < MaxMissingListed; n++)
-            {
-                if (!held.ContainsKey(n))
-                {
-                    missing.Add(n);
-                }
-            }
-        }
-
-        // A command answered "waiting" earlier in the batch may have been handled since: answer what became of it.
-        var answered = decisions.Select(d => d.Outcome == UploadOutcome.Waiting && finals.TryGetValue(d.Id, out var final) ? final : d).ToList();
-        return new UploadPlan(answered, lastSequence, missing, [.. held.Values.Where(h => h.Index >= 0)], promoted);
-
-        // The commands held for the numbers just reached, in order; one that is not stored stops the run.
-        async Task DrainAsync()
-        {
-            while (held.TryGetValue(lastSequence + 1, out var next))
-            {
-                var decision = await handle(next).ConfigureAwait(false);
-                finals[next.Id] = decision;
-                if (next.Index >= 0)
-                {
-                    decisions[next.Index] = decision;
-                }
-                else
-                {
-                    promoted.Add(decision);
-                }
-
-                if (!decision.Stored)
-                {
-                    if (next.Index >= 0)
-                    {
-                        // Sent in this batch and answered rejected: not kept as waiting, the tablet sends it again.
-                        held.Remove(next.Sequence);
-                        heldIds.Remove(next.Id);
-                    }
-
-                    return;
-                }
-
-                held.Remove(next.Sequence);
-                lastSequence = next.Sequence;
-                accepted.Add(next.Id);
-            }
-        }
+        return decider.Plan();
     }
 
     [GeneratedRegex("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+\\.v[1-9][0-9]*$")]
