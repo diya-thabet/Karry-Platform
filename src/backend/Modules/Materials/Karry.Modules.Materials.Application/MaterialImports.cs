@@ -79,98 +79,83 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
     {
         ArgumentNullException.ThrowIfNull(rows);
         var today = await materials.TodayAsync(cancellationToken).ConfigureAwait(false);
-        var issues = ImportCodes.Duplicates(rows, "code", CodeOf).ToList();
-        var duplicated = issues.Select(i => i.Row).ToHashSet();
         var codes = rows.Select(CodeOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(m => m.Code, StringComparer.Ordinal);
-
-        var plans = new List<ImportRowPlan>();
+        var planner = new ImportPlanner(rows, "code", CodeOf);
         var creates = new List<(string, string, MaterialKind, DensityVersion)>();
         foreach (var row in rows)
         {
-            var rowIssues = Columns.Where(c => c.Required && row[c.Key] is null).Select(c => ImportIssue.Error(row, c.Key, ImportCodes.ValueRequired)).ToList();
-            var bank = Number(row, "bank", rowIssues);
-            var loose = Number(row, "loose", rowIssues);
-            var compacted = Number(row, "compacted", rowIssues);
-            var moisture = Number(row, "moisture", rowIssues);
-            DateOnly? from = null;
-            if (row["effectiveFrom"] is { } dateText)
-            {
-                if (ImportValues.TryDate(dateText, out var parsed))
-                {
-                    from = parsed;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "effectiveFrom", ImportCodes.DateInvalid));
-                }
-            }
-
-            var code = Check(row, "code", MaterialRules.Code(row["code"]), rowIssues);
-            var name = Check(row, "name", MaterialRules.Name(row["name"]), rowIssues);
-            MaterialKind? kind = null;
-            if (row["kind"] is { } kindText)
-            {
-                var checkedKind = MaterialRules.Kind(kindText.Trim().ToLowerInvariant());
-                if (checkedKind.IsSuccess)
-                {
-                    kind = checkedKind.Value;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "kind", checkedKind.Error!));
-                }
-            }
-
-            var material = code is null ? null : existing.GetValueOrDefault(code);
-            if (material is { Status: MaterialStatus.Archived })
-            {
-                rowIssues.Add(ImportIssue.Error(row, "code", MaterialRules.Archived));
-            }
-
-            // A known material without densities in the row keeps its versions.
-            var densitiesGiven = bank is not null || loose is not null || compacted is not null || moisture is not null;
-            DensityVersion? version = null;
-            if (rowIssues.Count == 0 && (material is null || densitiesGiven))
-            {
-                version = Check(row, "bank", MaterialRules.Version(from ?? today, bank, loose, compacted, moisture), rowIssues);
-            }
-
-            issues.AddRange(rowIssues);
-            if (rowIssues.Count > 0 || duplicated.Contains(row.Number) || code is null || name is null || kind is null)
+            var reader = new RowReader(row);
+            var read = Read(reader, existing, today);
+            if (!planner.Accept(reader) || read is null)
             {
                 continue;
             }
 
-            if (material is null)
+            if (read.Material is not { } material)
             {
-                creates.Add((code, name, kind.Value, version!));
-                plans.Add(new ImportRowPlan(row.Number, code, ImportAction.Create));
+                creates.Add((read.Code, read.Name, read.Kind, read.Version!));
+                planner.Plan(row, read.Code, ImportAction.Create);
                 continue;
             }
 
-            var changed = material.Change(clock, name, kind.Value, caller.Subject);
-            // The densities in force on that date already: nothing to set (the date alone is no change).
-            var current = version is null ? null : material.VersionOn(version.EffectiveFrom);
-            if (version is not null && (current is null || current with { EffectiveFrom = version.EffectiveFrom } != version))
+            var changed = Changed(material, read, today);
+            if (changed.IsSuccess)
             {
-                var set = material.SetVersion(clock, version, today, caller.Subject);
-                if (!set.IsSuccess)
-                {
-                    issues.Add(ImportIssue.Error(row, ColumnOf(set.Error!), set.Error!));
-                    continue;
-                }
-
-                changed |= set.Value;
+                planner.Plan(row, read.Code, changed.Value);
             }
-
-            plans.Add(new ImportRowPlan(row.Number, code, changed ? ImportAction.Update : ImportAction.Unchanged));
+            else
+            {
+                planner.Refuse(row, ColumnOf(changed.Error!), changed.Error!);
+            }
         }
 
-        return (new ImportValidation(issues, plans), creates);
+        return (planner.Validation, creates);
     }
 
-    private static T? Check<T>(ImportRow row, string column, Result<T> result, List<ImportIssue> issues)
+    /// <summary>A row read without issue: the material's code, name and kind, the density version it gives (if any), and the material when the code is known.</summary>
+    private sealed record MaterialRow(string Code, string Name, MaterialKind Kind, DensityVersion? Version, Material? Material);
+
+    /// <summary>The density cells of a row and the day they apply from.</summary>
+    private sealed record DensityCells(decimal? Bank, decimal? Loose, decimal? Compacted, decimal? Moisture, DateOnly? From)
+    {
+        public bool Given => new[] { Bank, Loose, Compacted, Moisture }.Any(value => value is not null);
+    }
+
+    /// <summary>The row read and checked; a known material without densities in the row keeps its versions. Null when it has an issue.</summary>
+    private MaterialRow? Read(RowReader reader, Dictionary<string, Material> existing, DateOnly today)
+    {
+        reader.Required(Columns);
+        var densities = new DensityCells(reader.Number("bank"), reader.Number("loose"), reader.Number("compacted"), reader.Number("moisture"), reader.Date("effectiveFrom"));
+        var code = Check(reader, "code", MaterialRules.Code(reader["code"]));
+        var name = Check(reader, "name", MaterialRules.Name(reader["name"]));
+        var kind = reader.Value("kind", text => MaterialRules.Kind(text.Trim().ToLowerInvariant()));
+        var material = code is null ? null : existing.GetValueOrDefault(code);
+        reader.AddIf(material is { Status: MaterialStatus.Archived }, "code", MaterialRules.Archived);
+        var version = reader.Issues.Count == 0 && (material is null || densities.Given)
+            ? Check(reader, "bank", MaterialRules.Version(densities.From ?? today, densities.Bank, densities.Loose, densities.Compacted, densities.Moisture))
+            : null;
+        return code is not null && name is not null && kind is { } materialKind ? new MaterialRow(code, name, materialKind, version, material) : null;
+    }
+
+    /// <summary>The known material's new name and kind, and its density version unless the one in force that day is the same (the date alone is no change).</summary>
+    private Result<bool> Changed(Material material, MaterialRow read, DateOnly today)
+    {
+        var changed = material.Change(clock, read.Name, read.Kind, caller.Subject);
+        if (read.Version is not { } version || SameAsInForce(material, version))
+        {
+            return changed;
+        }
+
+        var set = material.SetVersion(clock, version, today, caller.Subject);
+        return set.IsSuccess ? changed | set.Value : set.Error!;
+    }
+
+    private static bool SameAsInForce(Material material, DensityVersion version) =>
+        material.VersionOn(version.EffectiveFrom) is { } current && current with { EffectiveFrom = version.EffectiveFrom } == version;
+
+    /// <summary>A rule's result on a cell (the rule runs on an empty cell too, as through the API); the error goes to the cell it names.</summary>
+    private static T? Check<T>(RowReader reader, string column, Result<T> result)
         where T : class
     {
         if (result.IsSuccess)
@@ -178,24 +163,8 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
             return result.Value;
         }
 
-        issues.Add(ImportIssue.Error(row, ColumnOf(result.Error!, column), result.Error!));
+        reader.Add(ColumnOf(result.Error!, column), result.Error!);
         return default;
-    }
-
-    private static decimal? Number(ImportRow row, string column, List<ImportIssue> issues)
-    {
-        if (row[column] is not { } text)
-        {
-            return null;
-        }
-
-        if (ImportValues.TryDecimal(text, out var value))
-        {
-            return value;
-        }
-
-        issues.Add(ImportIssue.Error(row, column, ImportCodes.NumberInvalid));
-        return null;
     }
 
     // A density error names its state (bank, loose, compacted), which is also its column.

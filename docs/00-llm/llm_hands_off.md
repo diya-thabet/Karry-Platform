@@ -351,6 +351,15 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-11-29 — P3.Q steps 1–3 merged (#291, #292, #293); step 4: shared import rows (agent)
+
+- **Merged:** #291 (fake API 2.84 → 10.0), #292 (`ShiftEntries`), #293 (`IdentityModule`). Average 9.25 → 9.37 (analysis job 8644925).
+- **The gate's rules, as met:** see [code-health.md](../05-quality/code-health.md) §2 (5+ arguments, 3+ operators in a condition, nested TypeScript handlers counting in the enclosing function, file-level complexity, moved code = new code at 10.0).
+- **Step 4:** `BuildingBlocks/Imports/RowReader.cs` (`RowReader`: `Required`, `Text`, `Value`, `WholeNumber`, `Number`, `Date`, `Lookup`, `Add`, `AddIf`, `HasIssueOn`; `ImportPlanner`: duplicates, `Accept`, `Plan`, `Refuse`, `FileIssue`) and the seven imports on it; behaviour unchanged (one deliberate keep: the materials import runs its code and name rules on empty cells too, as before, so an empty code still reports both the required cell and the rule).
+- **Local only:** `KeycloakLoginTests.The_realm_upgrade_script…` needs `python3`, which is the Microsoft Store stub on this Windows machine; CI (Linux) runs it. `ShiftReportPdfTests.Two_hundred_entries…under_ten_seconds` failed once on a slow CI runner (11.1 s) and passed on rerun.
+- **Formatting:** verify on the whole `Karry.slnx`, never with `--include` (it missed an import order error in #293). `dotnet format --diagnostics IDE0005` does not remove unused usings here: the scratchpad `drop_usings.py` deletes the lines the build names.
+- **Next:** step 5 `TenantIsolationSuite`; then the backlog of code-health.md §4.
+
 ### 2026-11-28 (night) — CodeScene's full analysis read; sub-phase P3.Q started (agent)
 
 - **Reading CodeScene's project analysis without a token:** the owner signed in to codescene.io in the app's built-in browser; the results pages load JSON that the page itself can fetch: `/projects/88453/jobs/<job>/results/code/hotspots/systemmap.json` (every file: `high-resolution-score` = code health, `revs`, `is-hotspot`, `refactoring-target-type`, `friction`) and `.../code/biomarkersdetails.json?team=` (the code smells of the hotspots, with functions and lines). The job ID changes with each analysis (dashboard link).

@@ -22,5 +22,6 @@ How we prove the software works. The binding testing rules for agents are in [ll
 | [test-environments-and-devices.md](test-environments-and-devices.md) | Environments, test data & anonymisation, field device matrix |
 | [translation-review.md](translation-review.md) | Status of each language (fr, en, ar, emk, nqo), native-speaker review steps, glossary, keys waiting for review |
 | [security-testing.md](security-testing.md) | Security headers of the API and apps, page policy, the E2E policy guard, the nightly OWASP ZAP baseline, findings (the production map's missing worker) |
+| [code-health.md](code-health.md) | CodeScene: targets, the pull request gate and what fails it, reading the whole analysis, the code health backlog |
 | [load-testing.md](load-testing.md) | k6 suite (`tests/load/`): 500 signed tablets, TC-P1-TEN-005 (0 leaks), spike; how to run, thresholds, results, findings (one connection pool per process) |
 | [ui-ux-review.md](ui-ux-review.md) | HCI review of the portal and field app (Hick, Fitts, Gestalt, Nielsen, WCAG): findings UX-01…UX-27 with status, **binding design rules for every new screen**, results |
