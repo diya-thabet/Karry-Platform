@@ -77,75 +77,50 @@ public sealed class ProductImport(IProductStore store, IMaterialDirectory materi
         IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var issues = ImportCodes.Duplicates(rows, "code", CodeOf).ToList();
-        var duplicated = issues.Select(i => i.Row).ToHashSet();
         var codes = rows.Select(CodeOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.Code, StringComparer.Ordinal);
         var sold = await SoldAsync(cancellationToken).ConfigureAwait(false);
-
-        var plans = new List<ImportRowPlan>();
+        var planner = new ImportPlanner(rows, "code", CodeOf);
         var creates = new List<(string, ProductDetails)>();
         foreach (var row in rows)
         {
-            var rowIssues = Columns.Where(c => c.Required && row[c.Key] is null).Select(c => ImportIssue.Error(row, c.Key, ImportCodes.ValueRequired)).ToList();
-            var code = ProductRules.Code(row["code"]);
-            if (row["code"] is not null && !code.IsSuccess)
-            {
-                rowIssues.Add(ImportIssue.Error(row, "code", code.Error!));
-            }
-
-            Guid? materialId = null;
-            if (row["material"] is { } materialCode)
-            {
-                if (sold.TryGetValue(materialCode.Trim(), out var id))
-                {
-                    materialId = id;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "material", ProductOperations.MaterialNotSold));
-                }
-            }
-
-            var product = code.IsSuccess ? existing.GetValueOrDefault(code.Value) : null;
-            if (product is { Status: ProductStatus.Archived })
-            {
-                rowIssues.Add(ImportIssue.Error(row, "code", Archived));
-            }
-
-            ProductDetails? details = null;
-            if (rowIssues.Count == 0)
-            {
-                var unit = row["saleUnit"]?.Trim().ToLowerInvariant() ?? (product is null ? null : CustomerRules.BasisCode(product.SaleUnit));
-                var checkedDetails = ProductRules.Details(row["name"], materialId, unit);
-                if (checkedDetails.IsSuccess)
-                {
-                    details = checkedDetails.Value;
-                }
-                else
-                {
-                    rowIssues.Add(ImportIssue.Error(row, ColumnOfError.GetValueOrDefault(checkedDetails.Error!.Code, "code"), checkedDetails.Error!));
-                }
-            }
-
-            issues.AddRange(rowIssues);
-            if (rowIssues.Count > 0 || duplicated.Contains(row.Number) || details is null)
+            var reader = new RowReader(row);
+            reader.Required(Columns);
+            var code = reader.Text("code", ProductRules.Code);
+            var materialId = reader.Lookup("material", sold, ProductOperations.MaterialNotSold);
+            var product = code is null ? null : existing.GetValueOrDefault(code);
+            reader.AddIf(product is { Status: ProductStatus.Archived }, "code", Archived);
+            var details = reader.Issues.Count == 0 ? Details(reader, product, materialId) : null;
+            if (!planner.Accept(reader) || code is null || details is null)
             {
                 continue;
             }
 
             if (product is null)
             {
-                creates.Add((code.Value, details));
-                plans.Add(new ImportRowPlan(row.Number, code.Value, ImportAction.Create));
+                creates.Add((code, details));
+                planner.Plan(row, code, ImportAction.Create);
                 continue;
             }
 
-            var changed = product.Change(clock, details, caller.Subject);
-            plans.Add(new ImportRowPlan(row.Number, code.Value, changed ? ImportAction.Update : ImportAction.Unchanged));
+            planner.Plan(row, code, product.Change(clock, details, caller.Subject));
         }
 
-        return (new ImportValidation(issues, plans), creates);
+        return (planner.Validation, creates);
+    }
+
+    /// <summary>The product's details as the API checks them; an empty sale unit keeps the known product's. Null with an issue.</summary>
+    private static ProductDetails? Details(RowReader reader, Product? product, Guid? materialId)
+    {
+        var unit = reader["saleUnit"]?.Trim().ToLowerInvariant() ?? (product is null ? null : CustomerRules.BasisCode(product.SaleUnit));
+        var details = ProductRules.Details(reader["name"], materialId, unit);
+        if (details.IsSuccess)
+        {
+            return details.Value;
+        }
+
+        reader.Add(ColumnOfError.GetValueOrDefault(details.Error!.Code, "code"), details.Error!);
+        return null;
     }
 
     private static string? CodeOf(ImportRow row) => ProductRules.Code(row["code"]) is { IsSuccess: true } code ? code.Value : null;

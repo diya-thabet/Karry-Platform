@@ -358,7 +358,7 @@ test needs: a weighbridge day generator and a fuel month generator with a known 
   4. One shared import row helper for the six Excel imports (assets, users, materials, customers, products, trucks).
   5. `TenantIsolationSuite`: table-driven attack values, one seeding helper.
 - **Tests:** behaviour unchanged: every existing suite passes unmodified (the refactors add no feature).
-- **Done when:** CodeScene shows no red file and no hotspot below 9.
+- **Done when:** CodeScene shows no red file and no hotspot below 9. Targets, gate findings and the full backlog: [code-health.md](../../05-quality/code-health.md).
 
 ---
 

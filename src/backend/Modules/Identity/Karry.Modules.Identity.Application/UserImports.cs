@@ -97,148 +97,169 @@ public sealed class UserImport(
         IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
-        var managedSites = await ManagedSitesAsync(cancellationToken).ConfigureAwait(false);
-        var keys = rows.ToDictionary(r => r.Number, KeyOf);
-        var issues = rows.Where(r => keys[r.Number] is not null).GroupBy(r => keys[r.Number]!.Value.Key, StringComparer.Ordinal).Where(g => g.Count() > 1)
-            .SelectMany(g => g.Select(r => ImportIssue.Error(r, keys[r.Number]!.Value.Column, ImportCodes.KeyDuplicate, new Dictionary<string, string>
-            {
-                ["key"] = g.Key,
-                ["rows"] = string.Join(", ", g.Select(o => o.Number.ToString(System.Globalization.CultureInfo.InvariantCulture))),
-            }))).ToList();
-        var duplicated = issues.Select(i => i.Row).ToHashSet();
-        var found = keys.Values.OfType<(string Key, string Column, UserKind Kind)>().ToList();
-        var existing = await store.FindForImportAsync(
-            [.. found.Where(k => k.Column == "email").Select(k => k.Key)], [.. found.Where(k => k.Column == "phone").Select(k => k.Key)],
-            [.. found.Where(k => k.Column == "employeeId").Select(k => k.Key)], cancellationToken).ConfigureAwait(false);
-
-        var plans = new List<ImportRowPlan>();
+        var context = await ContextAsync(rows, cancellationToken).ConfigureAwait(false);
+        var planner = new ImportPlanner(KeyIssues(rows, context.Keys));
         var creates = new List<(UserAccount, Invitation?)>();
         foreach (var row in rows)
         {
-            var rowIssues = Columns.Where(c => c.Required && row[c.Key] is null).Select(c => ImportIssue.Error(row, c.Key, ImportCodes.ValueRequired)).ToList();
-            var office = row["email"] is not null || row["phone"] is not null;
-            if (office && row["employeeId"] is not null)
+            var reader = new RowReader(row);
+            var read = Read(reader, context);
+            if (!planner.Accept(reader) || read is null)
             {
-                rowIssues.Add(ImportIssue.Error(row, "employeeId", KindAmbiguous));
-            }
-            else if (!office && row["employeeId"] is null)
-            {
-                rowIssues.Add(ImportIssue.Error(row, "email", Error.Validation("identity.contact_required", "Give an e-mail, a phone or an employee ID.")));
-            }
-            else if (keys[row.Number] is null)
-            {
-                var error = office ? UserAccount.CheckContact(row["email"], row["phone"]).Error! : UserAccount.CheckEmployeeId(row["employeeId"]).Error!;
-                rowIssues.Add(ImportIssue.Error(row, ColumnOfError.GetValueOrDefault(error.Code, "email"), error));
-            }
-
-            RoleAssignment? assignment = null;
-            if (row["role"] is { } roleText)
-            {
-                var role = roles.Find(roleText.Trim()) ?? roles.Find(roleText.Trim().ToLowerInvariant());
-                Guid? siteId = null;
-                if (row["site"] is { } siteCode)
-                {
-                    if (managedSites.TryGetValue(siteCode.Trim(), out var site))
-                    {
-                        siteId = site;
-                    }
-                    else
-                    {
-                        rowIssues.Add(ImportIssue.Error(row, "site", SiteInvalid));
-                    }
-                }
-
-                if (role is null)
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "role", Error.Validation("identity.role_unknown", "Unknown role.")));
-                }
-                else if (role.Privileged)
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "role", RolePrivileged));
-                }
-                else if (!office && role.Office)
-                {
-                    rowIssues.Add(ImportIssue.Error(row, "role", Error.Validation("identity.role_needs_account", "Office roles need an invited account with a password, not a PIN.")));
-                }
-                else if (rowIssues.All(i => i.Column != "site"))
-                {
-                    assignment = new RoleAssignment(role.Code, siteId);
-                    if (administration.CheckGrant(roles, [assignment]) is { } refused)
-                    {
-                        rowIssues.Add(ImportIssue.Error(row, assignment.SiteId is null ? "role" : "site", refused));
-                        assignment = null;
-                    }
-                }
-            }
-
-            var key = keys[row.Number];
-            var user = key is null ? null : existing.FirstOrDefault(u => key.Value.Column switch
-            {
-                "email" => u.Email == key.Value.Key,
-                "phone" => u.Phone == key.Value.Key,
-                _ => u.EmployeeId == key.Value.Key,
-            });
-            if (user is { Status: UserStatus.Deactivated })
-            {
-                rowIssues.Add(ImportIssue.Error(row, key!.Value.Column, Error.BusinessRule("identity.user_deactivated", "This user was deactivated.")));
-            }
-            else if (user is not null && !administration.CanManage(user))
-            {
-                rowIssues.Add(ImportIssue.Error(row, key!.Value.Column, Error.Forbidden("identity.scope_exceeded", "This user also works outside the sites you manage.")));
-            }
-
-            if (rowIssues.Count > 0 || duplicated.Contains(row.Number) || key is null || assignment is null)
-            {
-                issues.AddRange(rowIssues);
                 continue;
             }
 
-            if (user is not null)
+            if (read.User is { } user)
             {
-                var changed = user.Roles.Contains(assignment) ? false : user.ChangeRoles(clock, [.. user.Roles, assignment], roles.Lookup, caller.Subject).Value;
-                plans.Add(new ImportRowPlan(row.Number, key.Value.Key, changed ? ImportAction.Update : ImportAction.Unchanged));
+                var changed = !user.Roles.Contains(read.Assignment) && user.ChangeRoles(clock, [.. user.Roles, read.Assignment], context.Roles.Lookup, caller.Subject).Value;
+                planner.Plan(row, read.Key.Key, changed);
                 continue;
             }
 
-            if (key.Value.Kind == UserKind.Office)
+            var created = Created(row, read, context.Roles);
+            if (created.IsSuccess)
             {
-                var invited = UserAccount.Invite(clock, Tenant, row["firstName"], row["lastName"], row["email"], row["phone"], [assignment], caller.Subject, roles.Lookup);
-                if (!invited.IsSuccess)
-                {
-                    issues.Add(ImportIssue.Error(row, ColumnOfError.GetValueOrDefault(invited.Error!.Code, "firstName"), invited.Error!));
-                    continue;
-                }
-
-                // The token is dropped: ImportedUserAccounts issues the delivered one once the Keycloak account exists.
-                creates.Add((invited.Value.User, invited.Value.Invitation));
+                creates.Add(created.Value);
+                planner.Plan(row, read.Key.Key, ImportAction.Create);
             }
             else
             {
-                var created = UserAccount.CreateFieldUserWithoutPin(clock, Tenant, row["firstName"], row["lastName"], row["employeeId"], [assignment], caller.Subject, roles.Lookup);
-                if (!created.IsSuccess)
-                {
-                    issues.Add(ImportIssue.Error(row, ColumnOfError.GetValueOrDefault(created.Error!.Code, "firstName"), created.Error!));
-                    continue;
-                }
-
-                creates.Add((created.Value, null));
+                planner.Refuse(row, ColumnOfError.GetValueOrDefault(created.Error!.Code, "firstName"), created.Error!);
             }
-
-            plans.Add(new ImportRowPlan(row.Number, key.Value.Key, ImportAction.Create));
         }
 
         var offices = creates.Count(c => c.Item1.Kind == UserKind.Office);
         if (offices > 0 && await limits.CheckCreateAsync(Metrics.OfficeUsers, offices, cancellationToken).ConfigureAwait(false) is { } full)
         {
-            issues.Add(ImportIssue.ForFile(full));
+            planner.FileIssue(full);
         }
 
-        return (new ImportValidation(issues, plans), creates);
+        return (planner.Validation, creates);
+    }
+
+    /// <summary>A row's key: the e-mail (lower-cased), the phone or the employee ID as stored, its column and the user kind.</summary>
+    private sealed record UserKey(string Key, string Column, UserKind Kind);
+
+    /// <summary>What every row is checked against: the company's roles, the sites the importer manages, each row's key, and the users the file names.</summary>
+    private sealed record UserContext(TenantRoles Roles, Dictionary<string, Guid> Sites, Dictionary<int, UserKey?> Keys, IReadOnlyList<UserAccount> Existing);
+
+    /// <summary>A row read without issue: its key, the role it gives, and the user when the key is known.</summary>
+    private sealed record UserRow(UserKey Key, RoleAssignment Assignment, UserAccount? User);
+
+    private async Task<UserContext> ContextAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
+    {
+        var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var managedSites = await ManagedSitesAsync(cancellationToken).ConfigureAwait(false);
+        var keys = rows.ToDictionary(r => r.Number, KeyOf);
+        var found = keys.Values.OfType<UserKey>().ToList();
+        var keysOf = (string column) => found.Where(k => k.Column == column).Select(k => k.Key).ToList();
+        var existing = await store.FindForImportAsync(keysOf("email"), keysOf("phone"), keysOf("employeeId"), cancellationToken).ConfigureAwait(false);
+        return new UserContext(roles, managedSites, keys, existing);
+    }
+
+    /// <summary>A key on two rows is an error on each of them, on its own column (e-mail, phone or employee ID).</summary>
+    private static IEnumerable<ImportIssue> KeyIssues(IReadOnlyList<ImportRow> rows, Dictionary<int, UserKey?> keys) =>
+        rows.Where(r => keys[r.Number] is not null).GroupBy(r => keys[r.Number]!.Key, StringComparer.Ordinal).Where(g => g.Count() > 1)
+            .SelectMany(g => g.Select(r => ImportIssue.Error(r, keys[r.Number]!.Column, ImportCodes.KeyDuplicate, new Dictionary<string, string>
+            {
+                ["key"] = g.Key,
+                ["rows"] = string.Join(", ", g.Select(o => o.Number.ToString(System.Globalization.CultureInfo.InvariantCulture))),
+            })));
+
+    /// <summary>The row read and checked: who it is (office or field), the role it gives, and the user it names; null when it has an issue.</summary>
+    private UserRow? Read(RowReader reader, UserContext context)
+    {
+        reader.Required(Columns);
+        var key = context.Keys[reader.Row.Number];
+        var office = reader["email"] is not null || reader["phone"] is not null;
+        CheckKind(reader, key, office);
+        var assignment = Assignment(reader, context, office);
+        var user = key is null ? null : context.Existing.FirstOrDefault(u => Holds(u, key));
+        reader.AddIf(user is { Status: UserStatus.Deactivated }, key?.Column ?? "email", Error.BusinessRule("identity.user_deactivated", "This user was deactivated."));
+        reader.AddIf(user is { Status: not UserStatus.Deactivated } && !administration.CanManage(user), key?.Column ?? "email",
+            Error.Forbidden("identity.scope_exceeded", "This user also works outside the sites you manage."));
+        return key is not null && assignment is not null ? new UserRow(key, assignment, user) : null;
+    }
+
+    /// <summary>A row is an office user (e-mail or phone) or a field user (employee ID), never both and never neither; a contact that does not read is an error.</summary>
+    private static void CheckKind(RowReader reader, UserKey? key, bool office)
+    {
+        if (office && reader["employeeId"] is not null)
+        {
+            reader.Add("employeeId", KindAmbiguous);
+        }
+        else if (!office && reader["employeeId"] is null)
+        {
+            reader.Add("email", Error.Validation("identity.contact_required", "Give an e-mail, a phone or an employee ID."));
+        }
+        else if (key is null)
+        {
+            var error = office ? UserAccount.CheckContact(reader["email"], reader["phone"]).Error! : UserAccount.CheckEmployeeId(reader["employeeId"]).Error!;
+            reader.Add(ColumnOfError.GetValueOrDefault(error.Code, "email"), error);
+        }
+    }
+
+    /// <summary>The role the row gives on its site, as the importer may grant it (not privileged; office roles to office users).</summary>
+    private RoleAssignment? Assignment(RowReader reader, UserContext context, bool office)
+    {
+        if (reader["role"] is not { } roleText)
+        {
+            return null;
+        }
+
+        var role = context.Roles.Find(roleText.Trim()) ?? context.Roles.Find(roleText.Trim().ToLowerInvariant());
+        var siteId = reader.Lookup("site", context.Sites, SiteInvalid);
+        if (RoleRefusal(role, office) is { } refusal)
+        {
+            reader.Add("role", refusal);
+            return null;
+        }
+
+        if (reader.HasIssueOn("site"))
+        {
+            return null;
+        }
+
+        var assignment = new RoleAssignment(role!.Code, siteId);
+        var refused = administration.CheckGrant(context.Roles, [assignment]);
+        reader.AddIf(refused is not null, assignment.SiteId is null ? "role" : "site", refused!);
+        return refused is null ? assignment : null;
+    }
+
+    /// <summary>Why a file may not give this role: unknown, privileged (only on screen, with a recent sign-in), or an office role for a field user.</summary>
+    private static Error? RoleRefusal(RoleView? role, bool office) => role switch
+    {
+        null => Error.Validation("identity.role_unknown", "Unknown role."),
+        { Privileged: true } => RolePrivileged,
+        { Office: true } when !office => Error.Validation("identity.role_needs_account", "Office roles need an invited account with a password, not a PIN."),
+        _ => null,
+    };
+
+    private static bool Holds(UserAccount user, UserKey key) => key.Column switch
+    {
+        "email" => user.Email == key.Key,
+        "phone" => user.Phone == key.Key,
+        _ => user.EmployeeId == key.Key,
+    };
+
+    /// <summary>
+    /// A new user: an office user is invited (the token is dropped: ImportedUserAccounts issues the delivered one once the
+    /// Keycloak account exists); a field user is created without a PIN.
+    /// </summary>
+    private Result<(UserAccount, Invitation?)> Created(ImportRow row, UserRow read, TenantRoles roles)
+    {
+        if (read.Key.Kind == UserKind.Office)
+        {
+            var invited = UserAccount.Invite(clock, Tenant, row["firstName"], row["lastName"], row["email"], row["phone"], [read.Assignment], caller.Subject, roles.Lookup);
+            return invited.IsSuccess ? (invited.Value.User, invited.Value.Invitation) : invited.Error!;
+        }
+
+        var created = UserAccount.CreateFieldUserWithoutPin(clock, Tenant, row["firstName"], row["lastName"], row["employeeId"], [read.Assignment], caller.Subject, roles.Lookup);
+        return created.IsSuccess ? (created.Value, (Invitation?)null) : created.Error!;
     }
 
     /// <summary>The row's key as stored (e-mail lower-cased, phone, or employee ID), its column and the user kind; null when unusable.</summary>
-    private static (string Key, string Column, UserKind Kind)? KeyOf(ImportRow row)
+    private static UserKey? KeyOf(ImportRow row)
     {
         var office = row["email"] is not null || row["phone"] is not null;
         if (office == (row["employeeId"] is not null))
@@ -248,7 +269,7 @@ public sealed class UserImport(
 
         if (!office)
         {
-            return UserAccount.CheckEmployeeId(row["employeeId"]) is { IsSuccess: true } employee ? (employee.Value, "employeeId", UserKind.Field) : null;
+            return UserAccount.CheckEmployeeId(row["employeeId"]) is { IsSuccess: true } employee ? new UserKey(employee.Value, "employeeId", UserKind.Field) : null;
         }
 
         if (UserAccount.CheckContact(row["email"], row["phone"]) is not { IsSuccess: true } contact)
@@ -256,7 +277,7 @@ public sealed class UserImport(
             return null;
         }
 
-        return contact.Value.Email is { } email ? (email, "email", UserKind.Office) : (contact.Value.Phone!, "phone", UserKind.Office);
+        return contact.Value.Email is { } email ? new UserKey(email, "email", UserKind.Office) : new UserKey(contact.Value.Phone!, "phone", UserKind.Office);
     }
 
     /// <summary>Code → ID of the active sites where the importer manages users (codes compared without case).</summary>

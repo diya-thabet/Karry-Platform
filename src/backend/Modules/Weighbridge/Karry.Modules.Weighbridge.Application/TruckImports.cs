@@ -75,146 +75,102 @@ public sealed class TruckImport(
         IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var issues = ImportCodes.Duplicates(rows, "plate", KeyOf).ToList();
-        var duplicated = issues.Select(i => i.Row).ToHashSet();
         var keys = rows.Select(KeyOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var existing = (await store.FindByKeysAsync(keys, cancellationToken).ConfigureAwait(false)).ToDictionary(t => t.PlateKey, StringComparer.Ordinal);
-        var active = await ActiveHaulersAsync(cancellationToken).ConfigureAwait(false);
-        var today = await CompanyDay.TodayAsync(tenants, Tenant, clock, cancellationToken).ConfigureAwait(false);
-
-        var plans = new List<ImportRowPlan>();
+        var context = new TruckContext(await ActiveHaulersAsync(cancellationToken).ConfigureAwait(false),
+            await CompanyDay.TodayAsync(tenants, Tenant, clock, cancellationToken).ConfigureAwait(false));
+        var planner = new ImportPlanner(rows, "plate", KeyOf);
         var registrations = new List<(string, TruckDetails)>();
         foreach (var row in rows)
         {
-            var rowIssues = new List<ImportIssue>();
-            var plate = TruckRules.Plate(row["plate"]);
-            if (row["plate"] is null)
-            {
-                rowIssues.Add(ImportIssue.Error(row, "plate", ImportCodes.ValueRequired));
-            }
-            else if (!plate.IsSuccess)
-            {
-                rowIssues.Add(ImportIssue.Error(row, "plate", plate.Error!));
-            }
-
-            var truck = plate.IsSuccess ? existing.GetValueOrDefault(TruckRules.Key(plate.Value)) : null;
-            if (truck is { Status: TruckStatus.Archived })
-            {
-                rowIssues.Add(ImportIssue.Error(row, "plate", Archived));
-            }
-
-            var details = Details(row, truck?.Details, active, today, rowIssues);
-            issues.AddRange(rowIssues);
-            if (rowIssues.Count > 0 || duplicated.Contains(row.Number) || details is null)
+            var reader = new RowReader(row);
+            reader.Required(Columns);
+            var plate = reader.Text("plate", TruckRules.Plate);
+            var truck = plate is null ? null : existing.GetValueOrDefault(TruckRules.Key(plate));
+            reader.AddIf(truck is { Status: TruckStatus.Archived }, "plate", Archived);
+            var details = Details(reader, truck?.Details, context);
+            if (!planner.Accept(reader) || plate is null || details is null)
             {
                 continue;
             }
 
             if (truck is null)
             {
-                registrations.Add((plate.Value, details));
-                plans.Add(new ImportRowPlan(row.Number, plate.Value, ImportAction.Create));
+                registrations.Add((plate, details));
+                planner.Plan(row, plate, ImportAction.Create);
                 continue;
             }
 
-            var changed = truck.Change(clock, details, caller.Subject);
-            plans.Add(new ImportRowPlan(row.Number, truck.Plate, changed ? ImportAction.Update : ImportAction.Unchanged));
+            planner.Plan(row, truck.Plate, truck.Change(clock, details, caller.Subject));
         }
 
-        return (new ImportValidation(issues, plans), registrations);
+        return (planner.Validation, registrations);
     }
 
-    /// <summary>The row's details over <paramref name="current"/> (empty cells keep it); null with the row's issues added.</summary>
-    private static TruckDetails? Details(ImportRow row, TruckDetails? current, Dictionary<string, Hauler> active, DateOnly today, List<ImportIssue> issues)
+    /// <summary>What every row is checked against: the company's active haulers by name key, and today on its clock.</summary>
+    private sealed record TruckContext(Dictionary<string, Hauler> Haulers, DateOnly Today);
+
+    /// <summary>The row's details over <paramref name="current"/> (empty cells keep it); null when a cell does not read.</summary>
+    private static TruckDetails? Details(RowReader reader, TruckDetails? current, TruckContext context)
     {
-        var start = issues.Count;
-        var haulerId = current?.HaulerId;
-        if (row["hauler"] is { } name)
-        {
-            if (active.TryGetValue(TruckRules.Key(name), out var hauler))
-            {
-                haulerId = hauler.Id.Value;
-            }
-            else
-            {
-                issues.Add(ImportIssue.Error(row, "hauler", TruckOperations.HaulerUnknown));
-            }
-        }
-
-        var tare = current?.Tare;
-        if (row["tareKg"] is not null || row["tareOn"] is not null || row["tareMethod"] is not null)
-        {
-            decimal? kg = Number(row, "tareKg", issues);
-            DateOnly? on = null;
-            if (row["tareOn"] is { } day)
-            {
-                if (ImportValues.TryDate(day, out var date))
-                {
-                    on = date;
-                }
-                else
-                {
-                    issues.Add(ImportIssue.Error(row, "tareOn", ImportCodes.DateInvalid));
-                }
-            }
-
-            var checkedTare = TruckRules.Tare(kg, on, row["tareMethod"], today);
-            if (issues.Count == start && !checkedTare.IsSuccess)
-            {
-                // The cell that is wrong: the mass, else the day (missing or in the future), else the method.
-                var column = kg is null || !TruckRules.Payload(kg).IsSuccess ? "tareKg" : on is null || on > today ? "tareOn" : "tareMethod";
-                issues.Add(ImportIssue.Error(row, column, checkedTare.Error!));
-            }
-
-            tare = checkedTare.IsSuccess ? checkedTare.Value : null;
-        }
-
-        var payload = current?.MaxPayloadKg;
-        if (Number(row, "maxPayloadKg", issues) is { } kgPayload)
-        {
-            var checkedPayload = TruckRules.Payload(kgPayload);
-            if (checkedPayload.IsSuccess)
-            {
-                payload = checkedPayload.Value;
-            }
-            else
-            {
-                issues.Add(ImportIssue.Error(row, "maxPayloadKg", checkedPayload.Error!));
-            }
-        }
-
-        var axles = current?.Axles;
-        if (row["axles"] is { } axleText)
-        {
-            var checkedAxles = TruckRules.Axles(axleText);
-            if (checkedAxles.IsSuccess)
-            {
-                axles = checkedAxles.Value;
-            }
-            else
-            {
-                issues.Add(ImportIssue.Error(row, "axles", checkedAxles.Error!));
-            }
-        }
-
-        return issues.Count == start ? new TruckDetails(haulerId, tare, payload, axles) : null;
+        var start = reader.Issues.Count;
+        var haulerId = HaulerOf(reader, context.Haulers) ?? current?.HaulerId;
+        var tare = TareOf(reader, context.Today, current?.Tare, start);
+        var payload = reader.Number("maxPayloadKg") is { } kg ? Checked(reader, "maxPayloadKg", TruckRules.Payload(kg)) : current?.MaxPayloadKg;
+        var axles = reader["axles"] is { } text ? Checked(reader, "axles", TruckRules.Axles(text)) : current?.Axles;
+        return reader.Issues.Count == start ? new TruckDetails(haulerId, tare, payload, axles) : null;
     }
 
-    /// <summary>The number in the cell, null when it is empty; an issue when it is not a number.</summary>
-    private static decimal? Number(ImportRow row, string column, List<ImportIssue> issues)
+    /// <summary>The hauler the row names (matched however it is written); an unknown name is an error.</summary>
+    private static Guid? HaulerOf(RowReader reader, Dictionary<string, Hauler> active)
     {
-        if (row[column] is not { } text)
+        if (reader["hauler"] is not { } name)
         {
             return null;
         }
 
-        if (ImportValues.TryDecimal(text, out var value))
+        if (active.TryGetValue(TruckRules.Key(name), out var hauler))
         {
-            return value;
+            return hauler.Id.Value;
         }
 
-        issues.Add(ImportIssue.Error(row, column, ImportCodes.NumberInvalid));
+        reader.Add("hauler", TruckOperations.HaulerUnknown);
         return null;
+    }
+
+    /// <summary>
+    /// The registered tare: its mass, day and method go together; the issue points at the wrong cell (the mass, else the
+    /// day, else the method), unless the row's details already have an issue since <paramref name="start"/>.
+    /// </summary>
+    private static RegisteredTare? TareOf(RowReader reader, DateOnly today, RegisteredTare? current, int start)
+    {
+        if (reader["tareKg"] is null && reader["tareOn"] is null && reader["tareMethod"] is null)
+        {
+            return current;
+        }
+
+        var kg = reader.Number("tareKg");
+        var on = reader.Date("tareOn");
+        var tare = TruckRules.Tare(kg, on, reader["tareMethod"], today);
+        if (tare.IsSuccess || reader.Issues.Count > start)
+        {
+            return tare.IsSuccess ? tare.Value : null;
+        }
+
+        var column = kg is null || !TruckRules.Payload(kg).IsSuccess ? "tareKg" : on is null || on > today ? "tareOn" : "tareMethod";
+        reader.Add(column, tare.Error!);
+        return null;
+    }
+
+    private static T? Checked<T>(RowReader reader, string column, Result<T?> result)
+    {
+        if (result.IsSuccess)
+        {
+            return result.Value;
+        }
+
+        reader.Add(column, result.Error!);
+        return default;
     }
 
     private static string? KeyOf(ImportRow row) => TruckRules.Plate(row["plate"]) is { IsSuccess: true } plate ? TruckRules.Key(plate.Value) : null;
