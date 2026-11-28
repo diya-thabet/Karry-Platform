@@ -159,6 +159,27 @@ const explained = new Set([
   "weighbridge.truck_axles_invalid",
 ]);
 
+/** The error's code when the dialog has words for it (`explained`), else undefined: the generic message and a support reference. */
+function explainedCode(error: unknown): string | undefined {
+  return error instanceof ApiError && explained.has(error.code) ? error.code : undefined;
+}
+
+/**
+ * The dialog's buttons: an account of another company signs out; a Karry operator without a second factor (ADR-0029 §5)
+ * signs in again in the pop-up, then the action reloads; every error can be closed.
+ */
+function ErrorActions({ code, onSignInAgain, onClose }: { code: string | undefined; onSignInAgain: () => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { signOut } = useAuth();
+  return (
+    <>
+      {code === "tenant.host_mismatch" && <Button onClick={() => void signOut()}>{t("common.error.signOut")}</Button>}
+      {code === "auth.mfa_required" && <Button onClick={onSignInAgain}>{t("common.error.signInAgain")}</Button>}
+      <Button variant="secondary" onClick={onClose}>{t("common.close")}</Button>
+    </>
+  );
+}
+
 /**
  * One place where failed actions surface (US-P1-OPS-01 AC3): a dialog with the support reference, i.e. the
  * correlation ID the API returned. Errors without one (network down) show the same dialog without a reference.
@@ -166,13 +187,10 @@ const explained = new Set([
  */
 export function ErrorDialogProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { signOut, stepUp } = useAuth();
+  const { stepUp } = useAuth();
   const [error, setError] = useState<unknown>(null);
   const [reload, setReload] = useState<(() => void) | undefined>();
-  const code = error instanceof ApiError && explained.has(error.code) ? error.code : undefined;
-  const mismatch = code === "tenant.host_mismatch";
-  // A Karry operator signed in without a second factor (ADR-0029 §5): sign in again in the pop-up, then reload.
-  const mfa = code === "auth.mfa_required";
+  const code = explainedCode(error);
   const report = useCallback((reported: unknown, then?: () => void) => {
     setError(reported);
     setReload(() => then);
@@ -191,16 +209,10 @@ export function ErrorDialogProvider({ children }: { children: ReactNode }) {
       <Dialog
         open={error !== null}
         onOpenChange={(open) => { if (!open) setError(null); }}
-        title={mismatch ? t("errors.tenant.host_mismatch.title") : t("common.error.title")}
+        title={code === "tenant.host_mismatch" ? t("errors.tenant.host_mismatch.title") : t("common.error.title")}
         description={code ? t(`errors.${code}`) : t("common.error.body")}
         closeLabel={t("common.close")}
-        footer={
-          <>
-            {mismatch && <Button onClick={() => void signOut()}>{t("common.error.signOut")}</Button>}
-            {mfa && <Button onClick={() => void signInAgain()}>{t("common.error.signInAgain")}</Button>}
-            <Button variant="secondary" onClick={() => { setError(null); }}>{t("common.close")}</Button>
-          </>
-        }
+        footer={<ErrorActions code={code} onSignInAgain={() => void signInAgain()} onClose={() => { setError(null); }} />}
       >
         {!code && <ErrorState bare correlationId={error instanceof ApiError ? error.correlationId : undefined} />}
       </Dialog>

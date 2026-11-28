@@ -96,6 +96,78 @@ function StorageWarning({ persisted }: { persisted: Promise<boolean> }) {
   );
 }
 
+/** The home screen's title, who is signed in, and the lock button. */
+function HomeHeader({ who, lock }: { who: string; lock: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl font-bold">{t("field.title")}</h1>
+        <p className="text-text-muted">{t("field.subtitle")}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <p className="font-semibold">{who}</p>
+        <Button variant="secondary" onClick={lock}>
+          <Lock aria-hidden className="size-5" />
+          {t("field.unlock.lock")}
+        </Button>
+      </div>
+    </header>
+  );
+}
+
+/** What the last form saved: a start or an end. */
+function SavedNotice({ saved }: { saved: "started" | "ended" }) {
+  const { t } = useTranslation();
+  return (
+    <p role="status" className="flex items-center gap-2 rounded-xl bg-success-soft p-4 font-medium">
+      <CircleCheck aria-hidden className="size-6 text-success" />
+      {t(saved === "started" ? "field.start.saved" : "field.end.saved")}
+    </p>
+  );
+}
+
+/**
+ * The operator's shift actions: a start left unsigned (offered here, not only in the history), the running segment
+ * and its end, or a new start; and the history.
+ */
+function ShiftActions({ active, draft, open }: { active: ActiveShift | null; draft: boolean; open: (form: "start" | "end" | "history") => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {!active && draft && (
+        <section aria-label={t("field.history.draft")} className="flex flex-wrap items-center gap-3 rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-4">
+          <FilePen aria-hidden className="size-6" />
+          <p className="flex-1 font-medium">{t("field.history.draft")}</p>
+          <Button onClick={() => { open("start"); }}>{t("field.history.continue")}</Button>
+        </section>
+      )}
+      {active
+        ? (
+            <section aria-label={t("field.active.label")} className="flex flex-col gap-3 rounded-xl border-[length:var(--karry-border-width)] border-primary bg-surface p-4">
+              <h2 className="text-xl font-semibold">{t("field.active.label")}</h2>
+              <p><span className="font-mono font-bold">{active.machine.code}</span> {active.machine.name}</p>
+              <p>{t("field.end.started", { value: active.open.startValue, unit: active.unit, at: new Date(active.open.startedAt) })}</p>
+              <Button block onClick={() => { open("end"); }} className="min-h-20 text-xl">
+                <Square aria-hidden className="size-8" />
+                {t("field.end.open")}
+              </Button>
+            </section>
+          )
+        : (
+            <Button block onClick={() => { open("start"); }} className="min-h-20 text-xl">
+              <Play aria-hidden className="size-8" />
+              {t("field.start.open")}
+            </Button>
+          )}
+      <Button block variant="secondary" onClick={() => { open("history"); }} className="min-h-16 text-xl">
+        <HistoryIcon aria-hidden className="size-7" />
+        {t("field.history.open")}
+      </Button>
+    </>
+  );
+}
+
 /**
  * Field home (US-P1-OFF-01 shell): who has the tablet and a button to lock it, large actions for gloves, the state of
  * the tablet's offline data. It locks itself after the server's idle time (US-P1-OFF-04 AC3).
@@ -145,60 +217,15 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 p-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold">{t("field.title")}</h1>
-          <p className="text-text-muted">{t("field.subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <p className="font-semibold">{t("field.unlock.user", { name: session.name, employeeId: session.employeeId })}</p>
-          <Button variant="secondary" onClick={lock}>
-            <Lock aria-hidden className="size-5" />
-            {t("field.unlock.lock")}
-          </Button>
-        </div>
-      </header>
+      <HomeHeader who={who} lock={lock} />
       <UpdateOffer updates={environment.updates} />
       <StorageWarning persisted={environment.persisted} />
       <ReferenceStatus db={environment.db} device={device} pull={environment.pull} />
       <OutboxStatus db={environment.db} />
-      {saved && (
-        <p role="status" className="flex items-center gap-2 rounded-xl bg-success-soft p-4 font-medium">
-          <CircleCheck aria-hidden className="size-6 text-success" />
-          {t(saved === "started" ? "field.start.saved" : "field.end.saved")}
-        </p>
-      )}
+      {saved && <SavedNotice saved={saved} />}
       <Notices db={environment.db} userId={session.userId} />
       <PushAlerts push={environment.push ?? null} />
-      {!active && draft && (
-        <section aria-label={t("field.history.draft")} className="flex flex-wrap items-center gap-3 rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-4">
-          <FilePen aria-hidden className="size-6" />
-          <p className="flex-1 font-medium">{t("field.history.draft")}</p>
-          <Button onClick={() => { setSaved(null); setForm("start"); }}>{t("field.history.continue")}</Button>
-        </section>
-      )}
-      {active
-        ? (
-            <section aria-label={t("field.active.label")} className="flex flex-col gap-3 rounded-xl border-[length:var(--karry-border-width)] border-primary bg-surface p-4">
-              <h2 className="text-xl font-semibold">{t("field.active.label")}</h2>
-              <p><span className="font-mono font-bold">{active.machine.code}</span> {active.machine.name}</p>
-              <p>{t("field.end.started", { value: active.open.startValue, unit: active.unit, at: new Date(active.open.startedAt) })}</p>
-              <Button block onClick={() => { setSaved(null); setForm("end"); }} className="min-h-20 text-xl">
-                <Square aria-hidden className="size-8" />
-                {t("field.end.open")}
-              </Button>
-            </section>
-          )
-        : (
-            <Button block onClick={() => { setSaved(null); setForm("start"); }} className="min-h-20 text-xl">
-              <Play aria-hidden className="size-8" />
-              {t("field.start.open")}
-            </Button>
-          )}
-      <Button block variant="secondary" onClick={() => { setSaved(null); setForm("history"); }} className="min-h-16 text-xl">
-        <HistoryIcon aria-hidden className="size-7" />
-        {t("field.history.open")}
-      </Button>
+      <ShiftActions active={active} draft={draft} open={(next) => { setSaved(null); setForm(next); }} />
       <Button block variant="secondary" onClick={() => { setFinding(true); }} className="min-h-20 text-xl">
         <ScanLine aria-hidden className="size-8" />
         {t("field.machines.open")}

@@ -18,6 +18,17 @@ public static class IdentityInfrastructure
     public static IServiceCollection AddIdentityInfrastructure(this IServiceCollection services, IConfiguration configuration, string connectionString)
     {
         ArgumentNullException.ThrowIfNull(configuration);
+        AddStorageAndSettings(services, configuration, connectionString);
+        AddAccess(services);
+        AddKeycloak(services, connectionString);
+        AddUserHandlers(services);
+        AddDevicesAndSupport(services);
+        return services;
+    }
+
+    /// <summary>The module's database and outbox, its settings, and the platform's e-mail port.</summary>
+    private static void AddStorageAndSettings(IServiceCollection services, IConfiguration configuration, string connectionString)
+    {
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<IdentityDbContext>(connectionString);
         services.AddOutboxDispatcher<IdentityDbContext>(eventAssemblies: typeof(Domain.UserAccount).Assembly);
@@ -26,7 +37,11 @@ public static class IdentityInfrastructure
         services.Configure<MessagingOptions>(configuration.GetSection(MessagingOptions.Section));
         // The platform's e-mail port (ADR-0039 §4): any module sends through it, with the sender settings Identity owns.
         services.TryAddSingleton<BuildingBlocks.Messaging.IEmailSender, SmtpEmailSender>();
+    }
 
+    /// <summary>Users, the access-revocation check, role resolution and the people other modules ask about.</summary>
+    private static void AddAccess(IServiceCollection services)
+    {
         services.AddScoped<IIdentityStore, IdentityStore>();
         services.AddScoped<BuildingBlocks.Sync.ISyncSource, IdentitySync>();
         services.AddScoped<BuildingBlocks.Entitlements.IUsageSource, OfficeSeats>();
@@ -47,7 +62,11 @@ public static class IdentityInfrastructure
         services.AddScoped<IReviewers, Reviewers>();
         services.AddScoped<INoticeAudiences, NoticeAudiences>();
         services.AddSingleton<IAppAddresses, AppAddresses>();
+    }
 
+    /// <summary>The Keycloak adapter (one client and token cache for the process), invitations and sign-in failures.</summary>
+    private static void AddKeycloak(IServiceCollection services, string connectionString)
+    {
         // One client and token cache for the process; connections are recycled so DNS changes are picked up. Changes to
         // the shared portal client are serialized with the other processes through the database.
         services.TryAddSingleton(sp => new KeycloakIdentityProvider(
@@ -62,7 +81,11 @@ public static class IdentityInfrastructure
         services.TryAddSingleton<IInvitationSender, InvitationSender>();
         services.AddScoped<IImportCursor, ImportCursor>();
         services.AddSingleton<ImportSignInFailures>();
+    }
 
+    /// <summary>The handlers of users and roles.</summary>
+    private static void AddUserHandlers(IServiceCollection services)
+    {
         services.AddScoped<InviteUserHandler>();
         services.AddScoped<AcceptInvitationHandler>();
         services.AddScoped<CreateFieldUserHandler>();
@@ -73,6 +96,11 @@ public static class IdentityInfrastructure
         services.AddScoped<ResendInvitationHandler>();
         services.AddScoped<SetPinHandler>();
         services.AddScoped<LinkFieldAccountHandler>();
+    }
+
+    /// <summary>Tablets, support sessions, the users import, the first administrator and new tenants.</summary>
+    private static void AddDevicesAndSupport(IServiceCollection services)
+    {
         services.AddScoped<DeviceStore>();
         services.AddScoped<IDeviceStore>(sp => sp.GetRequiredService<DeviceStore>());
         services.AddScoped<BuildingBlocks.Devices.IDeviceDirectory>(sp => sp.GetRequiredService<DeviceStore>());
@@ -90,7 +118,6 @@ public static class IdentityInfrastructure
         services.AddScoped<IFirstAdminInvitation, FirstAdminInvitation>();
         services.AddScoped<DemoUsersSeeder>();
         services.AddScoped<ITenantProvisionedHandler, KeycloakTenantSetup>();
-        return services;
     }
 }
 
