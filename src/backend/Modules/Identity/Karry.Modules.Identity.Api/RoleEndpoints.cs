@@ -3,14 +3,13 @@ using Karry.BuildingBlocks.Api;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.Modules.Identity.Application;
+using Karry.SharedKernel.Results;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Karry.SharedKernel.Results;
-
 using static Karry.Modules.Identity.Api.IdentityResponses;
 
 namespace Karry.Modules.Identity.Api;
