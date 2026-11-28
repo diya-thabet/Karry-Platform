@@ -40,7 +40,13 @@ type Members = Record<string, unknown>;
 
 const isObject = (value: unknown): value is Members => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown, max: number) => typeof value === "string" && value.length > 0 && value.length <= max;
-const inRange = (value: unknown, min: number, max: number) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+const isWithin = (value: number, min: number, max: number) => Number.isFinite(value) && value >= min && value <= max;
+const inRange = (value: unknown, min: number, max: number) => typeof value === "number" && isWithin(value, min, max);
+const isUuid = (value: unknown) => typeof value === "string" && uuid.test(value);
+const isHash = (value: unknown) => typeof value === "string" && hash.test(value);
+const isRecordType = (value: unknown) => typeof value === "string" && value.length <= 100 && recordType.test(value);
+const isDeviceTime = (value: unknown) => typeof value === "string" && deviceTime.test(value);
+const isRecordVersion = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 
 /** The members of `value` are exactly `required` plus any of `optional`. */
 function shape(value: unknown, required: string[], optional: string[] = []): value is Members {
@@ -52,71 +58,54 @@ function shape(value: unknown, required: string[], optional: string[] = []): val
   return required.every((k) => keys.includes(k)) && keys.every((k) => required.includes(k) || optional.includes(k));
 }
 
+/** 1 to `maxEnvelopeEvidence` content hashes, none twice. */
+function isEvidence(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length === 0 || value.length > maxEnvelopeEvidence) {
+    return false;
+  }
+
+  return value.every(isHash) && new Set(value).size === value.length;
+}
+
+const isHandwritten = (value: unknown) => shape(value, ["strokesHash", "imageHash"]) && isHash(value.strokesHash) && isHash(value.imageHash);
+
+const isSigner = (value: unknown) =>
+  shape(value, ["userId", "role", "deviceId"]) && [isUuid(value.userId), isUuid(value.deviceId), text(value.role, 50)].every(Boolean);
+
+const isContext = (value: unknown) =>
+  shape(value, ["deviceTime", "appVersion"], ["geo"]) && isDeviceTime(value.deviceTime) && text(value.appVersion, 40);
+
+const isGeo = (value: unknown) =>
+  shape(value, ["lat", "lon", "acc"]) && [inRange(value.lat, -90, 90), inRange(value.lon, -180, 180), inRange(value.acc, 0, 100_000)].every(Boolean);
+
+/** The rules after the members' check, in order: the first that fails names the problem (the geo rule runs once the context is valid). */
+const rules: [string, (envelope: Members) => boolean][] = [
+  ["v", (e) => e.v === 1],
+  ["id", (e) => isUuid(e.envelopeId) && isUuid(e.recordId)],
+  ["recordType", (e) => isRecordType(e.recordType)],
+  ["recordVersion", (e) => isRecordVersion(e.recordVersion)],
+  ["payloadHash", (e) => isHash(e.payloadHash)],
+  ["evidence", (e) => !("evidence" in e) || isEvidence(e.evidence)],
+  ["handwritten", (e) => !("handwritten" in e) || isHandwritten(e.handwritten)],
+  ["signer", (e) => isSigner(e.signer)],
+  ["context", (e) => isContext(e.context)],
+  ["geo", (e) => !("geo" in (e.context as Members)) || isGeo((e.context as Members).geo)],
+];
+
+const topRequired = ["v", "envelopeId", "recordType", "recordId", "recordVersion", "payloadHash", "signer", "context"];
+const topOptional = ["evidence", "handwritten"];
+
 /**
  * Why `value` is not a valid envelope v1, or `null` when it is. The server applies the same rules
  * (`SignatureEnvelopeV1.Problem`), and both pass `tests/vectors/signature-envelope.json`, so the tablet never signs an
  * envelope the server would refuse.
  */
 export function envelopeProblem(value: unknown): string | null {
-  if (!shape(value, ["v", "envelopeId", "recordType", "recordId", "recordVersion", "payloadHash", "signer", "context"], ["evidence", "handwritten"])) {
+  if (!shape(value, topRequired, topOptional)) {
     return "members";
   }
 
-  if (value.v !== 1) {
-    return "v";
-  }
-
-  if (typeof value.envelopeId !== "string" || !uuid.test(value.envelopeId) || typeof value.recordId !== "string" || !uuid.test(value.recordId)) {
-    return "id";
-  }
-
-  if (typeof value.recordType !== "string" || value.recordType.length > 100 || !recordType.test(value.recordType)) {
-    return "recordType";
-  }
-
-  if (typeof value.recordVersion !== "number" || !Number.isSafeInteger(value.recordVersion) || value.recordVersion < 1) {
-    return "recordVersion";
-  }
-
-  if (typeof value.payloadHash !== "string" || !hash.test(value.payloadHash)) {
-    return "payloadHash";
-  }
-
-  if ("evidence" in value) {
-    const evidence = value.evidence;
-    if (!Array.isArray(evidence) || evidence.length === 0 || evidence.length > maxEnvelopeEvidence
-      || !evidence.every((h) => typeof h === "string" && hash.test(h)) || new Set(evidence).size !== evidence.length) {
-      return "evidence";
-    }
-  }
-
-  if ("handwritten" in value) {
-    const handwritten = value.handwritten;
-    if (!shape(handwritten, ["strokesHash", "imageHash"]) || ![handwritten.strokesHash, handwritten.imageHash].every((h) => typeof h === "string" && hash.test(h))) {
-      return "handwritten";
-    }
-  }
-
-  const signer = value.signer;
-  if (!shape(signer, ["userId", "role", "deviceId"]) || typeof signer.userId !== "string" || !uuid.test(signer.userId)
-    || typeof signer.deviceId !== "string" || !uuid.test(signer.deviceId) || !text(signer.role, 50)) {
-    return "signer";
-  }
-
-  const context = value.context;
-  if (!shape(context, ["deviceTime", "appVersion"], ["geo"]) || typeof context.deviceTime !== "string" || !deviceTime.test(context.deviceTime)
-    || !text(context.appVersion, 40)) {
-    return "context";
-  }
-
-  if ("geo" in context) {
-    const geo = context.geo;
-    if (!shape(geo, ["lat", "lon", "acc"]) || !inRange(geo.lat, -90, 90) || !inRange(geo.lon, -180, 180) || !inRange(geo.acc, 0, 100_000)) {
-      return "geo";
-    }
-  }
-
-  return null;
+  return rules.find(([, valid]) => !valid(value))?.[0] ?? null;
 }
 
 /** `sha256:` + hex of SHA-256 over bytes. */
