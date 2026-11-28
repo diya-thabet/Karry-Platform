@@ -75,8 +75,8 @@ Next, in this order:
    arguments, 107 calls rewritten by a parser; the untranslated-text check as named predicates).
 2. **Product code below 8:** done in step 7 (#297): `packages/crypto/src/envelope.ts` 6.12, `Organization.Domain/Sites.cs`
    6.40, `Trust.Contracts/SignatureEnvelopes.cs` 6.40 (envelope rules as ordered named checks, site validation over
-   `SiteFields`). Still to do: field `shiftRules.ts` 7.22, `Sync.Domain/Inbox.cs` 7.28,
-   `Materials.Application/Materials.cs` 7.33, `Sales.Domain/Customers.cs` 7.55, `Notifications.Application/Push.cs`
+   `SiteFields`); step 9 (#299): field `shiftRules.ts` 7.22, `Sync.Domain/Inbox.cs` 7.28,
+   `Materials.Application/Materials.cs` 7.33. Still to do: `Sales.Domain/Customers.cs` 7.55, `Notifications.Application/Push.cs`
    7.55, `Sync.Application/SyncBlobs.cs` 7.55, `Weighbridge.Domain/Trucks.cs` 7.55, `Assets.Application/Assets.cs` 7.56,
    `FieldOps.Application/EntryReading.cs` 7.79, `BuildingBlocks/Authorization/FieldMasking.cs` 7.87,
    `BuildingBlocks/Devices/DeviceAuthentication.cs` 7.91, portal `SalesPages.tsx` 7.96, `Sync.Application/SyncUploads.cs` 7.97.
