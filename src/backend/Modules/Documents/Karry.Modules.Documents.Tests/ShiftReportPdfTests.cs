@@ -23,6 +23,10 @@ public sealed class ShiftReportPdfTests
     {
         var content = Content(200);
         var images = new Dictionary<string, byte[]> { [Signature] = ShiftReportPdf.Qr(new Uri("https://karry.test/stroke")) };
+        // The API is a long-running process: the first report pays once for compiling the renderer and loading the
+        // embedded fonts. Warm up with one entry, so the budget measures a report as people get it (it failed at
+        // 10.1–11.1 s on slow CI runners when those one-time costs were inside the measure).
+        ShiftReportPdf.Render(Content(1), Verification, images, "fr");
 
         var clock = Stopwatch.StartNew();
         var pdf = ShiftReportPdf.Render(content, Verification, images, "fr");

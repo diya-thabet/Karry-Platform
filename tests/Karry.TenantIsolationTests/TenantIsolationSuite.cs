@@ -73,7 +73,7 @@ public sealed class IsolationHost : IAsyncLifetime
         // Signatures (P2.3): a stored signature envelope of A, whose verification B must not read.
         AEnvelope = await SeedEnvelopeAsync(A.Id, ADevice);
         // Shift entries (P2.4): a closed entry of A on its machine, whose list and versions B must not read.
-        AEntry = await SeedShiftEntryAsync(A.Id, ASite, AAsset, AMeter, AEnvelope, ADevice);
+        AEntry = await SeedShiftEntryAsync();
         // Pre-start checklists (P2.6): A's excavator checklist, whose item text B must never read.
         await SeedChecklistAsync(A.Id);
         // Safety holds (P2.6): an open hold on A's machine, which B must never release.
@@ -176,6 +176,28 @@ public sealed class IsolationHost : IAsyncLifetime
         return new SeededTenant(id, slug, name);
     }
 
+    /// <summary>Runs one seeding statement as the database owner (row-level security does not apply), with its positional parameters.</summary>
+    private async Task ExecuteAsync(string sql, params object[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(Database.Admin);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var parameter in parameters)
+        {
+            command.Parameters.AddWithValue(parameter);
+        }
+
+        await command.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Inserts one seeded record whose new ID is the statement's first parameter (<c>$1</c>) and returns that ID.</summary>
+    private async Task<Guid> InsertAsync(string sql, params object[] parameters)
+    {
+        var id = Guid.CreateVersion7();
+        await ExecuteAsync(sql, [id, .. parameters]);
+        return id;
+    }
+
     private async Task<SeededUser> SeedUserAsync(Guid tenant, string lastName, string email, string? subject)
     {
         var id = Guid.CreateVersion7();
@@ -195,187 +217,78 @@ public sealed class IsolationHost : IAsyncLifetime
         return new SeededUser(id, lastName, email);
     }
 
-    private async Task<Guid> SeedSiteAsync(Guid tenant, string name)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedSiteAsync(Guid tenant, string name) => InsertAsync(
             """
             INSERT INTO organization.sites (id, tenant_id, code, name, type, address_line, city, country, location, time_zone, status, created_at, changed_at)
             VALUES ($1, $2, 'ALPHA-SITE', $3, 'Quarry', 'Route 1', 'Tunis', 'TN', ST_SetSRID(ST_MakePoint(10.0, 36.8), 4326), 'Africa/Tunis', 'Active', now(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(name);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, name);
 
-    private async Task<Guid> SeedAssetAsync(Guid tenant, Guid site, string name)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedAssetAsync(Guid tenant, Guid site, string name) => InsertAsync(
             $$"""
             WITH asset AS (
               INSERT INTO assets.assets (id, tenant_id, code, name, type, make, model, plate, site_id, status, label_token, created_at, changed_at)
               VALUES ($1, $2, 'ALPHA-PEL', $3, 'excavator', 'Caterpillar', '336', 'ALPHA 0001', $4, 'Active', '{{ALabelToken}}', now(), now())
               RETURNING id, tenant_id, site_id)
             INSERT INTO assets.site_assignments (tenant_id, asset_id, site_id, "from") SELECT tenant_id, id, site_id, now() FROM asset
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(name);
-        insert.Parameters.AddWithValue(site);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, name, site);
 
-    private async Task<Guid> SeedDeviceAsync(Guid tenant, Guid site)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedDeviceAsync(Guid tenant, Guid site) => InsertAsync(
             """
             INSERT INTO identity.devices (id, tenant_id, site_id, name, public_key_x, public_key_y, pin_key, status, enrolled_at)
             VALUES ($1, $2, $3, 'Alphatablet', $4, $4, $4, 'Active', now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(site);
-        insert.Parameters.AddWithValue(new byte[32]);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, site, new byte[32]);
 
-    private async Task<Guid> SeedSupportSessionAsync(Guid tenant)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedSupportSessionAsync(Guid tenant) => InsertAsync(
             """
             INSERT INTO identity.support_sessions (id, tenant_id, mode, operator_subject, operator_name, reason, started_at, ends_at)
             VALUES ($1, $2, 'BreakGlass', 'op-alpha', 'Alphasupport', 'Alpha incident: the customer cannot be reached tonight', now(), now() + interval '1 hour')
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant);
 
-    private async Task<Guid> SeedEnvelopeAsync(Guid tenant, Guid device)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedEnvelopeAsync(Guid tenant, Guid device) => InsertAsync(
             """
             INSERT INTO audit.signature_envelopes (envelope_id, tenant_id, record_type, record_id, record_version, envelope_hash, canonical, device_id, device_signature, command_id, received_at)
             VALUES ($1, $2, 'alpha.envelope', gen_random_uuid(), 1, 'sha256:' || repeat('a', 64), '{"alpha":"envelope"}', $3, repeat('A', 86), gen_random_uuid(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(device);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, device);
 
-    private async Task SeedChecklistAsync(Guid tenant)
-    {
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task SeedChecklistAsync(Guid tenant) => ExecuteAsync(
             """
             INSERT INTO fieldops.checklist_templates (id, tenant_id, asset_type, version, required, items, published_at)
             VALUES (gen_random_uuid(), $1, $2, 1, true,
                 '[{"code":"brakes","texts":{"fr":"Alphachecklist"},"critical":true,"photoOnNotOk":true}]', now())
-            """, connection);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(AChecklistType);
-        await insert.ExecuteNonQueryAsync();
-    }
+            """, tenant, AChecklistType);
 
-    private async Task<Guid> SeedFlagAsync(Guid tenant, Guid site)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedFlagAsync(Guid tenant, Guid site) => InsertAsync(
             """
             INSERT INTO integrity.flags (id, tenant_id, rule, severity, subject_type, subject_id, key, site_id, related, evidence, details, opened_at)
-            VALUES ($3, $1, 'RULE-FO-01', 'high', 'meter', gen_random_uuid(), 'Alphaflag', $2, '[]', '[]', '{}', now())
-            """, connection);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(site);
-        insert.Parameters.AddWithValue(id);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            VALUES ($1, $2, 'RULE-FO-01', 'high', 'meter', gen_random_uuid(), 'Alphaflag', $3, '[]', '[]', '{}', now())
+            """, tenant, site);
 
-    private async Task<Guid> SeedNotificationAsync(Guid tenant)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedNotificationAsync(Guid tenant) => InsertAsync(
             """
             INSERT INTO notifications.notifications (id, tenant_id, recipient_id, type, parameters, link, site_id, source_event_id, created_at)
             VALUES ($1, $2, gen_random_uuid(), 'review.rejected', '{}', '/alpha-notice', NULL, gen_random_uuid(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant);
 
-    private async Task<Guid> SeedReviewItemAsync(Guid tenant, Guid site)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedReviewItemAsync(Guid tenant, Guid site) => InsertAsync(
             """
             INSERT INTO verification.review_items (id, tenant_id, record_type, record_id, record_version, record_hash, site_id, produced_by, asset_id,
               covered_from, covered_to, flags, status, created_at)
             VALUES ($1, $2, 'fieldops.shift_entry', gen_random_uuid(), 2, 'sha256:a1a1a1a1', $3, gen_random_uuid(), NULL, now(), NULL, '[]', 'pending', now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(site);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, site);
 
-    private async Task<Guid> SeedHoldAsync(Guid tenant, Guid site, Guid asset)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedHoldAsync(Guid tenant, Guid site, Guid asset) => InsertAsync(
             """
             INSERT INTO fieldops.safety_holds (id, tenant_id, asset_id, site_id, submission_id, items, opened_at, opened_by)
             VALUES ($1, $2, $3, $4, gen_random_uuid(), ARRAY['brakes'], now(), gen_random_uuid())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(asset);
-        insert.Parameters.AddWithValue(site);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, asset, site);
 
-    private async Task<Guid> SeedShiftEntryAsync(Guid tenant, Guid site, Guid asset, Guid meter, Guid envelope, Guid device)
+    /// <summary>A's ended shift entry (its open and closed versions) on A's site, machine, meter, envelope and tablet.</summary>
+    private async Task<Guid> SeedShiftEntryAsync()
     {
         var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
         foreach (var version in new[] { 1, 2 })
         {
-            await using var insert = new NpgsqlCommand(
+            await ExecuteAsync(
                 """
                 INSERT INTO fieldops.shift_entries (tenant_id, root_id, version, status, site_id, asset_id, meter_id, meter_kind, operator_id, segment_no,
                     started_at, start_value, fuel_start_percent, start_photo, ended_at, end_value, fuel_end_percent, end_photo, stoppages, remarks, estimated, flags,
@@ -384,27 +297,13 @@ public sealed class IsolationHost : IAsyncLifetime
                     now() - interval '8 hours', 4242.5, 80, 'sha256:' || repeat('a', 64),
                     CASE WHEN $3 = 2 THEN now() END, CASE WHEN $3 = 2 THEN 4250.5 END, CASE WHEN $3 = 2 THEN 40 END, CASE WHEN $3 = 2 THEN 'sha256:' || repeat('b', 64) END,
                     '[]', 'Alphaentry', false, '{}', $7, gen_random_uuid(), $8, now())
-                """, connection);
-            insert.Parameters.AddWithValue(tenant);
-            insert.Parameters.AddWithValue(id);
-            insert.Parameters.AddWithValue(version);
-            insert.Parameters.AddWithValue(site);
-            insert.Parameters.AddWithValue(asset);
-            insert.Parameters.AddWithValue(meter);
-            insert.Parameters.AddWithValue(envelope);
-            insert.Parameters.AddWithValue(device);
-            await insert.ExecuteNonQueryAsync();
+                """, A.Id, id, version, ASite, AAsset, AMeter, AEnvelope, ADevice);
         }
 
         return id;
     }
 
-    private async Task<Guid> SeedImportAsync(Guid tenant)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedImportAsync(Guid tenant) => InsertAsync(
             """
             WITH job AS (
               INSERT INTO imports.jobs (id, tenant_id, kind, file_name, size, sha256, requested_by, status, rows, errors, warnings, created, updated, unchanged, uploaded_at, changed_at)
@@ -413,12 +312,7 @@ public sealed class IsolationHost : IAsyncLifetime
             issue AS (
               INSERT INTO imports.issues (tenant_id, job_id, sequence, row, "column", cell, code, severity) SELECT tenant_id, id, 1, 1, 'colour', 'C1', 'imports.column_unknown', 'warning' FROM job)
             INSERT INTO imports.rows (tenant_id, job_id, row, key, action) SELECT tenant_id, id, 2, 'ALPHA-IMPORT', 'create' FROM job
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant);
 
     private async Task<Guid> SeedMeterAsync(Guid tenant, Guid asset)
     {
@@ -452,115 +346,47 @@ public sealed class IsolationHost : IAsyncLifetime
         return id;
     }
 
-    private async Task<Guid> SeedCustomerAsync(Guid tenant, string name)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedCustomerAsync(Guid tenant, string name) => InsertAsync(
             """
             INSERT INTO sales.customers (id, tenant_id, code, legal_name, tax_id, addresses, contacts, payment_terms_days, basis,
                                          allowed_site_ids, credit_limit, status, created_at, changed_at)
             VALUES ($1, $2, 'ALPHA-CLI', $3, 'ALPHATAX42', '[]', '[{"Name":"Alphacontact","Role":null,"Phone":null,"Email":null}]', 30, 'Tonnes',
                     '[]', '777777.00 TND', 'Active', now(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(name);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, name);
 
-    private async Task<Guid> SeedHaulerAsync(Guid tenant, string name)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedHaulerAsync(Guid tenant, string name) => InsertAsync(
             """
             INSERT INTO weighbridge.haulers (id, tenant_id, name, name_key, phone, status, created_at, changed_at)
             VALUES ($1, $2, $3, upper($3), '+216 99 424 242', 'Active', now(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(name);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, name);
 
     /// <summary>Unverified, so verifying it is an attack too (it would close A's review flag).</summary>
-    private async Task<Guid> SeedTruckAsync(Guid tenant, Guid hauler)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedTruckAsync(Guid tenant, Guid hauler) => InsertAsync(
             """
             INSERT INTO weighbridge.trucks (id, tenant_id, plate, plate_key, hauler_id, tare_kg, tare_on, tare_method, max_payload_kg, axles, status,
                                             created_at, changed_at)
             VALUES ($1, $2, 'ALPHA 4242', 'ALPHA4242', $3, 14243, DATE '2026-01-02', 'Weighed', 26000, '2+3', 'Unverified', now(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(hauler);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, hauler);
 
-    private async Task<Guid> SeedProductAsync(Guid tenant, Guid material, string name)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedProductAsync(Guid tenant, Guid material, string name) => InsertAsync(
             """
             INSERT INTO sales.products (id, tenant_id, code, name, material_id, sale_unit, status, created_at, changed_at)
             VALUES ($1, $2, 'ALPHA-PRD', $3, $4, 'Tonnes', 'Active', now(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(name);
-        insert.Parameters.AddWithValue(material);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, name, material);
 
-    private async Task<Guid> SeedPriceListAsync(Guid tenant, Guid site, Guid product)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedPriceListAsync(Guid tenant, Guid site, Guid product) => InsertAsync(
             """
             INSERT INTO sales.price_lists (id, tenant_id, site_id, customer_id, currency, effective_from, lines, status, created_at, changed_at)
             VALUES ($1, $2, $3, NULL, 'TND', DATE '2099-01-01', $4::jsonb, 'Active', now(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(site);
-        insert.Parameters.AddWithValue($$"""[{"ProductId":"{{product}}","UnitPrice":6543.21}]""");
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, site, $$"""[{"ProductId":"{{product}}","UnitPrice":6543.21}]""");
 
-    private async Task<Guid> SeedMaterialAsync(Guid tenant, string name)
-    {
-        var id = Guid.CreateVersion7();
-        await using var connection = new NpgsqlConnection(Database.Admin);
-        await connection.OpenAsync();
-        await using var insert = new NpgsqlCommand(
+    private Task<Guid> SeedMaterialAsync(Guid tenant, string name) => InsertAsync(
             $$"""
             INSERT INTO materials.materials (id, tenant_id, code, name, kind, density_versions, status, created_at, changed_at)
             VALUES ($1, $2, 'ALPHA-MAT', $3, 'Product',
                     '[{"EffectiveFrom":"2026-01-01","Bank":null,"Loose":"1.5","Compacted":null,"Moisture":"0.02"},{"EffectiveFrom":"{{AShiftDate}}","Bank":null,"Loose":"1.6","Compacted":null,"Moisture":"0.02"}]',
                     'Active', now(), now())
-            """, connection);
-        insert.Parameters.AddWithValue(id);
-        insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(name);
-        await insert.ExecuteNonQueryAsync();
-        return id;
-    }
+            """, tenant, name);
 
     private async Task SeedShiftsAsync(Guid tenant, Guid site)
     {
@@ -799,56 +625,72 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         return text.ToString();
     }
 
-    private string? AttackValue(string parameter, string template) => parameter switch
-    {
-        "id" when template.StartsWith("/api/v1/identity/users/", StringComparison.Ordinal) => host.AUser.Id.ToString(),
-        "id" when template.StartsWith("/api/v1/identity/devices/", StringComparison.Ordinal) => host.ADevice.ToString(),
-        "id" when template.Contains("/support", StringComparison.Ordinal) => host.ASupportSession.ToString(),
-        "siteId" => host.ASite.ToString(),
-        "effectiveFrom" or "date" when template.StartsWith("/api/v1/organization/sites/", StringComparison.Ordinal) => IsolationHost.AShiftDate,
-        "materialId" => host.AMaterial.ToString(),
-        "customerId" => host.ACustomer.ToString(),
-        "productId" => host.AProduct.ToString(),
-        "priceListId" => host.APriceList.ToString(),
-        "haulerId" => host.AHauler.ToString(),
-        "truckId" => host.ATruck.ToString(),
-        "assetId" => host.AAsset.ToString(),
-        "meterId" => host.AMeter.ToString(),
-        "importId" => host.AImport.ToString(),
-        "envelopeId" => host.AEnvelope.ToString(),
-        "entryId" => host.AEntry.ToString(),
-        "holdId" => host.AHold.ToString(),
-        "itemId" => host.AReviewItem.ToString(),
-        "notificationId" => host.ANotification.ToString(),
-        "flagId" => host.AFlag.ToString(),
+    /// <summary>A's value for a route parameter: a route-specific one first, then A's record of that name; null for a parameter the suite does not attack.</summary>
+    private string? AttackValue(string parameter, string template) =>
+        RouteValues().FirstOrDefault(r => r.Parameter == parameter && template.Contains(r.Route, StringComparison.Ordinal)).Value
+        ?? RecordValues().GetValueOrDefault(parameter);
+
+    /// <summary>Values that depend on the route, first match wins.</summary>
+    private (string Parameter, string Route, string Value)[] RouteValues() =>
+    [
+        ("id", "/api/v1/identity/users/", host.AUser.Id.ToString()),
+        ("id", "/api/v1/identity/devices/", host.ADevice.ToString()),
+        ("id", "/support", host.ASupportSession.ToString()),
+        ("effectiveFrom", "/api/v1/organization/sites/", IsolationHost.AShiftDate),
+        ("date", "/api/v1/organization/sites/", IsolationHost.AShiftDate),
         // A record type of the catalogue: B reads and publishes its own policy of it, never A's (ReviewPoliciesTests).
-        "recordType" when template.StartsWith("/api/v1/verification/", StringComparison.Ordinal) => "fieldops.shift_entry",
-        // A meter event photo of A (the seeded event names it): B never reads it.
-        "sha256" => new string('a', 64),
-        // A catalogue value, as an import kind: B gets its own checklist of that type, never A's.
-        "assetType" => IsolationHost.AChecklistType,
+        ("recordType", "/api/v1/verification/", "fieldops.shift_entry"),
         // A rule of the catalogue: B reads and sets its own settings of it, never A's (RuleSettingsApiTests checks A's stay).
-        "rule" when template.StartsWith("/api/v1/integrity/", StringComparison.Ordinal) => "RULE-FO-04",
+        ("rule", "/api/v1/integrity/", "RULE-FO-04"),
         // A notice type and channel of the catalogue: B sets its own rule switch and its own person's choice, never A's.
-        "noticeType" when template.StartsWith("/api/v1/notifications/", StringComparison.Ordinal) => "asset.unsafe",
-        "channel" when template.StartsWith("/api/v1/notifications/", StringComparison.Ordinal) => "push",
-        "label" => "KRY1:" + IsolationHost.ALabelToken,
+        ("noticeType", "/api/v1/notifications/", "asset.unsafe"),
+        ("channel", "/api/v1/notifications/", "push"),
         // A template lists the caller's own values (e.g. site codes): B gets its own, never A's (see CatalogueParameters).
-        "kind" when template.StartsWith("/api/v1/imports/", StringComparison.Ordinal) => "assets",
-        "effectiveFrom" when template.StartsWith("/api/v1/materials/", StringComparison.Ordinal) => IsolationHost.AShiftDate,
-        "id" or "tenantId" => host.A.Id.ToString(),
-        "slug" => host.A.Slug,
-        "code" when template.StartsWith("/api/v1/identity/roles/", StringComparison.Ordinal) => host.ARole,
-        "key" when template.StartsWith("/api/v1/flags/", StringComparison.Ordinal) => "portal.usage-banner", // a real flag, so the change would apply
-        _ => null,
+        ("kind", "/api/v1/imports/", "assets"),
+        ("effectiveFrom", "/api/v1/materials/", IsolationHost.AShiftDate),
+        ("code", "/api/v1/identity/roles/", host.ARole),
+        ("key", "/api/v1/flags/", "portal.usage-banner"), // a real flag, so the change would apply
+    ];
+
+    /// <summary>A's records by parameter name, for any route.</summary>
+    private Dictionary<string, string> RecordValues() => new(StringComparer.Ordinal)
+    {
+        ["siteId"] = host.ASite.ToString(),
+        ["materialId"] = host.AMaterial.ToString(),
+        ["customerId"] = host.ACustomer.ToString(),
+        ["productId"] = host.AProduct.ToString(),
+        ["priceListId"] = host.APriceList.ToString(),
+        ["haulerId"] = host.AHauler.ToString(),
+        ["truckId"] = host.ATruck.ToString(),
+        ["assetId"] = host.AAsset.ToString(),
+        ["meterId"] = host.AMeter.ToString(),
+        ["importId"] = host.AImport.ToString(),
+        ["envelopeId"] = host.AEnvelope.ToString(),
+        ["entryId"] = host.AEntry.ToString(),
+        ["holdId"] = host.AHold.ToString(),
+        ["itemId"] = host.AReviewItem.ToString(),
+        ["notificationId"] = host.ANotification.ToString(),
+        ["flagId"] = host.AFlag.ToString(),
+        // A meter event photo of A (the seeded event names it): B never reads it.
+        ["sha256"] = new string('a', 64),
+        // A catalogue value, as an import kind: B gets its own checklist of that type, never A's.
+        ["assetType"] = IsolationHost.AChecklistType,
+        ["label"] = "KRY1:" + IsolationHost.ALabelToken,
+        ["id"] = host.A.Id.ToString(),
+        ["tenantId"] = host.A.Id.ToString(),
+        ["slug"] = host.A.Slug,
     };
+
+    /// <summary>The photo and evidence routes take an image, not JSON.</summary>
+    private static bool IsImageUpload(string method, string path) =>
+        method is "PUT" ? path.EndsWith("/photo", StringComparison.Ordinal) : method is "POST" && path.EndsWith("/evidence", StringComparison.Ordinal);
 
     private async Task<HttpResponseMessage> SendAsync(string method, string path, string token)
     {
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
-        if ((method is "PUT" && path.EndsWith("/photo", StringComparison.Ordinal)) || (method is "POST" && path.EndsWith("/evidence", StringComparison.Ordinal)))
+        if (IsImageUpload(method, path))
         {
             // A real image, so only the asset check can refuse it (the photo routes accept images, not JSON).
             request.Content = new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0]);
