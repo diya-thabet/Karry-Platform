@@ -23,75 +23,55 @@ public static partial class SignatureEnvelopes
     private static readonly string[] Top = ["v", "envelopeId", "recordType", "recordId", "recordVersion", "payloadHash", "signer", "context"];
     private static readonly string[] TopOptional = ["evidence", "handwritten"];
 
+    /// <summary>
+    /// The rules after the members' check, in order: the first that fails names the problem. Each reads only members the
+    /// earlier ones checked (the geo rule runs once the context is valid).
+    /// </summary>
+    private static readonly (string Rule, Func<JsonElement, bool> Valid)[] Rules =
+    [
+        ("v", e => IsVersion1(e.GetProperty("v"))),
+        ("id", e => IsUuid(e.GetProperty("envelopeId")) && IsUuid(e.GetProperty("recordId"))),
+        ("recordType", e => Matches(e.GetProperty("recordType"), RecordType(), 100)),
+        ("recordVersion", e => IsSafeInteger(e.GetProperty("recordVersion"), out var version) && version >= 1),
+        ("payloadHash", e => IsHash(e.GetProperty("payloadHash"))),
+        ("evidence", e => !e.TryGetProperty("evidence", out var evidence) || IsEvidence(evidence)),
+        ("handwritten", e => !e.TryGetProperty("handwritten", out var handwritten) || IsHandwritten(handwritten)),
+        ("signer", e => IsSigner(e.GetProperty("signer"))),
+        ("context", e => IsContext(e.GetProperty("context"))),
+        ("geo", e => !e.GetProperty("context").TryGetProperty("geo", out var geo) || IsGeo(geo)),
+    ];
+
     /// <summary>Why <paramref name="envelope"/> is not a valid envelope v1 (a short rule name), or <c>null</c> when it is.</summary>
-    public static string? Problem(JsonElement envelope)
+    public static string? Problem(JsonElement envelope) =>
+        Shape(envelope, Top, TopOptional) ? Rules.FirstOrDefault(rule => !rule.Valid(envelope)).Rule : "members";
+
+    private static bool IsVersion1(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var version) && version == 1;
+
+    /// <summary>1 to <see cref="MaxEvidence"/> content hashes, none twice.</summary>
+    private static bool IsEvidence(JsonElement evidence) =>
+        evidence.ValueKind == JsonValueKind.Array && evidence.GetArrayLength() is > 0 and <= MaxEvidence && AreDistinctHashes(evidence);
+
+    private static bool AreDistinctHashes(JsonElement list)
     {
-        if (!Shape(envelope, Top, TopOptional))
-        {
-            return "members";
-        }
-
-        if (envelope.GetProperty("v") is not { ValueKind: JsonValueKind.Number } v || !v.TryGetInt32(out var version) || version != 1)
-        {
-            return "v";
-        }
-
-        if (!IsUuid(envelope.GetProperty("envelopeId")) || !IsUuid(envelope.GetProperty("recordId")))
-        {
-            return "id";
-        }
-
-        if (!Matches(envelope.GetProperty("recordType"), RecordType(), 100))
-        {
-            return "recordType";
-        }
-
-        if (!IsSafeInteger(envelope.GetProperty("recordVersion"), out var recordVersion) || recordVersion < 1)
-        {
-            return "recordVersion";
-        }
-
-        if (!IsHash(envelope.GetProperty("payloadHash")))
-        {
-            return "payloadHash";
-        }
-
-        if (envelope.TryGetProperty("evidence", out var evidence)
-            && (evidence.ValueKind != JsonValueKind.Array || evidence.GetArrayLength() is 0 or > MaxEvidence
-                || !evidence.EnumerateArray().All(IsHash) || evidence.EnumerateArray().Select(e => e.GetString()).Distinct(StringComparer.Ordinal).Count() != evidence.GetArrayLength()))
-        {
-            return "evidence";
-        }
-
-        if (envelope.TryGetProperty("handwritten", out var handwritten)
-            && (!Shape(handwritten, ["strokesHash", "imageHash"]) || !IsHash(handwritten.GetProperty("strokesHash")) || !IsHash(handwritten.GetProperty("imageHash"))))
-        {
-            return "handwritten";
-        }
-
-        var signer = envelope.GetProperty("signer");
-        if (!Shape(signer, ["userId", "role", "deviceId"]) || !IsUuid(signer.GetProperty("userId")) || !IsUuid(signer.GetProperty("deviceId"))
-            || !IsText(signer.GetProperty("role"), 50))
-        {
-            return "signer";
-        }
-
-        var context = envelope.GetProperty("context");
-        if (!Shape(context, ["deviceTime", "appVersion"], ["geo"]) || !Matches(context.GetProperty("deviceTime"), DeviceTime(), 40)
-            || !IsText(context.GetProperty("appVersion"), 40))
-        {
-            return "context";
-        }
-
-        if (context.TryGetProperty("geo", out var geo)
-            && (!Shape(geo, ["lat", "lon", "acc"]) || !InRange(geo.GetProperty("lat"), -90, 90) || !InRange(geo.GetProperty("lon"), -180, 180)
-                || !InRange(geo.GetProperty("acc"), 0, 100_000)))
-        {
-            return "geo";
-        }
-
-        return null;
+        var items = list.EnumerateArray().ToList();
+        return items.All(IsHash) && items.Select(item => item.GetString()).Distinct(StringComparer.Ordinal).Count() == items.Count;
     }
+
+    private static bool IsHandwritten(JsonElement handwritten) =>
+        Shape(handwritten, ["strokesHash", "imageHash"]) && IsHash(handwritten.GetProperty("strokesHash")) && IsHash(handwritten.GetProperty("imageHash"));
+
+    private static bool IsSigner(JsonElement signer) =>
+        Shape(signer, ["userId", "role", "deviceId"])
+        && new[] { IsUuid(signer.GetProperty("userId")), IsUuid(signer.GetProperty("deviceId")), IsText(signer.GetProperty("role"), 50) }.All(ok => ok);
+
+    private static bool IsContext(JsonElement context) =>
+        Shape(context, ["deviceTime", "appVersion"], ["geo"]) && Matches(context.GetProperty("deviceTime"), DeviceTime(), 40)
+        && IsText(context.GetProperty("appVersion"), 40);
+
+    private static bool IsGeo(JsonElement geo) =>
+        Shape(geo, ["lat", "lon", "acc"])
+        && new[] { InRange(geo.GetProperty("lat"), -90, 90), InRange(geo.GetProperty("lon"), -180, 180), InRange(geo.GetProperty("acc"), 0, 100_000) }.All(ok => ok);
 
     /// <summary>The RFC 8785 text the device signed (UTF-8).</summary>
     public static byte[] Canonical(JsonElement envelope) => JsonCanonicalizer.Canonicalize(envelope);
@@ -153,8 +133,12 @@ public static partial class SignatureEnvelopes
     private static bool IsSafeInteger(JsonElement value, out long result)
     {
         result = 0;
-        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number) || !double.IsInteger(number)
-            || Math.Abs(number) > 9_007_199_254_740_991)
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var number))
+        {
+            return false;
+        }
+
+        if (!double.IsInteger(number) || Math.Abs(number) > 9_007_199_254_740_991)
         {
             return false;
         }
@@ -164,7 +148,9 @@ public static partial class SignatureEnvelopes
     }
 
     private static bool InRange(JsonElement value, double min, double max) =>
-        value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && double.IsFinite(number) && number >= min && number <= max;
+        value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && IsWithin(number, min, max);
+
+    private static bool IsWithin(double number, double min, double max) => double.IsFinite(number) && number >= min && number <= max;
 
     [GeneratedRegex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex Uuid();

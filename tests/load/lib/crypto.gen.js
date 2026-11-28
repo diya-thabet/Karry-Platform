@@ -110,7 +110,13 @@ var deviceTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\
 var maxEnvelopeEvidence = 20;
 var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var text = (value, max) => typeof value === "string" && value.length > 0 && value.length <= max;
-var inRange = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+var isWithin = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+var inRange = (value, min, max) => typeof value === "number" && isWithin(value, min, max);
+var isUuid = (value) => typeof value === "string" && uuid.test(value);
+var isHash = (value) => typeof value === "string" && hash.test(value);
+var isRecordType = (value) => typeof value === "string" && value.length <= 100 && recordType.test(value);
+var isDeviceTime = (value) => typeof value === "string" && deviceTime.test(value);
+var isRecordVersion = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 function shape(value, required, optional = []) {
   if (!isObject(value)) {
     return false;
@@ -118,52 +124,35 @@ function shape(value, required, optional = []) {
   const keys = Object.keys(value);
   return required.every((k) => keys.includes(k)) && keys.every((k) => required.includes(k) || optional.includes(k));
 }
+function isEvidence(value) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > maxEnvelopeEvidence) {
+    return false;
+  }
+  return value.every(isHash) && new Set(value).size === value.length;
+}
+var isHandwritten = (value) => shape(value, ["strokesHash", "imageHash"]) && isHash(value.strokesHash) && isHash(value.imageHash);
+var isSigner = (value) => shape(value, ["userId", "role", "deviceId"]) && [isUuid(value.userId), isUuid(value.deviceId), text(value.role, 50)].every(Boolean);
+var isContext = (value) => shape(value, ["deviceTime", "appVersion"], ["geo"]) && isDeviceTime(value.deviceTime) && text(value.appVersion, 40);
+var isGeo = (value) => shape(value, ["lat", "lon", "acc"]) && [inRange(value.lat, -90, 90), inRange(value.lon, -180, 180), inRange(value.acc, 0, 1e5)].every(Boolean);
+var rules = [
+  ["v", (e) => e.v === 1],
+  ["id", (e) => isUuid(e.envelopeId) && isUuid(e.recordId)],
+  ["recordType", (e) => isRecordType(e.recordType)],
+  ["recordVersion", (e) => isRecordVersion(e.recordVersion)],
+  ["payloadHash", (e) => isHash(e.payloadHash)],
+  ["evidence", (e) => !("evidence" in e) || isEvidence(e.evidence)],
+  ["handwritten", (e) => !("handwritten" in e) || isHandwritten(e.handwritten)],
+  ["signer", (e) => isSigner(e.signer)],
+  ["context", (e) => isContext(e.context)],
+  ["geo", (e) => !("geo" in e.context) || isGeo(e.context.geo)]
+];
+var topRequired = ["v", "envelopeId", "recordType", "recordId", "recordVersion", "payloadHash", "signer", "context"];
+var topOptional = ["evidence", "handwritten"];
 function envelopeProblem(value) {
-  if (!shape(value, ["v", "envelopeId", "recordType", "recordId", "recordVersion", "payloadHash", "signer", "context"], ["evidence", "handwritten"])) {
+  if (!shape(value, topRequired, topOptional)) {
     return "members";
   }
-  if (value.v !== 1) {
-    return "v";
-  }
-  if (typeof value.envelopeId !== "string" || !uuid.test(value.envelopeId) || typeof value.recordId !== "string" || !uuid.test(value.recordId)) {
-    return "id";
-  }
-  if (typeof value.recordType !== "string" || value.recordType.length > 100 || !recordType.test(value.recordType)) {
-    return "recordType";
-  }
-  if (typeof value.recordVersion !== "number" || !Number.isSafeInteger(value.recordVersion) || value.recordVersion < 1) {
-    return "recordVersion";
-  }
-  if (typeof value.payloadHash !== "string" || !hash.test(value.payloadHash)) {
-    return "payloadHash";
-  }
-  if ("evidence" in value) {
-    const evidence = value.evidence;
-    if (!Array.isArray(evidence) || evidence.length === 0 || evidence.length > maxEnvelopeEvidence || !evidence.every((h) => typeof h === "string" && hash.test(h)) || new Set(evidence).size !== evidence.length) {
-      return "evidence";
-    }
-  }
-  if ("handwritten" in value) {
-    const handwritten = value.handwritten;
-    if (!shape(handwritten, ["strokesHash", "imageHash"]) || ![handwritten.strokesHash, handwritten.imageHash].every((h) => typeof h === "string" && hash.test(h))) {
-      return "handwritten";
-    }
-  }
-  const signer = value.signer;
-  if (!shape(signer, ["userId", "role", "deviceId"]) || typeof signer.userId !== "string" || !uuid.test(signer.userId) || typeof signer.deviceId !== "string" || !uuid.test(signer.deviceId) || !text(signer.role, 50)) {
-    return "signer";
-  }
-  const context = value.context;
-  if (!shape(context, ["deviceTime", "appVersion"], ["geo"]) || typeof context.deviceTime !== "string" || !deviceTime.test(context.deviceTime) || !text(context.appVersion, 40)) {
-    return "context";
-  }
-  if ("geo" in context) {
-    const geo = context.geo;
-    if (!shape(geo, ["lat", "lon", "acc"]) || !inRange(geo.lat, -90, 90) || !inRange(geo.lon, -180, 180) || !inRange(geo.acc, 0, 1e5)) {
-      return "geo";
-    }
-  }
-  return null;
+  return rules.find(([, valid]) => !valid(value))?.[0] ?? null;
 }
 async function sha256Bytes(value) {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", value));
