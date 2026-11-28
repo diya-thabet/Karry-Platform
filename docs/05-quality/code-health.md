@@ -71,9 +71,11 @@ Next, in this order:
 1. **Hotspots:** `TenantIsolationSuite.cs` 7.16 (step 5, #295: seeds through one insert helper, attack values as tables);
    `EndpointAuthorizationTests.cs` 8.96, `IdentityInfrastructure.cs` 9.60, portal `ErrorDialog.tsx` 9.66 and field
    `App.tsx` 9.66 (step 6: checks per endpoint kind, registration in groups, dialog actions and home screen as
-   components); still to do: `ShiftEntryHandlersTests.cs` 8.92, field `App.test.tsx` 9.54.
-2. **Product code below 8:** `packages/crypto/src/envelope.ts` 6.12, `Organization.Domain/Sites.cs` 6.40,
-   `Trust.Contracts/SignatureEnvelopes.cs` 6.40, field `shiftRules.ts` 7.22, `Sync.Domain/Inbox.cs` 7.28,
+   components); `ShiftEntryHandlersTests.cs` 8.92 and field `App.test.tsx` 9.54 (step 8: `StartOptions`/`EndOptions` instead of up to 12
+   arguments, 107 calls rewritten by a parser; the untranslated-text check as named predicates).
+2. **Product code below 8:** done in step 7 (#297): `packages/crypto/src/envelope.ts` 6.12, `Organization.Domain/Sites.cs`
+   6.40, `Trust.Contracts/SignatureEnvelopes.cs` 6.40 (envelope rules as ordered named checks, site validation over
+   `SiteFields`). Still to do: field `shiftRules.ts` 7.22, `Sync.Domain/Inbox.cs` 7.28,
    `Materials.Application/Materials.cs` 7.33, `Sales.Domain/Customers.cs` 7.55, `Notifications.Application/Push.cs`
    7.55, `Sync.Application/SyncBlobs.cs` 7.55, `Weighbridge.Domain/Trucks.cs` 7.55, `Assets.Application/Assets.cs` 7.56,
    `FieldOps.Application/EntryReading.cs` 7.79, `BuildingBlocks/Authorization/FieldMasking.cs` 7.87,

@@ -434,21 +434,31 @@ describe("every screen (TC-P1-OFF-007, OFF-05)", () => {
     return i18n;
   }
 
-  it.each(screens)("%s has no hard-coded text in the pseudo-localized build", async (name, make) => {
-    await open(name, await make(), { pseudo: true });
-    await screen.findByRole("heading", { level: 1 });
+  /** A text read by people: visible (not hidden, not inside a select) and not empty. */
+  const isShown = (node: Node, text: string) => text !== "" && node.parentElement?.closest("[aria-hidden=true], option, select") === null;
 
+  /** A text the pseudo-localized build wraps: it came from a catalog. */
+  const isPseudo = (text: string) => text.includes(pseudoOpen) || text.includes(pseudoClose);
+
+  /** Every shown text of the page that did not come from a catalog. */
+  function untranslatedTexts(): string[] {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const untranslated: string[] = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent?.trim() ?? "";
-      const hidden = node.parentElement?.closest("[aria-hidden=true], option, select") !== null;
-      if (text !== "" && !hidden && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
+      if (isShown(node, text) && !isPseudo(text)) {
         untranslated.push(text);
       }
     }
 
-    expect(untranslated).toEqual([]);
+    return untranslated;
+  }
+
+  it.each(screens)("%s has no hard-coded text in the pseudo-localized build", async (name, make) => {
+    await open(name, await make(), { pseudo: true });
+    await screen.findByRole("heading", { level: 1 });
+
+    expect(untranslatedTexts()).toEqual([]);
   });
 
   it.each(screens)("%s has no serious accessibility violation in its structure (contrast is checked in the browser suite)", async (name, make, title) => {
