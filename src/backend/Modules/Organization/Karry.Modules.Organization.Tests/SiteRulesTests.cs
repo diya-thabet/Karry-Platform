@@ -19,8 +19,18 @@ public sealed class SiteRulesTests
         IReadOnlyList<IReadOnlyList<IReadOnlyList<double>>>? boundary = null, string zone = "Africa/Tunis", string? currency = null, string name = "Carrière Nord") =>
         SiteRules.Validate(new SiteFields
         {
-            Code = code, Name = name, Type = type, AddressLine = "Route de Bizerte km 12", City = "Tunis", PostalCode = "1000", Country = country,
-            Latitude = latitude, Longitude = longitude, Boundary = boundary, TimeZone = zone, Currency = currency,
+            Code = code,
+            Name = name,
+            Type = type,
+            AddressLine = "Route de Bizerte km 12",
+            City = "Tunis",
+            PostalCode = "1000",
+            Country = country,
+            Latitude = latitude,
+            Longitude = longitude,
+            Boundary = boundary,
+            TimeZone = zone,
+            Currency = currency,
         });
 
     [Fact]

@@ -40,10 +40,19 @@ public sealed record SiteInput(
 {
     public Result<SiteDetails> Validate() => SiteRules.Validate(new SiteFields
     {
-        Code = Code, Name = Name, Type = Type,
-        AddressLine = Address?.Line, City = Address?.City, Region = Address?.Region, PostalCode = Address?.PostalCode, Country = Address?.Country,
-        Latitude = Location?.Latitude ?? double.NaN, Longitude = Location?.Longitude ?? double.NaN,
-        Boundary = Boundary, TimeZone = TimeZone, Currency = Currency,
+        Code = Code,
+        Name = Name,
+        Type = Type,
+        AddressLine = Address?.Line,
+        City = Address?.City,
+        Region = Address?.Region,
+        PostalCode = Address?.PostalCode,
+        Country = Address?.Country,
+        Latitude = Location?.Latitude ?? double.NaN,
+        Longitude = Location?.Longitude ?? double.NaN,
+        Boundary = Boundary,
+        TimeZone = TimeZone,
+        Currency = Currency,
     });
 }
 

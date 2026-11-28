@@ -148,10 +148,18 @@ public sealed class SiteImport(ISiteStore store, ShiftInstances shifts, ITenantD
 
         var details = SiteRules.Validate(new SiteFields
         {
-            Code = reader["code"], Name = reader["name"], Type = reader["type"]?.Trim().ToLowerInvariant(),
-            AddressLine = reader["address"], City = reader["city"], Region = reader["region"], PostalCode = reader["postalCode"], Country = reader["country"],
-            Latitude = (double)latitude!.Value, Longitude = (double)longitude!.Value,
-            TimeZone = reader["timeZone"]?.Trim() ?? companyZone, Currency = reader["currency"],
+            Code = reader["code"],
+            Name = reader["name"],
+            Type = reader["type"]?.Trim().ToLowerInvariant(),
+            AddressLine = reader["address"],
+            City = reader["city"],
+            Region = reader["region"],
+            PostalCode = reader["postalCode"],
+            Country = reader["country"],
+            Latitude = (double)latitude!.Value,
+            Longitude = (double)longitude!.Value,
+            TimeZone = reader["timeZone"]?.Trim() ?? companyZone,
+            Currency = reader["currency"],
         });
         if (details.IsSuccess)
         {
