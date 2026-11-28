@@ -7,6 +7,14 @@ const workbook = "application/vnd.openxmlformats-officedocument.spreadsheetml.sh
 
 type Report = NonNullable<FakeApiOptions["importReport"]>;
 
+/** One job being read or acted on: the fake's state, the report its validation finds, and where the job is. */
+interface JobAt {
+  s: FakeState;
+  report: Report;
+  index: number;
+  job: ImportJob;
+}
+
 /** What the validation of every uploaded file finds (default: one site to create, no issue). */
 const reportOf = (options: FakeApiOptions): Report => options.importReport ?? { issues: [], rows: [{ row: 2, key: "CAR-NORD", action: "create" }] };
 
@@ -22,7 +30,7 @@ function save(s: FakeState, index: number, next: Partial<ImportJob>): Response {
 }
 
 /** Reading a job runs the worker's pending step: a validation, then a commit. */
-function read(s: FakeState, report: Report, index: number, job: ImportJob): Response {
+function read({ s, report, index, job }: JobAt): Response {
   if (job.status === "validating") {
     const errors = errorsIn(report);
     return save(s, index, { status: "validated", rows: report.rows.length + errors, errors, warnings: report.issues.length - errors, created: 0, updated: 0, unchanged: 0 });
@@ -36,10 +44,11 @@ function read(s: FakeState, report: Report, index: number, job: ImportJob): Resp
 }
 
 /** A job's own routes: read it, its issues, its planned rows, commit it, discard it. */
-function jobPart(s: FakeState, report: Report, index: number, job: ImportJob, part: string): Response {
+function jobPart(at: JobAt, part: string): Response {
+  const { s, report, index } = at;
   switch (part) {
     case "":
-      return read(s, report, index, job);
+      return read(at);
     case "issues":
       return json(200, { items: report.issues, nextCursor: null });
     case "rows":
@@ -66,7 +75,7 @@ const upload = (s: FakeState) => on("POST", /^\/api\/v1\/imports$/, ({ url }) =>
 const job = (s: FakeState, options: FakeApiOptions) => on("*", /^\/api\/v1\/imports\/([^/]+)(?:\/([^/]+))?$/, (_, [id, part = ""]) => {
   const index = s.imports.findIndex((j) => j.id === id);
   const found = s.imports[index];
-  return found ? jobPart(s, reportOf(options), index, found, part) : problem(404, "imports.job_not_found");
+  return found ? jobPart({ s, report: reportOf(options), index, job: found }, part) : problem(404, "imports.job_not_found");
 });
 
 /**
