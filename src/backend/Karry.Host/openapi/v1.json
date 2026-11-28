@@ -911,7 +911,7 @@
     "/api/v1/identity/invitations": {
       "post": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "InviteUser",
         "requestBody": {
@@ -991,7 +991,7 @@
     "/api/v1/identity/invitations/accept": {
       "post": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "AcceptInvitation",
         "requestBody": {
@@ -1054,7 +1054,7 @@
     "/api/v1/identity/field-users": {
       "post": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "CreateFieldUser",
         "requestBody": {
@@ -1134,7 +1134,7 @@
     "/api/v1/identity/users/{id}/deactivate": {
       "post": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "DeactivateUser",
         "parameters": [
@@ -1198,7 +1198,7 @@
     "/api/v1/identity/users/{id}/roles": {
       "put": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "ChangeUserRoles",
         "parameters": [
@@ -1306,7 +1306,7 @@
     "/api/v1/identity/users/{id}/invitation": {
       "post": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "ResendInvitation",
         "parameters": [
@@ -1377,7 +1377,7 @@
     "/api/v1/identity/users/{id}/field-account": {
       "put": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "LinkFieldAccount",
         "parameters": [
@@ -1471,7 +1471,7 @@
     "/api/v1/identity/users/{id}/pin": {
       "put": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "SetUserPin",
         "parameters": [
@@ -1565,7 +1565,7 @@
     "/api/v1/identity/users": {
       "get": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "ListUsers",
         "parameters": [
@@ -1627,7 +1627,7 @@
     "/api/v1/identity/users/{id}": {
       "get": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "GetUser",
         "parameters": [
@@ -1688,7 +1688,7 @@
     "/api/v1/identity/me": {
       "get": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "GetCurrentUser",
         "responses": {
@@ -1728,7 +1728,7 @@
     "/api/v1/identity/me/field-account": {
       "get": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "GetMyFieldAccount",
         "responses": {
@@ -1768,7 +1768,7 @@
     "/api/v1/identity/me/access": {
       "get": {
         "tags": [
-          "IdentityModule"
+          "UserEndpoints"
         ],
         "operationId": "GetCurrentAccess",
         "responses": {
@@ -1798,7 +1798,7 @@
     "/api/v1/identity/permissions": {
       "get": {
         "tags": [
-          "IdentityModule"
+          "RoleEndpoints"
         ],
         "operationId": "GetPermissionCatalog",
         "responses": {
@@ -1838,7 +1838,7 @@
     "/api/v1/identity/roles": {
       "get": {
         "tags": [
-          "IdentityModule"
+          "RoleEndpoints"
         ],
         "operationId": "ListRoles",
         "responses": {
@@ -1876,7 +1876,7 @@
       },
       "post": {
         "tags": [
-          "IdentityModule"
+          "RoleEndpoints"
         ],
         "operationId": "CreateRole",
         "requestBody": {
@@ -1956,7 +1956,7 @@
     "/api/v1/identity/roles/{code}": {
       "get": {
         "tags": [
-          "IdentityModule"
+          "RoleEndpoints"
         ],
         "operationId": "GetRole",
         "parameters": [
@@ -2014,7 +2014,7 @@
       },
       "put": {
         "tags": [
-          "IdentityModule"
+          "RoleEndpoints"
         ],
         "operationId": "ChangeRole",
         "parameters": [
@@ -2119,7 +2119,7 @@
       },
       "delete": {
         "tags": [
-          "IdentityModule"
+          "RoleEndpoints"
         ],
         "operationId": "DeleteRole",
         "parameters": [
@@ -2199,7 +2199,7 @@
     "/api/v1/identity/roles/{code}/field-levels": {
       "put": {
         "tags": [
-          "IdentityModule"
+          "RoleEndpoints"
         ],
         "operationId": "ChangeRoleFieldLevels",
         "parameters": [
@@ -19201,7 +19201,10 @@
       "name": "SupportEndpoints"
     },
     {
-      "name": "IdentityModule"
+      "name": "UserEndpoints"
+    },
+    {
+      "name": "RoleEndpoints"
     },
     {
       "name": "TrustModule"
