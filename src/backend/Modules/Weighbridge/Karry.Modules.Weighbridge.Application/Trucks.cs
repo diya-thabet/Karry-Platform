@@ -112,16 +112,36 @@ public sealed class HaulerOperations(IHaulerStore store, ICallerAccess caller, I
     public async Task<Result<Hauler>> CreateAsync(HaulerInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var name = TruckRules.HaulerName(input.Name);
-        var phone = TruckRules.Phone(input.Phone);
-        if (!name.IsSuccess || !phone.IsSuccess)
+        var fields = Fields(input);
+        if (!fields.IsSuccess)
         {
-            return name.IsSuccess ? phone.Error! : name.Error!;
+            return fields.Error;
         }
 
-        var hauler = Hauler.Create(clock, Tenant, name.Value, phone.Value, caller.Subject);
+        var hauler = Hauler.Create(clock, Tenant, fields.Value.Name, fields.Value.Phone, caller.Subject);
         return await store.TrySaveAsync(hauler, cancellationToken).ConfigureAwait(false) ? hauler : NameTaken;
     }
+
+    /// <summary>The name and phone checked; the name's error comes first.</summary>
+    private static Result<(string Name, string? Phone)> Fields(HaulerInput input)
+    {
+        var name = TruckRules.HaulerName(input.Name);
+        var phone = TruckRules.Phone(input.Phone);
+        if (!name.IsSuccess)
+        {
+            return name.Error;
+        }
+
+        return phone.IsSuccess ? (name.Value, phone.Value) : phone.Error;
+    }
+
+    /// <summary>Active (when none is given) or archived; null for anything else.</summary>
+    private static RecordStatus? StatusOf(string? status) => (status ?? "active") switch
+    {
+        "active" => RecordStatus.Active,
+        "archived" => RecordStatus.Archived,
+        _ => null,
+    };
 
     public async Task<Result<Hauler>> ChangeAsync(HaulerId id, HaulerInput input, CancellationToken cancellationToken, uint? expectedVersion = null)
     {
@@ -137,30 +157,19 @@ public sealed class HaulerOperations(IHaulerStore store, ICallerAccess caller, I
             return RecordVersions.Conflict;
         }
 
-        var name = TruckRules.HaulerName(input.Name);
-        var phone = TruckRules.Phone(input.Phone);
-        if (!name.IsSuccess || !phone.IsSuccess)
+        var fields = Fields(input);
+        if (!fields.IsSuccess)
         {
-            return name.IsSuccess ? phone.Error! : name.Error!;
+            return fields.Error;
         }
 
-        RecordStatus? status = (input.Status ?? "active") switch
-        {
-            "active" => RecordStatus.Active,
-            "archived" => RecordStatus.Archived,
-            _ => null,
-        };
-        if (status is null)
+        if (StatusOf(input.Status) is not { } status)
         {
             return StatusInvalid;
         }
 
-        if (hauler.Value.Change(clock, name.Value, phone.Value, status.Value, caller.Subject) && !await store.TrySaveAsync(hauler.Value, cancellationToken).ConfigureAwait(false))
-        {
-            return NameTaken;
-        }
-
-        return hauler;
+        var changed = hauler.Value.Change(clock, fields.Value.Name, fields.Value.Phone, status, caller.Subject);
+        return changed && !await store.TrySaveAsync(hauler.Value, cancellationToken).ConfigureAwait(false) ? NameTaken : hauler;
     }
 
     private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Weighbridge needs a tenant.");
@@ -208,39 +217,49 @@ public sealed class TruckOperations(
     public async Task<Result<Truck>> RegisterAsync(TruckInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var plate = TruckRules.Plate(input.Plate);
-        if (!plate.IsSuccess)
+        return await AddAsync(input.Plate, async plate =>
         {
-            return plate.Error;
-        }
-
-        var details = await DetailsAsync(input, cancellationToken).ConfigureAwait(false);
-        if (!details.IsSuccess)
-        {
-            return details.Error;
-        }
-
-        var truck = Truck.Register(clock, Tenant, plate.Value, details.Value, caller.Subject);
-        return await SaveAsync(truck, cancellationToken).ConfigureAwait(false) ? truck : PlateTaken;
+            var details = await DetailsAsync(input, cancellationToken).ConfigureAwait(false);
+            return details.IsSuccess ? Truck.Register(clock, Tenant, plate, details.Value, caller.Subject) : details.Error;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A plate nobody knew, at the desk (US-P3-SAL-04 AC2, TC-P3-WB-017): unverified, with a review flag in the same transaction.</summary>
     public async Task<Result<Truck>> CreateUnknownAsync(UnknownTruckInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var plate = TruckRules.Plate(input.Plate);
+        return await AddAsync(input.Plate, async plate => await UsableHaulerAsync(input.HaulerId, null, cancellationToken).ConfigureAwait(false)
+            ? Truck.CreateUnknown(clock, Tenant, plate, input.HaulerId, caller.Subject)
+            : HaulerUnknown, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A new truck: its plate checked first, then the truck <paramref name="create"/> makes, saved unless the plate is taken.</summary>
+    private async Task<Result<Truck>> AddAsync(string? plateText, Func<string, Task<Result<Truck>>> create, CancellationToken cancellationToken)
+    {
+        var plate = TruckRules.Plate(plateText);
         if (!plate.IsSuccess)
         {
             return plate.Error;
         }
 
-        if (input.HaulerId is { } haulerId && await haulers.FindAsync(new HaulerId(haulerId), cancellationToken).ConfigureAwait(false) is not { Status: RecordStatus.Active })
+        var truck = await create(plate.Value).ConfigureAwait(false);
+        if (!truck.IsSuccess)
         {
-            return HaulerUnknown;
+            return truck;
         }
 
-        var truck = Truck.CreateUnknown(clock, Tenant, plate.Value, input.HaulerId, caller.Subject);
-        return await SaveAsync(truck, cancellationToken).ConfigureAwait(false) ? truck : PlateTaken;
+        return await SaveAsync(truck.Value, cancellationToken).ConfigureAwait(false) ? truck : PlateTaken;
+    }
+
+    /// <summary>No hauler, the truck's current one (<paramref name="kept"/>, archived or not), or an active hauler of the company.</summary>
+    private async Task<bool> UsableHaulerAsync(Guid? haulerId, Guid? kept, CancellationToken cancellationToken)
+    {
+        if (haulerId is not { } id || id == kept)
+        {
+            return true;
+        }
+
+        return await haulers.FindAsync(new HaulerId(id), cancellationToken).ConfigureAwait(false) is { Status: RecordStatus.Active };
     }
 
     public async Task<Result<Truck>> ChangeAsync(TruckId id, TruckInput input, CancellationToken cancellationToken, uint? expectedVersion = null)
@@ -277,12 +296,12 @@ public sealed class TruckOperations(
     private async Task<Result<Truck>> TransitionAsync(TruckId id, Func<Truck, bool> transition, CancellationToken cancellationToken)
     {
         var truck = await GetAsync(id, cancellationToken).ConfigureAwait(false);
-        if (truck.IsSuccess && transition(truck.Value) && !await SaveAsync(truck.Value, cancellationToken).ConfigureAwait(false))
+        if (!truck.IsSuccess || !transition(truck.Value))
         {
-            return RecordVersions.Conflict;
+            return truck;
         }
 
-        return truck;
+        return await SaveAsync(truck.Value, cancellationToken).ConfigureAwait(false) ? truck : RecordVersions.Conflict;
     }
 
     /// <summary>
@@ -302,8 +321,7 @@ public sealed class TruckOperations(
     /// <summary>Checked details; <paramref name="keptHauler"/> (the truck's current hauler) is not checked again, archived or not.</summary>
     private async Task<Result<TruckDetails>> DetailsAsync(TruckInput input, CancellationToken cancellationToken, Guid? keptHauler = null)
     {
-        if (input.HaulerId is { } haulerId && haulerId != keptHauler &&
-            await haulers.FindAsync(new HaulerId(haulerId), cancellationToken).ConfigureAwait(false) is not { Status: RecordStatus.Active })
+        if (!await UsableHaulerAsync(input.HaulerId, keptHauler, cancellationToken).ConfigureAwait(false))
         {
             return HaulerUnknown;
         }

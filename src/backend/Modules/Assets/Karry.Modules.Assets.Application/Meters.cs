@@ -50,6 +50,9 @@ public interface IMeterStore
 /// never changed or removed, each one is in the company's ledger, and a meter never goes back. Readings come from the
 /// people who manage the asset in P1 and from the field app in Phase 2.
 /// </summary>
+/// <summary>A page of a list: after <c>Cursor</c> (the last ID of the previous page), at most <c>Limit</c> items.</summary>
+public sealed record PageRequest(Guid? Cursor, int? Limit);
+
 public sealed class MeterOperations(IMeterStore store, AssetOperations assets, IObjectStore files, ICallerAccess caller, ITenantContext tenant, TimeProvider clock)
 {
     public const int DefaultLimit = 50;
@@ -183,20 +186,9 @@ public sealed class MeterOperations(IMeterStore store, AssetOperations assets, I
             return MeterRules.EventOccurredAtMissing;
         }
 
-        if (input.Photos is { } photos && MeterRules.EventPhotos(photos) is null)
+        if (await PhotosProblemAsync(meterId, input.Photos, cancellationToken).ConfigureAwait(false) is { } problem)
         {
-            if (!files.Available)
-            {
-                return AssetPhotos.Unavailable;
-            }
-
-            foreach (var photo in photos)
-            {
-                if (await files.GetAsync(EvidenceKey(meterId, photo), cancellationToken).ConfigureAwait(false) is null)
-                {
-                    return PhotoMissing.With("photo", photo);
-                }
-            }
+            return problem;
         }
 
         var recorded = meter.Value.RecordEvent(clock, kind.Value, occurredAt, input.ValueBefore, input.ValueAfter, input.Reason, input.Photos, caller.Subject);
@@ -206,6 +198,33 @@ public sealed class MeterOperations(IMeterStore store, AssetOperations assets, I
         }
 
         return await store.TrySaveAsync(meter.Value, cancellationToken).ConfigureAwait(false) ? recorded : Changed;
+    }
+
+    /// <summary>
+    /// The event's photos must have been uploaded first; none can be checked without storage. Ill-formed references are
+    /// the event's own error (<see cref="MeterRules.EventPhotos"/>), reported when it is recorded.
+    /// </summary>
+    private async Task<Error?> PhotosProblemAsync(MeterId meterId, IReadOnlyList<string>? photos, CancellationToken cancellationToken)
+    {
+        if (photos is null || MeterRules.EventPhotos(photos) is not null)
+        {
+            return null;
+        }
+
+        if (!files.Available)
+        {
+            return AssetPhotos.Unavailable;
+        }
+
+        foreach (var photo in photos)
+        {
+            if (await files.GetAsync(EvidenceKey(meterId, photo), cancellationToken).ConfigureAwait(false) is null)
+            {
+                return PhotoMissing.With("photo", photo);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -247,14 +266,33 @@ public sealed class MeterOperations(IMeterStore store, AssetOperations assets, I
         }
 
         var reference = "sha256:" + sha256;
-        if (!MeterRules.IsPhotoReference(reference) || !files.Available
-            || await store.FindAsync(meterId, cancellationToken).ConfigureAwait(false) is not { } meter || meter.AssetId != assetId
-            || await files.GetAsync(EvidenceKey(meterId, reference), cancellationToken).ConfigureAwait(false) is not { } stored)
+        if (!MeterRules.IsPhotoReference(reference) || !files.Available)
         {
             return EvidenceNotFound;
         }
 
-        return stored;
+        if (await MeterOfAsync(assetId, meterId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return EvidenceNotFound;
+        }
+
+        return await files.GetAsync(EvidenceKey(meterId, reference), cancellationToken).ConfigureAwait(false) is { } stored ? stored : EvidenceNotFound;
+    }
+
+    /// <summary>The meter, when it is one of the asset's.</summary>
+    private async Task<Meter?> MeterOfAsync(AssetId assetId, MeterId meterId, CancellationToken cancellationToken) =>
+        await store.FindAsync(meterId, cancellationToken).ConfigureAwait(false) is { } meter && meter.AssetId == assetId ? meter : null;
+
+    /// <summary>A meter of an asset the caller sees: the asset's own answer when they do not see it, 404 for another asset's meter.</summary>
+    private async Task<Result<Meter>> VisibleMeterAsync(AssetId assetId, MeterId meterId, CancellationToken cancellationToken)
+    {
+        var asset = await assets.GetAsync(assetId, cancellationToken).ConfigureAwait(false);
+        if (!asset.IsSuccess)
+        {
+            return asset.Error;
+        }
+
+        return await MeterOfAsync(assetId, meterId, cancellationToken).ConfigureAwait(false) is { } meter ? meter : NotFound;
     }
 
     private string EvidenceKey(MeterId meterId, string reference) =>
@@ -263,40 +301,27 @@ public sealed class MeterOperations(IMeterStore store, AssetOperations assets, I
     /// <summary>The events of a meter of an asset the caller sees, oldest first.</summary>
     public async Task<Result<IReadOnlyList<MeterEvent>>> EventsAsync(AssetId assetId, MeterId meterId, CancellationToken cancellationToken)
     {
-        var asset = await assets.GetAsync(assetId, cancellationToken).ConfigureAwait(false);
-        if (!asset.IsSuccess)
-        {
-            return asset.Error;
-        }
-
-        if (await store.FindAsync(meterId, cancellationToken).ConfigureAwait(false) is not { } meter || meter.AssetId != assetId)
-        {
-            return NotFound;
-        }
-
-        return Result.Success(await store.EventsAsync(meterId, cancellationToken).ConfigureAwait(false));
+        var meter = await VisibleMeterAsync(assetId, meterId, cancellationToken).ConfigureAwait(false);
+        return meter.IsSuccess ? Result.Success(await store.EventsAsync(meterId, cancellationToken).ConfigureAwait(false)) : meter.Error;
     }
 
-    public async Task<Result<ReadingPage>> ReadingsAsync(AssetId assetId, MeterId meterId, Guid? cursor, int? limit, CancellationToken cancellationToken)
+    /// <summary>The readings of a meter of an asset the caller sees, a page after <paramref name="page"/>'s cursor.</summary>
+    public async Task<Result<ReadingPage>> ReadingsAsync(AssetId assetId, MeterId meterId, PageRequest page, CancellationToken cancellationToken)
     {
-        var take = limit ?? DefaultLimit;
+        ArgumentNullException.ThrowIfNull(page);
+        var take = page.Limit ?? DefaultLimit;
         if (take is < 1 or > AssetOperations.MaxLimit)
         {
             return AssetOperations.LimitInvalid;
         }
 
-        var asset = await assets.GetAsync(assetId, cancellationToken).ConfigureAwait(false);
-        if (!asset.IsSuccess)
+        var meter = await VisibleMeterAsync(assetId, meterId, cancellationToken).ConfigureAwait(false);
+        if (!meter.IsSuccess)
         {
-            return asset.Error;
+            return meter.Error;
         }
 
-        if (await store.FindAsync(meterId, cancellationToken).ConfigureAwait(false) is not { } meter || meter.AssetId != assetId)
-        {
-            return NotFound;
-        }
-
-        var found = await store.ReadingsAsync(meterId, cursor, take + 1, cancellationToken).ConfigureAwait(false);
+        var found = await store.ReadingsAsync(meterId, page.Cursor, take + 1, cancellationToken).ConfigureAwait(false);
         return found.Count > take ? new ReadingPage([.. found.Take(take)], found[take - 1].Id) : new ReadingPage(found, null);
     }
 

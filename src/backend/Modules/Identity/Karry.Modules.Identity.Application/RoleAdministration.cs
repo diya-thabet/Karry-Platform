@@ -38,22 +38,18 @@ public sealed class RoleAdministration(
     {
         ArgumentNullException.ThrowIfNull(command);
         var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
-        RoleView? basis = null;
-        if (command.BasedOn is { } basedOn && (basis = roles.Find(basedOn)) is null)
+        var found = BasisOf(roles, command.BasedOn);
+        if (!found.IsSuccess)
         {
-            return Error.Validation("identity.role_unknown", "The role to copy does not exist.");
+            return found.Error;
         }
 
+        var basis = found.Value;
         var permissions = command.Permissions ?? (IReadOnlyCollection<string>?)basis?.Permissions ?? [];
-        var levels = Levels(command.FieldLevels, basis?.FieldLevels);
+        var levels = ValidLevels(command.FieldLevels, basis?.FieldLevels, permissions);
         if (!levels.IsSuccess)
         {
             return levels.Error;
-        }
-
-        if (Check(permissions, levels.Value) is { } invalid)
-        {
-            return invalid;
         }
 
         var after = Effective(permissions, levels.Value);
@@ -76,17 +72,13 @@ public sealed class RoleAdministration(
     public async Task<Result<RoleView>> ChangeAsync(string code, ChangeRole command, CancellationToken cancellationToken, uint? expectedVersion = null)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (roles.Find(code) is not { } current)
+        var loaded = await CurrentAsync(code, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!loaded.IsSuccess)
         {
-            return NotFound;
+            return loaded.Error;
         }
 
-        // The version the administrator looked at (If-Match, H-C1); the save checks it again against a race.
-        if (!RecordVersions.Matches(current.Version, expectedVersion))
-        {
-            return RecordVersions.Conflict;
-        }
+        var (roles, current) = loaded.Value;
 
         if (current.IsDefault)
         {
@@ -94,15 +86,10 @@ public sealed class RoleAdministration(
         }
 
         var permissions = command.Permissions ?? [];
-        var levels = Levels(command.FieldLevels, null);
+        var levels = ValidLevels(command.FieldLevels, null, permissions);
         if (!levels.IsSuccess)
         {
             return levels.Error;
-        }
-
-        if (Check(permissions, levels.Value) is { } invalid)
-        {
-            return invalid;
         }
 
         // Only permissions it gains count for escalation: anyone allowed to manage roles may remove rights.
@@ -132,31 +119,21 @@ public sealed class RoleAdministration(
     public async Task<Result<RoleView>> ChangeFieldLevelsAsync(string code, ChangeFieldLevels command, CancellationToken cancellationToken, uint? expectedVersion = null)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (roles.Find(code) is not { } current)
+        var loaded = await CurrentAsync(code, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!loaded.IsSuccess)
         {
-            return NotFound;
+            return loaded.Error;
         }
 
-        // The version the administrator looked at (If-Match, H-C1); the save checks it again against a race.
-        if (!RecordVersions.Matches(current.Version, expectedVersion))
-        {
-            return RecordVersions.Conflict;
-        }
-
+        var (roles, current) = loaded.Value;
         var catalog = directory.Catalog;
         var defaults = current.IsDefault
             ? TenantRoles.EffectiveDefaultLevels(catalog, code, null)
             : TenantRoles.EffectiveCustomLevels(catalog, new Dictionary<string, FieldAccess>());
-        var levels = Levels(command.FieldLevels, null);
+        var levels = ValidLevels(command.FieldLevels, null, []);
         if (!levels.IsSuccess)
         {
             return levels.Error;
-        }
-
-        if (Check([], levels.Value) is { } invalid)
-        {
-            return invalid;
         }
 
         var after = defaults.ToDictionary(f => f.Key, f => levels.Value.GetValueOrDefault(f.Key, f.Value), StringComparer.Ordinal);
@@ -165,59 +142,66 @@ public sealed class RoleAdministration(
             return refused;
         }
 
-        bool changed;
-        if (current.IsDefault)
+        var change = new LevelChange(code, current, defaults, after, levels.Value);
+        var changed = current.IsDefault
+            ? await ChangeDefaultLevelsAsync(change, expectedVersion, cancellationToken).ConfigureAwait(false)
+            : await ChangeCustomLevelsAsync(change, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!changed.IsSuccess)
         {
-            var settings = (await store.DefaultRoleSettingsAsync(cancellationToken).ConfigureAwait(false)).SingleOrDefault(s => s.Role == code);
-            // As for a custom role: the stored settings decide (none yet is version 0), not the cached list.
-            if (!RecordVersions.Matches(settings?.Version ?? 0, expectedVersion))
-            {
-                return RecordVersions.Conflict;
-            }
-
-            if (settings is null)
-            {
-                settings = DefaultRoleSettings.For(clock, Tenant, code);
-                store.Add(settings);
-            }
-
-            // Only what differs from the catalogue is stored: a later change of a catalogue default still applies elsewhere.
-            var overrides = after.Where(f => f.Value != defaults[f.Key]).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
-            changed = settings.Change(clock, overrides, current.FieldLevels, after, caller.Subject);
-        }
-        else
-        {
-            var role = (await store.CustomRolesAsync(cancellationToken).ConfigureAwait(false)).Single(r => r.Code == code);
-            if (!RecordVersions.Matches(role.Version, expectedVersion))
-            {
-                return RecordVersions.Conflict;
-            }
-
-            var result = role.Change(clock, role.Name, role.Description, role.Permissions, levels.Value, caller.Subject);
-            if (!result.IsSuccess)
-            {
-                return result.Error;
-            }
-
-            changed = result.Value;
+            return changed.Error;
         }
 
-        return changed ? await SavedAsync(code, roles, cancellationToken).ConfigureAwait(false) : current;
+        return changed.Value ? await SavedAsync(code, roles, cancellationToken).ConfigureAwait(false) : current;
+    }
+
+    /// <summary>A role's field levels as asked (<c>Levels</c>), as they will be (<c>After</c>), and the catalogue's defaults.</summary>
+    private sealed record LevelChange(
+        string Code, RoleView Current, IReadOnlyDictionary<string, FieldAccess> Defaults, IReadOnlyDictionary<string, FieldAccess> After,
+        IReadOnlyDictionary<string, FieldAccess> Levels);
+
+    /// <summary>
+    /// A default role keeps its catalogue levels; only what differs is stored, so a later change of a catalogue default
+    /// still applies elsewhere. The stored settings decide the version (none yet is version 0), not the cached list.
+    /// </summary>
+    private async Task<Result<bool>> ChangeDefaultLevelsAsync(LevelChange change, uint? expectedVersion, CancellationToken cancellationToken)
+    {
+        var settings = (await store.DefaultRoleSettingsAsync(cancellationToken).ConfigureAwait(false)).SingleOrDefault(s => s.Role == change.Code);
+        if (!RecordVersions.Matches(settings?.Version ?? 0, expectedVersion))
+        {
+            return RecordVersions.Conflict;
+        }
+
+        if (settings is null)
+        {
+            settings = DefaultRoleSettings.For(clock, Tenant, change.Code);
+            store.Add(settings);
+        }
+
+        var overrides = change.After.Where(f => f.Value != change.Defaults[f.Key]).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
+        return settings.Change(clock, overrides, change.Current.FieldLevels, change.After, caller.Subject);
+    }
+
+    /// <summary>A custom role's levels; the stored row decides the version, as for any change of the role.</summary>
+    private async Task<Result<bool>> ChangeCustomLevelsAsync(LevelChange change, uint? expectedVersion, CancellationToken cancellationToken)
+    {
+        var role = (await store.CustomRolesAsync(cancellationToken).ConfigureAwait(false)).Single(r => r.Code == change.Code);
+        if (!RecordVersions.Matches(role.Version, expectedVersion))
+        {
+            return RecordVersions.Conflict;
+        }
+
+        return role.Change(clock, role.Name, role.Description, role.Permissions, change.Levels, caller.Subject);
     }
 
     public async Task<Result<bool>> DeleteAsync(string code, CancellationToken cancellationToken, uint? expectedVersion = null)
     {
-        var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (roles.Find(code) is not { } current)
+        var loaded = await CurrentAsync(code, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!loaded.IsSuccess)
         {
-            return NotFound;
+            return loaded.Error;
         }
 
-        // The version the administrator looked at (If-Match, H-C1); the save checks it again against a race.
-        if (!RecordVersions.Matches(current.Version, expectedVersion))
-        {
-            return RecordVersions.Conflict;
-        }
+        var current = loaded.Value.Current;
 
         if (current.IsDefault)
         {
@@ -250,6 +234,43 @@ public sealed class RoleAdministration(
         new HashSet<string>(), new Dictionary<string, FieldAccess>());
 
     private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Roles need a tenant.");
+
+    /// <summary>The company's roles and the one changed: 404 when unknown, 409 when not the version the administrator looked at (If-Match, H-C1).</summary>
+    private async Task<Result<(TenantRoles Roles, RoleView Current)>> CurrentAsync(string code, uint? expectedVersion, CancellationToken cancellationToken)
+    {
+        var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
+        if (roles.Find(code) is not { } current)
+        {
+            return NotFound;
+        }
+
+        // The save checks the version again against a race.
+        return RecordVersions.Matches(current.Version, expectedVersion) ? (roles, current) : RecordVersions.Conflict;
+    }
+
+    /// <summary>The role a new one copies, or none; an unknown one is refused.</summary>
+    private static Result<RoleView?> BasisOf(TenantRoles roles, string? basedOn)
+    {
+        if (basedOn is null)
+        {
+            return Result.Success<RoleView?>(null);
+        }
+
+        return roles.Find(basedOn) is { } basis ? basis : Error.Validation("identity.role_unknown", "The role to copy does not exist.");
+    }
+
+    /// <summary>The levels parsed, then the permissions and fields checked against the catalogue.</summary>
+    private Result<IReadOnlyDictionary<string, FieldAccess>> ValidLevels(
+        IReadOnlyDictionary<string, string>? given, IReadOnlyDictionary<string, FieldAccess>? basis, IEnumerable<string> permissions)
+    {
+        var levels = Levels(given, basis);
+        if (!levels.IsSuccess)
+        {
+            return levels;
+        }
+
+        return Check(permissions, levels.Value) is { } invalid ? invalid : levels;
+    }
 
     /// <summary>
     /// Saves, forgets cached access and, when the role became privileged or stopped being so, brings its holders'
@@ -290,7 +311,7 @@ public sealed class RoleAdministration(
         var levels = new Dictionary<string, FieldAccess>(StringComparer.Ordinal);
         foreach (var (field, text) in given)
         {
-            if (!Enum.TryParse<FieldAccess>(text, ignoreCase: true, out var level) || !Enum.IsDefined(level) || int.TryParse(text, out _))
+            if (LevelOf(text) is not { } level)
             {
                 return Error.Validation("identity.field_level_invalid", $"'{text}' is not a field level (hidden, masked, read or write).");
             }
@@ -299,6 +320,17 @@ public sealed class RoleAdministration(
         }
 
         return levels;
+    }
+
+    /// <summary>A level by name; a number is refused even when it would parse as one.</summary>
+    private static FieldAccess? LevelOf(string text)
+    {
+        if (int.TryParse(text, out _))
+        {
+            return null;
+        }
+
+        return Enum.TryParse<FieldAccess>(text, ignoreCase: true, out var level) && Enum.IsDefined(level) ? level : null;
     }
 
     private Error? Check(IEnumerable<string> permissions, IReadOnlyDictionary<string, FieldAccess> levels)
