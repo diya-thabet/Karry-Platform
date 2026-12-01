@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
-import { useState } from "react";
+import { useState, type ChangeEvent, type SyntheticEvent } from "react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, Checkbox, DataTable, EmptyState, PageHeader, PageSkeleton, SelectField, StatusChip, TextField, useToast } from "@karry/ui";
 import { useAccess, useApi, useWithStepUp } from "../app/api";
@@ -17,6 +17,12 @@ import {
 const card = "flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6";
 const link = "font-semibold text-primary underline-offset-4 hover:underline";
 const anyStatus = "all";
+
+/** An input's change handler that hands its text to `set`. */
+const onText = (set: (value: string) => void) => (event: ChangeEvent<HTMLInputElement>) => { set(event.target.value); };
+
+/** A hauler's name, or a dash for none or one no longer listed. */
+const haulerNameOf = (haulers: Hauler[] | undefined, id: string | null | undefined) => (id ? haulers?.find((h) => h.id === id)?.name : undefined) ?? "—";
 
 function useKg() {
   const { i18n } = useTranslation();
@@ -34,6 +40,32 @@ function TruckStatusChip({ status }: { status: string }) {
 // ── Trucks ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The company's trucks (US-P3-SAL-04): found by any part of the plate however it is typed; unverified ones stand out. */
+/** The plate search and the status filter. */
+function TruckFilters({ plate, setPlate, status, setStatus }: { plate: string; setPlate: (plate: string) => void; status: "" | TruckStatus; setStatus: (status: "" | TruckStatus) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      <TextField label={t("portal.trucks.search")} description={t("portal.trucks.searchHint")} value={plate} type="search" autoComplete="off" onChange={onText(setPlate)} />
+      <SelectField
+        label={t("portal.trucks.statusFilter")}
+        value={status || anyStatus}
+        onValueChange={(value) => { setStatus(value === anyStatus ? "" : (value as TruckStatus)); }}
+        options={[{ value: anyStatus, label: t("portal.trucks.status.all") }, ...truckStatuses.map((value) => ({ value, label: t(`portal.trucks.status.${value}`) }))]}
+      />
+    </div>
+  );
+}
+
+function TrucksActions() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button asChild variant="secondary"><Link to="/settings/haulers">{t("portal.haulers.title")}</Link></Button>
+      <Button asChild><Link to="/settings/trucks/new">{t("portal.trucks.new")}</Link></Button>
+    </div>
+  );
+}
+
 export function TrucksPage() {
   const { t } = useTranslation();
   const { can } = useAccess();
@@ -42,30 +74,15 @@ export function TrucksPage() {
   const trucks = useTrucks(plate, status);
   const haulers = useHaulers(true);
   const kg = useKg();
-  const haulerName = (id: string | null | undefined) => (id ? haulers.data?.find((h) => h.id === id)?.name : undefined) ?? "—";
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         breadcrumbs={<Trail steps={[{ to: "/settings", label: t("portal.nav.settings") }]} />}
         title={t("portal.trucks.title")}
-        actions={can(TrucksManagePermission) && (
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="secondary"><Link to="/settings/haulers">{t("portal.haulers.title")}</Link></Button>
-            <Button asChild><Link to="/settings/trucks/new">{t("portal.trucks.new")}</Link></Button>
-          </div>
-        )}
+        actions={can(TrucksManagePermission) && <TrucksActions />}
       />
-      <div className="grid gap-4 md:grid-cols-2">
-        <TextField label={t("portal.trucks.search")} description={t("portal.trucks.searchHint")} value={plate} type="search" autoComplete="off"
-          onChange={(e) => { setPlate(e.target.value); }} />
-        <SelectField
-          label={t("portal.trucks.statusFilter")}
-          value={status || anyStatus}
-          onValueChange={(value) => { setStatus(value === anyStatus ? "" : (value as TruckStatus)); }}
-          options={[{ value: anyStatus, label: t("portal.trucks.status.all") }, ...truckStatuses.map((value) => ({ value, label: t(`portal.trucks.status.${value}`) }))]}
-        />
-      </div>
+      <TruckFilters plate={plate} setPlate={setPlate} status={status} setStatus={setStatus} />
       <DataTable<Truck>
         caption={t("portal.trucks.title")}
         rows={trucks.data ?? []}
@@ -78,7 +95,7 @@ export function TrucksPage() {
             header: t("portal.trucks.plate"),
             cell: (truck) => <Link to="/settings/trucks/$truckId" params={{ truckId: truck.id }} className={link} translate="no">{truck.plate}</Link>,
           },
-          { key: "hauler", header: t("portal.trucks.hauler"), cell: (truck) => <span translate="no">{haulerName(truck.haulerId)}</span> },
+          { key: "hauler", header: t("portal.trucks.hauler"), cell: (truck) => <span translate="no">{haulerNameOf(haulers.data, truck.haulerId)}</span> },
           { key: "tare", header: t("portal.trucks.tare"), numeric: true, cell: (truck) => kg(truck.tare?.kg) },
           { key: "payload", header: t("portal.trucks.payload"), numeric: true, cell: (truck) => kg(truck.maxPayloadKg) },
           { key: "axles", header: t("portal.trucks.axles"), cell: (truck) => truck.axles ?? "—" },
@@ -110,15 +127,14 @@ export function TruckPage({ truckId }: { truckId?: string }) {
   return <TruckForm key={truck.data?.id ?? "new"} truck={truck.data ?? null} />;
 }
 
+/** A number as the form shows it: empty when there is none. */
+const textOf = (value: number | string | null | undefined) => (value === null || value === undefined ? "" : String(value));
+
+/** The registered tare as the form edits it; a new one is weighed. */
+const tareDraft = (tare: Truck["tare"] | undefined) => ({ tareKg: textOf(tare?.kg), tareOn: tare?.on ?? "", tareMethod: tare?.method ?? "weighed" });
+
 function truckDraft(truck: Truck | null): TruckDraft {
-  return {
-    haulerId: truck?.haulerId ?? noHauler,
-    tareKg: truck?.tare ? String(truck.tare.kg) : "",
-    tareOn: truck?.tare?.on ?? "",
-    tareMethod: truck?.tare?.method ?? "weighed",
-    maxPayloadKg: truck?.maxPayloadKg === null || truck?.maxPayloadKg === undefined ? "" : String(truck.maxPayloadKg),
-    axles: truck?.axles ?? "",
-  };
+  return { haulerId: truck?.haulerId ?? noHauler, ...tareDraft(truck?.tare), maxPayloadKg: textOf(truck?.maxPayloadKg), axles: truck?.axles ?? "" };
 }
 
 function TruckForm({ truck }: { truck: Truck | null }) {
@@ -315,52 +331,68 @@ export function HaulersPage() {
   );
 }
 
-/** A new hauler, or the chosen one: its name and phone, archived or active. */
-function HaulerForm({ hauler, onDone }: { hauler: Hauler | null; onDone: () => void }) {
+/** Saves the hauler (creates it when there is none yet) with the status given; then `onSaved`. */
+function useSaveHauler(hauler: Hauler | null, onSaved: () => void) {
   const { t } = useTranslation();
   const api = useApi();
   const withStepUp = useWithStepUp();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [name, setName] = useState(hauler?.name ?? "");
-  const [phone, setPhone] = useState(hauler?.phone ?? "");
-
-  const save = useMutation({
-    mutationFn: async (status: "active" | "archived") => withStepUp(async () => {
-      const body: HaulerInput = { name, phone: phone.trim() || null, status };
-      if (!hauler) {
-        return (await api.POST("/api/v1/weighbridge/haulers", { body })).data;
-      }
-
-      return (await api.PUT("/api/v1/weighbridge/haulers/{haulerId}", { params: { path: { haulerId: hauler.id }, header: { "If-Match": hauler.version } }, body })).data;
-    }),
+  return useMutation({
+    mutationFn: async (body: HaulerInput) => withStepUp(async () => hauler
+      ? (await api.PUT("/api/v1/weighbridge/haulers/{haulerId}", { params: { path: { haulerId: hauler.id }, header: { "If-Match": hauler.version } }, body })).data
+      : (await api.POST("/api/v1/weighbridge/haulers", { body })).data),
     onSuccess: async (saved) => {
       if (!saved) return;
       await queryClient.invalidateQueries({ queryKey: haulersKey });
       toast({ status: "ok", title: t("portal.haulers.saved") });
-      setName("");
-      setPhone("");
-      onDone();
+      onSaved();
     },
   });
+}
+
+/** The other status a hauler can take. */
+const otherStatus = (hauler: Hauler): "active" | "archived" => (hauler.status === "active" ? "archived" : "active");
+
+/** Archive or restore the chosen hauler, or leave it. */
+function HaulerActions({ hauler, onToggle, onDone }: { hauler: Hauler; onToggle: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Button type="button" variant="secondary" onClick={onToggle}>
+        {hauler.status === "active" ? t("portal.trucks.archive") : t("portal.trucks.restore")}
+      </Button>
+      <Button type="button" variant="ghost" onClick={onDone}>{t("portal.haulers.cancel")}</Button>
+    </>
+  );
+}
+
+/** A new hauler, or the chosen one: its name and phone, archived or active. */
+function HaulerForm({ hauler, onDone }: { hauler: Hauler | null; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [name, setName] = useState(hauler?.name ?? "");
+  const [phone, setPhone] = useState(hauler?.phone ?? "");
+  const save = useSaveHauler(hauler, () => {
+    setName("");
+    setPhone("");
+    onDone();
+  });
+  const saveAs = (status: "active" | "archived") => { save.mutate({ name, phone: phone.trim() || null, status }); };
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    saveAs(hauler?.status === "archived" ? "archived" : "active");
+  };
 
   return (
-    <form className={card} noValidate onSubmit={(event) => { event.preventDefault(); save.mutate(hauler?.status === "archived" ? "archived" : "active"); }}>
+    <form className={card} noValidate onSubmit={submit}>
       <h2 className="text-base font-semibold text-text">{hauler ? hauler.name : t("portal.haulers.new")}</h2>
       <div className="grid gap-4 md:grid-cols-2">
-        <TextField label={t("portal.haulers.name")} description={t("portal.haulers.nameHint")} value={name} required onChange={(e) => { setName(e.target.value); }} />
-        <TextField label={t("portal.haulers.phone")} type="tel" dir="ltr" value={phone} onChange={(e) => { setPhone(e.target.value); }} />
+        <TextField label={t("portal.haulers.name")} description={t("portal.haulers.nameHint")} value={name} required onChange={onText(setName)} />
+        <TextField label={t("portal.haulers.phone")} type="tel" dir="ltr" value={phone} onChange={onText(setPhone)} />
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" loading={save.isPending}>{hauler ? t("portal.trucks.save") : t("portal.haulers.create")}</Button>
-        {hauler && (
-          <>
-            <Button type="button" variant="secondary" onClick={() => { save.mutate(hauler.status === "active" ? "archived" : "active"); }}>
-              {hauler.status === "active" ? t("portal.trucks.archive") : t("portal.trucks.restore")}
-            </Button>
-            <Button type="button" variant="ghost" onClick={onDone}>{t("portal.haulers.cancel")}</Button>
-          </>
-        )}
+        {hauler && <HaulerActions hauler={hauler} onToggle={() => { saveAs(otherStatus(hauler)); }} onDone={onDone} />}
       </div>
     </form>
   );

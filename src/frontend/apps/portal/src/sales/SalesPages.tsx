@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
-import { useState, type SyntheticEvent } from "react";
+import { useState, type ChangeEvent, type ReactNode, type SyntheticEvent } from "react";
 import { ApiError } from "@karry/api-client";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, Checkbox, DataTable, EmptyState, PageHeader, PageSkeleton, SelectField, StatusChip, TextField, useToast } from "@karry/ui";
@@ -31,6 +31,55 @@ function useFormats() {
 }
 
 type Api = ReturnType<typeof useApi>;
+
+/** An input's change handler that hands its text to `set`. */
+const onText = (set: (value: string) => void) => (event: ChangeEvent<HTMLInputElement>) => { set(event.target.value); };
+
+/** The same, in capitals: codes and currencies. */
+const onCode = (set: (value: string) => void) => onText((value) => { set(value.toUpperCase()); });
+
+/** What a form needs of `useVersionedSave`. */
+interface Saving {
+  save: { isPending: boolean; mutate: (expected: string | undefined) => void };
+  conflict: boolean;
+  keepMine: () => Promise<void>;
+  showTheirs: () => Promise<void>;
+}
+
+/** A versioned record's form: its fields, the conflict notice (H-C1), and the save button for people who may edit. */
+function VersionedForm({ saving, editable, label, children }: { saving: Saving; editable: boolean; label: string; children: ReactNode }) {
+  const { save, conflict, keepMine, showTheirs } = saving;
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    save.mutate(undefined);
+  };
+  return (
+    <form className={card} noValidate onSubmit={submit}>
+      {children}
+      {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
+      {editable && (
+        <div>
+          <Button type="submit" loading={save.isPending}>{label}</Button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** A record's code: typed once, in capitals, then fixed. */
+function CodeField({ isNew, hint, code, setCode, editable }: { isNew: boolean; hint: string; code: string; setCode: (code: string) => void; editable: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <TextField
+      label={t("portal.sales.code")}
+      description={isNew ? hint : t("portal.sales.codeFixed")}
+      value={code}
+      required
+      disabled={!isNew || !editable}
+      onChange={onCode(setCode)}
+    />
+  );
+}
 
 /** A price, or the "hidden" mark when the caller's role may not read it. */
 function Price({ amount, currency }: { amount: number | string | null | undefined; currency: string }) {
@@ -210,14 +259,22 @@ interface CustomerDraft {
   sites: string[];
 }
 
+type CustomerAddress = Customer["addresses"][number];
+type CustomerContact = Customer["contacts"][number];
+
+const addressDraft = (address: CustomerAddress | undefined) => ({ line1: address?.line1 ?? "", city: address?.city ?? "", country: address?.country ?? "" });
+
+const contactDraft = (contact: CustomerContact | undefined) => ({ contactName: contact?.name ?? "", contactPhone: contact?.phone ?? "", contactEmail: contact?.email ?? "" });
+
+/** The form's draft of a customer (the first address and contact; a new customer pays at 30 days, by the tonne). */
 function customerDraft(customer: Customer | null): CustomerDraft {
-  const address = customer?.addresses[0];
-  const contact = customer?.contacts[0];
+  if (!customer) {
+    return { legalName: "", taxId: "", paymentTermsDays: "30", basis: "t", ...addressDraft(undefined), ...contactDraft(undefined), sites: [] };
+  }
+
   return {
-    legalName: customer?.legalName ?? "", taxId: customer?.taxId ?? "", paymentTermsDays: String(customer?.paymentTermsDays ?? 30), basis: customer?.basis ?? "t",
-    line1: address?.line1 ?? "", city: address?.city ?? "", country: address?.country ?? "",
-    contactName: contact?.name ?? "", contactPhone: contact?.phone ?? "", contactEmail: contact?.email ?? "",
-    sites: [...(customer?.allowedSiteIds ?? [])],
+    legalName: customer.legalName, taxId: customer.taxId ?? "", paymentTermsDays: String(customer.paymentTermsDays), basis: customer.basis,
+    ...addressDraft(customer.addresses[0]), ...contactDraft(customer.contacts[0]), sites: [...customer.allowedSiteIds],
   };
 }
 
@@ -278,6 +335,31 @@ function useCustomerCache() {
 
 type SetCustomerField = (key: keyof Omit<CustomerDraft, "sites">, value: string) => void;
 
+/** The credit limit as typed. A sensitive field: masked for some roles, then neither shown nor sent (left out = kept). */
+function useCreditLimit(customer: Customer | null, tenantCurrency: string | null | undefined) {
+  const masked = customer?.maskedFields?.includes("creditLimit") ?? false;
+  const [value, setValue] = useState(customer?.creditLimit ? String(customer.creditLimit.amount) : "");
+  const currency = customer?.creditLimit?.currency ?? tenantCurrency ?? "EUR";
+  return { masked, value, setValue, currency, sent: masked ? null : value };
+}
+
+function CreditLimitField({ limit }: { limit: ReturnType<typeof useCreditLimit> }) {
+  const { t } = useTranslation();
+  if (limit.masked) {
+    return <p className="self-end text-text-muted">{t("portal.sales.customers.creditLimit")}: <Hidden /></p>;
+  }
+
+  return (
+    <TextField
+      label={`${t("portal.sales.customers.creditLimit")} (${limit.currency})`}
+      description={t("portal.sales.customers.creditLimitHint")}
+      inputMode="decimal"
+      value={limit.value}
+      onChange={onText(limit.setValue)}
+    />
+  );
+}
+
 function CustomerForm({ customer }: { customer: Customer | null }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -287,52 +369,24 @@ function CustomerForm({ customer }: { customer: Customer | null }) {
   const [code, setCode] = useState(customer?.code ?? "");
   const { draft, setDraft, version, accept } = useRecordDraft(customer, customerDraft);
   const set: SetCustomerField = (key, value) => { setDraft((current) => ({ ...current, [key]: value })); };
-  // The credit limit is a sensitive field: masked for some roles, then neither shown nor sent (left out = kept).
-  const limitMasked = customer?.maskedFields?.includes("creditLimit") ?? false;
-  const [limit, setLimit] = useState(customer?.creditLimit ? String(customer.creditLimit.amount) : "");
-  const currency = customer?.creditLimit?.currency ?? tenant?.currency ?? "EUR";
-  const calls = customerCalls(api, customer, () => customerBody({ customer, code, draft, limit: limitMasked ? null : limit, currency }));
-  const { save, conflict, keepMine, showTheirs } = useVersionedSave({ record: customer, version, accept, ...calls, ...useCustomerCache() });
+  const limit = useCreditLimit(customer, tenant?.currency);
+  const calls = customerCalls(api, customer, () => customerBody({ customer, code, draft, limit: limit.sent, currency: limit.currency }));
+  const saving = useVersionedSave({ record: customer, version, accept, ...calls, ...useCustomerCache() });
 
   return (
     <div className="flex flex-col gap-6">
       <CustomerHeader customer={customer} editable={editable} />
 
-      <form className={card} noValidate onSubmit={(event) => { event.preventDefault(); save.mutate(undefined); }}>
+      <VersionedForm saving={saving} editable={editable} label={customer ? t("portal.sales.save") : t("portal.sales.customers.create")}>
         <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
-          <TextField
-            label={t("portal.sales.code")}
-            description={customer ? t("portal.sales.codeFixed") : t("portal.sales.customers.codeHint")}
-            value={code}
-            required
-            disabled={customer !== null || !editable}
-            onChange={(e) => { setCode(e.target.value.toUpperCase()); }}
-          />
+          <CodeField isNew={customer === null} hint={t("portal.sales.customers.codeHint")} code={code} setCode={setCode} editable={editable} />
           <CustomerTerms draft={draft} set={set} editable={editable} />
-          {limitMasked
-            ? <p className="self-end text-text-muted">{t("portal.sales.customers.creditLimit")}: <Hidden /></p>
-            : (
-              <TextField
-                label={`${t("portal.sales.customers.creditLimit")} (${currency})`}
-                description={t("portal.sales.customers.creditLimitHint")}
-                inputMode="decimal"
-                value={limit}
-                onChange={(e) => { setLimit(e.target.value); }}
-              />
-            )}
+          <CreditLimitField limit={limit} />
         </fieldset>
 
         <CustomerAddressAndContact draft={draft} set={set} editable={editable} />
         <CustomerSites draft={draft} setDraft={setDraft} editable={editable} />
-
-        {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
-
-        {editable && (
-          <div>
-            <Button type="submit" loading={save.isPending}>{customer ? t("portal.sales.save") : t("portal.sales.customers.create")}</Button>
-          </div>
-        )}
-      </form>
+      </VersionedForm>
     </div>
   );
 }
@@ -573,72 +627,87 @@ function useProductCache() {
   return { refresh, opened };
 }
 
+const productDraft = (record: Product | null) => ({ name: record?.name ?? "", materialId: record?.materialId ?? "", saleUnit: record?.saleUnit ?? "t" });
+
+type ProductDraft = ReturnType<typeof productDraft>;
+
+const productBody = (product: Product | null, code: string, draft: ProductDraft): ProductInput =>
+  ({ code: product ? null : code, name: draft.name, materialId: draft.materialId || null, saleUnit: draft.saleUnit });
+
 function ProductForm({ product }: { product: Product | null }) {
   const { t } = useTranslation();
   const api = useApi();
   const { can } = useAccess();
-  const materials = useMaterials();
-  const editable = can(ProductsManagePermission) && product?.status !== "archived";
+  const manages = can(ProductsManagePermission);
+  const editable = manages && product?.status !== "archived";
   const [code, setCode] = useState(product?.code ?? "");
-  const { draft, setDraft, version, accept } = useRecordDraft(product, (record) => ({
-    name: record?.name ?? "", materialId: record?.materialId ?? "", saleUnit: record?.saleUnit ?? "t",
-  }));
-  // Only fractions that are sold (raw rock is not a product); the product's own material stays listed even if archived since.
-  const fractions = (materials.data ?? []).filter((m) => m.kind === "product" || m.id === product?.materialId);
+  const { draft, setDraft, version, accept } = useRecordDraft(product, productDraft);
   const cache = useProductCache();
-  const calls = productCalls(api, product, () => ({ code: product ? null : code, name: draft.name, materialId: draft.materialId || null, saleUnit: draft.saleUnit }));
-  const { save, conflict, keepMine, showTheirs } = useVersionedSave({ record: product, version, accept, ...calls, ...cache });
+  const calls = productCalls(api, product, () => productBody(product, code, draft));
+  const saving = useVersionedSave({ record: product, version, accept, ...calls, ...cache });
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <PageHeader
-        breadcrumbs={<Trail steps={[{ to: "/settings", label: t("portal.nav.settings") }, { to: "/settings/products", label: t("portal.sales.products.title") }]} />}
-        title={product ? product.name : t("portal.sales.products.new")}
-        titleTranslate={product ? "no" : undefined}
-      >
-        {product?.status === "archived" && <p className="text-text-muted">{t("portal.sales.products.archivedHint")}</p>}
-        {!can(ProductsManagePermission) && <p className="text-text-muted">{t("portal.sales.readOnly")}</p>}
-      </PageHeader>
+      <ProductHeader product={product} manages={manages} />
 
-      <form className={card} noValidate onSubmit={(event) => { event.preventDefault(); save.mutate(undefined); }}>
+      <VersionedForm saving={saving} editable={editable} label={product ? t("portal.sales.save") : t("portal.sales.products.create")}>
         <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-2">
-          <TextField
-            label={t("portal.sales.code")}
-            description={product ? t("portal.sales.codeFixed") : t("portal.sales.products.codeHint")}
-            value={code}
-            required
-            disabled={product !== null || !editable}
-            onChange={(e) => { setCode(e.target.value.toUpperCase()); }}
-          />
-          <TextField label={t("portal.sales.name")} value={draft.name} required onChange={(e) => { setDraft((d) => ({ ...d, name: e.target.value })); }} />
-          <SelectField
-            label={t("portal.sales.products.material")}
-            description={t("portal.sales.products.materialHint")}
-            value={draft.materialId}
-            onValueChange={(value) => { setDraft((d) => ({ ...d, materialId: value })); }}
-            options={fractions.map((m) => ({ value: m.id, label: `${m.code} — ${m.name}` }))}
-            disabled={!editable}
-          />
-          <SelectField
-            label={t("portal.sales.products.saleUnit")}
-            value={draft.saleUnit}
-            onValueChange={(value) => { setDraft((d) => ({ ...d, saleUnit: value })); }}
-            options={saleUnits.map((value) => ({ value, label: t(`portal.sales.unit.${value}`) }))}
-            disabled={!editable}
-          />
+          <CodeField isNew={product === null} hint={t("portal.sales.products.codeHint")} code={code} setCode={setCode} editable={editable} />
+          <ProductFields product={product} draft={draft} setDraft={setDraft} editable={editable} />
         </fieldset>
+      </VersionedForm>
 
-        {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
-
-        {editable && (
-          <div>
-            <Button type="submit" loading={save.isPending}>{product ? t("portal.sales.save") : t("portal.sales.products.create")}</Button>
-          </div>
-        )}
-      </form>
-
-      {product && can(ProductsManagePermission) && <ProductArchiving product={product} refresh={cache.refresh} />}
+      {product && manages && <ProductArchiving product={product} refresh={cache.refresh} />}
     </div>
+  );
+}
+
+function ProductHeader({ product, manages }: { product: Product | null; manages: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <PageHeader
+      breadcrumbs={<Trail steps={[{ to: "/settings", label: t("portal.nav.settings") }, { to: "/settings/products", label: t("portal.sales.products.title") }]} />}
+      title={product ? product.name : t("portal.sales.products.new")}
+      titleTranslate={product ? "no" : undefined}
+    >
+      {product?.status === "archived" && <p className="text-text-muted">{t("portal.sales.products.archivedHint")}</p>}
+      {!manages && <p className="text-text-muted">{t("portal.sales.readOnly")}</p>}
+    </PageHeader>
+  );
+}
+
+interface ProductFieldsProps {
+  product: Product | null;
+  draft: ProductDraft;
+  setDraft: (update: (current: ProductDraft) => ProductDraft) => void;
+  editable: boolean;
+}
+
+function ProductFields({ product, draft, setDraft, editable }: ProductFieldsProps) {
+  const { t } = useTranslation();
+  const materials = useMaterials();
+  // Only fractions that are sold (raw rock is not a product); the product's own material stays listed even if archived since.
+  const fractions = (materials.data ?? []).filter((m) => m.kind === "product" || m.id === product?.materialId);
+  const set = (key: keyof ProductDraft) => (value: string) => { setDraft((d) => ({ ...d, [key]: value })); };
+  return (
+    <>
+      <TextField label={t("portal.sales.name")} value={draft.name} required onChange={onText(set("name"))} />
+      <SelectField
+        label={t("portal.sales.products.material")}
+        description={t("portal.sales.products.materialHint")}
+        value={draft.materialId}
+        onValueChange={set("materialId")}
+        options={fractions.map((m) => ({ value: m.id, label: `${m.code} — ${m.name}` }))}
+        disabled={!editable}
+      />
+      <SelectField
+        label={t("portal.sales.products.saleUnit")}
+        value={draft.saleUnit}
+        onValueChange={set("saleUnit")}
+        options={saleUnits.map((value) => ({ value, label: t(`portal.sales.unit.${value}`) }))}
+        disabled={!editable}
+      />
+    </>
   );
 }
 
@@ -711,28 +780,53 @@ export function PriceListsPage() {
   );
 }
 
-function Versions({ siteId }: { siteId: string }) {
+/** A product's code, or a dash for one no longer listed. */
+const codeOf = (products: Product[] | undefined, id: string) => products?.find((p) => p.id === id)?.code ?? "—";
+
+/** A customer's name; `null` is every customer of the site. */
+function useCustomerName() {
+  const { t } = useTranslation();
+  const customers = useCustomers();
+  return (id: string | null) => (id === null ? t("portal.sales.prices.everyCustomer") : customers.data?.find((c) => c.id === id)?.legalName ?? "—");
+}
+
+function useWithdrawPriceList() {
   const { t } = useTranslation();
   const api = useApi();
   const withStepUp = useWithStepUp();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { can } = useAccess();
-  const { date } = useFormats();
-  const lists = usePriceLists(siteId);
-  const products = useProducts(true);
-  const customers = useCustomers();
-  const productCode = (id: string) => products.data?.find((p) => p.id === id)?.code ?? "—";
-  const customerName = (id: string | null) => (id === null ? t("portal.sales.prices.everyCustomer") : customers.data?.find((c) => c.id === id)?.legalName ?? "—");
-
-  const withdraw = useMutation({
+  return useMutation({
     mutationFn: async (id: string) => withStepUp(async () => (await api.POST("/api/v1/sales/price-lists/{priceListId}/withdraw", { params: { path: { priceListId: id } } })).data),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: priceListsKey });
       toast({ status: "ok", title: t("portal.sales.prices.withdrawn") });
     },
   });
+}
 
+function PriceLines({ list, products }: { list: PriceList; products: Product[] | undefined }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {list.lines.map((line) => (
+        <li key={line.productId}>
+          <span translate="no">{codeOf(products, line.productId)}</span>
+          {" "}
+          <Price amount={line.unitPrice} currency={list.currency} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Versions({ siteId }: { siteId: string }) {
+  const { t } = useTranslation();
+  const { can } = useAccess();
+  const { date } = useFormats();
+  const lists = usePriceLists(siteId);
+  const products = useProducts(true);
+  const customerName = useCustomerName();
+  const withdraw = useWithdrawPriceList();
   // Only a version not yet in force can be withdrawn; one in force is corrected by a new version.
   const withdrawable = (list: PriceList) => can(PricesManagePermission) && list.status === "active" && !list.inForce;
 
@@ -746,21 +840,7 @@ function Versions({ siteId }: { siteId: string }) {
       columns={[
         { key: "from", header: t("portal.sales.prices.effectiveFrom"), cell: (list) => date(list.effectiveFrom) },
         { key: "customer", header: t("portal.sales.prices.customer"), cell: (list) => <span translate="no">{customerName(list.customerId)}</span> },
-        {
-          key: "lines",
-          header: t("portal.sales.prices.lines"),
-          cell: (list) => (
-            <ul className="flex flex-col gap-1">
-              {list.lines.map((line) => (
-                <li key={line.productId}>
-                  <span translate="no">{productCode(line.productId)}</span>
-                  {" "}
-                  <Price amount={line.unitPrice} currency={list.currency} />
-                </li>
-              ))}
-            </ul>
-          ),
-        },
+        { key: "lines", header: t("portal.sales.prices.lines"), cell: (list) => <PriceLines list={list} products={products.data} /> },
         { key: "state", header: t("portal.sales.status"), cell: (list) => <PriceListState list={list} /> },
         {
           key: "actions",
@@ -788,50 +868,96 @@ function PriceListState({ list }: { list: PriceList }) {
 /** A price typed but not readable as one. */
 const isBadPrice = (text: string) => text.trim() !== "" && priceText(text) === null;
 
-/** A new version: from today or later, a price per product (an empty price leaves the product out of this list). */
-function NewVersion({ siteId }: { siteId: string }) {
+/** Every customer (the empty choice, shown as `everyone`) or one of them. */
+function CustomerChoice({ value, onChange, everyone }: { value: string; onChange: (customerId: string) => void; everyone: string }) {
+  const { t } = useTranslation();
+  const customers = useCustomers();
+  const options = [{ value: "all", label: everyone }, ...(customers.data ?? []).map((c) => ({ value: c.id, label: `${c.code} — ${c.legalName}` }))];
+  return (
+    <SelectField
+      label={t("portal.sales.prices.customer")}
+      value={value || "all"}
+      onValueChange={(choice) => { onChange(choice === "all" ? "" : choice); }}
+      options={options}
+    />
+  );
+}
+
+/** The prices typed (an empty price leaves the product out of the version). */
+const filledPrices = (prices: Record<string, string>) => Object.entries(prices).filter(([, text]) => text.trim() !== "");
+
+/** At least one price, and every price readable. */
+const readyToCreate = (filled: [string, string][]) => filled.length > 0 && !filled.some(([, text]) => isBadPrice(text));
+
+function useCreatePriceList(onCreated: () => void) {
   const { t } = useTranslation();
   const api = useApi();
   const withStepUp = useWithStepUp();
   const queryClient = useQueryClient();
   const toast = useToast();
+  return useMutation({
+    mutationFn: async (body: PriceListInput) => withStepUp(async () => (await api.POST("/api/v1/sales/price-lists", { body })).data),
+    onSuccess: async (created) => {
+      if (created) {
+        onCreated();
+        await queryClient.invalidateQueries({ queryKey: priceListsKey });
+        toast({ status: "ok", title: t("portal.sales.prices.created") });
+      }
+    },
+  });
+}
+
+interface ProductPricesProps {
+  currency: string;
+  prices: Record<string, string>;
+  setPrices: (update: (current: Record<string, string>) => Record<string, string>) => void;
+  checked: boolean;
+}
+
+/** A price per product, in the version's currency and the product's sale unit. */
+function ProductPrices({ currency, prices, setPrices, checked }: ProductPricesProps) {
+  const { t } = useTranslation();
+  const products = useProducts();
+  const priceOf = (id: string) => prices[id] ?? "";
+  const setPrice = (id: string) => onText((text) => { setPrices((current) => ({ ...current, [id]: text })); });
+  return (
+    <div className="grid gap-4 md:grid-cols-3">
+      {(products.data ?? []).map((product) => (
+        <TextField
+          key={product.id}
+          label={`${product.code} (${currency}/${t(`portal.sales.unitShort.${product.saleUnit}`)})`}
+          inputMode="decimal"
+          value={priceOf(product.id)}
+          error={checked && isBadPrice(priceOf(product.id)) ? t("portal.sales.prices.priceInvalid") : undefined}
+          onChange={setPrice(product.id)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** A new version: from today or later, a price per product (an empty price leaves the product out of this list). */
+function NewVersion({ siteId }: { siteId: string }) {
+  const { t } = useTranslation();
   const { can } = useAccess();
   const { tenant } = useCurrentTenant();
-  const products = useProducts();
-  const customers = useCustomers();
   const today = todayIn(tenant?.timeZone ?? "UTC");
   const [customerId, setCustomerId] = useState("");
   const [currency, setCurrency] = useState(tenant?.currency ?? "EUR");
   const [effectiveFrom, setEffectiveFrom] = useState(today);
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [checked, setChecked] = useState(false);
-
-  const filled = Object.entries(prices).filter(([, text]) => text.trim() !== "");
-  const invalid = filled.some(([, text]) => isBadPrice(text));
-
-  const create = useMutation({
-    mutationFn: async () => withStepUp(async () => {
-      const body: PriceListInput = {
-        siteId, customerId: customerId || null, currency, effectiveFrom,
-        lines: filled.map(([productId, text]) => ({ productId, unitPrice: priceText(text) })),
-      };
-      return (await api.POST("/api/v1/sales/price-lists", { body })).data;
-    }),
-    onSuccess: async (created) => {
-      if (created) {
-        setPrices({});
-        setChecked(false);
-        await queryClient.invalidateQueries({ queryKey: priceListsKey });
-        toast({ status: "ok", title: t("portal.sales.prices.created") });
-      }
-    },
+  const filled = filledPrices(prices);
+  const create = useCreatePriceList(() => {
+    setPrices({});
+    setChecked(false);
   });
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     setChecked(true);
-    if (filled.length > 0 && !invalid) {
-      create.mutate();
+    if (readyToCreate(filled)) {
+      create.mutate({ siteId, customerId: customerId || null, currency, effectiveFrom, lines: filled.map(([productId, text]) => ({ productId, unitPrice: priceText(text) })) });
     }
   };
 
@@ -844,37 +970,18 @@ function NewVersion({ siteId }: { siteId: string }) {
       <h2 className="text-lg font-semibold">{t("portal.sales.prices.new")}</h2>
       <p className="text-text-muted">{t("portal.sales.prices.newHint")}</p>
       <div className="grid gap-4 md:grid-cols-3">
-        <SelectField
-          label={t("portal.sales.prices.customer")}
-          value={customerId || "all"}
-          onValueChange={(value) => { setCustomerId(value === "all" ? "" : value); }}
-          options={[{ value: "all", label: t("portal.sales.prices.everyCustomer") }, ...(customers.data ?? []).map((c) => ({ value: c.id, label: `${c.code} — ${c.legalName}` }))]}
-        />
-        <TextField label={t("portal.sales.prices.currency")} value={currency} maxLength={3} onChange={(e) => { setCurrency(e.target.value.toUpperCase()); }} />
+        <CustomerChoice value={customerId} onChange={setCustomerId} everyone={t("portal.sales.prices.everyCustomer")} />
+        <TextField label={t("portal.sales.prices.currency")} value={currency} maxLength={3} onChange={onCode(setCurrency)} />
         <TextField
           label={t("portal.sales.prices.effectiveFrom")}
           description={t("portal.sales.prices.effectiveFromHint")}
           type="date"
           min={today}
           value={effectiveFrom}
-          onChange={(e) => { setEffectiveFrom(e.target.value); }}
+          onChange={onText(setEffectiveFrom)}
         />
       </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        {(products.data ?? []).map((product) => {
-          const text = prices[product.id] ?? "";
-          return (
-            <TextField
-              key={product.id}
-              label={`${product.code} (${currency}/${t(`portal.sales.unitShort.${product.saleUnit}`)})`}
-              inputMode="decimal"
-              value={text}
-              error={checked && isBadPrice(text) ? t("portal.sales.prices.priceInvalid") : undefined}
-              onChange={(e) => { setPrices((current) => ({ ...current, [product.id]: e.target.value })); }}
-            />
-          );
-        })}
-      </div>
+      <ProductPrices currency={currency} prices={prices} setPrices={setPrices} checked={checked} />
       {checked && filled.length === 0 && <p role="alert" className="font-semibold text-danger">{t("portal.sales.prices.linesRequired")}</p>}
       <div>
         <Button type="submit" loading={create.isPending}>{t("portal.sales.prices.create")}</Button>
@@ -914,7 +1021,6 @@ function PricePreview({ siteId }: { siteId: string }) {
   const { tenant } = useCurrentTenant();
   const { date } = useFormats();
   const products = useProducts();
-  const customers = useCustomers();
   const [productId, setProductId] = useState("");
   const [customerId, setCustomerId] = useState("");
   const [day, setDay] = useState(todayIn(tenant?.timeZone ?? "UTC"));
@@ -935,11 +1041,10 @@ function PricePreview({ siteId }: { siteId: string }) {
           onValueChange={(value) => { setProductId(value); setQuote(undefined); }}
           options={(products.data ?? []).map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))}
         />
-        <SelectField
-          label={t("portal.sales.prices.customer")}
-          value={customerId || "all"}
-          onValueChange={(value) => { setCustomerId(value === "all" ? "" : value); setQuote(undefined); }}
-          options={[{ value: "all", label: t("portal.sales.prices.anyCustomer") }, ...(customers.data ?? []).map((c) => ({ value: c.id, label: `${c.code} — ${c.legalName}` }))]}
+        <CustomerChoice
+          value={customerId}
+          onChange={(id) => { setCustomerId(id); setQuote(undefined); }}
+          everyone={t("portal.sales.prices.anyCustomer")}
         />
         <TextField label={t("portal.sales.prices.date")} type="date" value={day} onChange={(e) => { setDay(e.target.value); setQuote(undefined); }} />
       </div>

@@ -56,10 +56,12 @@ jobs:
           global-json-file: global.json
       - run: dotnet restore Karry.slnx --locked-mode
       - run: dotnet build Karry.slnx -c Release --no-restore
+      # Time budgets (Category=Timing) are measured alone in ci.yml's backend job: two parallel runs on one runner
+      # measure the runner, not the code.
       - name: Run 1
-        run: dotnet test --solution Karry.slnx -c Release --no-build
+        run: dotnet test --solution Karry.slnx -c Release --no-build --filter-not-trait "Category=Timing"
       - name: Run 2
-        run: dotnet test --solution Karry.slnx -c Release --no-build
+        run: dotnet test --solution Karry.slnx -c Release --no-build --filter-not-trait "Category=Timing"
 
   mutation:
     # Stryker.NET 5 with the Microsoft Testing Platform runner. Trust.Domain (hashing, chain verification, anchors) and
