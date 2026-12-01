@@ -351,6 +351,26 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-12-01 (evening) — P3.Q steps 13–15: hotspot test, service splits, tests below 9 (agent)
+
+- **Merged:** #302 (`Assets.cs` 7.56 → 8.67, `SyncUploads.cs` 7.97 → 9.10); #303 (`ShiftEntryHandlersTests.cs` 8.92 → 9.39); #304 (`AssetOperations` and `SyncUploads` split; `SyncUploads.cs` → 9.39, `Assets.cs` unchanged at 8.67).
+- **Step 15:**
+  - `shift-change.js`, `TypeRules.cs`, `operator.test.tsx`, `AssetImportsTests.cs`, `PresignedChecksumTests.cs`, `EntryPhotosTests.cs`;
+  - the portal's untranslated-text scan and accessibility check moved to `src/testing/localization.ts`.
+- **Verification:**
+  - Tests: ShiftEntryHandlers 53/53, Assets 75/75, Sync 59/59, Architecture 34/34, PresignedChecksum 5/5, EntryPhotos 1/1, AssetImports 6/6.
+  - Host upload integration tests: 35/35. Authorization: 9/9.
+  - Portal: 110/110 across the 8 converted files; lint and typecheck pass.
+  - The k6 script has no local runner: the nightly workflow was dispatched on the branch to run it before merging.
+- **Lessons:**
+  - The seeded anomaly test asserts that each seed plants every rule. Any refactor must keep the random draws in the same order (including `&&` short-circuits).
+  - The Documents test `Two_hundred_entries…under_ten_seconds` failed again on CI (11.8 s); a rerun passed.
+  - `openapi-diff` failed once on a `curl` HTTP error while downloading its tool; a rerun passed.
+- **Owner:**
+  - `schema.ts` is generated: exclude it in CodeScene, never refactor it by hand.
+  - Sign in to codescene.io in the built-in browser again: its JSON answers 401, and `Assets.cs` 8.67 needs its details.
+- **Next:** tooling scripts below 9 (`tools/demo/generate_*.py` first).
+
 ### 2026-12-01 — P3.Q steps 10–12: product files below 8 (#300, #301, batch 4) (agent)
 
 - **Merged:** #300 (`Customers.cs`, `Trucks.cs`) and #301. CodeScene's PR check on #301: `DeviceAuthentication`, `FieldMasking`, `EntryReading` and `SyncBlobs` went to 10.0; `Push` went to 9.69.
