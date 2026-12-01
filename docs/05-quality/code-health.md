@@ -76,10 +76,15 @@ Next, in this order:
 2. **Product code below 8:** done in step 7 (#297): `packages/crypto/src/envelope.ts` 6.12, `Organization.Domain/Sites.cs`
    6.40, `Trust.Contracts/SignatureEnvelopes.cs` 6.40 (envelope rules as ordered named checks, site validation over
    `SiteFields`); step 9 (#299): field `shiftRules.ts` 7.22, `Sync.Domain/Inbox.cs` 7.28,
-   `Materials.Application/Materials.cs` 7.33. Still to do: `Sales.Domain/Customers.cs` 7.55, `Notifications.Application/Push.cs`
-   7.55, `Sync.Application/SyncBlobs.cs` 7.55, `Weighbridge.Domain/Trucks.cs` 7.55, `Assets.Application/Assets.cs` 7.56,
-   `FieldOps.Application/EntryReading.cs` 7.79, `BuildingBlocks/Authorization/FieldMasking.cs` 7.87,
-   `BuildingBlocks/Devices/DeviceAuthentication.cs` 7.91, portal `SalesPages.tsx` 7.96, `Sync.Application/SyncUploads.cs` 7.97.
+   `Materials.Application/Materials.cs` 7.33; step 10 (#300): `Sales.Domain/Customers.cs` 7.55,
+   `Weighbridge.Domain/Trucks.cs` 7.55; step 11 (#301, CodeScene's PR check): `DeviceAuthentication.cs` 7.91 → 10,
+   `FieldMasking.cs` 7.87 → 10, `EntryReading.cs` 7.79 → 10, `SyncBlobs.cs` 7.55 → 10, `Push.cs` 7.55 → 9.69 (named
+   steps; context records such as `Walk`, `Subscriber`, `PushAlert`; init-only query records instead of 9–10 positional
+   arguments); step 12: `Assets.Application/Assets.cs` 7.56 (search query record, named label, photo, meter, move and
+   restore rules), `Sync.Application/SyncUploads.cs` 7.97 (an `Upload` context record; quarantine, handling, settle and
+   evidence checks as steps), portal `SalesPages.tsx` 7.96 (one `useVersionedSave` hook for customers and products,
+   request builders hoisted, long forms split into parts). Left for later: the constructor over-injection of
+   `AssetOperations` (11 services) and `SyncUploads` (10), which needs a split of the classes and their registrations.
 3. **Product code 8 to 9** (about 45 files): module by module, when a feature touches them (the gate keeps them from
    getting worse in the meantime).
 4. **Tests below 9:** `tests/load/shift-change.js` 7.86, `ArchitectureTests/TypeRules.cs` 8.03, portal
