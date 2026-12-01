@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
-import { useState } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { ApiError } from "@karry/api-client";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, Checkbox, DataTable, EmptyState, PageHeader, PageSkeleton, SelectField, StatusChip, TextField, useToast } from "@karry/ui";
 import { useAccess, useApi, useCurrentTenant, useWithStepUp } from "../app/api";
 import { VersionConflict } from "../app/VersionConflict";
 import { handlesVersionConflict, isVersionConflict } from "../app/conflicts";
-import { useRecordDraft } from "../app/recordDraft";
+import { useRecordDraft, type VersionedRecord } from "../app/recordDraft";
 import { useMaterials } from "../materials/api";
 import { Trail } from "../shell/Trail";
 import { todayIn, useSites } from "../sites/api";
@@ -28,6 +28,76 @@ function useFormats() {
     money: (amount: number | string, currency: string) => new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 4 }).format(Number(amount)),
     date: (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)),
   };
+}
+
+type Api = ReturnType<typeof useApi>;
+
+/** A price, or the "hidden" mark when the caller's role may not read it. */
+function Price({ amount, currency }: { amount: number | string | null | undefined; currency: string }) {
+  const { money } = useFormats();
+  return amount === undefined || amount === null ? <Hidden /> : money(amount, currency);
+}
+
+interface VersionedSave<R extends VersionedRecord> {
+  record: R | null;
+  version: string | undefined;
+  accept: (saved: R) => void;
+  /** Creates the record (none yet) or updates it, sending `If-Match` when a version is known. */
+  send: (ifMatch: string | undefined) => Promise<R | undefined>;
+  latest: () => Promise<R | undefined>;
+  /** After a save or when showing theirs: the lists and the record's cache. */
+  refresh: (saved: R) => Promise<void>;
+  /** After a new record is created: its page. */
+  opened: (created: R) => Promise<void>;
+}
+
+/**
+ * Saves a form's record with the version its draft was filled from (H-C1). When someone else saved meanwhile the save is
+ * refused and the form offers to keep mine (saved over the latest version) or to show theirs.
+ */
+function useVersionedSave<R extends VersionedRecord>({ record, version, accept, send, latest, refresh, opened }: VersionedSave<R>) {
+  const { t } = useTranslation();
+  const withStepUp = useWithStepUp();
+  const toast = useToast();
+  const [conflict, setConflict] = useState(false);
+
+  const saved = async (result: R | undefined) => {
+    if (!result) {
+      return;
+    }
+
+    accept(result);
+    setConflict(false);
+    await refresh(result);
+    toast({ status: "ok", title: t("portal.sales.saved") });
+    if (!record) {
+      await opened(result);
+    }
+  };
+
+  const save = useMutation({
+    meta: handlesVersionConflict,
+    mutationFn: async (expected?: string) => withStepUp(async () => send(expected ?? version)),
+    onError: (error) => { setConflict(isVersionConflict(error)); },
+    onSuccess: saved,
+  });
+
+  const keepMine = async () => {
+    const current = await latest();
+    if (current) {
+      save.mutate(current.version);
+    }
+  };
+  const showTheirs = async () => {
+    const current = await latest();
+    if (current) {
+      accept(current);
+      setConflict(false);
+      await refresh(current);
+    }
+  };
+
+  return { save, conflict, keepMine, showTheirs };
 }
 
 function Hidden() {
@@ -151,103 +221,82 @@ function customerDraft(customer: Customer | null): CustomerDraft {
   };
 }
 
-function CustomerForm({ customer }: { customer: Customer | null }) {
-  const { t } = useTranslation();
-  const api = useApi();
-  const withStepUp = useWithStepUp();
+/** The first address the form edits, when any part of it is filled. */
+function firstAddress(draft: CustomerDraft) {
+  const filled = [draft.line1, draft.city, draft.country].some((part) => part.trim() !== "");
+  return filled ? [{ kind: "billing", line1: draft.line1, line2: null, city: draft.city, region: null, postalCode: null, country: draft.country }] : [];
+}
+
+/** The first contact the form edits, when it has a name. */
+function firstContact(draft: CustomerDraft) {
+  return draft.contactName.trim() ? [{ name: draft.contactName, role: null, phone: draft.contactPhone || null, email: draft.contactEmail || null }] : [];
+}
+
+interface CustomerBodyParts {
+  customer: Customer | null;
+  code: string;
+  draft: CustomerDraft;
+  /** The credit limit as typed; null when it is masked (then not sent: left out = kept). */
+  limit: string | null;
+  currency: string;
+}
+
+/** The first address and contact are edited here; any others are kept as they are. */
+function customerBody({ customer, code, draft, limit, currency }: CustomerBodyParts): CustomerInput {
+  return {
+    code: customer ? null : code, legalName: draft.legalName, taxId: draft.taxId || null, paymentTermsDays: Number(draft.paymentTermsDays), basis: draft.basis,
+    addresses: [...firstAddress(draft), ...(customer?.addresses.slice(1) ?? [])],
+    contacts: [...firstContact(draft), ...(customer?.contacts.slice(1) ?? [])],
+    allowedSiteIds: draft.sites,
+    creditLimit: limit === null ? null : { amount: limit.trim() ? priceText(limit) : null, currency },
+  };
+}
+
+/** Creating, updating and re-reading a customer. */
+function customerCalls(api: Api, customer: Customer | null, body: () => CustomerInput) {
+  const send = async (ifMatch: string | undefined) => customer
+    ? (await api.PUT("/api/v1/sales/customers/{customerId}", {
+      params: { path: { customerId: customer.id }, header: ifMatch ? { "If-Match": ifMatch } : {} },
+      body: body(),
+    })).data
+    : (await api.POST("/api/v1/sales/customers", { body: body() })).data;
+  const latest = async () => customer ? (await api.GET("/api/v1/sales/customers/{customerId}", { params: { path: { customerId: customer.id } } })).data : undefined;
+  return { send, latest };
+}
+
+/** The customer lists and the customer's cache after a save, and the new customer's page. */
+function useCustomerCache() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const toast = useToast();
-  const { can } = useAccess();
-  const { tenant } = useCurrentTenant();
-  const sites = useSites();
-  const editable = can(CustomersManagePermission);
-  const [code, setCode] = useState(customer?.code ?? "");
-  const { draft, setDraft, version, accept } = useRecordDraft(customer, customerDraft);
-  const set = (key: keyof Omit<CustomerDraft, "sites">, value: string) => { setDraft((current) => ({ ...current, [key]: value })); };
-  // The credit limit is a sensitive field: masked for some roles, then neither shown nor sent (left out = kept).
-  const limitMasked = customer?.maskedFields?.includes("creditLimit") ?? false;
-  const [limit, setLimit] = useState(customer?.creditLimit ? String(customer.creditLimit.amount) : "");
-  const [conflict, setConflict] = useState(false);
-
-  const body = (): CustomerInput => {
-    // The first address and contact are edited here; any others are kept as they are.
-    const otherAddresses = customer?.addresses.slice(1) ?? [];
-    const otherContacts = customer?.contacts.slice(1) ?? [];
-    const address = draft.line1.trim() || draft.city.trim() || draft.country.trim()
-      ? [{ kind: "billing", line1: draft.line1, line2: null, city: draft.city, region: null, postalCode: null, country: draft.country }]
-      : [];
-    const contact = draft.contactName.trim()
-      ? [{ name: draft.contactName, role: null, phone: draft.contactPhone || null, email: draft.contactEmail || null }]
-      : [];
-    return {
-      code: customer ? null : code, legalName: draft.legalName, taxId: draft.taxId || null, paymentTermsDays: Number(draft.paymentTermsDays), basis: draft.basis,
-      addresses: [...address, ...otherAddresses], contacts: [...contact, ...otherContacts], allowedSiteIds: draft.sites,
-      creditLimit: limitMasked ? null : { amount: limit.trim() ? priceText(limit) : null, currency: customer?.creditLimit?.currency ?? tenant?.currency ?? "EUR" },
-    };
-  };
-
   const refresh = async (saved: Customer) => {
     await queryClient.invalidateQueries({ queryKey: customersKey });
     queryClient.setQueryData(customerKey(saved.id), saved);
   };
+  const opened = async (created: Customer) => { await navigate({ to: "/settings/customers/$customerId", params: { customerId: created.id } }); };
+  return { refresh, opened };
+}
 
-  const save = useMutation({
-    meta: handlesVersionConflict,
-    mutationFn: async (expected?: string) => withStepUp(async () => {
-      if (!customer) {
-        return (await api.POST("/api/v1/sales/customers", { body: body() })).data;
-      }
+type SetCustomerField = (key: keyof Omit<CustomerDraft, "sites">, value: string) => void;
 
-      const tag = expected ?? version;
-      return (await api.PUT("/api/v1/sales/customers/{customerId}", {
-        params: { path: { customerId: customer.id }, header: tag ? { "If-Match": tag } : {} },
-        body: body(),
-      })).data;
-    }),
-    onError: (error) => { setConflict(isVersionConflict(error)); },
-    onSuccess: async (saved) => {
-      if (!saved) {
-        return;
-      }
-
-      accept(saved);
-      setConflict(false);
-      await refresh(saved);
-      toast({ status: "ok", title: t("portal.sales.saved") });
-      if (!customer) {
-        await navigate({ to: "/settings/customers/$customerId", params: { customerId: saved.id } });
-      }
-    },
-  });
-
-  const latest = async () => customer ? (await api.GET("/api/v1/sales/customers/{customerId}", { params: { path: { customerId: customer.id } } })).data : undefined;
-  const keepMine = async () => {
-    const current = await latest();
-    if (current) {
-      save.mutate(current.version);
-    }
-  };
-  const showTheirs = async () => {
-    const current = await latest();
-    if (current) {
-      accept(current);
-      setConflict(false);
-      await refresh(current);
-    }
-  };
+function CustomerForm({ customer }: { customer: Customer | null }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const { can } = useAccess();
+  const { tenant } = useCurrentTenant();
+  const editable = can(CustomersManagePermission);
+  const [code, setCode] = useState(customer?.code ?? "");
+  const { draft, setDraft, version, accept } = useRecordDraft(customer, customerDraft);
+  const set: SetCustomerField = (key, value) => { setDraft((current) => ({ ...current, [key]: value })); };
+  // The credit limit is a sensitive field: masked for some roles, then neither shown nor sent (left out = kept).
+  const limitMasked = customer?.maskedFields?.includes("creditLimit") ?? false;
+  const [limit, setLimit] = useState(customer?.creditLimit ? String(customer.creditLimit.amount) : "");
+  const currency = customer?.creditLimit?.currency ?? tenant?.currency ?? "EUR";
+  const calls = customerCalls(api, customer, () => customerBody({ customer, code, draft, limit: limitMasked ? null : limit, currency }));
+  const { save, conflict, keepMine, showTheirs } = useVersionedSave({ record: customer, version, accept, ...calls, ...useCustomerCache() });
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        breadcrumbs={<Trail steps={[{ to: "/settings", label: t("portal.nav.settings") }, { to: "/settings/customers", label: t("portal.sales.customers.title") }]} />}
-        title={customer ? customer.legalName : t("portal.sales.customers.new")}
-        titleTranslate={customer ? "no" : undefined}
-        status={customer && <CustomerStatus customer={customer} />}
-      >
-        {customer?.status === "blocked" && <p className="font-semibold text-danger">{t("portal.sales.customers.blockedBecause", { reason: customer.blockedReason ?? "" })}</p>}
-        {!editable && <p className="text-text-muted">{t("portal.sales.readOnly")}</p>}
-      </PageHeader>
+      <CustomerHeader customer={customer} editable={editable} />
 
       <form className={card} noValidate onSubmit={(event) => { event.preventDefault(); save.mutate(undefined); }}>
         <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
@@ -259,21 +308,12 @@ function CustomerForm({ customer }: { customer: Customer | null }) {
             disabled={customer !== null || !editable}
             onChange={(e) => { setCode(e.target.value.toUpperCase()); }}
           />
-          <TextField label={t("portal.sales.customers.legalName")} value={draft.legalName} required onChange={(e) => { set("legalName", e.target.value); }} />
-          <TextField label={t("portal.sales.customers.taxId")} value={draft.taxId} onChange={(e) => { set("taxId", e.target.value); }} />
-          <TextField label={t("portal.sales.customers.paymentTerms")} inputMode="numeric" value={draft.paymentTermsDays} onChange={(e) => { set("paymentTermsDays", e.target.value); }} />
-          <SelectField
-            label={t("portal.sales.customers.basis")}
-            value={draft.basis}
-            onValueChange={(value) => { set("basis", value); }}
-            options={saleUnits.map((value) => ({ value, label: t(`portal.sales.unit.${value}`) }))}
-            disabled={!editable}
-          />
+          <CustomerTerms draft={draft} set={set} editable={editable} />
           {limitMasked
             ? <p className="self-end text-text-muted">{t("portal.sales.customers.creditLimit")}: <Hidden /></p>
             : (
               <TextField
-                label={`${t("portal.sales.customers.creditLimit")} (${customer?.creditLimit?.currency ?? tenant?.currency ?? "EUR"})`}
+                label={`${t("portal.sales.customers.creditLimit")} (${currency})`}
                 description={t("portal.sales.customers.creditLimitHint")}
                 inputMode="decimal"
                 value={limit}
@@ -282,37 +322,8 @@ function CustomerForm({ customer }: { customer: Customer | null }) {
             )}
         </fieldset>
 
-        <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
-          <legend className="mb-2 text-lg font-semibold">{t("portal.sales.customers.billingAddress")}</legend>
-          <TextField label={t("portal.sales.customers.addressLine")} value={draft.line1} onChange={(e) => { set("line1", e.target.value); }} />
-          <TextField label={t("portal.sales.customers.city")} value={draft.city} onChange={(e) => { set("city", e.target.value); }} />
-          <TextField label={t("portal.sales.customers.country")} value={draft.country} onChange={(e) => { set("country", e.target.value.toUpperCase()); }} />
-        </fieldset>
-
-        <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
-          <legend className="mb-2 text-lg font-semibold">{t("portal.sales.customers.contact")}</legend>
-          <TextField label={t("portal.sales.customers.contactName")} value={draft.contactName} onChange={(e) => { set("contactName", e.target.value); }} />
-          <TextField label={t("portal.sales.customers.contactPhone")} value={draft.contactPhone} onChange={(e) => { set("contactPhone", e.target.value); }} />
-          <TextField label={t("portal.sales.customers.contactEmail")} type="email" value={draft.contactEmail} onChange={(e) => { set("contactEmail", e.target.value); }} />
-        </fieldset>
-
-        <fieldset disabled={!editable} className="flex flex-col gap-2">
-          <legend className="mb-2 text-lg font-semibold">{t("portal.sales.customers.sites")}</legend>
-          <p className="text-text-muted">{t("portal.sales.customers.sitesHint")}</p>
-          <div className="flex flex-wrap gap-4">
-            {(sites.data ?? []).map((site) => (
-              <Checkbox
-                key={site.id}
-                label={site.name}
-                checked={draft.sites.includes(site.id)}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  setDraft((current) => ({ ...current, sites: checked ? [...current.sites, site.id] : current.sites.filter((id) => id !== site.id) }));
-                }}
-              />
-            ))}
-          </div>
-        </fieldset>
+        <CustomerAddressAndContact draft={draft} set={set} editable={editable} />
+        <CustomerSites draft={draft} setDraft={setDraft} editable={editable} />
 
         {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
 
@@ -323,6 +334,92 @@ function CustomerForm({ customer }: { customer: Customer | null }) {
         )}
       </form>
     </div>
+  );
+}
+
+function CustomerHeader({ customer, editable }: { customer: Customer | null; editable: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <PageHeader
+      breadcrumbs={<Trail steps={[{ to: "/settings", label: t("portal.nav.settings") }, { to: "/settings/customers", label: t("portal.sales.customers.title") }]} />}
+      title={customer ? customer.legalName : t("portal.sales.customers.new")}
+      titleTranslate={customer ? "no" : undefined}
+      status={customer && <CustomerStatus customer={customer} />}
+    >
+      {customer?.status === "blocked" && <p className="font-semibold text-danger">{t("portal.sales.customers.blockedBecause", { reason: customer.blockedReason ?? "" })}</p>}
+      {!editable && <p className="text-text-muted">{t("portal.sales.readOnly")}</p>}
+    </PageHeader>
+  );
+}
+
+interface CustomerFieldsProps {
+  draft: CustomerDraft;
+  set: SetCustomerField;
+  editable: boolean;
+}
+
+function CustomerTerms({ draft, set, editable }: CustomerFieldsProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <TextField label={t("portal.sales.customers.legalName")} value={draft.legalName} required onChange={(e) => { set("legalName", e.target.value); }} />
+      <TextField label={t("portal.sales.customers.taxId")} value={draft.taxId} onChange={(e) => { set("taxId", e.target.value); }} />
+      <TextField label={t("portal.sales.customers.paymentTerms")} inputMode="numeric" value={draft.paymentTermsDays} onChange={(e) => { set("paymentTermsDays", e.target.value); }} />
+      <SelectField
+        label={t("portal.sales.customers.basis")}
+        value={draft.basis}
+        onValueChange={(value) => { set("basis", value); }}
+        options={saleUnits.map((value) => ({ value, label: t(`portal.sales.unit.${value}`) }))}
+        disabled={!editable}
+      />
+    </>
+  );
+}
+
+function CustomerAddressAndContact({ draft, set, editable }: CustomerFieldsProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
+        <legend className="mb-2 text-lg font-semibold">{t("portal.sales.customers.billingAddress")}</legend>
+        <TextField label={t("portal.sales.customers.addressLine")} value={draft.line1} onChange={(e) => { set("line1", e.target.value); }} />
+        <TextField label={t("portal.sales.customers.city")} value={draft.city} onChange={(e) => { set("city", e.target.value); }} />
+        <TextField label={t("portal.sales.customers.country")} value={draft.country} onChange={(e) => { set("country", e.target.value.toUpperCase()); }} />
+      </fieldset>
+
+      <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
+        <legend className="mb-2 text-lg font-semibold">{t("portal.sales.customers.contact")}</legend>
+        <TextField label={t("portal.sales.customers.contactName")} value={draft.contactName} onChange={(e) => { set("contactName", e.target.value); }} />
+        <TextField label={t("portal.sales.customers.contactPhone")} value={draft.contactPhone} onChange={(e) => { set("contactPhone", e.target.value); }} />
+        <TextField label={t("portal.sales.customers.contactEmail")} type="email" value={draft.contactEmail} onChange={(e) => { set("contactEmail", e.target.value); }} />
+      </fieldset>
+    </>
+  );
+}
+
+const toggled = (ids: string[], id: string, on: boolean) => (on ? [...ids, id] : ids.filter((other) => other !== id));
+
+function CustomerSites({ draft, setDraft, editable }: { draft: CustomerDraft; setDraft: (update: (current: CustomerDraft) => CustomerDraft) => void; editable: boolean }) {
+  const { t } = useTranslation();
+  const sites = useSites();
+  return (
+    <fieldset disabled={!editable} className="flex flex-col gap-2">
+      <legend className="mb-2 text-lg font-semibold">{t("portal.sales.customers.sites")}</legend>
+      <p className="text-text-muted">{t("portal.sales.customers.sitesHint")}</p>
+      <div className="flex flex-wrap gap-4">
+        {(sites.data ?? []).map((site) => (
+          <Checkbox
+            key={site.id}
+            label={site.name}
+            checked={draft.sites.includes(site.id)}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setDraft((current) => ({ ...current, sites: toggled(current.sites, site.id, checked) }));
+            }}
+          />
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -455,13 +552,30 @@ export function ProductPage({ productId }: { productId?: string }) {
   return <ProductForm key={product.data?.id ?? "new"} product={product.data ?? null} />;
 }
 
+/** Creating, updating and re-reading a product. */
+function productCalls(api: Api, product: Product | null, body: () => ProductInput) {
+  const send = async (ifMatch: string | undefined) => product
+    ? (await api.PUT("/api/v1/sales/products/{productId}", { params: { path: { productId: product.id }, header: ifMatch ? { "If-Match": ifMatch } : {} }, body: body() })).data
+    : (await api.POST("/api/v1/sales/products", { body: body() })).data;
+  const latest = async () => product ? (await api.GET("/api/v1/sales/products/{productId}", { params: { path: { productId: product.id } } })).data : undefined;
+  return { send, latest };
+}
+
+/** The product lists and the product's cache after a save, and the new product's page. */
+function useProductCache() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const refresh = async (saved: Product) => {
+    await queryClient.invalidateQueries({ queryKey: productsKey });
+    queryClient.setQueryData(productKey(saved.id), saved);
+  };
+  const opened = async (created: Product) => { await navigate({ to: "/settings/products/$productId", params: { productId: created.id } }); };
+  return { refresh, opened };
+}
+
 function ProductForm({ product }: { product: Product | null }) {
   const { t } = useTranslation();
   const api = useApi();
-  const withStepUp = useWithStepUp();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const toast = useToast();
   const { can } = useAccess();
   const materials = useMaterials();
   const editable = can(ProductsManagePermission) && product?.status !== "archived";
@@ -471,53 +585,9 @@ function ProductForm({ product }: { product: Product | null }) {
   }));
   // Only fractions that are sold (raw rock is not a product); the product's own material stays listed even if archived since.
   const fractions = (materials.data ?? []).filter((m) => m.kind === "product" || m.id === product?.materialId);
-
-  const refresh = async (saved: Product) => {
-    await queryClient.invalidateQueries({ queryKey: productsKey });
-    queryClient.setQueryData(productKey(saved.id), saved);
-  };
-  const [conflict, setConflict] = useState(false);
-
-  const save = useMutation({
-    meta: handlesVersionConflict,
-    mutationFn: async (expected?: string) => withStepUp(async () => {
-      const body: ProductInput = { code: product ? null : code, name: draft.name, materialId: draft.materialId || null, saleUnit: draft.saleUnit };
-      if (!product) {
-        return (await api.POST("/api/v1/sales/products", { body })).data;
-      }
-
-      const tag = expected ?? version;
-      return (await api.PUT("/api/v1/sales/products/{productId}", { params: { path: { productId: product.id }, header: tag ? { "If-Match": tag } : {} }, body })).data;
-    }),
-    onError: (error) => { setConflict(isVersionConflict(error)); },
-    onSuccess: async (saved) => {
-      if (!saved) {
-        return;
-      }
-
-      accept(saved);
-      setConflict(false);
-      await refresh(saved);
-      toast({ status: "ok", title: t("portal.sales.saved") });
-      if (!product) {
-        await navigate({ to: "/settings/products/$productId", params: { productId: saved.id } });
-      }
-    },
-  });
-
-  const archive = useMutation({
-    mutationFn: async (action: "archive" | "restore") => withStepUp(async () => action === "archive"
-      ? (await api.POST("/api/v1/sales/products/{productId}/archive", { params: { path: { productId: product?.id ?? "" } } })).data
-      : (await api.POST("/api/v1/sales/products/{productId}/restore", { params: { path: { productId: product?.id ?? "" } } })).data),
-    onSuccess: async (saved, action) => {
-      if (saved) {
-        await refresh(saved);
-        toast({ status: "ok", title: t(action === "archive" ? "portal.sales.archived" : "portal.sales.restored") });
-      }
-    },
-  });
-
-  const latest = async () => product ? (await api.GET("/api/v1/sales/products/{productId}", { params: { path: { productId: product.id } } })).data : undefined;
+  const cache = useProductCache();
+  const calls = productCalls(api, product, () => ({ code: product ? null : code, name: draft.name, materialId: draft.materialId || null, saleUnit: draft.saleUnit }));
+  const { save, conflict, keepMine, showTheirs } = useVersionedSave({ record: product, version, accept, ...calls, ...cache });
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
@@ -558,13 +628,7 @@ function ProductForm({ product }: { product: Product | null }) {
           />
         </fieldset>
 
-        {conflict && (
-          <VersionConflict
-            busy={save.isPending}
-            onKeepMine={() => void latest().then((current) => { if (current) { save.mutate(current.version); } })}
-            onShowTheirs={() => void latest().then(async (current) => { if (current) { accept(current); setConflict(false); await refresh(current); } })}
-          />
-        )}
+        {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
 
         {editable && (
           <div>
@@ -573,13 +637,34 @@ function ProductForm({ product }: { product: Product | null }) {
         )}
       </form>
 
-      {product && can(ProductsManagePermission) && (
-        <div>
-          {product.status === "active"
-            ? <Button variant="secondary" loading={archive.isPending} onClick={() => { archive.mutate("archive"); }}>{t("portal.sales.archive")}</Button>
-            : <Button loading={archive.isPending} onClick={() => { archive.mutate("restore"); }}>{t("portal.sales.restore")}</Button>}
-        </div>
-      )}
+      {product && can(ProductsManagePermission) && <ProductArchiving product={product} refresh={cache.refresh} />}
+    </div>
+  );
+}
+
+/** Archives an active product, or restores an archived one. */
+function ProductArchiving({ product, refresh }: { product: Product; refresh: (saved: Product) => Promise<void> }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const withStepUp = useWithStepUp();
+  const toast = useToast();
+  const archive = useMutation({
+    mutationFn: async (action: "archive" | "restore") => withStepUp(async () => action === "archive"
+      ? (await api.POST("/api/v1/sales/products/{productId}/archive", { params: { path: { productId: product.id } } })).data
+      : (await api.POST("/api/v1/sales/products/{productId}/restore", { params: { path: { productId: product.id } } })).data),
+    onSuccess: async (saved, action) => {
+      if (saved) {
+        await refresh(saved);
+        toast({ status: "ok", title: t(action === "archive" ? "portal.sales.archived" : "portal.sales.restored") });
+      }
+    },
+  });
+
+  return (
+    <div>
+      {product.status === "active"
+        ? <Button variant="secondary" loading={archive.isPending} onClick={() => { archive.mutate("archive"); }}>{t("portal.sales.archive")}</Button>
+        : <Button loading={archive.isPending} onClick={() => { archive.mutate("restore"); }}>{t("portal.sales.restore")}</Button>}
     </div>
   );
 }
@@ -633,7 +718,7 @@ function Versions({ siteId }: { siteId: string }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const { can } = useAccess();
-  const { money, date } = useFormats();
+  const { date } = useFormats();
   const lists = usePriceLists(siteId);
   const products = useProducts(true);
   const customers = useCustomers();
@@ -648,15 +733,8 @@ function Versions({ siteId }: { siteId: string }) {
     },
   });
 
-  const state = (list: PriceList) => {
-    if (list.status === "withdrawn") {
-      return <StatusChip status="warning">{t("portal.sales.prices.state.withdrawn")}</StatusChip>;
-    }
-
-    return list.inForce
-      ? <StatusChip status="ok">{t("portal.sales.prices.state.inForce")}</StatusChip>
-      : <StatusChip status="pending">{t("portal.sales.prices.state.scheduled")}</StatusChip>;
-  };
+  // Only a version not yet in force can be withdrawn; one in force is corrected by a new version.
+  const withdrawable = (list: PriceList) => can(PricesManagePermission) && list.status === "active" && !list.inForce;
 
   return (
     <DataTable<PriceList>
@@ -677,17 +755,17 @@ function Versions({ siteId }: { siteId: string }) {
                 <li key={line.productId}>
                   <span translate="no">{productCode(line.productId)}</span>
                   {" "}
-                  {line.unitPrice === undefined || line.unitPrice === null ? <Hidden /> : money(line.unitPrice, list.currency)}
+                  <Price amount={line.unitPrice} currency={list.currency} />
                 </li>
               ))}
             </ul>
           ),
         },
-        { key: "state", header: t("portal.sales.status"), cell: state },
+        { key: "state", header: t("portal.sales.status"), cell: (list) => <PriceListState list={list} /> },
         {
           key: "actions",
           header: t("portal.sales.actions"),
-          cell: (list) => can(PricesManagePermission) && list.status === "active" && !list.inForce
+          cell: (list) => withdrawable(list)
             ? <Button variant="secondary" loading={withdraw.isPending} onClick={() => { withdraw.mutate(list.id); }}>{t("portal.sales.prices.withdraw")}</Button>
             : null,
         },
@@ -695,6 +773,20 @@ function Versions({ siteId }: { siteId: string }) {
     />
   );
 }
+
+function PriceListState({ list }: { list: PriceList }) {
+  const { t } = useTranslation();
+  if (list.status === "withdrawn") {
+    return <StatusChip status="warning">{t("portal.sales.prices.state.withdrawn")}</StatusChip>;
+  }
+
+  return list.inForce
+    ? <StatusChip status="ok">{t("portal.sales.prices.state.inForce")}</StatusChip>
+    : <StatusChip status="pending">{t("portal.sales.prices.state.scheduled")}</StatusChip>;
+}
+
+/** A price typed but not readable as one. */
+const isBadPrice = (text: string) => text.trim() !== "" && priceText(text) === null;
 
 /** A new version: from today or later, a price per product (an empty price leaves the product out of this list). */
 function NewVersion({ siteId }: { siteId: string }) {
@@ -715,7 +807,7 @@ function NewVersion({ siteId }: { siteId: string }) {
   const [checked, setChecked] = useState(false);
 
   const filled = Object.entries(prices).filter(([, text]) => text.trim() !== "");
-  const invalid = filled.some(([, text]) => priceText(text) === null);
+  const invalid = filled.some(([, text]) => isBadPrice(text));
 
   const create = useMutation({
     mutationFn: async () => withStepUp(async () => {
@@ -735,22 +827,20 @@ function NewVersion({ siteId }: { siteId: string }) {
     },
   });
 
+  const submit = (event: SyntheticEvent) => {
+    event.preventDefault();
+    setChecked(true);
+    if (filled.length > 0 && !invalid) {
+      create.mutate();
+    }
+  };
+
   if (!can(PricesManagePermission)) {
     return null;
   }
 
   return (
-    <form
-      className={card}
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        setChecked(true);
-        if (filled.length > 0 && !invalid) {
-          create.mutate();
-        }
-      }}
-    >
+    <form className={card} noValidate onSubmit={submit}>
       <h2 className="text-lg font-semibold">{t("portal.sales.prices.new")}</h2>
       <p className="text-text-muted">{t("portal.sales.prices.newHint")}</p>
       <div className="grid gap-4 md:grid-cols-3">
@@ -779,7 +869,7 @@ function NewVersion({ siteId }: { siteId: string }) {
               label={`${product.code} (${currency}/${t(`portal.sales.unitShort.${product.saleUnit}`)})`}
               inputMode="decimal"
               value={text}
-              error={checked && text.trim() !== "" && priceText(text) === null ? t("portal.sales.prices.priceInvalid") : undefined}
+              error={checked && isBadPrice(text) ? t("portal.sales.prices.priceInvalid") : undefined}
               onChange={(e) => { setPrices((current) => ({ ...current, [product.id]: e.target.value })); }}
             />
           );
@@ -793,12 +883,36 @@ function NewVersion({ siteId }: { siteId: string }) {
   );
 }
 
+interface PriceQuestion {
+  siteId: string;
+  productId: string;
+  customerId: string;
+  day: string;
+}
+
+/** The price on a day; null when no list prices it (an answer, not a failure: the desk shows the same). */
+async function askPrice(api: Api, { siteId, productId, customerId, day }: PriceQuestion) {
+  // Midday UTC of the chosen day: its date on the company's clock is that day for every time zone within ±12 h.
+  try {
+    const response = await api.GET("/api/v1/sales/prices", {
+      params: { query: { siteId, productId, ...(customerId ? { customerId } : {}), at: `${day}T12:00:00Z` } },
+    });
+    return response.data ?? null;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "sales.no_price") {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
 /** "Price on date": the answer the weighbridge will get (customer's version, else the site's, else none). */
 function PricePreview({ siteId }: { siteId: string }) {
   const { t } = useTranslation();
   const api = useApi();
   const { tenant } = useCurrentTenant();
-  const { money, date } = useFormats();
+  const { date } = useFormats();
   const products = useProducts();
   const customers = useCustomers();
   const [productId, setProductId] = useState("");
@@ -807,22 +921,7 @@ function PricePreview({ siteId }: { siteId: string }) {
   const [quote, setQuote] = useState<PriceQuote | null | undefined>(undefined);
 
   const ask = useMutation({
-    mutationFn: async () => {
-      // Midday UTC of the chosen day: its date on the company's clock is that day for every time zone within ±12 h.
-      try {
-        const response = await api.GET("/api/v1/sales/prices", {
-          params: { query: { siteId, productId, ...(customerId ? { customerId } : {}), at: `${day}T12:00:00Z` } },
-        });
-        return response.data ?? null;
-      } catch (error) {
-        // No list prices it: an answer, not a failure (the desk shows the same).
-        if (error instanceof ApiError && error.code === "sales.no_price") {
-          return null;
-        }
-
-        throw error;
-      }
-    },
+    mutationFn: async () => askPrice(api, { siteId, productId, customerId, day }),
     onSuccess: (answer) => { setQuote(answer); },
   });
 
@@ -850,7 +949,7 @@ function PricePreview({ siteId }: { siteId: string }) {
       {quote === null && <p role="status" className="font-semibold">{t("portal.sales.prices.noPrice")}</p>}
       {quote && (
         <p role="status" className="font-semibold">
-          {quote.unitPrice === undefined || quote.unitPrice === null ? <Hidden /> : money(quote.unitPrice, quote.currency)}
+          <Price amount={quote.unitPrice} currency={quote.currency} />
           {" / "}
           {t(`portal.sales.unitShort.${quote.saleUnit}`)}
           {" — "}

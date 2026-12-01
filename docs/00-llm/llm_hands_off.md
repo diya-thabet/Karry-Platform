@@ -351,6 +351,27 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-12-01 — P3.Q steps 10–12: product files below 8 (#300, #301, batch 4) (agent)
+
+- **Merged:** #300 (`Customers.cs`, `Trucks.cs`) and #301. CodeScene's PR check on #301: `DeviceAuthentication`, `FieldMasking`, `EntryReading` and `SyncBlobs` went to 10.0; `Push` went to 9.69.
+- **Step 12 (branch `refactor/pq-product-batch4`):**
+  - `Assets.cs`: `AssetQuery` uses init-only properties; the label, photo, meter, move and restore rules are named.
+  - `SyncUploads.cs`: an `Upload` and a `Handling` record; the quarantine, handler, settle and evidence checks are separate steps.
+  - Portal `SalesPages.tsx`: one `useVersionedSave` hook for customers and products; request builders are top-level functions; the forms are split into parts.
+  - Behaviour is unchanged.
+- **Verification:**
+  - Module tests: Assets 75/75, Sync 59/59.
+  - Host integration tests (sync, revoked, evidence, upload): 35/35.
+  - Portal sales tests: 9/9; typecheck and eslint pass.
+  - `dotnet format` on `Karry.slnx` passes.
+- **Lessons:**
+  - Keep edits in place: CodeScene judges moved code as new.
+  - `React.FormEvent` is deprecated in the lint rules; use `SyntheticEvent`.
+  - CA1873 refuses a LINQ call inside a `Log…` argument; compute it first.
+  - CodeScene's JSON answers 401 when the built-in browser's session has expired, so the owner must sign in again.
+- **Not done:** constructor over-injection of `AssetOperations` (11 services) and `SyncUploads` (10). These need a class split and DI changes; register them in Workers as well.
+- **Next:** merge batch 4; ask the owner to sign in to CodeScene and to add the exclusions, then re-read the average. After that: tests below 9, then tooling below 9.
+
 ### 2026-11-29 — P3.Q steps 1–3 merged (#291, #292, #293); step 4: shared import rows (agent)
 
 - **Merged:** #291 (fake API 2.84 → 10.0), #292 (`ShiftEntries`), #293 (`IdentityModule`). Average 9.25 → 9.37 (analysis job 8644925).

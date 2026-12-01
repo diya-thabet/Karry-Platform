@@ -56,8 +56,21 @@ public sealed record AssetChangeInput(
 /// </summary>
 public sealed record AssetSearch(string? Q, Guid? SiteId, string? Type, string? Status, string? Cursor, int? Limit);
 
-/// <summary>A search as the store runs it: <c>Sites</c> null means every site of the company.</summary>
-public sealed record AssetQuery(string? Text, Guid? SiteId, string? Type, AssetStatus? Status, IReadOnlyCollection<Guid>? Sites, string? After, int Take);
+/// <summary>A search as the store runs it, at most <c>Take</c> assets: <c>Sites</c> null means every site of the company.</summary>
+public sealed record AssetQuery(IReadOnlyCollection<Guid>? Sites, int Take)
+{
+    /// <summary>A lowercase fragment of the code, name, make, model, serial or plate.</summary>
+    public string? Text { get; init; }
+
+    public Guid? SiteId { get; init; }
+
+    public string? Type { get; init; }
+
+    public AssetStatus? Status { get; init; }
+
+    /// <summary>The last code of the previous page.</summary>
+    public string? After { get; init; }
+}
 
 public sealed record AssetPage(IReadOnlyList<Asset> Items, string? NextCursor);
 
@@ -144,23 +157,22 @@ public sealed partial class AssetOperations(
             return AssetRules.TypeInvalid;
         }
 
-        AssetStatus? status = null;
-        if (search.Status is not null)
+        var status = search.Status is null ? Result.Success<AssetStatus?>(null) : AssetRules.Status(search.Status).Map(s => (AssetStatus?)s);
+        if (!status.IsSuccess)
         {
-            var parsed = AssetRules.Status(search.Status);
-            if (!parsed.IsSuccess)
-            {
-                return parsed.Error;
-            }
-
-            status = parsed.Value;
+            return status.Error;
         }
 
         var scope = caller.Current.ScopeOf(AssetsPermissions.RegistryRead);
         var text = search.Q?.Trim();
-        var query = new AssetQuery(
-            string.IsNullOrEmpty(text) ? null : text.ToLowerInvariant(), search.SiteId, search.Type, status,
-            scope.TenantWide ? null : scope.Sites, search.Cursor, take + 1);
+        var query = new AssetQuery(scope.TenantWide ? null : scope.Sites, take + 1)
+        {
+            Text = string.IsNullOrEmpty(text) ? null : text.ToLowerInvariant(),
+            SiteId = search.SiteId,
+            Type = search.Type,
+            Status = status.Value,
+            After = search.Cursor,
+        };
         var found = await store.SearchAsync(query, cancellationToken).ConfigureAwait(false);
         return found.Count > take ? new AssetPage([.. found.Take(take)], found[take - 1].Code) : new AssetPage(found, null);
     }
@@ -169,7 +181,7 @@ public sealed partial class AssetOperations(
     public async Task<Result<Asset>> GetAsync(AssetId id, CancellationToken cancellationToken)
     {
         var asset = await store.FindAsync(id, cancellationToken).ConfigureAwait(false);
-        return asset is not null && caller.Current.ScopeOf(AssetsPermissions.RegistryRead).CoversSite(asset.SiteId) ? asset : NotFound;
+        return asset is not null && Sees(asset) ? asset : NotFound;
     }
 
     /// <summary>
@@ -178,15 +190,11 @@ public sealed partial class AssetOperations(
     /// </summary>
     public async Task<Result<Asset>> ResolveLabelAsync(string? label, CancellationToken cancellationToken)
     {
-        if (AssetLabels.Token(label) is not { } token
-            || await store.FindByLabelAsync(token, cancellationToken).ConfigureAwait(false) is not { } asset
-            || !caller.Current.ScopeOf(AssetsPermissions.RegistryRead).CoversSite(asset.SiteId))
-        {
-            return LabelUnknown;
-        }
-
-        return asset;
+        var asset = AssetLabels.Token(label) is { } token ? await store.FindByLabelAsync(token, cancellationToken).ConfigureAwait(false) : null;
+        return asset is not null && Sees(asset) ? asset : LabelUnknown;
     }
+
+    private bool Sees(Asset asset) => caller.Current.ScopeOf(AssetsPermissions.RegistryRead).CoversSite(asset.SiteId);
 
     /// <summary>A new label for an asset (the old one stops resolving); a disposed asset keeps its label.</summary>
     public async Task<Result<Asset>> ReissueLabelAsync(AssetId id, CancellationToken cancellationToken)
@@ -241,12 +249,7 @@ public sealed partial class AssetOperations(
         await files.PutAsync(key, content.ToArray(), photo.Value.ContentType, cancellationToken).ConfigureAwait(false);
         if (!await store.TrySaveAsync(asset.Value, cancellationToken).ConfigureAwait(false))
         {
-            // The same picture saved by the other change has the same key: then it is theirs now and stays.
-            if ((await store.FindAsync(id, cancellationToken).ConfigureAwait(false))?.Photo is not { } current || PhotoKey(id, current) != key)
-            {
-                await RemoveReplacedAsync(key, cancellationToken).ConfigureAwait(false);
-            }
-
+            await DiscardUnsavedPhotoAsync(id, key, cancellationToken).ConfigureAwait(false);
             return RecordVersions.Conflict;
         }
 
@@ -256,6 +259,19 @@ public sealed partial class AssetOperations(
         }
 
         return asset;
+    }
+
+    /// <summary>
+    /// Removes a stored photo whose asset was not saved, unless the other change saved the same picture: it has the same
+    /// key, and then it is theirs now and stays.
+    /// </summary>
+    private async Task DiscardUnsavedPhotoAsync(AssetId id, string key, CancellationToken cancellationToken)
+    {
+        var current = (await store.FindAsync(id, cancellationToken).ConfigureAwait(false))?.Photo;
+        if (current is null || PhotoKey(id, current) != key)
+        {
+            await RemoveReplacedAsync(key, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     public async Task<Result<Asset>> RemovePhotoAsync(AssetId id, CancellationToken cancellationToken)
@@ -314,13 +330,13 @@ public sealed partial class AssetOperations(
             return asset.Error;
         }
 
-        if (asset.Value.Photo is not { } photo || !files.Available
-            || await files.GetAsync(PhotoKey(id, photo), cancellationToken).ConfigureAwait(false) is not { } stored)
+        if (asset.Value.Photo is not { } photo || !files.Available)
         {
             return AssetPhotos.NotFound;
         }
 
-        return (photo, stored.Content);
+        var stored = await files.GetAsync(PhotoKey(id, photo), cancellationToken).ConfigureAwait(false);
+        return stored is null ? AssetPhotos.NotFound : (photo, stored.Content);
     }
 
     /// <summary>The PDF of the labels of assets the caller manages, in the order given.</summary>
@@ -369,18 +385,10 @@ public sealed partial class AssetOperations(
             return SiteInvalid;
         }
 
-        var meterInputs = input.Meters
-            ?? [.. AssetTypes.Find(details.Value.Type)!.DefaultMeters.Select(k => new MeterInput(AssetRules.MeterKindCode(k), 0m, details.Value.AcquiredOn ?? today))];
-        var newMeters = new List<(MeterKind Kind, decimal Initial, DateOnly On)>();
-        foreach (var meterInput in meterInputs)
+        var newMeters = NewMeters(input.Meters, details.Value, today);
+        if (!newMeters.IsSuccess)
         {
-            var meter = MeterOperations.Validate(meterInput, today);
-            if (!meter.IsSuccess)
-            {
-                return meter.Error;
-            }
-
-            newMeters.Add(meter.Value);
+            return newMeters.Error;
         }
 
         if (await limits.CheckCreateAsync(Metrics.Assets, cancellationToken).ConfigureAwait(false) is { } refused)
@@ -389,12 +397,26 @@ public sealed partial class AssetOperations(
         }
 
         var asset = Asset.Register(clock, Tenant, code.Value, details.Value, siteId, caller.Subject);
-        foreach (var (kind, initial, on) in newMeters)
+        foreach (var (kind, initial, on) in newMeters.Value)
         {
             meters.Add(Meter.Add(clock, Tenant, asset.Id, kind, initial, on, caller.Subject));
         }
 
         return await store.TrySaveAsync(asset, cancellationToken).ConfigureAwait(false) ? asset : CodeTaken;
+    }
+
+    /// <summary>
+    /// The new asset's meters, checked: those given, else its type's defaults from 0, installed on the acquisition date
+    /// (else today). The first invalid one is the error.
+    /// </summary>
+    private static Result<List<(MeterKind Kind, decimal Initial, DateOnly On)>> NewMeters(IReadOnlyList<MeterInput>? given, AssetDetails details, DateOnly today)
+    {
+        var inputs = given
+            ?? [.. AssetTypes.Find(details.Type)!.DefaultMeters.Select(k => new MeterInput(AssetRules.MeterKindCode(k), 0m, details.AcquiredOn ?? today))];
+        var checkedMeters = inputs.Select(m => MeterOperations.Validate(m, today)).ToList();
+        return checkedMeters.FirstOrDefault(m => !m.IsSuccess) is { Error: { } error }
+            ? error
+            : checkedMeters.Select(m => m.Value).ToList();
     }
 
     /// <summary>
@@ -435,7 +457,7 @@ public sealed partial class AssetOperations(
             return asset;
         }
 
-        if (siteId is not { } to || (to != asset.Value.SiteId && !await ManagedActiveSiteAsync(to, cancellationToken).ConfigureAwait(false)))
+        if (siteId is not { } to || !await MayMoveToAsync(asset.Value, to, cancellationToken).ConfigureAwait(false))
         {
             return SiteInvalid;
         }
@@ -457,8 +479,9 @@ public sealed partial class AssetOperations(
             return parsed.Error;
         }
 
-        if (asset.Value.Status == AssetStatus.Disposed && parsed.Value != AssetStatus.Disposed
-            && await limits.CheckCreateAsync(Metrics.Assets, cancellationToken).ConfigureAwait(false) is { } refused)
+        // Bringing a disposed asset back counts against the asset limit like registering one.
+        var restoring = (asset.Value.Status, parsed.Value) is (AssetStatus.Disposed, not AssetStatus.Disposed);
+        if (restoring && await limits.CheckCreateAsync(Metrics.Assets, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
@@ -485,6 +508,10 @@ public sealed partial class AssetOperations(
 
         return caller.Current.ScopeOf(AssetsPermissions.RegistryManage).CoversSite(asset.Value.SiteId) ? asset : SiteForbidden;
     }
+
+    /// <summary>Staying on its site is always allowed; another site must be an active one the caller manages.</summary>
+    private async Task<bool> MayMoveToAsync(Asset asset, Guid to, CancellationToken cancellationToken) =>
+        to == asset.SiteId || await ManagedActiveSiteAsync(to, cancellationToken).ConfigureAwait(false);
 
     private async Task<bool> ManagedActiveSiteAsync(Guid siteId, CancellationToken cancellationToken) =>
         caller.Current.ScopeOf(AssetsPermissions.RegistryManage).CoversSite(siteId)

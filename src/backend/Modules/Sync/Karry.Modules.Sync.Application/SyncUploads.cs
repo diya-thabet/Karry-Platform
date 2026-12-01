@@ -167,57 +167,31 @@ public sealed partial class SyncUploads(
     {
         ArgumentNullException.ThrowIfNull(batch);
         var tenantId = tenant.Current ?? throw new InvalidOperationException("A device request always runs for its tenant.");
-        var now = clock.GetUtcNow();
         var uploaded = batch.Commands!;
         var commands = uploaded.Select(c => Signed(c)).ToList();
         await using var session = await store.OpenAsync(caller.DeviceId, [.. commands.Select(c => c.Id)], cancellationToken).ConfigureAwait(false);
-
+        var upload = new Upload(session, caller, tenantId, clock.GetUtcNow(), [.. session.Unhandled]);
         if (caller.Revoked)
         {
-            var kept = commands.Where(c => !session.Stored.Contains(c.Id)).DistinctBy(c => c.Id).ToList();
-            kept.ForEach(c => session.Add(InboxCommand.Quarantine(tenantId, caller.DeviceId, c, now)));
-
-            // RULE-FO-07 (a security rule, never switched off): each new command of a revoked tablet is a flag, in the
-            // same transaction as its quarantine, linked to the tablet.
-            foreach (var command in kept)
-            {
-                await integrity.SyncAsync(session.Transaction.Connection, session.Transaction.Transaction, new FlagSubject(QuarantinedCommand, command.Id.Value),
-                    IntegrityRules.RevokedDevice, caller.SiteId,
-                    [new Finding("revoked", [new FlagSubject("device", caller.DeviceId)], [], new Dictionary<string, string>(StringComparer.Ordinal)
-                    {
-                        ["type"] = command.Type,
-                        ["deviceTime"] = command.DeviceTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
-                    })],
-                    cancellationToken).ConfigureAwait(false);
-            }
-
-            if (!await session.CommitAsync(cancellationToken).ConfigureAwait(false))
-            {
-                return BatchConflict;
-            }
-
-            LogQuarantined(logger, caller.DeviceId, kept.Count);
-            return Revoked;
+            return await QuarantineAsync(upload, commands, cancellationToken).ConfigureAwait(false);
         }
 
         var key = await devices.FindAsync(caller.DeviceId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("An authenticated device has a key.");
         // The tablet's clock against ours: the time it signed this request (whole seconds, so within a second plus the
         // network time). Assertions are refused beyond 5 minutes of skew, so the offset stays within that.
-        var offset = caller.IssuedAt is { } signedAt ? DeviceClock.OffsetOf(signedAt, now) : 0;
-        session.MeasureClock(tenantId, offset, now);
-        var keptUnhandled = new HashSet<CommandId>(session.Unhandled);
+        var offset = caller.IssuedAt is { } signedAt ? DeviceClock.OffsetOf(signedAt, upload.Now) : 0;
+        session.MeasureClock(tenantId, offset, upload.Now);
         var earlier = session.Waiting.ToDictionary(w => w.Id);
         var plan = await InboxRules.DecideAsync(
             session.LastSequence, session.Stored, [.. earlier.Values.Select(w => new UploadCandidate(w.Id, w.Sequence, SignatureValid: true))],
             commands.Select(c => new UploadCandidate(c.Id, c.Sequence, Verify(key, c))),
-            c => c.Index >= 0
-                ? HandleAsync(session, caller, tenantId, new Arrival(commands[c.Index], uploaded[c.Index].Payload, now, offset), now, keptUnhandled, cancellationToken)
-                : HandleAsync(session, caller, tenantId, Arrival.Of(earlier[c.Id]), now, keptUnhandled, cancellationToken))
+            c => HandleAsync(
+                upload, c.Index >= 0 ? new Arrival(commands[c.Index], uploaded[c.Index].Payload, upload.Now, offset) : Arrival.Of(earlier[c.Id]), cancellationToken))
             .ConfigureAwait(false);
         foreach (var held in plan.Held)
         {
-            session.Add(new WaitingCommand(tenantId, caller.DeviceId, commands[held.Index], now, offset));
+            session.Add(new WaitingCommand(tenantId, caller.DeviceId, commands[held.Index], upload.Now, offset));
         }
 
         if (!await session.CommitAsync(cancellationToken).ConfigureAwait(false))
@@ -225,110 +199,188 @@ public sealed partial class SyncUploads(
             return BatchConflict;
         }
 
-        var decisions = plan.Decisions;
+        LogPlan(caller.DeviceId, plan);
+        return new BatchReceipt(
+            [.. plan.Decisions.Select(d => new CommandReceipt(d.Id.Value, d.Outcome.ToString().ToLowerInvariant(), d.Code, d.Retryable, d.Flags ?? []))],
+            plan.LastSequence, plan.MissingSequences, clock.GetUtcNow());
+    }
+
+    /// <summary>
+    /// A revoked tablet's new commands are stored quarantined, never handled (ADR-0031 §3). RULE-FO-07 (a security rule,
+    /// never switched off): each is a flag, in the same transaction as its quarantine, linked to the tablet.
+    /// </summary>
+    private async Task<Result<BatchReceipt>> QuarantineAsync(Upload upload, IReadOnlyList<SignedCommand> commands, CancellationToken cancellationToken)
+    {
+        var (session, caller) = (upload.Session, upload.Caller);
+        var kept = commands.Where(c => !session.Stored.Contains(c.Id)).DistinctBy(c => c.Id).ToList();
+        kept.ForEach(c => session.Add(InboxCommand.Quarantine(upload.Tenant, caller.DeviceId, c, upload.Now)));
+        foreach (var command in kept)
+        {
+            await FlagRevokedAsync(upload, command, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!await session.CommitAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return BatchConflict;
+        }
+
+        LogQuarantined(logger, caller.DeviceId, kept.Count);
+        return Revoked;
+    }
+
+    private Task FlagRevokedAsync(Upload upload, SignedCommand command, CancellationToken cancellationToken)
+    {
+        var details = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["type"] = command.Type,
+            ["deviceTime"] = command.DeviceTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        };
+        var finding = new Finding("revoked", [new FlagSubject("device", upload.Caller.DeviceId)], [], details);
+        var transaction = upload.Session.Transaction;
+        return integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(QuarantinedCommand, command.Id.Value),
+            IntegrityRules.RevokedDevice, upload.Caller.SiteId, [finding], cancellationToken);
+    }
+
+    private void LogPlan(Guid deviceId, UploadPlan plan)
+    {
         if (plan.Promoted.Count > 0)
         {
             var handled = plan.Promoted.Count(d => d.Stored);
-            LogPromoted(logger, caller.DeviceId, handled, plan.Promoted.Count);
+            LogPromoted(logger, deviceId, handled, plan.Promoted.Count);
         }
 
-        var invalid = decisions.Count(d => d.Code == InboxRules.SignatureInvalid);
+        var invalid = plan.Decisions.Count(d => d.Code == InboxRules.SignatureInvalid);
         if (invalid > 0)
         {
-            LogBadSignatures(logger, caller.DeviceId, invalid);
+            LogBadSignatures(logger, deviceId, invalid);
         }
+    }
 
-        return new BatchReceipt(
-            [.. decisions.Select(d => new CommandReceipt(d.Id.Value, d.Outcome.ToString().ToLowerInvariant(), d.Code, d.Retryable, d.Flags ?? []))],
-            plan.LastSequence, plan.MissingSequences, clock.GetUtcNow());
+    /// <summary>
+    /// One upload of a tablet: its session, the tablet, its company, the server's time when it came, and the commands
+    /// kept as unhandled so far (each is kept once).
+    /// </summary>
+    private sealed record Upload(IInboxSession Session, DeviceCaller Caller, TenantId Tenant, DateTimeOffset Now, HashSet<CommandId> KeptUnhandled);
+
+    /// <summary>A command being handled: its upload, how it came, and the blobs it names (checked).</summary>
+    private sealed record Handling(Upload Upload, Arrival Arrival, IReadOnlyList<EvidenceRef> Evidence)
+    {
+        public SignedCommand Command => Arrival.Command;
+
+        public string Savepoint => $"command_{Command.Sequence}";
     }
 
     /// <summary>
     /// Hands a command that is next in the device's sequence to its type's handler, inside a savepoint: if the handler
     /// throws or rejects, nothing of the command remains and the batch goes on (ADR-0031 §2–§3).
     /// </summary>
-    private async Task<UploadDecision> HandleAsync(
-        IInboxSession session, DeviceCaller caller, TenantId tenantId, Arrival arrival, DateTimeOffset now,
-        HashSet<CommandId> keptUnhandled, CancellationToken cancellationToken)
+    private async Task<UploadDecision> HandleAsync(Upload upload, Arrival arrival, CancellationToken cancellationToken)
     {
-        var command = arrival.Command;
-        if (handlers.HandlerOf(command.Type) is not { } handlerType)
+        if (handlers.HandlerOf(arrival.Command.Type) is not { } handlerType)
         {
-            if (keptUnhandled.Add(command.Id))
-            {
-                session.Add(new UnhandledCommand(tenantId, caller.DeviceId, command, InboxRules.TypeUnknown, arrival.ReceivedAt));
-            }
-
-            LogTypeUnknown(logger, caller.DeviceId, command.Type);
-            return UploadDecision.Rejected(command.Id, InboxRules.TypeUnknown, retryable: true);
+            return Unknown(upload, arrival);
         }
 
-        var (evidence, refused) = await CheckEvidenceAsync(tenantId, caller.DeviceId, command, arrival.Payload, cancellationToken).ConfigureAwait(false);
+        var (evidence, refused) = await CheckEvidenceAsync(upload, arrival, cancellationToken).ConfigureAwait(false);
         if (refused is { } refusal)
         {
-            return refusal.Retryable ? UploadDecision.Rejected(command.Id, refusal.Code, retryable: true) : KeepRejected(refusal.Code);
+            return Rejection(upload, arrival, refusal.Code, refusal.Retryable);
         }
 
-        var verified = new VerifiedCommand(command.Id.Value, caller.DeviceId, caller.SiteId, command.Sequence, command.Type,
-            arrival.Payload.Clone(), command.DeviceTime, arrival.ReceivedAt, arrival.ClockOffsetMs, command.Body);
-        var savepoint = $"command_{command.Sequence}";
-        await session.SavepointAsync(savepoint, cancellationToken).ConfigureAwait(false);
-        HandlerOutcome outcome;
+        var handling = new Handling(upload, arrival, evidence);
+        return await RunHandlerAsync(handling, handlerType, cancellationToken).ConfigureAwait(false) is { } outcome
+            ? await SettleAsync(handling, outcome, cancellationToken).ConfigureAwait(false)
+            : UploadDecision.Rejected(arrival.Command.Id, InboxRules.HandlerFailed, retryable: true);
+    }
+
+    /// <summary>No module handles the type (yet): the command is kept as unhandled, and the tablet sends it again later.</summary>
+    private UploadDecision Unknown(Upload upload, Arrival arrival)
+    {
+        var command = arrival.Command;
+        if (upload.KeptUnhandled.Add(command.Id))
+        {
+            upload.Session.Add(new UnhandledCommand(upload.Tenant, upload.Caller.DeviceId, command, InboxRules.TypeUnknown, arrival.ReceivedAt));
+        }
+
+        LogTypeUnknown(logger, upload.Caller.DeviceId, command.Type);
+        return UploadDecision.Rejected(command.Id, InboxRules.TypeUnknown, retryable: true);
+    }
+
+    /// <summary>The handler's outcome, inside the command's savepoint; null (rolled back and logged) when the handler failed.</summary>
+    private async Task<HandlerOutcome?> RunHandlerAsync(Handling handling, Type handlerType, CancellationToken cancellationToken)
+    {
+        var (upload, command) = (handling.Upload, handling.Command);
+        var verified = new VerifiedCommand(command.Id.Value, upload.Caller.DeviceId, upload.Caller.SiteId, command.Sequence, command.Type,
+            handling.Arrival.Payload.Clone(), command.DeviceTime, handling.Arrival.ReceivedAt, handling.Arrival.ClockOffsetMs, command.Body);
+        await upload.Session.SavepointAsync(handling.Savepoint, cancellationToken).ConfigureAwait(false);
         try
         {
             // A scope per command: a handler that failed leaves nothing tracked behind for the next one.
             await using var scope = scopes.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenantId);
+            scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(upload.Tenant);
             var handler = (ISyncCommandHandler)scope.ServiceProvider.GetRequiredService(handlerType);
             if (handler.Type != command.Type)
             {
                 throw new InvalidOperationException($"{handlerType.FullName} is registered for {command.Type} but handles {handler.Type}.");
             }
 
-            outcome = await handler.HandleAsync(verified, session.Transaction, cancellationToken).ConfigureAwait(false);
+            return await handler.HandleAsync(verified, upload.Session.Transaction, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await session.RollbackToAsync(savepoint, cancellationToken).ConfigureAwait(false);
-            LogHandlerFailed(logger, ex, caller.DeviceId, command.Type, command.Id.Value);
-            return UploadDecision.Rejected(command.Id, InboxRules.HandlerFailed, retryable: true);
+            await upload.Session.RollbackToAsync(handling.Savepoint, cancellationToken).ConfigureAwait(false);
+            LogHandlerFailed(logger, ex, upload.Caller.DeviceId, command.Type, command.Id.Value);
+            return null;
         }
+    }
 
+    /// <summary>Keeps what the handler did (accepted or conflict), or undoes it (rejected).</summary>
+    private async Task<UploadDecision> SettleAsync(Handling handling, HandlerOutcome outcome, CancellationToken cancellationToken)
+    {
+        var (session, command) = (handling.Upload.Session, handling.Command);
         switch (outcome)
         {
             case HandlerOutcome.Accepted accepted:
-                await session.ReleaseAsync(savepoint, cancellationToken).ConfigureAwait(false);
-                Store(UploadOutcome.Accepted, accepted.RecordId, []);
+                await session.ReleaseAsync(handling.Savepoint, cancellationToken).ConfigureAwait(false);
+                Store(handling, UploadOutcome.Accepted, accepted.RecordId, []);
                 return UploadDecision.Accepted(command.Id);
             case HandlerOutcome.Conflict conflict:
-                await session.ReleaseAsync(savepoint, cancellationToken).ConfigureAwait(false);
-                Store(UploadOutcome.Conflict, conflict.RecordId, conflict.Flags);
+                await session.ReleaseAsync(handling.Savepoint, cancellationToken).ConfigureAwait(false);
+                Store(handling, UploadOutcome.Conflict, conflict.RecordId, conflict.Flags);
                 return new UploadDecision(command.Id, UploadOutcome.Conflict, null, Flags: conflict.Flags);
             case HandlerOutcome.Rejected rejected:
-                await session.RollbackToAsync(savepoint, cancellationToken).ConfigureAwait(false);
-                return rejected.Retryable ? UploadDecision.Rejected(command.Id, rejected.Code, retryable: true) : KeepRejected(rejected.Code);
+                await session.RollbackToAsync(handling.Savepoint, cancellationToken).ConfigureAwait(false);
+                return Rejection(handling.Upload, handling.Arrival, rejected.Code, rejected.Retryable);
             default:
                 throw new InvalidOperationException($"Unknown handler outcome {outcome}.");
         }
+    }
 
-        // A final rejection takes its place in the sequence, kept with its code, so the tablet's later commands are
-        // not blocked behind a command it can never change (ADR-0031 §3). Nothing of it was handled.
-        UploadDecision KeepRejected(string code)
-        {
-            session.Add(InboxCommand.Receive(tenantId, caller.DeviceId, command, arrival.ReceivedAt));
-            session.Add(ProcessedCommand.Rejected(tenantId, caller.DeviceId, command.Id, code, now));
-            LogKeptRejected(logger, caller.DeviceId, command.Id.Value, code);
-            return UploadDecision.RejectedAndKept(command.Id, code);
-        }
+    private UploadDecision Rejection(Upload upload, Arrival arrival, string code, bool retryable) =>
+        retryable ? UploadDecision.Rejected(arrival.Command.Id, code, retryable: true) : KeepRejected(upload, arrival, code);
 
-        void Store(UploadOutcome stored, Guid? recordId, IReadOnlyList<string> flags)
+    /// <summary>
+    /// A final rejection takes its place in the sequence, kept with its code, so the tablet's later commands are not
+    /// blocked behind a command it can never change (ADR-0031 §3). Nothing of it was handled.
+    /// </summary>
+    private UploadDecision KeepRejected(Upload upload, Arrival arrival, string code)
+    {
+        var (command, deviceId) = (arrival.Command, upload.Caller.DeviceId);
+        upload.Session.Add(InboxCommand.Receive(upload.Tenant, deviceId, command, arrival.ReceivedAt));
+        upload.Session.Add(ProcessedCommand.Rejected(upload.Tenant, deviceId, command.Id, code, upload.Now));
+        LogKeptRejected(logger, deviceId, command.Id.Value, code);
+        return UploadDecision.RejectedAndKept(command.Id, code);
+    }
+
+    private static void Store(Handling handling, UploadOutcome stored, Guid? recordId, IReadOnlyList<string> flags)
+    {
+        var (upload, command) = (handling.Upload, handling.Command);
+        var (tenantId, deviceId) = (upload.Tenant, upload.Caller.DeviceId);
+        upload.Session.Add(InboxCommand.Receive(tenantId, deviceId, command, handling.Arrival.ReceivedAt));
+        upload.Session.Add(new ProcessedCommand(tenantId, deviceId, command.Id, stored, recordId, flags, upload.Now));
+        foreach (var blob in handling.Evidence)
         {
-            session.Add(InboxCommand.Receive(tenantId, caller.DeviceId, command, arrival.ReceivedAt));
-            session.Add(new ProcessedCommand(tenantId, caller.DeviceId, command.Id, stored, recordId, flags, now));
-            foreach (var blob in evidence)
-            {
-                session.Add(new CommandEvidence(tenantId, caller.DeviceId, command.Id, blob.Sha256, blob.Size, blob.ContentType, now));
-            }
+            upload.Session.Add(new CommandEvidence(tenantId, deviceId, command.Id, blob.Sha256, blob.Size, blob.ContentType, upload.Now));
         }
     }
 
@@ -338,9 +390,9 @@ public sealed partial class SyncUploads(
     /// (only possible by writing to the store around the API) is refused for good and logged as a security event.
     /// </summary>
     private async Task<(IReadOnlyList<EvidenceRef> Evidence, (string Code, bool Retryable)? Refused)> CheckEvidenceAsync(
-        TenantId tenantId, Guid deviceId, SignedCommand command, JsonElement payload, CancellationToken cancellationToken)
+        Upload upload, Arrival arrival, CancellationToken cancellationToken)
     {
-        if (CommandEvidenceRefs.Read(payload) is not { } evidence)
+        if (CommandEvidenceRefs.Read(arrival.Payload) is not { } evidence)
         {
             return ([], (SyncBlobRules.EvidenceInvalid, false));
         }
@@ -358,35 +410,49 @@ public sealed partial class SyncUploads(
 
         foreach (var blob in evidence)
         {
-            BlobHead? head;
-            try
+            if (await BlobProblemAsync(upload, arrival.Command, blob, cancellationToken).ConfigureAwait(false) is { } problem)
             {
-                head = await evidenceStore.HeadAsync(EvidenceKeys.For(tenantId.Value, deviceId, blob.Sha256), cancellationToken).ConfigureAwait(false);
+                return (evidence, problem);
             }
-            catch (ObjectStoreUnavailableException)
-            {
-                blobMetrics.Count(SyncBlobMetrics.Unavailable);
-                return (evidence, (SyncBlobRules.UnavailableCode, true));
-            }
-
-            if (head is null)
-            {
-                blobMetrics.Count(SyncBlobMetrics.Missing);
-                return (evidence, (SyncBlobRules.BlobMissing, true));
-            }
-
-            if (head.Size != blob.Size || head.Sha256 != SyncBlobRules.ToBase64(blob.Sha256) || head.ContentType != blob.ContentType)
-            {
-                blobMetrics.Count(SyncBlobMetrics.Mismatch);
-                LogBlobMismatch(logger, deviceId, command.Id.Value, blob.Sha256);
-                return (evidence, (SyncBlobRules.BlobMismatch, false));
-            }
-
-            blobMetrics.Count(SyncBlobMetrics.Verified);
         }
 
         return (evidence, null);
     }
+
+    /// <summary>What is wrong with one named blob in the store (counted), or null when it is there exactly as named.</summary>
+    private async Task<(string Code, bool Retryable)?> BlobProblemAsync(Upload upload, SignedCommand command, EvidenceRef blob, CancellationToken cancellationToken)
+    {
+        BlobHead? head;
+        try
+        {
+            head = await evidenceStore.HeadAsync(EvidenceKeys.For(upload.Tenant.Value, upload.Caller.DeviceId, blob.Sha256), cancellationToken).ConfigureAwait(false);
+        }
+        catch (ObjectStoreUnavailableException)
+        {
+            blobMetrics.Count(SyncBlobMetrics.Unavailable);
+            return (SyncBlobRules.UnavailableCode, true);
+        }
+
+        if (head is null)
+        {
+            blobMetrics.Count(SyncBlobMetrics.Missing);
+            return (SyncBlobRules.BlobMissing, true);
+        }
+
+        if (!Holds(head, blob))
+        {
+            blobMetrics.Count(SyncBlobMetrics.Mismatch);
+            LogBlobMismatch(logger, upload.Caller.DeviceId, command.Id.Value, blob.Sha256);
+            return (SyncBlobRules.BlobMismatch, false);
+        }
+
+        blobMetrics.Count(SyncBlobMetrics.Verified);
+        return null;
+    }
+
+    /// <summary>The stored object is the named blob: same size, checksum and type.</summary>
+    private static bool Holds(BlobHead head, EvidenceRef blob) =>
+        (head.Size, head.Sha256, head.ContentType) == (blob.Size, SyncBlobRules.ToBase64(blob.Sha256), blob.ContentType);
 
     /// <summary>
     /// A command as it came: now, or earlier for one that waited for an earlier number, which keeps the time and clock
