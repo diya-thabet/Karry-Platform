@@ -118,10 +118,10 @@ public sealed class OperatedAssets : IReviewableRecords
     public ConcurrentQueue<(Guid RecordId, int Version, IReadOnlyDictionary<string, string> Fields)> Corrections { get; } = new();
 
     public Task<CorrectionOutcome> CorrectAsync(
-        System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, Guid recordId, int version, IReadOnlyDictionary<string, string> fields,
-        string reason, string? actor, CorrectionThresholds thresholds, CancellationToken cancellationToken)
+        System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, CorrectionRequest request, CancellationToken cancellationToken)
     {
-        Corrections.Enqueue((recordId, version, fields));
+        ArgumentNullException.ThrowIfNull(request);
+        Corrections.Enqueue((request.RecordId, request.Version, request.Fields));
         return Task.FromResult(NextCorrection);
     }
 }

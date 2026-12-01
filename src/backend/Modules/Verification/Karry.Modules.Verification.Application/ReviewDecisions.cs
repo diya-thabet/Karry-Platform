@@ -243,10 +243,16 @@ public sealed class ReviewDecisions(
         var (item, reason, owner) = correction;
         var policy = await policies.VersionAsync(item.RecordType, item.PolicyVersion, cancellationToken).ConfigureAwait(false);
         var (connection, transaction) = await store.BeginAsync(cancellationToken).ConfigureAwait(false);
-        var outcome = await owner.CorrectAsync(
-            connection, transaction, item.RecordId, item.RecordVersion, fields ?? new Dictionary<string, string>(), reason, caller.Subject,
-            new CorrectionThresholds(policy.Terms.FourEyesHours, policy.Terms.FourEyesShare), cancellationToken)
-            .ConfigureAwait(false);
+        var request = new CorrectionRequest
+        {
+            RecordId = item.RecordId,
+            Version = item.RecordVersion,
+            Fields = fields ?? new Dictionary<string, string>(),
+            Reason = reason,
+            Actor = caller.Subject,
+            Thresholds = new CorrectionThresholds(policy.Terms.FourEyesHours, policy.Terms.FourEyesShare),
+        };
+        var outcome = await owner.CorrectAsync(connection, transaction, request, cancellationToken).ConfigureAwait(false);
         return outcome switch
         {
             CorrectionOutcome.Corrected corrected => corrected,
