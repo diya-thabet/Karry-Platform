@@ -6,12 +6,13 @@ import axe from "axe-core";
 import { ApiError } from "@karry/api-client";
 import { AuthProvider } from "@karry/auth";
 import { signedInAuth } from "@karry/auth/testing";
-import { createI18n, I18nProvider, pseudoClose, pseudoOpen } from "@karry/i18n";
+import { createI18n, I18nProvider } from "@karry/i18n";
 import { App } from "./App";
 import { ErrorDialogProvider } from "./app/ErrorDialog";
 import { createQueryClient } from "./app/queryClient";
 import { useReportError } from "./app/reportError";
 import { fakeApi } from "./testing/fakeApi";
+import { seriousViolations, untranslatedTexts } from "./testing/localization";
 
 async function renderPortal(options: { path?: string; pseudo?: boolean; language?: "fr" | "en" } = {}) {
   const i18n = await createI18n({ language: options.language ?? "fr", pseudo: options.pseudo ?? false });
@@ -171,17 +172,7 @@ describe("portal shell (US-P1-OFF-05/06, TC-P1-PLT-015)", () => {
   it("has no hard-coded text: in the pseudo-localized build every visible text is translated (TC-P1-OFF-007)", async () => {
     await renderPortal({ pseudo: true });
 
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const untranslated: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const hidden = node.parentElement?.closest("[aria-hidden=true], [translate=no], script, style, option, select") !== null;
-      if (text !== "" && !hidden && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
-        untranslated.push(text);
-      }
-    }
-
-    expect(untranslated).toEqual([]);
+    expect(untranslatedTexts()).toEqual([]);
   });
 });
 
@@ -189,8 +180,7 @@ describe("portal accessibility", () => {
   it("has no serious accessibility violation in its structure (contrast is checked in the browser suite)", async () => {
     await renderPortal();
 
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 });
 

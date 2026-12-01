@@ -34,9 +34,7 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     [Fact]
     public async Task A_fleet_of_1000_with_20_bad_rows_is_reported_cell_by_cell_never_committed_and_once_fixed_commits_in_under_a_minute()
     {
-        var tenant = await ProvisionAsync();
-        await SiteAsync(tenant, "CAR-NORD");
-        await SiteAsync(tenant, "CAR-SUD");
+        var tenant = await CompanyWithSitesAsync("CAR-NORD", "CAR-SUD");
         var rows = Enumerable.Range(1, 1000).Select(i => Fleet(i)).ToList();
         var broken = rows.Select((row, index) => index % 50 == 7 ? Break(row, index / 50) : row).ToList();
 
@@ -64,9 +62,15 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         await host.RunImportsAsync();
         stopwatch.Stop();
 
-        var committed = await JobAsync(tenant, fixedJob);
-        (committed.GetProperty("status").GetString(), committed.GetProperty("created").GetInt32()).Should().Be(("committed", 1000));
         stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(60), "TC-P1-ORG-004: both files validated and the fleet committed");
+        await FleetShouldBeCommittedAsync(tenant, fixedJob);
+    }
+
+    /// <summary>The thousand machines, each ledgered, with their types' default meters (100 haul trucks have hours and km).</summary>
+    private async Task FleetShouldBeCommittedAsync(Guid tenant, Guid job)
+    {
+        var committed = await JobAsync(tenant, job);
+        (committed.GetProperty("status").GetString(), committed.GetProperty("created").GetInt32()).Should().Be(("committed", 1000));
         (await UsageAsync(tenant)).Should().Be(1000);
         (await ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_registered.v1'")).Should().Be(1000);
         (await ScalarAsync<long>($"SELECT count(*) FROM assets.meters WHERE tenant_id = '{tenant}'")).Should().Be(1000 + 100, "the types' default meters: 100 haul trucks have hours and km");
@@ -75,9 +79,7 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     [Fact]
     public async Task The_demo_scenario_reports_each_planted_mistake_on_its_cell_then_the_fixed_file_commits_the_60_machines()
     {
-        var tenant = await ProvisionAsync();
-        await SiteAsync(tenant, "CAR-NORD");
-        await SiteAsync(tenant, "LAV-SUD");
+        var tenant = await CompanyWithSitesAsync("CAR-NORD", "LAV-SUD");
         string?[][] File(bool withMistakes) => [.. DemoFleetFile.Rows(withMistakes).Select(r => r.ToArray())];
         var headers = DemoFleetFile.Headers.ToArray();
 
@@ -96,9 +98,7 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     [Fact]
     public async Task The_same_file_again_changes_nothing_and_a_changed_row_changes_or_moves_its_asset()
     {
-        var tenant = await ProvisionAsync();
-        await SiteAsync(tenant, "CAR-NORD");
-        await SiteAsync(tenant, "CAR-SUD");
+        var tenant = await CompanyWithSitesAsync("CAR-NORD", "CAR-SUD");
         var rows = Enumerable.Range(1, 5).Select(i => Fleet(i)).ToList();
         await CommitAsync(tenant, "assets", Workbook(AssetHeaders, rows));
 
@@ -148,9 +148,7 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     [Fact]
     public async Task Meter_rows_add_missing_meters_and_record_readings_that_never_go_back()
     {
-        var tenant = await ProvisionAsync();
-        await SiteAsync(tenant, "CAR-NORD");
-        await SiteAsync(tenant, "CAR-SUD");
+        var tenant = await CompanyWithSitesAsync("CAR-NORD", "CAR-SUD");
         await CommitAsync(tenant, "assets", Workbook(AssetHeaders, [Fleet(1), Fleet(2)]));
         var yesterday = DateTime.UtcNow.Date.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -182,12 +180,10 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     [Fact]
     public async Task Templates_list_only_the_companys_own_active_sites_and_new_assets_follow_the_plan_limit()
     {
-        var tenant = await ProvisionAsync();
-        var other = await ProvisionAsync();
-        await SiteAsync(tenant, "CAR-NORD");
-        await SiteAsync(other, "AUTRE-SITE");
+        var tenant = await CompanyWithSitesAsync("CAR-NORD");
+        await CompanyWithSitesAsync("AUTRE-SITE");
 
-        using var template = await SendAsync(HttpMethod.Get, "/api/v1/imports/templates/assets?language=fr", tenant);
+        using var template = await SendAsync(HttpMethod.Get, "/api/v1/imports/templates/assets?language=fr", Admin(tenant));
         template.StatusCode.Should().Be(HttpStatusCode.OK);
         using (var workbook = new XLWorkbook(await template.Content.ReadAsStreamAsync(Ct)))
         {
@@ -203,9 +199,19 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         issues.Should().Equal((0, null, "billing.limit_reached"));
     }
 
-    private static FleetRow Fleet(int i) => new(
-        $"PEL-{i:0000}", $"Engin {i}", i % 10 == 0 ? "haul-truck" : "excavator", i % 2 == 0 ? "CAR-NORD" : "CAR-SUD", "Caterpillar", "336",
-        $"SN{i:000000}", null, (2010 + (i % 12)).ToString(CultureInfo.InvariantCulture), "2019-03-15");
+    /// <summary>The i-th machine: every tenth a haul truck, even ones on CAR-NORD.</summary>
+    private static FleetRow Fleet(int i) => new()
+    {
+        Code = $"PEL-{i:0000}",
+        Name = $"Engin {i}",
+        Type = i % 10 == 0 ? "haul-truck" : "excavator",
+        Site = i % 2 == 0 ? "CAR-NORD" : "CAR-SUD",
+        Make = "Caterpillar",
+        Model = "336",
+        Serial = $"SN{i:000000}",
+        Year = (2010 + (i % 12)).ToString(CultureInfo.InvariantCulture),
+        AcquiredOn = "2019-03-15",
+    };
 
     /// <summary>One of seven mistakes, in turn (rows 9, 59, 109, ... of the sheet).</summary>
     private static FleetRow Break(FleetRow row, int which) => (which % 7) switch
@@ -219,8 +225,29 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         _ => row with { Year = "1890" },
     };
 
-    private sealed record FleetRow(string? Code, string? Name, string? Type, string? Site, string? Make, string? Model, string? Serial, string? Plate, string? Year, string? AcquiredOn)
+    /// <summary>A row of the fleet file, in the columns of <see cref="AssetHeaders"/>.</summary>
+    private sealed record FleetRow
     {
+        public string? Code { get; init; }
+
+        public string? Name { get; init; }
+
+        public string? Type { get; init; }
+
+        public string? Site { get; init; }
+
+        public string? Make { get; init; }
+
+        public string? Model { get; init; }
+
+        public string? Serial { get; init; }
+
+        public string? Plate { get; init; }
+
+        public string? Year { get; init; }
+
+        public string? AcquiredOn { get; init; }
+
         public string?[] Cells => [Code, Name, Type, Site, Make, Model, Serial, Plate, Year, AcquiredOn];
     }
 
@@ -230,25 +257,24 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet("Données");
-        for (var c = 0; c < headers.Length; c++)
-        {
-            sheet.Cell(1, c + 1).Value = headers[c];
-        }
-
+        WriteRow(sheet, 1, headers);
         for (var r = 0; r < rows.Length; r++)
         {
-            for (var c = 0; c < rows[r].Length; c++)
-            {
-                if (rows[r][c] is { } value)
-                {
-                    sheet.Cell(r + 2, c + 1).Value = value;
-                }
-            }
+            WriteRow(sheet, r + 2, rows[r]);
         }
 
         using var output = new MemoryStream();
         workbook.SaveAs(output);
         return output.ToArray();
+    }
+
+    /// <summary>The row's cells from column A; an empty cell is left blank.</summary>
+    private static void WriteRow(IXLWorksheet sheet, int row, string?[] cells)
+    {
+        foreach (var (value, column) in cells.Select((value, index) => (value, index + 1)).Where(cell => cell.value is not null))
+        {
+            sheet.Cell(row, column).Value = value;
+        }
     }
 
     private ImportDriver Imports => new(host.Client, host.RunImportsAsync);
@@ -265,9 +291,12 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
 
     private Task<IReadOnlyList<(string? Key, string? Action)>> PreviewAsync(Guid tenant, Guid job) => Imports.PreviewAsync(tenant, job, Ct);
 
-    private Task<HttpResponseMessage> PostAsync(Guid tenant, string path) => SendAsync(HttpMethod.Post, path, tenant);
+    private Task<HttpResponseMessage> PostAsync(Guid tenant, string path) => SendAsync(HttpMethod.Post, path, Admin(tenant));
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, Guid? tenant, object? body = null, string? token = null)
+    /// <summary>The company's administrator.</summary>
+    private static string Admin(Guid tenant) => TestTokens.ForTenant(tenant, "admin-1");
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token, object? body = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
@@ -280,13 +309,13 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
             request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
         }
 
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token ?? TestTokens.ForTenant(tenant!.Value, "admin-1"));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return await host.Client.SendAsync(request, Ct);
     }
 
     private async Task<Guid> SiteAsync(Guid tenant, string code)
     {
-        using var response = await SendAsync(HttpMethod.Post, "/api/v1/organization/sites", tenant, new
+        using var response = await SendAsync(HttpMethod.Post, "/api/v1/organization/sites", Admin(tenant), new
         {
             code,
             name = $"Carrière {code}",
@@ -301,10 +330,22 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
     }
 
+    /// <summary>A new company with these sites.</summary>
+    private async Task<Guid> CompanyWithSitesAsync(params string[] sites)
+    {
+        var tenant = await ProvisionAsync();
+        foreach (var site in sites)
+        {
+            await SiteAsync(tenant, site);
+        }
+
+        return tenant;
+    }
+
     private async Task<Guid> ProvisionAsync()
     {
         var slug = $"a-{Guid.NewGuid():N}"[..20];
-        using var response = await SendAsync(HttpMethod.Post, "/api/v1/tenancy/tenants", null, new { slug, name = $"Carrière {slug}" }, TestTokens.ForPlatformOperator());
+        using var response = await SendAsync(HttpMethod.Post, "/api/v1/tenancy/tenants", TestTokens.ForPlatformOperator(), new { slug, name = $"Carrière {slug}" });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
     }

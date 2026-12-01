@@ -1,10 +1,10 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
-import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
-import { createI18n, pseudoClose, pseudoOpen } from "@karry/i18n";
+import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { fakeApi, site } from "../testing/fakeApi";
+import { seriousViolations, untranslatedTexts } from "../testing/localization";
 
 async function renderHome(api: ReturnType<typeof fakeApi>, options: { pseudo?: boolean } = {}) {
   const i18n = await createI18n({ language: "fr", pseudo: options.pseudo ?? false });
@@ -46,25 +46,14 @@ describe("home page", () => {
     await renderHome(fakeApi({ permissions: ["organization.sites.read", "organization.sites.manage", "identity.users.read"], sites }), { pseudo: true });
     await screen.findByText("Laverie Sud");
 
-    const walker = document.createTreeWalker(screen.getByRole("main"), NodeFilter.SHOW_TEXT);
-    const untranslated: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const hidden = node.parentElement?.closest("[aria-hidden=true], [translate=no]") !== null;
-      const data = /^(\d+\+?|…)$/.test(text); // counts
-      if (text !== "" && !hidden && !data && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
-        untranslated.push(text);
-      }
-    }
-
-    expect(untranslated).toEqual([]);
+    const isData = (text: string) => /^(\d+\+?|…)$/.test(text); // counts
+    expect(untranslatedTexts({ root: screen.getByRole("main"), skip: "[aria-hidden=true], [translate=no]", isData })).toEqual([]);
   });
 
   it("has no serious accessibility violation", async () => {
     await renderHome(fakeApi({ permissions: ["organization.sites.read", "organization.sites.manage"], sites }));
     await screen.findByText("Laverie Sud");
 
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 });

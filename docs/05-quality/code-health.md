@@ -83,12 +83,29 @@ Next, in this order:
    arguments); step 12: `Assets.Application/Assets.cs` 7.56 (search query record, named label, photo, meter, move and
    restore rules), `Sync.Application/SyncUploads.cs` 7.97 (an `Upload` context record; quarantine, handling, settle and
    evidence checks as steps), portal `SalesPages.tsx` 7.96 (one `useVersionedSave` hook for customers and products,
-   request builders hoisted, long forms split into parts). Left for later: the constructor over-injection of
-   `AssetOperations` (11 services) and `SyncUploads` (10), which needs a split of the classes and their registrations.
+   request builders hoisted, long forms split into parts); CodeScene's PR check on #302: `Assets.cs` 8.67,
+   `SyncUploads.cs` 9.10. Step 14 (#304): the constructor over-injection: `AssetOperations` split into
+   `AssetOperations` (register), `AssetLabelOperations`, `AssetPhotoOperations` and `AssetCompany` (11 services → 6
+   at most); `SyncUploads` split into the batch and `SyncCommandRunner` (10 → 7). `SyncUploads.cs` reached 9.39;
+   `Assets.cs` stayed at 8.67, so its remaining smells need the analysis details (not over-injection).
 3. **Product code 8 to 9** (about 45 files): module by module, when a feature touches them (the gate keeps them from
    getting worse in the meantime).
-4. **Tests below 9:** `tests/load/shift-change.js` 7.86, `ArchitectureTests/TypeRules.cs` 8.03, portal
-   `operator.test.tsx` 8.55, `AssetImportsTests.cs`, `PresignedChecksumTests.cs`, `EntryPhotosTests.cs` (8.82).
-5. **Tooling below 9:** `tools/demo/generate_shifts.py` 6.91, `generate_fuel.py` 7.05, `generate_weighbridge.py` 7.31,
-   `deploy/keycloak/upgrade_realm.py` 8.15, `tools/i18n/nko_from_latin.py` 8.29, `tools/ci/coverage_gate.py` 8.38,
-   `tools/demo/fuel_oracle.py` 8.56, `deploy/observability/verify_stack.py` 8.71, `tools/docs/check_links.py` 8.91.
+4. **Tests below 9:** step 13 (#303): `ShiftEntryHandlersTests.cs` 8.92 → 9.39 (the seeded anomaly test on an
+   `AnomalyPlanter` with the same random draws in the same order; `SignedContext` and `Tablet` records). Step 15:
+   `tests/load/shift-change.js` 7.86 (setup, signing, pull, entries and batches as functions; checked by a manual run
+   of the nightly load suite), `ArchitectureTests/TypeRules.cs` 8.03, portal `operator.test.tsx` 8.55,
+   `AssetImportsTests.cs`, `PresignedChecksumTests.cs`, `EntryPhotosTests.cs` 8.82. The portal's eight copies of
+   the untranslated-text scan and the accessibility check use `src/testing/localization.ts` (`untranslatedTexts`
+   with each test's root, skipped elements and data rule; `seriousViolations`).
+   
+   **Generated code:** `src/frontend/packages/api-client/src/schema.ts` is a hotspot only because it is regenerated
+   (`pnpm --filter @karry/api-client generate`) with every API change, and `check:generated` fails CI if it differs
+   from the generator's output. It is never refactored by hand: it is excluded in CodeScene (*Exclusions & Filters*).
+5. **Tooling below 9:** step 16: `tools/demo/generate_shifts.py` 6.91, `generate_fuel.py` 7.05,
+   `generate_weighbridge.py` 7.31 (one class per site with small steps; the output is byte-identical for every seed, checked
+   against outputs recorded before the change, so the golden vectors hold), `tools/demo/fuel_oracle.py` 8.56,
+   `tools/ci/coverage_gate.py` 8.38, `tools/docs/check_links.py` 8.91 (old and new compared on a fixture of broken links
+   and on the docs), `tools/i18n/nko_from_latin.py` 8.29 (all 1825 messages spelled the same; no N'Ko typed by hand). The
+   fuel generator now refuses fewer than 4 machines with a clear error (it crashed with `IndexError`). Left:
+   `deploy/keycloak/upgrade_realm.py` 8.15 and `deploy/observability/verify_stack.py` 8.71, which only run against the
+   Keycloak or observability stack (`KeycloakLoginTests` runs the first on CI; locally `python3` is the Store stub).

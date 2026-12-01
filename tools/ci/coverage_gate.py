@@ -52,20 +52,22 @@ def merge(reports: list[str], pattern: re.Pattern[str], exclude: re.Pattern[str]
         root = ET.parse(report).getroot()  # nosemgrep: python.lang.security.use-defused-xml-parse.use-defused-xml-parse
         for package in root.iter("package"):
             name = package.get("name", "")
-            if not pattern.search(name):
-                continue
-            for cls in package.iter("class"):
-                filename = cls.get("filename", "")
-                if exclude is not None and exclude.search(filename):
-                    continue
-                for line in cls.iter("line"):
-                    key = (filename, int(line.get("number", "0")))
-                    hit = int(line.get("hits", "0")) > 0
+            if pattern.search(name):
+                for key, hit in package_lines(package, exclude):
                     lines[name][key] = lines[name].get(key, False) or hit
     return [
         AssemblyCoverage(name, sum(1 for hit in hits.values() if hit), len(hits))
         for name, hits in sorted(lines.items())
     ]
+
+
+def package_lines(package: ET.Element, exclude: re.Pattern[str] | None):
+    """Each line of the package's hand-written files: ((file, number), hit at least once)."""
+    for cls in package.iter("class"):
+        filename = cls.get("filename", "")
+        if exclude is None or not exclude.search(filename):
+            for line in cls.iter("line"):
+                yield (filename, int(line.get("number", "0"))), int(line.get("hits", "0")) > 0
 
 
 def assembly_name(project: Path) -> str:
@@ -86,7 +88,7 @@ def solution_projects(solution: str, pattern: re.Pattern[str]) -> list[str]:
     return sorted(name for name in names if pattern.search(name))
 
 
-def main(argv: list[str]) -> int:
+def parse(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("reports", nargs="+")
     parser.add_argument("--pattern", default=r"\.Domain$", help="regex on assembly names to gate")
@@ -95,31 +97,48 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--exclude-files", default=GENERATED, help="regex on source file paths left out (default: generated code; '' keeps all)")
     parser.add_argument("--summary", help="append a Markdown table to this file (e.g. $GITHUB_STEP_SUMMARY)")
     parser.add_argument("--solution", help="require every matching project of this .slnx to appear in the reports")
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
 
+
+def gated(args: argparse.Namespace) -> list[AssemblyCoverage]:
+    """The gated assemblies' coverage; with --solution, a project no test loads counts as 0 % (1 line, 0 covered)."""
     pattern = re.compile(args.pattern)
     exclude = re.compile(args.exclude_files) if args.exclude_files else None
     results = merge(args.reports, pattern, exclude)
     if args.solution:
         reported = {r.name for r in results}
-        # Not loaded by any test: no report line at all. Count as entirely uncovered (1 line, 0 covered).
         results += [AssemblyCoverage(name, 0, 1) for name in solution_projects(args.solution, pattern) if name not in reported]
         results.sort(key=lambda r: r.name)
+    return results
+
+
+def unexercised(r: AssemblyCoverage, args: argparse.Namespace) -> bool:
+    """The placeholder of a project no test loads (only with --solution)."""
+    return bool(args.solution) and (r.covered, r.total) == (0, 1)
+
+
+def table(results: list[AssemblyCoverage], failing: list[AssemblyCoverage], total: AssemblyCoverage, args: argparse.Namespace) -> str:
+    rows = ["| Assembly | Lines covered | Coverage | Gate |", "|---|---|---|---|"]
+    for r in results:
+        verdict = "❌" if r in failing else "✅"
+        lines = "not exercised by any test" if unexercised(r, args) else f"{r.covered}/{r.total}"
+        rows.append(f"| {r.name} | {lines} | {r.percent:.1f} % | {verdict} ≥ {args.threshold:g} % |")
+    if not results:
+        rows.append(f"| (no assembly matches `{args.pattern}` yet) | | | ✅ |")
+    elif args.total_threshold is not None:
+        verdict = "❌" if total.percent < args.total_threshold else "✅"
+        rows.append(f"| **{total.name}** | {total.covered}/{total.total} | **{total.percent:.1f} %** | {verdict} ≥ {args.total_threshold:g} % |")
+    return "\n".join(["### Coverage gate", "", *rows, ""])
+
+
+def main(argv: list[str]) -> int:
+    args = parse(argv)
+    results = gated(args)
     failing = [r for r in results if r.percent < args.threshold]
     total = AssemblyCoverage("all gated assemblies", sum(r.covered for r in results), sum(r.total for r in results))
     total_fails = args.total_threshold is not None and total.percent < args.total_threshold
 
-    table = ["| Assembly | Lines covered | Coverage | Gate |", "|---|---|---|---|"]
-    for r in results:
-        verdict = "❌" if r in failing else "✅"
-        lines = f"{r.covered}/{r.total}" if not (r.covered == 0 and r.total == 1 and args.solution) else "not exercised by any test"
-        table.append(f"| {r.name} | {lines} | {r.percent:.1f} % | {verdict} ≥ {args.threshold:g} % |")
-    if not results:
-        table.append(f"| (no assembly matches `{args.pattern}` yet) | | | ✅ |")
-    elif args.total_threshold is not None:
-        verdict = "❌" if total_fails else "✅"
-        table.append(f"| **{total.name}** | {total.covered}/{total.total} | **{total.percent:.1f} %** | {verdict} ≥ {args.total_threshold:g} % |")
-    text = "\n".join(["### Coverage gate", "", *table, ""])
+    text = table(results, failing, total, args)
     print(text)
     if args.summary:
         with open(args.summary, "a", encoding="utf-8") as fh:
