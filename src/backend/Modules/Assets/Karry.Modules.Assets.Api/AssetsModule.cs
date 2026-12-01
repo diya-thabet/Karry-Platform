@@ -384,7 +384,7 @@ public sealed class AssetsModule : IModule
     private static async Task<Results<Ok<ReadingListResponse>, ProblemHttpResult>> ListReadingsAsync(
         Guid assetId, Guid meterId, [FromServices] MeterOperations meters, CancellationToken cancellationToken, Guid? cursor = null, int? limit = null)
     {
-        var result = await meters.ReadingsAsync(new AssetId(assetId), new MeterId(meterId), cursor, limit, cancellationToken).ConfigureAwait(false);
+        var result = await meters.ReadingsAsync(new AssetId(assetId), new MeterId(meterId), new PageRequest(cursor, limit), cancellationToken).ConfigureAwait(false);
         return result.IsSuccess
             ? TypedResults.Ok(new ReadingListResponse([.. result.Value.Items.Select(ReadingResponse.From)], result.Value.NextCursor))
             : result.Error.ToProblem();
