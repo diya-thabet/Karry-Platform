@@ -49,35 +49,55 @@ export const options = {
   },
 };
 
-export async function setup() {
+/** The site manager's session, signed in again shortly before it expires (setup outlasts a token). */
+function managerSession() {
   let person = signIn(manager, company);
-  const site = http.get(`${api}/api/v1/organization/sites`, bearer(person)).json().items[0].id;
+  return () => {
+    if (Date.now() > person.expiresAt - 30_000) person = signIn(manager, company);
+    return { headers: { ...bearer(person).headers, "Content-Type": "application/json" } };
+  };
+}
+
+/** Each tablet enrolled by the site manager, with a key of its own. */
+async function enrolTablets(session, site) {
   const enrolled = [];
   for (let i = 0; i < tablets; i++) {
-    if (Date.now() > person.expiresAt - 30_000) person = signIn(manager, company);
-    const created = http.post(`${api}/api/v1/identity/devices/enrollments`, JSON.stringify({ siteId: site }), {
-      headers: { ...bearer(person).headers, "Content-Type": "application/json" },
-    });
+    const created = http.post(`${api}/api/v1/identity/devices/enrollments`, JSON.stringify({ siteId: site }), session());
     check(created, { "enrolment code 201": (r) => r.status === 201 }) || fail(`enrolment code ${i}: ${created.status} ${created.body}`);
     enrolled.push(await enrolTablet(company, created.json().code, await newTabletKey(), i));
   }
 
-  // One machine with its hour meter per tablet, as at a real shift change (two tablets on one meter at once are a
-  // conflict by design). Codes are new on every run.
+  return enrolled;
+}
+
+/**
+ * One machine with its hour meter per tablet, as at a real shift change (two tablets on one meter at once are a
+ * conflict by design). Codes are new on every run.
+ */
+function registerMachines(session, site) {
   const run = Date.now().toString(36).slice(-5).toUpperCase();
   const machines = [];
   for (let i = 0; i < tablets; i++) {
-    if (Date.now() > person.expiresAt - 30_000) person = signIn(manager, company);
     const code = `LD${run}-${i}`;
     const registered = http.post(`${api}/api/v1/assets`, JSON.stringify({
       code, name: `Charge ${i}`, type: "excavator", make: null, model: null, serialNumber: null, plate: null, year: null, acquiredOn: null,
-      siteId: site, meters: [{ kind: "hours", initialReading: 100000 + i * 1000, installedOn: null }],
-    }), { headers: { ...bearer(person).headers, "Content-Type": "application/json" } });
+      siteId: site, meters: [{ kind: "hours", initialReading: firstReading(i), installedOn: null }],
+    }), session());
     check(registered, { "machine 201": (r) => r.status === 201 }) || fail(`machine ${i}: ${registered.status} ${registered.body}`);
     machines.push(code);
   }
 
-  return { site, tablets: enrolled, machines };
+  return machines;
+}
+
+/** The hour meter of the i-th machine starts here. */
+const firstReading = (i) => 100000 + i * 1000;
+
+export async function setup() {
+  const session = managerSession();
+  const site = http.get(`${api}/api/v1/organization/sites`, session()).json().items[0].id;
+  const enrolled = await enrolTablets(session, site);
+  return { site, tablets: enrolled, machines: registerMachines(session, site) };
 }
 
 /** A UUIDv7 (RFC 9562), lowercase, as the app makes them (@karry/offline uuidv7). */
@@ -132,31 +152,113 @@ async function upload(tablet, key, content, contentType) {
   uploaded.add(1);
 }
 
-/** One signed command with its evidence (the app's signAndEnqueue and enqueue, without the outbox). */
-async function signed(tablet, key, operator, sequence, type, record, version, photoRef) {
-  const now = new Date().toISOString();
+/** The operator's handwritten signature: its strokes and a small PNG of it. */
+function handwriting(sequence) {
   const strokes = JSON.stringify({ width: 600, height: 200, strokes: [[{ x: 10, y: 20, t: 0 }, { x: 40 + sequence, y: 60, t: 16 }]] });
   const png = photo().subarray(0, 2048);
   png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]); // a PNG's signature
+  return { strokes, png };
+}
+
+/**
+ * One signed command with its evidence (the app's signAndEnqueue and enqueue, without the outbox). `device` is the
+ * tablet, its key and the operator; `entry` the sequence number, command type, record (its version is the envelope's)
+ * and photo.
+ */
+async function signed(device, entry) {
+  const { tablet, key, operator } = device;
+  const { sequence, type, record, photo: shot } = entry;
+  const now = new Date().toISOString();
+  const { strokes, png } = handwriting(sequence);
   const envelope = {
-    v: 1, envelopeId: uuidv7(), recordType: "fieldops.shift_entry", recordId: record.rootId, recordVersion: version,
-    payloadHash: await payloadHash(record), evidence: [photoRef.ref], handwritten: await handwrittenHashes(strokes, png),
+    v: 1, envelopeId: uuidv7(), recordType: "fieldops.shift_entry", recordId: record.rootId, recordVersion: record.version,
+    payloadHash: await payloadHash(record), evidence: [shot.ref], handwritten: await handwrittenHashes(strokes, png),
     signer: { userId: operator, role: "operator", deviceId: tablet.deviceId }, context: { deviceTime: now, appVersion: "load" },
   };
   const signedEnvelope = await signEnvelope(key, envelope);
   const payload = {
     record, envelope: signedEnvelope.envelope, deviceSignature: signedEnvelope.deviceSignature,
-    captures: [{ sha256: photoRef.sha256, capturedAt: now, deviceId: tablet.deviceId, appVersion: "load", width: 1600, height: 1200 }],
+    captures: [{ sha256: shot.sha256, capturedAt: now, deviceId: tablet.deviceId, appVersion: "load", width: 1600, height: 1200 }],
     clock: { offsetMs: 0 },
   };
   const command = { commandId: uuidv7(), sequence, type, payload, deviceTime: now };
   const signature = toBase64Url(await sign(key, canonicalize(command)));
   const blobs = [
-    { content: photoRef.content, contentType: "image/jpeg" },
+    { content: shot.content, contentType: "image/jpeg" },
     { content: new TextEncoder().encode(strokes), contentType: "application/json" },
     { content: png, contentType: "image/png" },
   ];
   return { command: { ...command, signature }, blobs };
+}
+
+/** A fresh photo and how a record names it. */
+async function capturedPhoto() {
+  const content = photo();
+  const sha256 = hex(await sha256Bytes(content));
+  return { ref: `sha256:${sha256}`, sha256, content };
+}
+
+/** What the tablet knows of its site after a first pull: its machine's hour meter and the operator; null when missing. */
+async function siteOf(device, data) {
+  const pulled = await send(device.tablet, device.key, "GET", "/api/v1/sync/changes");
+  if (!check(pulled, { "snapshot 200": (r) => r.status === 200 })) return null;
+  const changes = pulled.json().changes;
+  const machine = (changes.assets?.upserts ?? []).find((a) => a.code === data.machines[(__VU - 1) % data.machines.length]);
+  const meter = (changes.meters?.upserts ?? []).find((m) => machine && m.assetId === machine.id && m.status === "ok" && m.kind === "hours");
+  const users = changes.users?.upserts ?? [];
+  if (!check(null, { "the tablet's machine, its hour meter and a field user": () => meter !== undefined && users.length > 0 })) return null;
+  return { meter, operator: users[(__VU - 1) % users.length].id };
+}
+
+/** Five entries one after the other on the tablet's machine, from the meter's initial reading: a start and an end each. */
+async function shiftEntries(device, meter, data) {
+  const work = [];
+  let value = firstReading((__VU - 1) % data.machines.length);
+  let sequence = 0;
+  for (let e = 0; e < entries; e++) {
+    const rootId = uuidv7();
+    const startedAt = new Date(Date.now() - (entries - e) * 3_600_000).toISOString();
+    const startShot = await capturedPhoto();
+    const start = {
+      rootId, version: 1, assetId: meter.assetId, meterId: meter.id, startedAt, startValue: value.toFixed(1),
+      fuelStartPercent: 80, startPhoto: startShot.ref,
+    };
+    work.push(await signed(device, { sequence: ++sequence, type: "fieldops.shift_entry.start.v1", record: start, photo: startShot }));
+    value += 0.8;
+    const endShot = await capturedPhoto();
+    const end = {
+      rootId, version: 2, endedAt: new Date(Date.parse(startedAt) + 2_880_000).toISOString(), endValue: value.toFixed(1),
+      fuelEndPercent: 60, endPhoto: endShot.ref,
+    };
+    work.push(await signed(device, { sequence: ++sequence, type: "fieldops.shift_entry.end.v1", record: end, photo: endShot }));
+  }
+
+  return work;
+}
+
+/** "conflict" is stored too: the entry is kept with the integrity flags it raised (ADR-0031 §8, ADR-0036). */
+function count(results) {
+  for (const result of results) {
+    if (result.status === "accepted" || result.status === "conflict") {
+      accepted.add(1);
+      for (const flag of result.flags ?? []) flagged.add(1, { flag });
+    } else {
+      notAccepted.add(1, { status: result.status, code: result.code ?? "none" });
+      console.warn(`tablet ${__VU}: ${result.status} ${result.code ?? ""}`);
+    }
+  }
+}
+
+/** As the app: the evidence of a batch first, then the batch; the receipts answer each command. */
+async function sendBatches(device, work) {
+  for (let at = 0; at < work.length; at += perBatch) {
+    const batch = work.slice(at, at + perBatch);
+    for (const blob of batch.flatMap((item) => item.blobs)) await upload(device.tablet, device.key, blob.content, blob.contentType);
+    const started = Date.now();
+    const response = await send(device.tablet, device.key, "POST", "/api/v1/sync/batches", { commands: batch.map((item) => item.command) });
+    batchDuration.add(Date.now() - started);
+    if (check(response, { "batch 200": (r) => r.status === 200 })) count(response.json().results);
+  }
 }
 
 export async function shiftChange(data) {
@@ -164,62 +266,10 @@ export async function shiftChange(data) {
   const key = await tabletKey(tablet.jwk);
   sleep(Math.random() * arrivalSeconds);
 
-  // What the tablet knows of its site: its machines' meters and its field users (the snapshot of a first pull).
-  const pulled = await send(tablet, key, "GET", "/api/v1/sync/changes");
-  if (!check(pulled, { "snapshot 200": (r) => r.status === 200 })) return;
-  const changes = pulled.json().changes;
-  const machine = (changes.assets?.upserts ?? []).find((a) => a.code === data.machines[(__VU - 1) % data.machines.length]);
-  const meter = (changes.meters?.upserts ?? []).find((m) => machine && m.assetId === machine.id && m.status === "ok" && m.kind === "hours");
-  const users = changes.users?.upserts ?? [];
-  if (!check(null, { "the tablet's machine, its hour meter and a field user": () => meter !== undefined && users.length > 0 })) return;
-  const operator = users[(__VU - 1) % users.length].id;
-
-  // Five entries one after the other on the tablet's machine, from the meter's initial reading.
-  const work = [];
-  let value = 100000 + ((__VU - 1) % data.machines.length) * 1000;
-  let sequence = 0;
-  for (let e = 0; e < entries; e++) {
-    const rootId = uuidv7();
-    const startedAt = new Date(Date.now() - (entries - e) * 3_600_000).toISOString();
-    const startPhoto = photo();
-    const startHash = hex(await sha256Bytes(startPhoto));
-    const start = {
-      rootId, version: 1, assetId: meter.assetId, meterId: meter.id, startedAt, startValue: value.toFixed(1),
-      fuelStartPercent: 80, startPhoto: `sha256:${startHash}`,
-    };
-    work.push(await signed(tablet, key, operator, ++sequence, "fieldops.shift_entry.start.v1", start, 1, { ref: `sha256:${startHash}`, sha256: startHash, content: startPhoto }));
-    value += 0.8;
-    const endPhoto = photo();
-    const endHash = hex(await sha256Bytes(endPhoto));
-    const end = {
-      rootId, version: 2, endedAt: new Date(Date.parse(startedAt) + 2_880_000).toISOString(), endValue: value.toFixed(1),
-      fuelEndPercent: 60, endPhoto: `sha256:${endHash}`,
-    };
-    work.push(await signed(tablet, key, operator, ++sequence, "fieldops.shift_entry.end.v1", end, 2, { ref: `sha256:${endHash}`, sha256: endHash, content: endPhoto }));
-  }
-
-  // As the app: the evidence of a batch first, then the batch; the receipts answer each command.
-  for (let at = 0; at < work.length; at += perBatch) {
-    const batch = work.slice(at, at + perBatch);
-    for (const item of batch) {
-      for (const blob of item.blobs) await upload(tablet, key, blob.content, blob.contentType);
-    }
-
-    const started = Date.now();
-    const response = await send(tablet, key, "POST", "/api/v1/sync/batches", { commands: batch.map((item) => item.command) });
-    batchDuration.add(Date.now() - started);
-    if (!check(response, { "batch 200": (r) => r.status === 200 })) continue;
-    for (const result of response.json().results) {
-      // "conflict" is stored too: the entry is kept with the integrity flags it raised (ADR-0031 §8, ADR-0036).
-      if (result.status === "accepted" || result.status === "conflict") {
-        accepted.add(1);
-        for (const flag of result.flags ?? []) flagged.add(1, { flag });
-      } else {
-        notAccepted.add(1, { status: result.status, code: result.code ?? "none" });
-        console.warn(`tablet ${__VU}: ${result.status} ${result.code ?? ""}`);
-      }
-    }
-  }
+  const site = await siteOf({ tablet, key }, data);
+  if (site === null) return;
+  const device = { tablet, key, operator: site.operator };
+  await sendBatches(device, await shiftEntries(device, site.meter, data));
 }
 
 export function teardown(data) {

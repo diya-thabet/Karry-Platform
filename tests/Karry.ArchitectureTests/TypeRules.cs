@@ -28,66 +28,83 @@ public static partial class TypeRules
     /// The audit viewer filters the ledger by what each event is about (ADR-0029 §1): every named event declares its
     /// subject, and the property it names exists.
     /// </summary>
-    public static IEnumerable<string> DomainEventsNameTheirAuditSubject(IEnumerable<Type> types)
+    public static IEnumerable<string> DomainEventsNameTheirAuditSubject(IEnumerable<Type> types) =>
+        types.Where(t => IsConcreteEvent(t) && t.GetCustomAttribute<EventTypeAttribute>() is not null).SelectMany(AuditSubjectProblems);
+
+    private static IEnumerable<string> AuditSubjectProblems(Type type)
     {
-        foreach (var type in types.Where(t => typeof(DomainEvent).IsAssignableFrom(t) && !t.IsAbstract && t.GetCustomAttribute<EventTypeAttribute>() is not null))
+        if (type.GetCustomAttribute<AuditSubjectAttribute>() is not { } subject)
         {
-            if (type.GetCustomAttribute<AuditSubjectAttribute>() is not { } subject)
-            {
-                yield return $"{type.FullName}: domain event without [AuditSubject(\"entity\", nameof(Id))].";
-                continue;
-            }
+            yield return $"{type.FullName}: domain event without [AuditSubject(\"entity\", nameof(Id))].";
+            yield break;
+        }
 
-            if (type.GetProperty(subject.IdProperty) is null)
-            {
-                yield return $"{type.FullName}: [AuditSubject] names {subject.IdProperty}, which the event does not have.";
-            }
-            else if (type.GetProperty(subject.IdProperty)!.PropertyType is var idType && idType != typeof(Guid) && idType != typeof(Guid?) && idType != typeof(string))
-            {
-                // Anything else is stored through ToString(), e.g. "ThingId { Value = … }": the viewer could never match it.
-                yield return $"{type.FullName}: [AuditSubject] property {subject.IdProperty} is a {idType.Name}; use a Guid or a string.";
-            }
+        var idType = type.GetProperty(subject.IdProperty)?.PropertyType;
+        if (idType is null)
+        {
+            yield return $"{type.FullName}: [AuditSubject] names {subject.IdProperty}, which the event does not have.";
+        }
+        else if (!IsSubjectId(idType))
+        {
+            // Anything else is stored through ToString(), e.g. "ThingId { Value = … }": the viewer could never match it.
+            yield return $"{type.FullName}: [AuditSubject] property {subject.IdProperty} is a {idType.Name}; use a Guid or a string.";
+        }
 
-            if (subject.Site is { } site && type.GetProperty(site)?.PropertyType is var siteType && siteType != typeof(Guid) && siteType != typeof(Guid?))
-            {
-                yield return $"{type.FullName}: [AuditSubject] names {site} as its site, which is not a Guid property of the event.";
-            }
+        if (subject.Site is { } site && !IsGuid(type.GetProperty(site)?.PropertyType))
+        {
+            yield return $"{type.FullName}: [AuditSubject] names {site} as its site, which is not a Guid property of the event.";
         }
     }
+
+    /// <summary>What the audit viewer can match a subject by: a Guid or a string.</summary>
+    private static bool IsSubjectId(Type type) => IsGuid(type) || type == typeof(string);
+
+    private static bool IsGuid(Type? type) => type == typeof(Guid) || type == typeof(Guid?);
+
+    private static bool IsConcreteEvent(Type type) => typeof(DomainEvent).IsAssignableFrom(type) && !type.IsAbstract;
 
     /// <summary>Events are stored and dispatched by name: a missing, malformed, foreign-prefixed or duplicate name breaks delivery.</summary>
     public static IEnumerable<string> DomainEventsHaveStableUniqueTypeNames(IEnumerable<Type> types)
     {
         var seen = new Dictionary<string, Type>(StringComparer.Ordinal);
-        foreach (var type in types.Where(t => typeof(DomainEvent).IsAssignableFrom(t) && !t.IsAbstract))
+        foreach (var type in types.Where(IsConcreteEvent))
         {
-            var (name, invalid) = ReadEventType(type);
-            if (invalid is not null)
+            foreach (var problem in EventTypeProblems(type, seen))
             {
-                yield return $"{type.FullName}: invalid [EventType]: {invalid}";
-                continue;
+                yield return problem;
             }
+        }
+    }
 
-            if (name is null)
-            {
-                yield return $"{type.FullName}: domain event without [EventType(\"module.event.v1\")].";
-                continue;
-            }
+    /// <summary>The event's name is readable, present, well formed, of its module, and not taken by an earlier event.</summary>
+    private static IEnumerable<string> EventTypeProblems(Type type, Dictionary<string, Type> seen)
+    {
+        var (name, invalid) = ReadEventType(type);
+        if (invalid is not null)
+        {
+            yield return $"{type.FullName}: invalid [EventType]: {invalid}";
+            yield break;
+        }
 
-            if (!EventNamePattern().IsMatch(name))
-            {
-                yield return $"{type.FullName}: event type '{name}' must look like 'module.event_name.v1'.";
-            }
+        if (name is null)
+        {
+            yield return $"{type.FullName}: domain event without [EventType(\"module.event.v1\")].";
+            yield break;
+        }
 
-            if (ModuleOf(type) is { } module && !name.StartsWith(module + ".", StringComparison.Ordinal))
-            {
-                yield return $"{type.FullName}: event type '{name}' must start with its module '{module}.'.";
-            }
+        if (!EventNamePattern().IsMatch(name))
+        {
+            yield return $"{type.FullName}: event type '{name}' must look like 'module.event_name.v1'.";
+        }
 
-            if (!seen.TryAdd(name, type))
-            {
-                yield return $"{type.FullName}: event type '{name}' is also used by {seen[name].FullName}.";
-            }
+        if (ModuleOf(type) is { } module && !name.StartsWith(module + ".", StringComparison.Ordinal))
+        {
+            yield return $"{type.FullName}: event type '{name}' must start with its module '{module}.'.";
+        }
+
+        if (!seen.TryAdd(name, type))
+        {
+            yield return $"{type.FullName}: event type '{name}' is also used by {seen[name].FullName}.";
         }
     }
 
@@ -136,12 +153,16 @@ public static partial class TypeRules
     /// </summary>
     public static IEnumerable<string> ApiSchemaNamesAreUnique(IEnumerable<Type> types) =>
         from type in types
-        where (type.IsPublic || type.IsNestedPublic) && !type.IsGenericTypeDefinition && !(type.IsAbstract && type.IsSealed)
-        where type.Name.EndsWith("Response", StringComparison.Ordinal) || type.Name.EndsWith("Request", StringComparison.Ordinal)
-            || type.Name.EndsWith("Input", StringComparison.Ordinal)
+        where IsSchemaCandidate(type) && ApiSchemaSuffixes.Any(suffix => type.Name.EndsWith(suffix, StringComparison.Ordinal))
         group type by type.Name into named
         where named.Count() > 1
         select $"{named.Key}: one API schema name for {string.Join(", ", named.Select(t => t.FullName).Order(StringComparer.Ordinal))}; rename one.";
+
+    private static readonly string[] ApiSchemaSuffixes = ["Response", "Request", "Input"];
+
+    /// <summary>A public, closed, instantiable type (static classes are abstract and sealed).</summary>
+    private static bool IsSchemaCandidate(Type type) =>
+        (type.IsPublic || type.IsNestedPublic) && !type.IsGenericTypeDefinition && !(type.IsAbstract && type.IsSealed);
 
     private static string? InfrastructurePackagePrefix(string? name) =>
         InfrastructureAssemblyPrefixes.FirstOrDefault(prefix => name?.StartsWith(prefix, StringComparison.Ordinal) == true);

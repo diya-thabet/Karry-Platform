@@ -1,12 +1,12 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
-import { createI18n, pseudoClose, pseudoOpen } from "@karry/i18n";
+import { createI18n, pseudoOpen } from "@karry/i18n";
 import { App } from "../App";
 import { auditEntry, fakeApi, recordedEvent, site } from "../testing/fakeApi";
 import { dayEnd, dayStart, noEnvelope, recentPeriod } from "./api";
 import { findTable } from "../testing/tables";
+import { seriousViolations, untranslatedTexts } from "../testing/localization";
 
 const auditor = ["audit.ledger.read", "audit.ledger.verify", "organization.sites.read"];
 const nord = site();
@@ -242,18 +242,8 @@ describe("audit access", () => {
     await vi.waitFor(() => { expect(document.querySelector("table[aria-busy]")).toBeNull(); }); // skeleton rows first
     await vi.waitFor(() => { expect(document.querySelectorAll("tbody tr")).toHaveLength(3); });
 
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const untranslated: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const hidden = node.parentElement?.closest("[aria-hidden=true], [translate=no], time, script, style, option, select") !== null;
-      const data = text === "—";
-      if (text !== "" && !hidden && !data && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
-        untranslated.push(text);
-      }
-    }
-
-    expect(untranslated).toEqual([]);
+    const isData = (text: string) => text === "—";
+    expect(untranslatedTexts({ skip: "[aria-hidden=true], [translate=no], time, script, style, option, select", isData })).toEqual([]);
   });
 
   it("has no serious accessibility violation, with an entry open", async () => {
@@ -261,8 +251,7 @@ describe("audit access", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Details of entry no. 2" }));
     await screen.findByRole("dialog", { name: "Entry no. 2" });
 
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 });
 
@@ -297,8 +286,7 @@ describe("signature verification badge (US-P2-SIG-04 AC2)", () => {
       "Signed content and its fingerprintValid", "Tablet signatureValid", "Karry server countersignatureValid", "Audit trail entryValid", "Values of the recordNot checked yet",
     ]);
     expect(within(signature).getByText(/with server key karry-server-v2/)).toBeInTheDocument();
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 
   it("says when the countersignature is still pending, and names the check that failed on an invalid signature", async () => {
