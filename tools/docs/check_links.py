@@ -4,6 +4,8 @@
 Usage: python3 tools/docs/check_links.py [repo_root]
 Exit code 1 if any link target or anchor is missing.
 """
+from __future__ import annotations
+
 import os
 import re
 import sys
@@ -19,13 +21,19 @@ def slugify(heading: str) -> str:
     return s.replace(" ", "-")
 
 
-def anchors(path: str) -> set:
-    found, counts, fence = set(), {}, False
-    for line in open(path, encoding="utf-8"):
+def prose_lines(path: str):
+    """(line number, line) of a Markdown file, outside fenced code blocks."""
+    fence = False
+    for no, line in enumerate(open(path, encoding="utf-8"), 1):
         if line.startswith("```"):
             fence = not fence
-        if fence:
-            continue
+        if not fence:
+            yield no, line
+
+
+def anchors(path: str) -> set:
+    found, counts = set(), {}
+    for _, line in prose_lines(path):
         m = re.match(r"^#{1,6} (.+)", line)  # no trailing \s*$ after a lazy group: that backtracks
         if m:
             base = slugify(m.group(1).rstrip())
@@ -43,29 +51,30 @@ def md_files():
                 yield os.path.join(d, f)
 
 
+def link_targets(line: str) -> list[str]:
+    """The relative link targets of a line (inline code ignored; http:, https:, mailto: skipped)."""
+    return [target for target in LINK.findall(re.sub(r"`[^`]*`", "", line)) if not re.match(r"^[a-z]+:", target)]
+
+
+def link_error(path: str, target: str, cache: dict) -> str | None:
+    """What is wrong with a link from `path`: a missing file, or a missing heading in a Markdown file."""
+    file_part, _, anchor = target.partition("#")
+    dest = os.path.normpath(os.path.join(os.path.dirname(path), file_part)) if file_part else path
+    if not os.path.exists(dest):
+        return f"missing target {target}"
+    if not anchor or not dest.endswith(".md"):
+        return None
+    if dest not in cache:
+        cache[dest] = anchors(dest)
+    return None if anchor in cache[dest] else f"missing anchor #{anchor} in {os.path.relpath(dest, ROOT)}"
+
+
 def main() -> int:
     errors, cache = [], {}
     for path in md_files():
-        fence = False
-        for no, line in enumerate(open(path, encoding="utf-8"), 1):
-            if line.startswith("```"):
-                fence = not fence
-            if fence:
-                continue
-            for target in LINK.findall(re.sub(r"`[^`]*`", "", line)):  # ignore inline code
-                if re.match(r"^[a-z]+:", target):  # http:, https:, mailto:
-                    continue
-                file_part, _, anchor = target.partition("#")
-                dest = os.path.normpath(os.path.join(os.path.dirname(path), file_part)) if file_part else path
-                rel = os.path.relpath(path, ROOT)
-                if not os.path.exists(dest):
-                    errors.append(f"{rel}:{no}: missing target {target}")
-                    continue
-                if anchor and dest.endswith(".md"):
-                    if dest not in cache:
-                        cache[dest] = anchors(dest)
-                    if anchor not in cache[dest]:
-                        errors.append(f"{rel}:{no}: missing anchor #{anchor} in {os.path.relpath(dest, ROOT)}")
+        rel = os.path.relpath(path, ROOT)
+        for no, line in prose_lines(path):
+            errors += [f"{rel}:{no}: {error}" for target in link_targets(line) if (error := link_error(path, target, cache))]
     for e in errors:
         print(e)
     print(f"{len(errors)} broken link(s)")

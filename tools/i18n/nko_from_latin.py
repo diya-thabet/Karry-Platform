@@ -63,32 +63,32 @@ def spell_word(word: str) -> str:
     out: list[str] = []
     i = 0
     while i < len(text):
-        pair = text[i:i + 2]
-        if pair in DIGRAPHS:
-            out.append(DIGRAPHS[pair])
-            i += 2
-            continue
-        c = text[i]
-        if c in VOWELS:
-            if i > 0 and text[i - 1] == c:
-                out.append(LONG)  # aa → ߊ߯
-            else:
-                out.append(VOWELS[c])
-        elif c == "n":
-            following = text[i + 1] if i + 1 < len(text) else ""
-            previous = text[i - 1] if i > 0 else ""
-            if following in VOWELS:
-                out.append("ߣ")
-            elif previous in VOWELS:
-                out.append(NASAL)  # kan → ߞߊ߲
-            else:
-                out.append(SYLLABIC_N)  # n, nka → ߒ
-        elif c in CONSONANTS:
-            out.append(CONSONANTS[c])
-        else:
-            out.append(c)
-        i += 1
+        letter, width = spell_at(text, i)
+        out.append(letter)
+        i += width
     return "".join(out)
+
+
+def spell_at(text: str, i: int) -> tuple[str, int]:
+    """The N'Ko for the Latin letter (or digraph) at `i`, and how many Latin letters it took."""
+    pair = text[i:i + 2]
+    if pair in DIGRAPHS:
+        return DIGRAPHS[pair], 2
+    c = text[i]
+    if c in VOWELS:
+        return (LONG if i > 0 and text[i - 1] == c else VOWELS[c]), 1  # aa → the vowel, then the long mark
+    if c == "n":
+        return spell_n(text, i), 1
+    return CONSONANTS.get(c, c), 1
+
+
+def spell_n(text: str, i: int) -> str:
+    """`n` before a vowel is the consonant; after a vowel it nasalizes it (kan); alone it is the syllabic n (n, nka)."""
+    following = text[i + 1] if i + 1 < len(text) else ""
+    previous = text[i - 1] if i > 0 else ""
+    if following in VOWELS:
+        return CONSONANTS["n"]
+    return NASAL if previous in VOWELS else SYLLABIC_N
 
 
 def spell_text(text: str) -> str:
@@ -148,8 +148,12 @@ def _argument(s: str, i: int) -> tuple[str, int]:
     if len(parts) < 3 or parts[1] not in ("plural", "select", "selectordinal"):
         return s[i:close + 1], close + 1  # {name}, {at, date, medium}: copied as is
     head_end = i + 1 + body.index(",", body.index(",") + 1) + 1
-    out = [s[i:head_end]]
-    j = head_end
+    return s[i:head_end] + _options(s, head_end, close) + "}", close + 1
+
+
+def _options(s: str, j: int, close: int) -> str:
+    """The options of a plural or select (` one {…} other {…}`): each selector copied, each message spelled."""
+    out: list[str] = []
     while j < close:
         brace = s.index("{", j)
         out.append(s[j:brace + 1])  # " one {"
@@ -159,8 +163,7 @@ def _argument(s: str, i: int) -> tuple[str, int]:
         if s[j:close].strip() == "":
             out.append(s[j:close])
             j = close
-    out.append("}")
-    return "".join(out), close + 1
+    return "".join(out)
 
 
 def _matching(s: str, i: int) -> int:
@@ -194,6 +197,30 @@ def spell_message(key: str, value: str) -> str:
     return value if key.startswith("common.language.") else transliterate(value)
 
 
+def check(latin: dict[str, str], target: pathlib.Path) -> int:
+    """--check: every message of nqo.json is the spelling of its emk.json message, unless a native reader corrected it."""
+    reviewed = reviewed_keys((pathlib.Path(__file__).parent / "nko-reviewed.txt").read_text(encoding="utf-8"))
+    stale = drift(latin, json.loads(target.read_text(encoding="utf-8")), reviewed)
+    for key in stale:
+        print(f"  {key}")
+    print(f"nqo.json: {len(stale)} message(s) differ from emk.json spelled in N'Ko" + (
+        " (remove them from nqo.json and run --missing; a native reader's correction goes in tools/i18n/nko-reviewed.txt)" if stale else ""))
+    return 1 if stale else 0
+
+
+def write(latin: dict[str, str], target: pathlib.Path, missing: bool) -> int:
+    """Spells the catalog: every key, or with --missing only the keys nqo.json lacks."""
+    existing = json.loads(target.read_text(encoding="utf-8")) if missing and target.exists() else {}
+    nko = merge(latin, existing)
+    # newline="\n": the catalogs keep LF line ends on Windows too.
+    target.write_text(json.dumps(nko, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    added = [key for key in nko if key not in existing]
+    print(f"nqo.json: {len(added)} of {len(nko)} messages spelled from emk.json (draft: tones to be added by a native reader)")
+    for key in added if missing else []:
+        print(f"  + {key}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
@@ -204,26 +231,11 @@ def main(argv: list[str]) -> int:
     target = CATALOGS / "nqo.json"
     latin = json.loads((CATALOGS / "emk.json").read_text(encoding="utf-8"))
     if args.check:
-        reviewed = reviewed_keys((pathlib.Path(__file__).parent / "nko-reviewed.txt").read_text(encoding="utf-8"))
-        stale = drift(latin, json.loads(target.read_text(encoding="utf-8")), reviewed)
-        for key in stale:
-            print(f"  {key}")
-        print(f"nqo.json: {len(stale)} message(s) differ from emk.json spelled in N'Ko" + (
-            " (remove them from nqo.json and run --missing; a native reader's correction goes in tools/i18n/nko-reviewed.txt)" if stale else ""))
-        return 1 if stale else 0
+        return check(latin, target)
     if target.exists() and not (args.force or args.missing):
         print("nqo.json exists and may hold a reader's corrections: not overwritten (--missing to add new keys, --force to replace it)")
         return 1
-
-    existing = json.loads(target.read_text(encoding="utf-8")) if args.missing and target.exists() else {}
-    nko = merge(latin, existing)
-    # newline="\n": the catalogs keep LF line ends on Windows too.
-    target.write_text(json.dumps(nko, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    added = [key for key in nko if key not in existing]
-    print(f"nqo.json: {len(added)} of {len(nko)} messages spelled from emk.json (draft: tones to be added by a native reader)")
-    for key in added if args.missing else []:
-        print(f"  + {key}")
-    return 0
+    return write(latin, target, args.missing)
 
 
 if __name__ == "__main__":

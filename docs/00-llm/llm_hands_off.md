@@ -351,6 +351,24 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-12-01 (night) — P3.Q step 16 (tooling) and a CI health pass (agent)
+
+- **Merged:** #305 (tests below 9). CodeScene: 13 files improved, 9 to 10.0; `shift-change.js` 7.86 → 9.39. The nightly workflow was dispatched on the branch first: the load job passed with the refactored script.
+- **Step 16 (this PR):** demo generators, fuel oracle, coverage gate, link check, N'Ko transliterator. Output proven unchanged:
+  - generator bytes compared for 3–4 argument sets each;
+  - `check_links` compared on a fixture of broken links and on the docs;
+  - all 1825 N'Ko messages compared;
+  - plus `tools/demo` 31/31, `tools/ci` coverage tests 14/14, `tools/i18n` 8/8.
+- **CI findings:**
+  - **Nightly `mutation` has failed since 2026-11-29.** Trust.Application scores 74.67 % against a 75 % break. `Countersigning.cs` was at 36.8 %: the job's batching, outage, failing-tenant and lag paths had no fast tests. About 18 survivors were `ConfigureAwait(false→true)` mutants nobody can observe.
+  - The fix is on branch `fix/nightly-mutation-and-sonar`: `CountersignJobTests` (9 unit tests with fakes) and `ignore-methods: ConfigureAwait` in the two Trust Stryker configs.
+  - **SonarCloud:** a new BLOCKER S2178 (`MaterialImports.cs`, `|` → `||`; same result) is fixed on the same branch. The other 11 issues are the ones reviewed and kept after #288.
+  - **Nightly `dependency-audit`:** `cross-spawn` GHSA-ghv9-86vm-4v8m (critical, Windows batch spawning). It reaches only build tools (eslint, workbox-build through vite-plugin-pwa). Every fixed release (7.1.0–7.1.2, 8.0.0) was published on 2026-11-28/29. The 7-day rule allows 7.1.0 from 2026-12-05 18:49 UTC, so bump it then (pnpm override or the parents).
+  - **GitHub:** Dependabot alerts and secret scanning are disabled, and there is no code scanning. These are owner settings (free for public repositories); gitleaks runs in CI.
+- **Next:**
+  - merge the CI-health branch;
+  - bump `cross-spawn` once it is allowed;
+  - owner: CodeScene exclusions (`schema.ts`, migrations, the k6 bundle, spikes) and a new sign-in in the built-in browser, to read `Assets.cs` 8.67.
 ### 2026-12-01 (evening) — P3.Q steps 13–15: hotspot test, service splits, tests below 9 (agent)
 
 - **Merged:** #302 (`Assets.cs` 7.56 → 8.67, `SyncUploads.cs` 7.97 → 9.10); #303 (`ShiftEntryHandlersTests.cs` 8.92 → 9.39); #304 (`AssetOperations` and `SyncUploads` split; `SyncUploads.cs` → 9.39, `Assets.cs` unchanged at 8.67).

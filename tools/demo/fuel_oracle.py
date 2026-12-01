@@ -70,15 +70,14 @@ def q(value: Decimal, places: str) -> str:
     return str(value.quantize(Decimal(places), rounding=ROUND_HALF_EVEN))
 
 
-def consumption(data: dict) -> dict:
-    """Intervals, baselines and RULE-FUEL-05 anomalies, in refuel order per asset."""
+def intervals_of(data: dict) -> list[dict]:
+    """Every interval of every asset, in time order, so a type baseline only uses what was known before."""
     asset_type = {asset["id"]: asset["type"] for asset in data["assets"]}
     by_asset: dict[str, list[dict]] = {}
     for dispense in sorted(data["dispenses"], key=lambda item: item["at"]):
         if dispense.get("asset_id"):
             by_asset.setdefault(dispense["asset_id"], []).append(dispense)
 
-    # Every interval of every asset, in time order, so a type baseline only uses what was known before.
     intervals: list[dict] = []
     for asset_id, refuels in by_asset.items():
         for previous, current in zip(refuels, refuels[1:]):
@@ -89,70 +88,91 @@ def consumption(data: dict) -> dict:
                 interval["rate"] = interval["litres"] / usage
             intervals.append(interval)
     intervals.sort(key=lambda item: item["at"])
+    return intervals
 
-    out: list[dict] = []
-    for index, interval in enumerate(intervals):
-        if "rate" not in interval:
-            out.append({"dispense_id": interval["dispense_id"], "asset_id": interval["asset_id"], "usage": q(interval["usage"], "0.1"),
-                        "rate": None, "baseline": None, "anomaly": False})
-            continue
-        earlier = [other for other in intervals[:index] if "rate" in other]
-        own = [other["rate"] for other in earlier if other["asset_id"] == interval["asset_id"]][-WINDOW:]
-        if len(own) >= MINIMUM:
-            sample, source = own, "asset"
-        else:
-            sample = [other["rate"] for other in earlier if other["type"] == interval["type"]][-WINDOW:]
-            source = "type"
-        entry = {"dispense_id": interval["dispense_id"], "asset_id": interval["asset_id"], "usage": q(interval["usage"], "0.1"),
-                 "rate": q(interval["rate"], "0.001"), "baseline": None, "anomaly": False}
-        if len(sample) >= MINIMUM:
-            centre = median(sample)
-            spread = max(mad(sample), centre * MAD_FLOOR)
-            deviation = (interval["rate"] - centre) / centre
-            z = Z_FACTOR * (interval["rate"] - centre) / spread
-            entry["baseline"] = {"source": source, "median": q(centre, "0.001"), "mad": q(spread, "0.001"), "samples": len(sample)}
-            entry["deviation_pct"] = q(deviation * 100, "0.01")
-            entry["z"] = q(z, "0.01")
-            entry["anomaly"] = deviation > THRESHOLD and z > Z_LIMIT
-        out.append(entry)
-    return {"intervals": out}
+
+def baseline_sample(interval: dict, earlier: list[dict]) -> tuple[list[Decimal], str]:
+    """The asset's last rates (at most WINDOW) when it has MINIMUM of them, else its type's."""
+    own = [other["rate"] for other in earlier if other["asset_id"] == interval["asset_id"]][-WINDOW:]
+    if len(own) >= MINIMUM:
+        return own, "asset"
+    return [other["rate"] for other in earlier if other["type"] == interval["type"]][-WINDOW:], "type"
+
+
+def assess(entry: dict, rate: Decimal, sample: list[Decimal], source: str) -> None:
+    """The baseline, deviation and robust z of a rate; RULE-FUEL-05 when both are beyond their limits."""
+    centre = median(sample)
+    spread = max(mad(sample), centre * MAD_FLOOR)
+    deviation = (rate - centre) / centre
+    z = Z_FACTOR * (rate - centre) / spread
+    entry["baseline"] = {"source": source, "median": q(centre, "0.001"), "mad": q(spread, "0.001"), "samples": len(sample)}
+    entry["deviation_pct"] = q(deviation * 100, "0.01")
+    entry["z"] = q(z, "0.01")
+    entry["anomaly"] = deviation > THRESHOLD and z > Z_LIMIT
+
+
+def interval_answer(interval: dict, earlier: list[dict]) -> dict:
+    """An interval with no usage is not a rate (RULE-FUEL-06 instead); a rate is judged once there is a baseline."""
+    entry = {"dispense_id": interval["dispense_id"], "asset_id": interval["asset_id"], "usage": q(interval["usage"], "0.1"),
+             "rate": None, "baseline": None, "anomaly": False}
+    if "rate" not in interval:
+        return entry
+    entry["rate"] = q(interval["rate"], "0.001")
+    sample, source = baseline_sample(interval, [other for other in earlier if "rate" in other])
+    if len(sample) >= MINIMUM:
+        assess(entry, interval["rate"], sample, source)
+    return entry
+
+
+def consumption(data: dict) -> dict:
+    """Intervals, baselines and RULE-FUEL-05 anomalies, in refuel order per asset."""
+    intervals = intervals_of(data)
+    return {"intervals": [interval_answer(interval, intervals[:index]) for index, interval in enumerate(intervals)]}
+
+
+def on_day(items: list[dict], storage_id: str, day: str, litres: str) -> Decimal:
+    """The litres moved into or out of the storage on that day."""
+    return sum((Decimal(item[litres]) for item in items if item["storage_id"] == storage_id and item["at"][:10] == day), Decimal(0))
+
+
+def storage_days(storage: dict, table: list[tuple[Decimal, Decimal]], data: dict) -> list[dict]:
+    """Each dipped day of a storage, from the previous closing dip (the opening dip on the first day)."""
+    dips = sorted((dip for dip in data["dips"] if dip["storage_id"] == storage["id"]), key=lambda item: item["at"])
+    opening = Decimal(storage["opening_litres"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+    opening_cm = Decimal(storage["opening_dip_cm"])
+    days: list[dict] = []
+    for dip in dips:
+        day = dip["at"][:10]
+        delivered = on_day(data["deliveries"], storage["id"], day, "delivered_litres")
+        dispensed = on_day(data["dispenses"], storage["id"], day, "litres")
+        closing_cm = Decimal(dip["dip_cm"])
+        # A dip's litres are rounded to 0.01 L when read; every figure after is exact on those, so the
+        # report's figures add up to the digit (opening + delivered − dispensed − closing = variance).
+        closing = litres_at(table, closing_cm).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+        variance = opening + delivered - dispensed - closing
+        base = dispensed if dispensed > 0 else opening
+        pct = variance / base * 100 if base > 0 else Decimal(0)
+        uncertainty = dip_step_litres(table, opening_cm) + dip_step_litres(table, closing_cm)
+        tolerance = max(base * TANK_TOLERANCE_PCT / 100, uncertainty)
+        days.append({"storage_id": storage["id"], "day": day, "opening": q(opening, "0.01"), "delivered": q(delivered, "0.01"),
+                     "dispensed": q(dispensed, "0.01"), "closing": q(closing, "0.01"), "variance": q(variance, "0.01"),
+                     "variance_pct": q(pct, "0.01"), "tolerance": q(tolerance, "0.01"), "flag": abs(variance) > tolerance})
+        opening, opening_cm = closing, closing_cm
+    return days
+
+
+def delivery_check(delivery: dict, table: list[tuple[Decimal, Decimal]]) -> dict:
+    """RULE-FUEL-01: the delivery note against what the dips before and after measured."""
+    measured = litres_at(table, Decimal(delivery["dip_after_cm"])) - litres_at(table, Decimal(delivery["dip_before_cm"]))
+    delivered = Decimal(delivery["delivered_litres"])
+    gap_pct = (delivered - measured) / delivered * 100
+    return {"delivery_id": delivery["id"], "measured": q(measured, "0.01"), "gap_pct": q(gap_pct, "0.01"),
+            "flag": abs(gap_pct) > DELIVERY_TOLERANCE_PCT}
 
 
 def reconciliation(data: dict) -> dict:
     """Per storage and day: opening + deliveries − dispenses − closing = variance (RULE-FUEL-04); delivery checks (RULE-FUEL-01)."""
     tables = {storage["id"]: [(Decimal(cm), Decimal(litres)) for cm, litres in storage["calibration"]] for storage in data["storages"]}
-    days: list[dict] = []
-    for storage in data["storages"]:
-        dips = sorted((dip for dip in data["dips"] if dip["storage_id"] == storage["id"]), key=lambda item: item["at"])
-        opening = Decimal(storage["opening_litres"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
-        opening_cm = Decimal(storage["opening_dip_cm"])
-        for dip in dips:
-            day = dip["at"][:10]
-            delivered = sum((Decimal(item["delivered_litres"]) for item in data["deliveries"]
-                             if item["storage_id"] == storage["id"] and item["at"][:10] == day), Decimal(0))
-            dispensed = sum((Decimal(item["litres"]) for item in data["dispenses"]
-                             if item["storage_id"] == storage["id"] and item["at"][:10] == day), Decimal(0))
-            table = tables[storage["id"]]
-            closing_cm = Decimal(dip["dip_cm"])
-            # A dip's litres are rounded to 0.01 L when read; every figure after is exact on those, so the
-            # report's figures add up to the digit (opening + delivered − dispensed − closing = variance).
-            closing = litres_at(table, closing_cm).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
-            variance = opening + delivered - dispensed - closing
-            base = dispensed if dispensed > 0 else opening
-            pct = variance / base * 100 if base > 0 else Decimal(0)
-            uncertainty = dip_step_litres(table, opening_cm) + dip_step_litres(table, closing_cm)
-            tolerance = max(base * TANK_TOLERANCE_PCT / 100, uncertainty)
-            days.append({"storage_id": storage["id"], "day": day, "opening": q(opening, "0.01"), "delivered": q(delivered, "0.01"),
-                         "dispensed": q(dispensed, "0.01"), "closing": q(closing, "0.01"), "variance": q(variance, "0.01"),
-                         "variance_pct": q(pct, "0.01"), "tolerance": q(tolerance, "0.01"), "flag": abs(variance) > tolerance})
-            opening, opening_cm = closing, closing_cm
-
-    deliveries: list[dict] = []
-    for delivery in data["deliveries"]:
-        table = tables[delivery["storage_id"]]
-        measured = litres_at(table, Decimal(delivery["dip_after_cm"])) - litres_at(table, Decimal(delivery["dip_before_cm"]))
-        delivered = Decimal(delivery["delivered_litres"])
-        gap_pct = (delivered - measured) / delivered * 100
-        deliveries.append({"delivery_id": delivery["id"], "measured": q(measured, "0.01"), "gap_pct": q(gap_pct, "0.01"),
-                           "flag": abs(gap_pct) > DELIVERY_TOLERANCE_PCT})
+    days = [line for storage in data["storages"] for line in storage_days(storage, tables[storage["id"]], data)]
+    deliveries = [delivery_check(delivery, tables[delivery["storage_id"]]) for delivery in data["deliveries"]]
     return {"days": days, "deliveries": deliveries}
