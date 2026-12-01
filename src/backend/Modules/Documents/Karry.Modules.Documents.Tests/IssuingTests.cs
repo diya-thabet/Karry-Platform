@@ -60,20 +60,42 @@ public sealed class IssuingTests(DocumentsHost host) : IClassFixture<DocumentsHo
 
     [Fact]
     [Trait("TestCase", "TC-P2-DOC-001")]
-    public async Task A_shift_of_two_hundred_entries_is_issued_in_under_ten_seconds_and_each_issue_is_a_new_envelope()
+    public async Task A_shift_of_two_hundred_entries_is_issued_and_each_issue_is_a_new_envelope()
+    {
+        var (tenant, site) = await ShiftOfTwoHundredAsync();
+
+        using var first = await IssueAsync(tenant, site, "M");
+        using var second = await IssueAsync(tenant, site, "M");
+
+        (first.StatusCode, second.StatusCode).Should().Be((HttpStatusCode.OK, HttpStatusCode.OK));
+        first.Headers.GetValues(DocumentsModule.EnvelopeHeader).Single().Should().NotBe(second.Headers.GetValues(DocumentsModule.EnvelopeHeader).Single());
+    }
+
+    /// <summary>
+    /// The time budget alone (Category=Timing): CI runs it in its own step, without coverage and with no other test
+    /// running, where a wall-clock budget means something.
+    /// </summary>
+    [Fact]
+    [Trait("TestCase", "TC-P2-DOC-001")]
+    [Trait("Category", "Timing")]
+    public async Task A_shift_of_two_hundred_entries_is_issued_in_under_ten_seconds()
+    {
+        var (tenant, site) = await ShiftOfTwoHundredAsync();
+
+        var clock = Stopwatch.StartNew();
+        using var issued = await IssueAsync(tenant, site, "M");
+        clock.Stop();
+
+        issued.StatusCode.Should().Be(HttpStatusCode.OK);
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
+    }
+
+    private async Task<(Guid Tenant, Guid Site)> ShiftOfTwoHundredAsync()
     {
         var tenant = await ProvisionAsync();
         var site = Site();
         host.Field.Entries[site] = [.. Enumerable.Range(0, 200).Select(i => Entry(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), 1000m + (i * 8)))];
-
-        var clock = Stopwatch.StartNew();
-        using var first = await IssueAsync(tenant, site, "M");
-        clock.Stop();
-        using var second = await IssueAsync(tenant, site, "M");
-
-        first.StatusCode.Should().Be(HttpStatusCode.OK);
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
-        first.Headers.GetValues(DocumentsModule.EnvelopeHeader).Single().Should().NotBe(second.Headers.GetValues(DocumentsModule.EnvelopeHeader).Single());
+        return (tenant, site);
     }
 
     [Fact]

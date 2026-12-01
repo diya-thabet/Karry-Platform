@@ -19,24 +19,38 @@ public sealed class ShiftReportPdfTests
 
     [Fact]
     [Trait("TestCase", "TC-P2-DOC-001")]
-    public void Two_hundred_entries_with_their_signatures_render_in_under_ten_seconds_with_the_fonts_embedded()
+    public void Two_hundred_entries_with_their_signatures_render_with_the_fonts_embedded()
     {
-        var content = Content(200);
-        var images = new Dictionary<string, byte[]> { [Signature] = ShiftReportPdf.Qr(new Uri("https://karry.test/stroke")) };
-        // The API is a long-running process: the first report pays once for compiling the renderer and loading the
-        // embedded fonts. Warm up with one entry, so the budget measures a report as people get it (it failed at
-        // 10.1–11.1 s on slow CI runners when those one-time costs were inside the measure).
-        ShiftReportPdf.Render(Content(1), Verification, images, "fr");
+        var pdf = ShiftReportPdf.Render(Content(200), Verification, SignatureImages(), "fr");
 
-        var clock = Stopwatch.StartNew();
-        var pdf = ShiftReportPdf.Render(content, Verification, images, "fr");
-        clock.Stop();
-
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
         var text = Encoding.Latin1.GetString(pdf);
         text.Should().StartWith("%PDF-").And.Contain("/FontFile2").And.Contain("+Noto#20Sans");
         System.Text.RegularExpressions.Regex.Count(text, @"/Subtype\s*/Image").Should().BeGreaterThanOrEqualTo(2, "the signature image and the QR are images");
     }
+
+    /// <summary>
+    /// The time budget alone (Category=Timing). CI runs it in its own step, without coverage and with no other test
+    /// running: the main run is parallel and instrumented, where it measured 10.1–11.8 s for what takes about 1.5 s.
+    /// </summary>
+    [Fact]
+    [Trait("TestCase", "TC-P2-DOC-001")]
+    [Trait("Category", "Timing")]
+    public void Two_hundred_entries_with_their_signatures_render_in_under_ten_seconds()
+    {
+        var images = SignatureImages();
+        // The API is a long-running process: the first report pays once for compiling the renderer and loading the
+        // embedded fonts. Warm up with one entry, so the budget measures a report as people get it.
+        ShiftReportPdf.Render(Content(1), Verification, images, "fr");
+
+        var clock = Stopwatch.StartNew();
+        ShiftReportPdf.Render(Content(200), Verification, images, "fr");
+        clock.Stop();
+
+        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
+    }
+
+    private static Dictionary<string, byte[]> SignatureImages() =>
+        new() { [Signature] = ShiftReportPdf.Qr(new Uri("https://karry.test/stroke")) };
 
     [Fact]
     public void The_footer_carries_the_content_hash_and_the_verification_address_without_its_token_and_a_qr_code()
