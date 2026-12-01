@@ -70,7 +70,7 @@ public sealed class ReviewDecisions(
     public async Task<Result<(ReviewBatch Batch, IReadOnlyList<ReviewItem> Items)>> ApproveManyAsync(IReadOnlyList<BulkItem> requested, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(requested);
-        if (requested.Count is 0 or > ReviewRules.BulkMax || requested.Select(r => r.Id).Distinct().Count() != requested.Count)
+        if (!BulkSizeValid(requested))
         {
             return ReviewRules.BulkSize;
         }
@@ -80,23 +80,13 @@ public sealed class ReviewDecisions(
         var items = new List<ReviewItem>();
         foreach (var request in requested)
         {
-            var item = found.SingleOrDefault(i => i.Id.Value == request.Id);
-            if (item is null || !scope.CoversSite(item.SiteId))
+            var item = Reviewable(found, request, scope);
+            if (!item.IsSuccess)
             {
-                return NotFound;
+                return item.Error;
             }
 
-            if (!RecordVersions.Matches(item.Version, request.Version))
-            {
-                return RecordVersions.Conflict;
-            }
-
-            if (item.Status != ReviewStatuses.Pending)
-            {
-                return ReviewRules.NotPending;
-            }
-
-            items.Add(item);
+            items.Add(item.Value);
         }
 
         var flagged = items.Where(i => i.Flags.Count > 0).Select(i => i.Id.Value).ToList();
@@ -105,6 +95,44 @@ public sealed class ReviewDecisions(
             return ReviewRules.BulkFlagged(flagged);
         }
 
+        if (await FirstRefusalAsync(items, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        var batch = ReviewBatch.Approve(clock, items[0].TenantId, items, caller.Subject);
+        if (ApproveIn(items, batch) is { } failed)
+        {
+            return failed;
+        }
+
+        store.Add(batch);
+        return await store.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? (batch, items) : RecordVersions.Conflict;
+    }
+
+    /// <summary>1 to <see cref="ReviewRules.BulkMax"/> items, each once.</summary>
+    private static bool BulkSizeValid(IReadOnlyList<BulkItem> requested) =>
+        requested.Count is > 0 and <= ReviewRules.BulkMax && requested.Select(r => r.Id).Distinct().Count() == requested.Count;
+
+    /// <summary>One requested item: of the caller's sites (else it does not exist for them), at the version seen, pending.</summary>
+    private static Result<ReviewItem> Reviewable(IReadOnlyList<ReviewItem> found, BulkItem request, ScopeSet scope)
+    {
+        var item = found.SingleOrDefault(i => i.Id.Value == request.Id);
+        if (item is null || !scope.CoversSite(item.SiteId))
+        {
+            return NotFound;
+        }
+
+        if (!RecordVersions.Matches(item.Version, request.Version))
+        {
+            return RecordVersions.Conflict;
+        }
+
+        return item.Status == ReviewStatuses.Pending ? item : ReviewRules.NotPending;
+    }
+
+    private async Task<Error?> FirstRefusalAsync(IReadOnlyList<ReviewItem> items, CancellationToken cancellationToken)
+    {
         foreach (var item in items)
         {
             if (await SeparationOfDutiesAsync(item, cancellationToken).ConfigureAwait(false) is { } refused)
@@ -113,7 +141,12 @@ public sealed class ReviewDecisions(
             }
         }
 
-        var batch = ReviewBatch.Approve(clock, items[0].TenantId, items, caller.Subject);
+        return null;
+    }
+
+    /// <summary>Each item approved in the batch; the first item that cannot be is the error.</summary>
+    private Error? ApproveIn(IReadOnlyList<ReviewItem> items, ReviewBatch batch)
+    {
         foreach (var item in items)
         {
             var action = item.ApproveIn(clock, batch.Id, caller.Subject);
@@ -125,8 +158,7 @@ public sealed class ReviewDecisions(
             store.Add(action.Value);
         }
 
-        store.Add(batch);
-        return await store.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? (batch, items) : RecordVersions.Conflict;
+        return null;
     }
 
     /// <summary>
@@ -138,17 +170,49 @@ public sealed class ReviewDecisions(
         Guid itemId, CorrectEntry command, uint? expectedVersion, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var item = await store.FindAsync(new ReviewItemId(itemId), cancellationToken).ConfigureAwait(false);
-        if (item is null || !caller.Current.ScopeOf(VerificationPermissions.ItemsReview).CoversSite(item.SiteId))
+        var found = await ItemAsync(itemId, VerificationPermissions.ItemsReview, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!found.IsSuccess)
         {
-            return NotFound;
+            return found.Error;
         }
 
-        if (!RecordVersions.Matches(item.Version, expectedVersion))
+        var correction = await CorrectableAsync(found.Value, command, cancellationToken).ConfigureAwait(false);
+        if (!correction.IsSuccess)
+        {
+            return correction.Error;
+        }
+
+        var corrected = await WriteCorrectionAsync(correction.Value, command.Fields, cancellationToken).ConfigureAwait(false);
+        if (!corrected.IsSuccess)
+        {
+            return corrected.Error;
+        }
+
+        var (item, reason, _) = correction.Value;
+        var result = item.Correct(clock, caller.Subject, reason, corrected.Value.Version, corrected.Value.Hash,
+            [.. corrected.Value.Changes.Select(c => new CorrectionChange(c.Field, c.Before, c.After))], corrected.Value.Material);
+        if (!result.IsSuccess)
+        {
+            return result.Error;
+        }
+
+        store.Add(result.Value.Action);
+        store.Add(result.Value.Next);
+        if (!await store.TrySaveAsync(cancellationToken).ConfigureAwait(false))
         {
             return RecordVersions.Conflict;
         }
 
+        await store.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return (item, result.Value.Next);
+    }
+
+    /// <summary>An item ready to correct, the reason given, and the module that owns its record.</summary>
+    private sealed record Correction(ReviewItem Item, string Reason, IReviewableRecords Owner);
+
+    /// <summary>Pending, allowed by separation of duties, a recent sign-in, a reason of the right length, a module that corrects the record.</summary>
+    private async Task<Result<Correction>> CorrectableAsync(ReviewItem item, CorrectEntry command, CancellationToken cancellationToken)
+    {
         if (item.Status != ReviewStatuses.Pending)
         {
             return ReviewRules.NotPending;
@@ -170,38 +234,31 @@ public sealed class ReviewDecisions(
             return ReviewRules.CommentInvalid;
         }
 
-        if (records.SingleOrDefault(r => r.RecordType == item.RecordType) is not { } owner)
-        {
-            return ReviewRules.NotCorrectable;
-        }
+        return OwnerOf(item) is { } owner ? new Correction(item, reason, owner) : ReviewRules.NotCorrectable;
+    }
 
+    /// <summary>The record's module writes the new version, in the transaction the review shares with it.</summary>
+    private async Task<Result<CorrectionOutcome.Corrected>> WriteCorrectionAsync(Correction correction, IReadOnlyDictionary<string, string>? fields, CancellationToken cancellationToken)
+    {
+        var (item, reason, owner) = correction;
         var policy = await policies.VersionAsync(item.RecordType, item.PolicyVersion, cancellationToken).ConfigureAwait(false);
         var (connection, transaction) = await store.BeginAsync(cancellationToken).ConfigureAwait(false);
-        var outcome = await owner.CorrectAsync(
-            connection, transaction, item.RecordId, item.RecordVersion, command.Fields ?? new Dictionary<string, string>(), reason, caller.Subject,
-            new CorrectionThresholds(policy.Terms.FourEyesHours, policy.Terms.FourEyesShare), cancellationToken)
-            .ConfigureAwait(false);
-        if (outcome is not CorrectionOutcome.Corrected corrected)
+        var request = new CorrectionRequest
         {
-            return outcome is CorrectionOutcome.Refused no ? Error.Validation(no.Code, no.Message) : RecordVersions.Conflict;
-        }
-
-        var result = item.Correct(clock, caller.Subject, reason, corrected.Version, corrected.Hash,
-            [.. corrected.Changes.Select(c => new CorrectionChange(c.Field, c.Before, c.After))], corrected.Material);
-        if (!result.IsSuccess)
+            RecordId = item.RecordId,
+            Version = item.RecordVersion,
+            Fields = fields ?? new Dictionary<string, string>(),
+            Reason = reason,
+            Actor = caller.Subject,
+            Thresholds = new CorrectionThresholds(policy.Terms.FourEyesHours, policy.Terms.FourEyesShare),
+        };
+        var outcome = await owner.CorrectAsync(connection, transaction, request, cancellationToken).ConfigureAwait(false);
+        return outcome switch
         {
-            return result.Error;
-        }
-
-        store.Add(result.Value.Action);
-        store.Add(result.Value.Next);
-        if (!await store.TrySaveAsync(cancellationToken).ConfigureAwait(false))
-        {
-            return RecordVersions.Conflict;
-        }
-
-        await store.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return (item, result.Value.Next);
+            CorrectionOutcome.Corrected corrected => corrected,
+            CorrectionOutcome.Refused no => Error.Validation(no.Code, no.Message),
+            _ => RecordVersions.Conflict,
+        };
     }
 
     /// <summary>
@@ -210,18 +267,13 @@ public sealed class ReviewDecisions(
     /// </summary>
     public async Task<Result<ReviewItem>> SecondApproveAsync(Guid itemId, uint? expectedVersion, CancellationToken cancellationToken)
     {
-        var item = await store.FindAsync(new ReviewItemId(itemId), cancellationToken).ConfigureAwait(false);
-        if (item is null || !caller.Current.ScopeOf(VerificationPermissions.ItemsSecondApprove).CoversSite(item.SiteId))
+        var item = await ItemAsync(itemId, VerificationPermissions.ItemsSecondApprove, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!item.IsSuccess)
         {
-            return NotFound;
+            return item;
         }
 
-        if (!RecordVersions.Matches(item.Version, expectedVersion))
-        {
-            return RecordVersions.Conflict;
-        }
-
-        if (await SeparationOfDutiesAsync(item, cancellationToken).ConfigureAwait(false) is { } refused)
+        if (await SeparationOfDutiesAsync(item.Value, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
@@ -231,36 +283,43 @@ public sealed class ReviewDecisions(
             return stepUp;
         }
 
-        var action = item.SecondApprove(clock, caller.Subject);
-        if (!action.IsSuccess)
-        {
-            return action.Error;
-        }
-
-        store.Add(action.Value);
-        return await store.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? item : RecordVersions.Conflict;
+        return await SaveDecisionAsync(item.Value, item.Value.SecondApprove(clock, caller.Subject), cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<Result<ReviewItem>> DecideAsync(Guid itemId, uint? expectedVersion, Func<ReviewItem, Result<ReviewAction>> decide, CancellationToken cancellationToken)
     {
-        // The item first: outside the caller's sites (or company) it does not exist, whatever the request says.
-        var item = await store.FindAsync(new ReviewItemId(itemId), cancellationToken).ConfigureAwait(false);
-        if (item is null || !caller.Current.ScopeOf(VerificationPermissions.ItemsReview).CoversSite(item.SiteId))
+        var item = await ItemAsync(itemId, VerificationPermissions.ItemsReview, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!item.IsSuccess)
         {
-            return NotFound;
+            return item;
         }
 
-        if (!RecordVersions.Matches(item.Version, expectedVersion))
-        {
-            return RecordVersions.Conflict;
-        }
-
-        if (await SeparationOfDutiesAsync(item, cancellationToken).ConfigureAwait(false) is { } refused)
+        if (await SeparationOfDutiesAsync(item.Value, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
 
-        var action = decide(item);
+        return await SaveDecisionAsync(item.Value, decide(item.Value), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The item for a decision under <paramref name="permission"/>: outside the caller's sites (or company) it does not
+    /// exist, whatever the request says; then only the version the reviewer saw (If-Match).
+    /// </summary>
+    private async Task<Result<ReviewItem>> ItemAsync(Guid itemId, string permission, uint? expectedVersion, CancellationToken cancellationToken)
+    {
+        var item = await store.FindAsync(new ReviewItemId(itemId), cancellationToken).ConfigureAwait(false);
+        if (item is null || !caller.Current.ScopeOf(permission).CoversSite(item.SiteId))
+        {
+            return NotFound;
+        }
+
+        return RecordVersions.Matches(item.Version, expectedVersion) ? item : RecordVersions.Conflict;
+    }
+
+    /// <summary>Stores the decision; a conflict when someone decided on the item first.</summary>
+    private async Task<Result<ReviewItem>> SaveDecisionAsync(ReviewItem item, Result<ReviewAction> action, CancellationToken cancellationToken)
+    {
         if (!action.IsSuccess)
         {
             return action.Error;
@@ -269,6 +328,8 @@ public sealed class ReviewDecisions(
         store.Add(action.Value);
         return await store.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? item : RecordVersions.Conflict;
     }
+
+    private IReviewableRecords? OwnerOf(ReviewItem item) => records.SingleOrDefault(r => r.RecordType == item.RecordType);
 
     /// <summary>The reviewer as a person (their linked field account) against the record's producer and the asset's operators.</summary>
     private async Task<Error?> SeparationOfDutiesAsync(ReviewItem item, CancellationToken cancellationToken)
@@ -283,13 +344,18 @@ public sealed class ReviewDecisions(
             return ReviewRules.OwnRecord;
         }
 
-        var owner = records.SingleOrDefault(r => r.RecordType == item.RecordType);
-        if (item.AssetId is { } asset && owner is not null
-            && await owner.OperatedAsync(person, asset, item.CoveredFrom, item.CoveredTo, cancellationToken).ConfigureAwait(false))
+        return await OperatedAsync(person, item, cancellationToken).ConfigureAwait(false) ? ReviewRules.OperatedAsset : null;
+    }
+
+    /// <summary>The person operated the item's machine in the time the record covers.</summary>
+    private async Task<bool> OperatedAsync(Guid person, ReviewItem item, CancellationToken cancellationToken)
+    {
+        if (item.AssetId is not { } asset || OwnerOf(item) is not { } owner)
         {
-            return ReviewRules.OperatedAsset;
+            return false;
         }
 
-        return null;
+        return await owner.OperatedAsync(person, asset, item.CoveredFrom, item.CoveredTo, cancellationToken).ConfigureAwait(false);
     }
 }
+

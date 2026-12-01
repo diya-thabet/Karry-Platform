@@ -796,7 +796,15 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         {
             CorrectionOutcome? outcome = null;
             await InTransactionAsync(TenantA, async (scope, connection, transaction) =>
-                outcome = await scope.GetServices<IReviewableRecords>().Single().CorrectAsync(connection, transaction, root, version, fields, "Photo shows 110.0", "ctl-1", new CorrectionThresholds(2m, 0.05m), Ct));
+                outcome = await scope.GetServices<IReviewableRecords>().Single().CorrectAsync(connection, transaction, new CorrectionRequest
+                {
+                    RecordId = root,
+                    Version = version,
+                    Fields = fields,
+                    Reason = "Photo shows 110.0",
+                    Actor = "ctl-1",
+                    Thresholds = new CorrectionThresholds(2m, 0.05m),
+                }, Ct));
             return outcome!;
         }
 

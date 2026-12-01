@@ -34,13 +34,30 @@ public interface IReviewableRecords
     Task<bool> OperatedAsync(Guid person, Guid assetId, DateTimeOffset from, DateTimeOffset? to, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Applies a controller's correction to <paramref name="version"/> of the record as a new version (US-P2-VER-04),
+    /// Applies a controller's correction to the request's version of the record as a new version (US-P2-VER-04),
     /// in the caller's transaction: the fields by name with their new values as the records write them. Null when the
     /// record moved past that version meanwhile; a refusal when a field or a value is not acceptable.
     /// </summary>
-    Task<CorrectionOutcome> CorrectAsync(
-        DbConnection connection, DbTransaction transaction, Guid recordId, int version, IReadOnlyDictionary<string, string> fields, string reason, string? actor,
-        CorrectionThresholds thresholds, CancellationToken cancellationToken);
+    Task<CorrectionOutcome> CorrectAsync(DbConnection connection, DbTransaction transaction, CorrectionRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// A controller's correction of one version of a record: the fields by name with their new values as the records write
+/// them, why, by whom, and the four-eyes thresholds of the item's policy.
+/// </summary>
+public sealed record CorrectionRequest
+{
+    public required Guid RecordId { get; init; }
+
+    public required int Version { get; init; }
+
+    public required IReadOnlyDictionary<string, string> Fields { get; init; }
+
+    public required string Reason { get; init; }
+
+    public string? Actor { get; init; }
+
+    public required CorrectionThresholds Thresholds { get; init; }
 }
 
 /// <summary>

@@ -8,6 +8,7 @@ using Karry.Modules.FieldOps.Domain;
 using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Trust.Contracts;
 using Karry.Modules.Verification.Contracts;
+using Karry.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace Karry.Modules.FieldOps.Infrastructure;
@@ -39,83 +40,104 @@ internal sealed class ShiftEntryReviewFacts(
             .Any(e => ShiftEntryRules.Overlaps(e.StartedAt, ShiftEntryRules.RunsUntil(e), from, to));
     }
 
-    public async Task<CorrectionOutcome> CorrectAsync(
-        DbConnection connection, DbTransaction transaction, Guid recordId, int version, IReadOnlyDictionary<string, string> fields, string reason, string? actor,
-        CorrectionThresholds thresholds, CancellationToken cancellationToken)
+    public async Task<CorrectionOutcome> CorrectAsync(DbConnection connection, DbTransaction transaction, CorrectionRequest request, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(fields);
-        ArgumentNullException.ThrowIfNull(thresholds);
+        ArgumentNullException.ThrowIfNull(request);
         var joined = new Joined(connection, transaction);
         await store.JoinAsync(joined, cancellationToken).ConfigureAwait(false);
-        var latest = await store.LatestAsync(recordId, cancellationToken).ConfigureAwait(false);
-        if (latest is null || latest.Version != version)
+        var latest = await store.LatestAsync(request.RecordId, cancellationToken).ConfigureAwait(false);
+        if (latest is null || latest.Version != request.Version)
         {
             return new CorrectionOutcome.Moved();
         }
 
-        if (fields.Count == 0 || fields.Keys.Any(f => !Correctable.Contains(f)))
+        var values = CorrectedValues(latest, request.Fields);
+        if (!values.IsSuccess)
         {
-            return new CorrectionOutcome.Refused("verification.field_not_correctable", $"Only {string.Join(", ", Correctable)} are corrected.");
+            return new CorrectionOutcome.Refused(values.Error.Code, values.Error.Message);
         }
 
-        var startValue = latest.StartValue;
-        var endValue = latest.EndValue;
-        var fuelStart = latest.FuelStartPercent;
-        var fuelEnd = latest.FuelEndPercent;
-        foreach (var (field, text) in fields)
-        {
-            switch (field)
-            {
-                case "startValue" when ShiftEntryRules.TryParseMeterValue(text, out var value):
-                    startValue = value;
-                    break;
-                case "endValue" when latest.EndValue is not null && ShiftEntryRules.TryParseMeterValue(text, out var value):
-                    endValue = value;
-                    break;
-                case "fuelStartPercent" when int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var percent) && percent <= 100:
-                    fuelStart = percent;
-                    break;
-                case "fuelEndPercent" when latest.FuelEndPercent is not null && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var percent) && percent <= 100:
-                    fuelEnd = percent;
-                    break;
-                default:
-                    return new CorrectionOutcome.Refused("verification.value_invalid", $"{field}: {text} is not a value this entry can take.");
-            }
-        }
-
-        var changes = new List<FieldChange>();
-        void Changed(string field, string? before, string? after)
-        {
-            if (before != after)
-            {
-                changes.Add(new FieldChange(field, before, after));
-            }
-        }
-
-        Changed("startValue", Meter(latest.StartValue), Meter(startValue));
-        Changed("endValue", Meter(latest.EndValue), Meter(endValue));
-        Changed("fuelStartPercent", Whole(latest.FuelStartPercent), Whole(fuelStart));
-        Changed("fuelEndPercent", Whole(latest.FuelEndPercent), Whole(fuelEnd));
+        var changes = Changes(latest, values.Value);
         if (changes.Count == 0)
         {
             return new CorrectionOutcome.Refused("verification.nothing_corrected", "The values are the ones already signed.");
         }
 
-        var corrected = Copy(latest, version + 1, startValue, endValue, fuelStart, fuelEnd, actor, reason);
+        var corrected = Copy(latest, values.Value, request);
         store.Add(corrected);
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
+        await ReevaluateAsync(joined, corrected, cancellationToken).ConfigureAwait(false);
+        return new CorrectionOutcome.Corrected(corrected.Version, Hash(corrected), changes, Material(latest, corrected, request.Thresholds));
+    }
 
-        // The corrected values are what the meter's continuity and the entry's Δ are judged on from now (ADR-0036).
-        await IntegrityFindings.SyncContinuityAsync(store, meterEvents, integrity, joined, corrected.MeterId, corrected.MeterKind, corrected.SiteId, cancellationToken)
-            .ConfigureAwait(false);
-        if (corrected.EndValue is not null)
+    /// <summary>The values a correction may change: the readings and the fuel levels (an end's only once the entry has one).</summary>
+    private sealed record Values(decimal StartValue, decimal? EndValue, int FuelStart, int? FuelEnd);
+
+    /// <summary>The signed values with the corrected fields applied; a refusal for a field or value the entry cannot take.</summary>
+    private static Result<Values> CorrectedValues(ShiftEntryVersion latest, IReadOnlyDictionary<string, string> fields)
+    {
+        if (fields.Count == 0 || fields.Keys.Any(f => !Correctable.Contains(f)))
         {
-            var tolerance = (await integrity.SettingsAsync(IntegrityRules.Delta, cancellationToken).ConfigureAwait(false)).Thresholds["toleranceHours"];
-            await integrity.SyncAsync(connection, transaction, new FlagSubject(IntegrityFindings.ShiftEntry, recordId), IntegrityRules.Delta, corrected.SiteId,
-                IntegrityFindings.Delta(corrected, tolerance), cancellationToken).ConfigureAwait(false);
+            return Error.Validation("verification.field_not_correctable", $"Only {string.Join(", ", Correctable)} are corrected.");
         }
 
-        return new CorrectionOutcome.Corrected(corrected.Version, Hash(corrected), changes, Material(latest, corrected, thresholds));
+        var values = new Values(latest.StartValue, latest.EndValue, latest.FuelStartPercent, latest.FuelEndPercent);
+        foreach (var (field, text) in fields)
+        {
+            if (With(values, latest, field, text) is not { } next)
+            {
+                return Error.Validation("verification.value_invalid", $"{field}: {text} is not a value this entry can take.");
+            }
+
+            values = next;
+        }
+
+        return values;
+    }
+
+    /// <summary>One field's new value, or null when the entry cannot take it.</summary>
+    private static Values? With(Values values, ShiftEntryVersion latest, string field, string text) => field switch
+    {
+        "startValue" => ShiftEntryRules.TryParseMeterValue(text, out var start) ? values with { StartValue = start } : null,
+        "endValue" => latest.EndValue is not null && ShiftEntryRules.TryParseMeterValue(text, out var end) ? values with { EndValue = end } : null,
+        "fuelStartPercent" => Percent(text) is { } fuelStart ? values with { FuelStart = fuelStart } : null,
+        "fuelEndPercent" => latest.FuelEndPercent is not null && Percent(text) is { } fuelEnd ? values with { FuelEnd = fuelEnd } : null,
+        _ => null,
+    };
+
+    /// <summary>A whole percentage from 0 to 100.</summary>
+    private static int? Percent(string text) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var percent) && percent <= 100 ? percent : null;
+
+    /// <summary>The fields whose value differs, each with its value before and after, as the records write them.</summary>
+    private static List<FieldChange> Changes(ShiftEntryVersion latest, Values values)
+    {
+        (string Field, string? Before, string? After)[] pairs =
+        [
+            ("startValue", Meter(latest.StartValue), Meter(values.StartValue)),
+            ("endValue", Meter(latest.EndValue), Meter(values.EndValue)),
+            ("fuelStartPercent", Whole(latest.FuelStartPercent), Whole(values.FuelStart)),
+            ("fuelEndPercent", Whole(latest.FuelEndPercent), Whole(values.FuelEnd)),
+        ];
+        return [.. pairs.Where(p => p.Before != p.After).Select(p => new FieldChange(p.Field, p.Before, p.After))];
+    }
+
+    /// <summary>
+    /// The corrected values are what the meter's continuity and the entry's Δ are judged on from now (ADR-0036), in the
+    /// correction's transaction.
+    /// </summary>
+    private async Task ReevaluateAsync(Joined joined, ShiftEntryVersion corrected, CancellationToken cancellationToken)
+    {
+        await IntegrityFindings.SyncContinuityAsync(store, meterEvents, integrity, joined, corrected.MeterId, corrected.MeterKind, corrected.SiteId, cancellationToken)
+            .ConfigureAwait(false);
+        if (corrected.EndValue is null)
+        {
+            return;
+        }
+
+        var tolerance = (await integrity.SettingsAsync(IntegrityRules.Delta, cancellationToken).ConfigureAwait(false)).Thresholds["toleranceHours"];
+        await integrity.SyncAsync(joined.Connection, joined.Transaction, new FlagSubject(IntegrityFindings.ShiftEntry, corrected.RootId), IntegrityRules.Delta,
+            corrected.SiteId, IntegrityFindings.Delta(corrected, tolerance), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -137,45 +159,44 @@ internal sealed class ShiftEntryReviewFacts(
         return (signed.MeterKind == "hours" && moved > thresholds.Hours) || moved > Math.Abs(signedDelta) * thresholds.Share;
     }
 
-    private ShiftEntryVersion Copy(
-        ShiftEntryVersion v, int version, decimal startValue, decimal? endValue, int fuelStart, int? fuelEnd, string? actor, string reason) => new()
-        {
-            TenantId = v.TenantId,
-            RootId = v.RootId,
-            Version = version,
-            Status = v.Status,
-            SiteId = v.SiteId,
-            AssetId = v.AssetId,
-            MeterId = v.MeterId,
-            MeterKind = v.MeterKind,
-            OperatorId = v.OperatorId,
-            SegmentNo = v.SegmentNo,
-            PreviousRootId = v.PreviousRootId,
-            ShiftDate = v.ShiftDate,
-            ShiftCode = v.ShiftCode,
-            ShiftStartsAt = v.ShiftStartsAt,
-            ShiftEndsAt = v.ShiftEndsAt,
-            StartedAt = v.StartedAt,
-            StartValue = startValue,
-            StartPosition = v.StartPosition,
-            FuelStartPercent = fuelStart,
-            StartPhoto = v.StartPhoto,
-            EndedAt = v.EndedAt,
-            EndValue = endValue,
-            EndPosition = v.EndPosition,
-            FuelEndPercent = fuelEnd,
-            EndPhoto = v.EndPhoto,
-            Stoppages = v.Stoppages,
-            Remarks = v.Remarks,
-            Estimated = v.Estimated,
-            Flags = v.Flags,
-            EnvelopeId = Guid.Empty,
-            CommandId = Guid.CreateVersion7(),
-            DeviceId = Guid.Empty,
-            ReceivedAt = clock.GetUtcNow(),
-            CorrectedBy = actor,
-            CorrectionReason = reason,
-        };
+    private ShiftEntryVersion Copy(ShiftEntryVersion v, Values values, CorrectionRequest request) => new()
+    {
+        TenantId = v.TenantId,
+        RootId = v.RootId,
+        Version = request.Version + 1,
+        Status = v.Status,
+        SiteId = v.SiteId,
+        AssetId = v.AssetId,
+        MeterId = v.MeterId,
+        MeterKind = v.MeterKind,
+        OperatorId = v.OperatorId,
+        SegmentNo = v.SegmentNo,
+        PreviousRootId = v.PreviousRootId,
+        ShiftDate = v.ShiftDate,
+        ShiftCode = v.ShiftCode,
+        ShiftStartsAt = v.ShiftStartsAt,
+        ShiftEndsAt = v.ShiftEndsAt,
+        StartedAt = v.StartedAt,
+        StartValue = values.StartValue,
+        StartPosition = v.StartPosition,
+        FuelStartPercent = values.FuelStart,
+        StartPhoto = v.StartPhoto,
+        EndedAt = v.EndedAt,
+        EndValue = values.EndValue,
+        EndPosition = v.EndPosition,
+        FuelEndPercent = values.FuelEnd,
+        EndPhoto = v.EndPhoto,
+        Stoppages = v.Stoppages,
+        Remarks = v.Remarks,
+        Estimated = v.Estimated,
+        Flags = v.Flags,
+        EnvelopeId = Guid.Empty,
+        CommandId = Guid.CreateVersion7(),
+        DeviceId = Guid.Empty,
+        ReceivedAt = clock.GetUtcNow(),
+        CorrectedBy = request.Actor,
+        CorrectionReason = request.Reason,
+    };
 
     /// <summary>The corrected version's hash (no device signed it): RFC 8785 of its values, as the ledger keeps it.</summary>
     private static string Hash(ShiftEntryVersion v)
