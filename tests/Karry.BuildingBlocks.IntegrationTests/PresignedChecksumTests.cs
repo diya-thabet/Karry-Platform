@@ -15,81 +15,78 @@ public sealed class PresignedChecksumTests(SeaweedFs seaweed) : IClassFixture<Se
 {
     private const string ChecksumHeader = "x-amz-checksum-sha256";
 
+    /// <summary>The bytes a tablet signed for, and other bytes of the same size.</summary>
+    private static readonly byte[] Photo = [0xFF, 0xD8, 0xFF, 1, 2, 3];
+
+    private static readonly byte[] Other = [0xFF, 0xD8, 0xFF, 9, 9, 9];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task A_put_whose_bytes_match_the_signed_checksum_is_stored()
     {
         using var s3 = Client();
-        var (bucket, key) = await NewKeyAsync(s3);
-        byte[] photo = [0xFF, 0xD8, 0xFF, 1, 2, 3];
+        var target = await NewKeyAsync(s3);
 
-        using var response = await PutAsync(Presign(s3, bucket, key, Sha256(photo)), photo, Sha256(photo));
+        using var response = await PutAsync(Presign(s3, target, Sha256(Photo)), Photo, Sha256(Photo));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadAsync(s3, bucket, key)).Should().Equal(photo);
+        (await ReadAsync(s3, target)).Should().Equal(Photo);
     }
 
     [Fact]
     public async Task A_put_whose_bytes_differ_from_the_signed_checksum_is_refused_and_nothing_is_stored()
     {
         using var s3 = Client();
-        var (bucket, key) = await NewKeyAsync(s3);
-        byte[] photo = [0xFF, 0xD8, 0xFF, 1, 2, 3];
-        byte[] other = [0xFF, 0xD8, 0xFF, 9, 9, 9];
+        var target = await NewKeyAsync(s3);
 
-        using var response = await PutAsync(Presign(s3, bucket, key, Sha256(photo)), other, Sha256(photo));
+        using var response = await PutAsync(Presign(s3, target, Sha256(Photo)), Other, Sha256(Photo));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("<Code>BadDigest</Code>");
-        (await ReadAsync(s3, bucket, key)).Should().BeNull();
+        (await ReadAsync(s3, target)).Should().BeNull();
     }
 
     [Fact]
     public async Task A_put_that_changes_the_signed_checksum_header_is_refused()
     {
         using var s3 = Client();
-        var (bucket, key) = await NewKeyAsync(s3);
-        byte[] photo = [0xFF, 0xD8, 0xFF, 1, 2, 3];
-        byte[] other = [0xFF, 0xD8, 0xFF, 9, 9, 9];
+        var target = await NewKeyAsync(s3);
 
-        using var response = await PutAsync(Presign(s3, bucket, key, Sha256(photo)), other, Sha256(other));
+        using var response = await PutAsync(Presign(s3, target, Sha256(Photo)), Other, Sha256(Other));
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("<Code>SignatureDoesNotMatch</Code>");
-        (await ReadAsync(s3, bucket, key)).Should().BeNull();
+        (await ReadAsync(s3, target)).Should().BeNull();
     }
 
     [Fact]
     public async Task A_head_in_checksum_mode_returns_the_stored_size_and_checksum()
     {
         using var s3 = Client();
-        var (bucket, key) = await NewKeyAsync(s3);
-        byte[] photo = [0xFF, 0xD8, 0xFF, 1, 2, 3];
-        using (await PutAsync(Presign(s3, bucket, key, Sha256(photo)), photo, Sha256(photo)))
+        var target = await NewKeyAsync(s3);
+        using (await PutAsync(Presign(s3, target, Sha256(Photo)), Photo, Sha256(Photo)))
         {
         }
 
-        var head = await s3.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = bucket, Key = key, ChecksumMode = ChecksumMode.ENABLED }, Ct);
+        var head = await s3.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = target.Bucket, Key = target.Key, ChecksumMode = ChecksumMode.ENABLED }, Ct);
 
-        head.ContentLength.Should().Be(photo.Length);
-        head.ChecksumSHA256.Should().Be(Sha256(photo));
+        head.ContentLength.Should().Be(Photo.Length);
+        head.ChecksumSHA256.Should().Be(Sha256(Photo));
     }
 
     [Fact]
     public async Task An_expired_url_is_refused()
     {
         using var s3 = Client();
-        var (bucket, key) = await NewKeyAsync(s3);
-        byte[] photo = [0xFF, 0xD8, 0xFF, 1, 2, 3];
-
-        var url = Presign(s3, bucket, key, Sha256(photo), DateTime.UtcNow.AddSeconds(1));
+        var target = await NewKeyAsync(s3);
+        var url = Presign(s3, target, Sha256(Photo), DateTime.UtcNow.AddSeconds(1));
         await Task.Delay(TimeSpan.FromSeconds(2), Ct);
 
-        using var response = await PutAsync(url, photo, Sha256(photo));
+        using var response = await PutAsync(url, Photo, Sha256(Photo));
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden, await response.Content.ReadAsStringAsync(Ct));
-        (await ReadAsync(s3, bucket, key)).Should().BeNull();
+        (await ReadAsync(s3, target)).Should().BeNull();
     }
 
     private AmazonS3Client Client() => new(
@@ -103,19 +100,22 @@ public sealed class PresignedChecksumTests(SeaweedFs seaweed) : IClassFixture<Se
             ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED,
         });
 
-    private static async Task<(string Bucket, string Key)> NewKeyAsync(AmazonS3Client s3)
+    /// <summary>Where an object goes: a bucket of its own for the test, and a key shaped like an evidence key.</summary>
+    private sealed record ObjectKey(string Bucket, string Key);
+
+    private static async Task<ObjectKey> NewKeyAsync(AmazonS3Client s3)
     {
         var bucket = $"evidence-{Guid.NewGuid():N}"[..24];
         await s3.PutBucketAsync(bucket, Ct);
-        return (bucket, $"tenants/{Guid.NewGuid():D}/evidence/{Guid.NewGuid():D}");
+        return new ObjectKey(bucket, $"tenants/{Guid.NewGuid():D}/evidence/{Guid.NewGuid():D}");
     }
 
-    private static string Presign(AmazonS3Client s3, string bucket, string key, string checksum, DateTime? expires = null)
+    private static string Presign(AmazonS3Client s3, ObjectKey target, string checksum, DateTime? expires = null)
     {
         var request = new GetPreSignedUrlRequest
         {
-            BucketName = bucket,
-            Key = key,
+            BucketName = target.Bucket,
+            Key = target.Key,
             Verb = HttpVerb.PUT,
             Expires = expires ?? DateTime.UtcNow.AddMinutes(5),
             Protocol = Protocol.HTTP,
@@ -135,11 +135,11 @@ public sealed class PresignedChecksumTests(SeaweedFs seaweed) : IClassFixture<Se
         return response;
     }
 
-    private static async Task<byte[]?> ReadAsync(AmazonS3Client s3, string bucket, string key)
+    private static async Task<byte[]?> ReadAsync(AmazonS3Client s3, ObjectKey target)
     {
         try
         {
-            using var response = await s3.GetObjectAsync(bucket, key, Ct);
+            using var response = await s3.GetObjectAsync(target.Bucket, target.Key, Ct);
             using var content = new MemoryStream();
             await response.ResponseStream.CopyToAsync(content, Ct);
             return content.ToArray();
