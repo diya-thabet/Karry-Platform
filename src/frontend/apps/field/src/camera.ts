@@ -50,25 +50,52 @@ export const photoReference = (sha256: string) => `sha256:${sha256}`;
  * Encodes a frame: WebP first, JPEG where the browser writes no WebP (it then answers another type), each quality in
  * turn until the photo is at most `targetPhotoBytes`; else the smallest one, as long as it fits one blob.
  */
-export async function encodeFrame(source: CanvasImageSource, width: number, height: number, encode: FrameEncoder): Promise<{ content: Uint8Array; contentType: PhotoType }> {
-  let smallest: { content: Uint8Array; contentType: PhotoType } | null = null;
-  for (const type of ["image/webp", "image/jpeg"] as const) {
-    for (const quality of photoQualities) {
-      const blob = await encode(source, width, height, type, quality);
-      if (blob?.type !== type) {
-        break;
-      }
+interface Encoded {
+  content: Uint8Array;
+  contentType: PhotoType;
+}
 
-      const content = new Uint8Array(await blob.arrayBuffer());
-      if (content.byteLength > 0 && content.byteLength <= targetPhotoBytes) {
-        return { content, contentType: type };
-      }
+const smaller = (current: Encoded | null, candidate: Encoded) =>
+  (current === null || candidate.content.byteLength < current.content.byteLength ? candidate : current);
 
-      if (content.byteLength > 0 && (smallest === null || content.byteLength < smallest.content.byteLength)) {
-        smallest = { content, contentType: type };
-      }
+/**
+ * Each quality of one type in turn: the first photo within `targetPhotoBytes`, else the smallest one. The browser stops
+ * the attempts when it answers another type (it does not write this one).
+ */
+async function encodeAs(type: PhotoType, encodeAt: (type: PhotoType, quality: number) => Promise<Blob | null>): Promise<{ within: Encoded | null; smallest: Encoded | null }> {
+  let smallest: Encoded | null = null;
+  for (const quality of photoQualities) {
+    const blob = await encodeAt(type, quality);
+    if (blob?.type !== type) {
+      break;
     }
 
+    const content = new Uint8Array(await blob.arrayBuffer());
+    if (content.byteLength === 0) {
+      continue;
+    }
+
+    const encoded = { content, contentType: type };
+    if (content.byteLength <= targetPhotoBytes) {
+      return { within: encoded, smallest };
+    }
+
+    smallest = smaller(smallest, encoded);
+  }
+
+  return { within: null, smallest };
+}
+
+export async function encodeFrame(source: CanvasImageSource, width: number, height: number, encode: FrameEncoder): Promise<Encoded> {
+  const encodeAt = (type: PhotoType, quality: number) => encode(source, width, height, type, quality);
+  let smallest: Encoded | null = null;
+  for (const type of ["image/webp", "image/jpeg"] as const) {
+    const attempt = await encodeAs(type, encodeAt);
+    if (attempt.within) {
+      return attempt.within;
+    }
+
+    smallest = attempt.smallest;
     if (smallest !== null) {
       break;
     }
@@ -123,6 +150,27 @@ export interface Camera {
   start: (video: HTMLVideoElement) => Promise<CameraSession>;
 }
 
+/** Stops every track of the stream and empties the video. */
+function stopCamera(stream: MediaStream, video: HTMLVideoElement) {
+  for (const track of stream.getTracks()) {
+    track.stop();
+  }
+
+  video.srcObject = null;
+}
+
+/** Tap to focus is not in every browser's constraints yet (Chrome on Android has it): asked for, never required. */
+async function focusAt(track: MediaStreamTrack | undefined, x: number, y: number) {
+  // Older browsers have no getCapabilities at all.
+  const capabilities = (typeof track?.getCapabilities === "function" ? track.getCapabilities() : undefined) as { focusMode?: string[] } | undefined;
+  if (!track || !capabilities?.focusMode?.includes("single-shot")) {
+    return;
+  }
+
+  const advanced = [{ focusMode: "single-shot", pointsOfInterest: [{ x, y }] }] as unknown as MediaTrackConstraintSet[];
+  await track.applyConstraints({ advanced }).catch(() => undefined);
+}
+
 /** The back camera through `getUserMedia`, or null where the browser has no camera API (then no photo can be taken). */
 export function browserCamera(scope: typeof globalThis = globalThis): Camera | null {
   const devices = (scope.navigator as Partial<Navigator>).mediaDevices;
@@ -139,26 +187,7 @@ export function browserCamera(scope: typeof globalThis = globalThis): Camera | n
       video.srcObject = stream;
       await video.play();
       const [track] = stream.getVideoTracks();
-      return {
-        stop: () => {
-          for (const t of stream.getTracks()) {
-            t.stop();
-          }
-
-          video.srcObject = null;
-        },
-        // Tap to focus is not in every browser's constraints yet (Chrome on Android has it): asked for, never required.
-        focus: async (x, y) => {
-          // Older browsers have no getCapabilities at all.
-          const capabilities = (typeof track?.getCapabilities === "function" ? track.getCapabilities() : undefined) as { focusMode?: string[] } | undefined;
-          if (!track || !capabilities?.focusMode?.includes("single-shot")) {
-            return;
-          }
-
-          const advanced = [{ focusMode: "single-shot", pointsOfInterest: [{ x, y }] }] as unknown as MediaTrackConstraintSet[];
-          await track.applyConstraints({ advanced }).catch(() => undefined);
-        },
-      };
+      return { stop: () => { stopCamera(stream, video); }, focus: async (x, y) => focusAt(track, x, y) };
     },
   };
 }

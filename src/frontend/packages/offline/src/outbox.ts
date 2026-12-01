@@ -85,6 +85,69 @@ export function commandBody(command: Omit<UploadedCommand, "signature">): string
   return canonicalize({ commandId, sequence, type, payload, deviceTime });
 }
 
+type EvidenceItem = NonNullable<EnqueueInput["evidence"]>[number];
+
+/** One piece of evidence, checked (1 byte to the blob limit, an accepted type) and hashed. */
+async function blobOf(item: EvidenceItem): Promise<BlobRecord> {
+  if (item.content.byteLength < 1 || item.content.byteLength > maxBlobBytes) {
+    throw new RangeError(`Evidence must hold 1 to ${String(maxBlobBytes)} bytes.`);
+  }
+
+  if (!blobContentTypes.includes(item.contentType)) {
+    throw new RangeError(`Evidence of type ${item.contentType} is not accepted.`);
+  }
+
+  return {
+    sha256: await sha256Hex(item.content), content: item.content, size: item.content.byteLength, contentType: item.contentType,
+    thumbnail: item.thumbnail ?? null, uploadedAt: null, purgeAfter: null,
+  };
+}
+
+/** The command's blobs, in order, each content once. */
+async function evidenceBlobs(evidence: EnqueueInput["evidence"]): Promise<BlobRecord[]> {
+  const blobs: BlobRecord[] = [];
+  for (const item of evidence ?? []) {
+    blobs.push(await blobOf(item));
+  }
+
+  return [...new Map(blobs.map((b) => [b.sha256, b])).values()];
+}
+
+/** The payload naming its blobs (`evidence`), so the signature covers them. */
+const withEvidence = (payload: EnqueueInput["payload"], blobs: readonly BlobRecord[]) => (blobs.length === 0 ? payload
+  : { ...payload, evidence: blobs.map((b) => ({ sha256: b.sha256, size: b.size, contentType: b.contentType })) });
+
+type UnsignedCommand = Omit<UploadedCommand, "signature">;
+
+/** The command signed with the tablet's key, as the outbox keeps it. */
+async function signedCommand(privateKey: Parameters<typeof sign>[0], unsigned: UnsignedCommand, blobs: readonly BlobRecord[]): Promise<OutboxRecord> {
+  const signature = toBase64Url(await sign(privateKey, commandBody(unsigned)));
+  return { ...unsigned, signature, status: "pending", attempts: 0, code: null, flags: [], answeredAt: null, blobs: blobs.map((b) => b.sha256) };
+}
+
+/** The same photo again: the stored bytes stay; it is needed again until this command is confirmed. */
+async function storeBlob(db: KarryOfflineDb, blob: BlobRecord) {
+  const stored = await db.blobs.get(blob.sha256);
+  await db.blobs.put(stored ? { ...stored, content: stored.content ?? blob.content, purgeAfter: null } : blob);
+}
+
+/** Writes the command, its blobs and the new last number in one transaction; false when another tab took the number. */
+async function writeIfNext(db: KarryOfflineDb, record: OutboxRecord, last: number, blobs: readonly BlobRecord[]): Promise<boolean> {
+  return db.transaction("rw", db.outbox, db.blobs, db.device, async () => {
+    if ((await lastSequence(db)) !== last) {
+      return false;
+    }
+
+    for (const blob of blobs) {
+      await storeBlob(db, blob);
+    }
+
+    await db.outbox.add(record);
+    await db.device.update("this", { lastSequence: record.sequence });
+    return true;
+  });
+}
+
 /**
  * Records a command: its blobs are hashed and named in the payload, the command takes the next sequence number and is
  * signed, then the command, its blobs and the new last number are written in one IndexedDB transaction. Signing is
@@ -97,51 +160,14 @@ export async function enqueue(db: KarryOfflineDb, input: EnqueueInput, now: () =
     throw new Error("The tablet is not enrolled.");
   }
 
-  const blobs: BlobRecord[] = [];
-  for (const item of input.evidence ?? []) {
-    if (item.content.byteLength < 1 || item.content.byteLength > maxBlobBytes) {
-      throw new RangeError(`Evidence must hold 1 to ${String(maxBlobBytes)} bytes.`);
-    }
-
-    if (!blobContentTypes.includes(item.contentType)) {
-      throw new RangeError(`Evidence of type ${item.contentType} is not accepted.`);
-    }
-
-    blobs.push({
-      sha256: await sha256Hex(item.content), content: item.content, size: item.content.byteLength, contentType: item.contentType,
-      thumbnail: item.thumbnail ?? null, uploadedAt: null, purgeAfter: null,
-    });
-  }
-
-  const distinct = [...new Map(blobs.map((b) => [b.sha256, b])).values()];
-  const payload = distinct.length === 0 ? input.payload
-    : { ...input.payload, evidence: distinct.map((b) => ({ sha256: b.sha256, size: b.size, contentType: b.contentType })) };
+  const blobs = await evidenceBlobs(input.evidence);
+  const payload = withEvidence(input.payload, blobs);
   const commandId = uuidv7(now());
   const deviceTime = new Date(now()).toISOString();
-
   for (;;) {
     const last = await lastSequence(db);
-    const unsigned = { commandId, sequence: last + 1, type: input.type, payload, deviceTime };
-    const signature = toBase64Url(await sign(device.privateKey, commandBody(unsigned)));
-    const record: OutboxRecord = {
-      ...unsigned, signature, status: "pending", attempts: 0, code: null, flags: [], answeredAt: null, blobs: distinct.map((b) => b.sha256),
-    };
-    const written = await db.transaction("rw", db.outbox, db.blobs, db.device, async () => {
-      if ((await lastSequence(db)) !== last) {
-        return false;
-      }
-
-      for (const blob of distinct) {
-        const stored = await db.blobs.get(blob.sha256);
-        // The same photo again: the stored bytes stay; it is needed again until this command is confirmed.
-        await db.blobs.put(stored ? { ...stored, content: stored.content ?? blob.content, purgeAfter: null } : blob);
-      }
-
-      await db.outbox.add(record);
-      await db.device.update("this", { lastSequence: record.sequence });
-      return true;
-    });
-    if (written) {
+    const record = await signedCommand(device.privateKey, { commandId, sequence: last + 1, type: input.type, payload, deviceTime }, blobs);
+    if (await writeIfNext(db, record, last, blobs)) {
       return record;
     }
   }
@@ -158,20 +184,30 @@ export interface Batch {
   blobs: BlobRecord[];
 }
 
+/** Pending, or listed as missing by the server; a rejected command is never sent again. */
+function sendable(command: OutboxRecord, wanted: ReadonlySet<number>) {
+  if (command.status === "pending") {
+    return true;
+  }
+
+  return wanted.has(command.sequence) && command.status !== "rejected";
+}
+
+/** A batch is never empty: the first command goes whatever its size. */
+const overBytes = (count: number, bytes: number, limit: number) => count > 0 && bytes > limit;
+
 /**
  * The next commands to send, in sequence order: the pending ones, and those the server listed as missing
  * (`missingSequences`), within {@link batchLimits}. Rejected commands are never sent again.
  */
 export async function nextBatch(db: KarryOfflineDb, missing: readonly number[] = [], limits = batchLimits): Promise<Batch> {
   const wanted = new Set(missing);
-  const candidates = await db.outbox.orderBy("sequence")
-    .filter((c) => c.status === "pending" || (wanted.has(c.sequence) && c.status !== "rejected"))
-    .toArray();
+  const candidates = await db.outbox.orderBy("sequence").filter((c) => sendable(c, wanted)).toArray();
   const commands: UploadedCommand[] = [];
   let bytes = 0;
   for (const c of candidates) {
     const size = JSON.stringify(wire(c)).length;
-    if (commands.length >= limits.commands || (commands.length > 0 && bytes + size > limits.bytes)) {
+    if (commands.length >= limits.commands || overBytes(commands.length, bytes + size, limits.bytes)) {
       break;
     }
 
@@ -193,6 +229,25 @@ export async function markUploaded(db: KarryOfflineDb, sha256: string, at: Date)
   await db.blobs.update(sha256, { uploadedAt: at.toISOString() });
 }
 
+/** A rejection goes back to pending when retryable (a missing blob is uploaded again), else stays rejected. */
+async function applyRejection(db: KarryOfflineDb, command: OutboxRecord, receipt: CommandReceipt, answered: Partial<OutboxRecord>) {
+  await db.outbox.update(command.commandId, receipt.retryable
+    ? { ...answered, status: "pending", attempts: command.attempts + 1 }
+    : { ...answered, status: "rejected" });
+  if (receipt.code === "sync.blob_missing") {
+    await Promise.all(command.blobs.map((h) => db.blobs.update(h, { uploadedAt: null })));
+  }
+}
+
+async function applyReceipt(db: KarryOfflineDb, command: OutboxRecord, receipt: CommandReceipt, at: Date) {
+  const answered = { answeredAt: at.toISOString(), code: receipt.code, flags: receipt.flags };
+  if (receipt.status === "rejected") {
+    await applyRejection(db, command, receipt, answered);
+  } else {
+    await db.outbox.update(command.commandId, { ...answered, status: receipt.status === "waiting" ? "waiting" : "confirmed" });
+  }
+}
+
 /**
  * Applies the server's answers: accepted, flagged and duplicate commands are confirmed; `waiting` ones stay with the
  * server; a retryable rejection goes back to pending (and its blob is uploaded again on `sync.blob_missing`); a final
@@ -202,20 +257,8 @@ export async function applyReceipts(db: KarryOfflineDb, receipts: readonly Comma
   await db.transaction("rw", db.outbox, db.blobs, async () => {
     for (const receipt of receipts) {
       const command = await db.outbox.get(receipt.commandId);
-      if (!command) {
-        continue;
-      }
-
-      const answered = { answeredAt: at.toISOString(), code: receipt.code, flags: receipt.flags };
-      if (receipt.status === "rejected") {
-        await db.outbox.update(command.commandId, receipt.retryable
-          ? { ...answered, status: "pending", attempts: command.attempts + 1 }
-          : { ...answered, status: "rejected" });
-        if (receipt.code === "sync.blob_missing") {
-          await Promise.all(command.blobs.map((h) => db.blobs.update(h, { uploadedAt: null })));
-        }
-      } else {
-        await db.outbox.update(command.commandId, { ...answered, status: receipt.status === "waiting" ? "waiting" : "confirmed" });
+      if (command) {
+        await applyReceipt(db, command, receipt, at);
       }
     }
 
@@ -232,18 +275,31 @@ export async function applySubmissions(db: KarryOfflineDb, rows: readonly Submis
   await db.transaction("rw", db.outbox, db.blobs, async () => {
     for (const row of rows) {
       const command = await db.outbox.get(row.id);
-      if (!command || command.status === "confirmed" || (command.status === "rejected" && row.status === "rejected")) {
-        continue;
+      if (command && !settled(command, row)) {
+        await db.outbox.update(command.commandId, { status: submissionStatus(row), code: row.code, flags: row.flags, answeredAt: row.at });
       }
-
-      const status = row.status === "waiting" ? "waiting"
-        : row.status === "rejected" ? (row.code === "sync.type_unknown" ? "pending" : "rejected")
-        : "confirmed";
-      await db.outbox.update(command.commandId, { status, code: row.code, flags: row.flags, answeredAt: row.at });
     }
 
     await schedulePurge(db, at);
   });
+}
+
+/** Nothing to change: confirmed already, or rejected on both sides. */
+function settled(command: OutboxRecord, row: SubmissionRow) {
+  if (command.status === "confirmed") {
+    return true;
+  }
+
+  return command.status === "rejected" && row.status === "rejected";
+}
+
+/** The command's status from the server's: `sync.type_unknown` is not final, the command goes again after an update. */
+function submissionStatus(row: SubmissionRow): OutboxRecord["status"] {
+  if (row.status === "rejected") {
+    return row.code === "sync.type_unknown" ? "pending" : "rejected";
+  }
+
+  return row.status === "waiting" ? "waiting" : "confirmed";
 }
 
 /** Sets when each blob's bytes may go: 7 days after every command naming it is confirmed; never while one is not. */
