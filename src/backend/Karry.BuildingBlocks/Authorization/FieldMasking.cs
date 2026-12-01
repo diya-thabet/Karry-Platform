@@ -36,38 +36,40 @@ public static class FieldMasking
         ArgumentNullException.ThrowIfNull(access);
         return info =>
         {
-            if (info.Kind != JsonTypeInfoKind.Object)
+            if (info.Kind == JsonTypeInfoKind.Object && SensitiveOf(info) is { Count: > 0 } sensitive)
             {
-                return;
+                Mask(info, sensitive, access);
             }
-
-            var sensitive = info.Properties.Select(p => (Property: p, Field: FieldOf(p))).Where(p => p.Field is not null).ToList();
-            if (sensitive.Count == 0)
-            {
-                return;
-            }
-
-            if (info.Properties.Any(p => p.Name == MaskedFieldsProperty))
-            {
-                throw new InvalidOperationException($"{info.Type} has sensitive fields and a property named '{MaskedFieldsProperty}'.");
-            }
-
-            foreach (var (property, field) in sensitive)
-            {
-                var original = property.ShouldSerialize;
-                property.ShouldSerialize = (owner, value) => Level(access(), field!, owner) >= FieldAccess.Read && (original?.Invoke(owner, value) ?? true);
-                property.IsRequired = false; // absent when masked or hidden
-            }
-
-            var masked = info.CreateJsonPropertyInfo(typeof(IReadOnlyList<string>), MaskedFieldsProperty);
-            masked.Get = owner =>
-            {
-                var caller = access();
-                return sensitive.Where(s => Level(caller, s.Field!, owner) == FieldAccess.Masked).Select(s => s.Property.Name).ToList();
-            };
-            masked.ShouldSerialize = (_, value) => value is IReadOnlyList<string> { Count: > 0 };
-            info.Properties.Add(masked);
         };
+    }
+
+    /// <summary>The object's sensitive properties and their fields.</summary>
+    private static List<(JsonPropertyInfo Property, string Field)> SensitiveOf(JsonTypeInfo info) =>
+        [.. info.Properties.Select(p => (Property: p, Field: FieldOf(p))).Where(p => p.Field is not null).Select(p => (p.Property, p.Field!))];
+
+    /// <summary>Each sensitive property is written only when the caller may read it; the masked ones are listed.</summary>
+    private static void Mask(JsonTypeInfo info, List<(JsonPropertyInfo Property, string Field)> sensitive, Func<CallerAccess> access)
+    {
+        if (info.Properties.Any(p => p.Name == MaskedFieldsProperty))
+        {
+            throw new InvalidOperationException($"{info.Type} has sensitive fields and a property named '{MaskedFieldsProperty}'.");
+        }
+
+        foreach (var (property, field) in sensitive)
+        {
+            var original = property.ShouldSerialize;
+            property.ShouldSerialize = (owner, value) => Level(access(), field, owner) >= FieldAccess.Read && (original?.Invoke(owner, value) ?? true);
+            property.IsRequired = false; // absent when masked or hidden
+        }
+
+        var masked = info.CreateJsonPropertyInfo(typeof(IReadOnlyList<string>), MaskedFieldsProperty);
+        masked.Get = owner =>
+        {
+            var caller = access();
+            return sensitive.Where(s => Level(caller, s.Field, owner) == FieldAccess.Masked).Select(s => s.Property.Name).ToList();
+        };
+        masked.ShouldSerialize = (_, value) => value is IReadOnlyList<string> { Count: > 0 };
+        info.Properties.Add(masked);
     }
 
     /// <summary>The caller's level for <paramref name="field"/> on <paramref name="owner"/> (its site when it has one).</summary>
@@ -101,24 +103,43 @@ public static class FieldMasking
         ArgumentNullException.ThrowIfNull(options);
         return options.AddSchemaTransformer((schema, context, _) =>
         {
-            if (context.JsonPropertyInfo is null && schema.Required is { Count: > 0 } required)
+            if (context.JsonPropertyInfo is { } property)
             {
-                // A masked or hidden field is absent from the object, so it is never required.
-                foreach (var name in context.JsonTypeInfo.Properties.Where(p => FieldOf(p) is not null).Select(p => p.Name))
-                {
-                    required.Remove(name);
-                }
+                MarkSensitive(schema, property);
             }
-
-            if (context.JsonPropertyInfo is { } property && FieldOf(property) is { } field && schema is OpenApiSchema target)
+            else
             {
-                target.Extensions ??= new Dictionary<string, IOpenApiExtension>();
-                target.Extensions[OpenApiExtension] = new JsonNodeExtension(JsonValue.Create(field));
-                target.Description = $"Sensitive field `{field}`: absent when the caller's role masks or hides it (then listed in `{MaskedFieldsProperty}` when masked).";
+                UnrequireSensitive(schema, context.JsonTypeInfo);
             }
 
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>A masked or hidden field is absent from the object, so it is never required.</summary>
+    private static void UnrequireSensitive(OpenApiSchema schema, JsonTypeInfo type)
+    {
+        if (schema.Required is not { Count: > 0 } required)
+        {
+            return;
+        }
+
+        foreach (var name in type.Properties.Where(p => FieldOf(p) is not null).Select(p => p.Name))
+        {
+            required.Remove(name);
+        }
+    }
+
+    private static void MarkSensitive(OpenApiSchema schema, JsonPropertyInfo property)
+    {
+        if (FieldOf(property) is not { } field)
+        {
+            return;
+        }
+
+        schema.Extensions ??= new Dictionary<string, IOpenApiExtension>();
+        schema.Extensions[OpenApiExtension] = new JsonNodeExtension(JsonValue.Create(field));
+        schema.Description = $"Sensitive field `{field}`: absent when the caller's role masks or hides it (then listed in `{MaskedFieldsProperty}` when masked).";
     }
 
     private sealed class ConfigureJson(IHttpContextAccessor http) : IConfigureOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>
@@ -170,7 +191,7 @@ public static class SensitiveInputFilter
             var caller = invocation.HttpContext.RequestServices.GetService<ICallerAccess>()?.Current ?? CallerAccess.Nobody;
             foreach (var index in inputs)
             {
-                if (FirstRefused(invocation.Arguments[index], caller, site: null, depth: 0) is { } field)
+                if (FirstRefused(invocation.Arguments[index], new Walk(caller, Site: null, Depth: 0)) is { } field)
                 {
                     var problem = Error.Forbidden(FieldMasking.NotWritableCode, "You are not allowed to set this field.").ToProblem();
                     problem.ProblemDetails.Extensions["field"] = field;
@@ -182,47 +203,38 @@ public static class SensitiveInputFilter
         };
     }
 
-    private static string? FirstRefused(object? value, CallerAccess caller, Guid? site, int depth)
+    private static string? FirstRefused(object? value, Walk walk)
     {
-        if (value is null || depth > MaxDepth)
+        if (value is null || walk.Depth > MaxDepth)
         {
             return null;
         }
 
-        var objectSite = value is ISiteScoped scoped ? scoped.SiteId : site;
-        foreach (var member in MembersOf(value.GetType()))
+        var here = walk with { Site = value is ISiteScoped scoped ? scoped.SiteId : walk.Site };
+        return MembersOf(value.GetType()).Select(member => FirstRefusedIn(member, member.Property.GetValue(value), here))
+            .FirstOrDefault(field => field is not null);
+    }
+
+    /// <summary>The member's field when it is set and the caller may not write it; else the first refused field inside it.</summary>
+    private static string? FirstRefusedIn(Member member, object? content, Walk here)
+    {
+        if (member.Field is { } field)
         {
-            var content = member.Property.GetValue(value);
-            if (member.Field is { } field)
-            {
-                if (content is not null && caller.FieldAccessFor(field, objectSite) < FieldAccess.Write)
-                {
-                    return field;
-                }
-            }
-            else if (member.Collection)
-            {
-                foreach (var item in (IEnumerable?)content ?? Array.Empty<object>())
-                {
-                    if (FirstRefused(item, caller, objectSite, depth + 1) is { } nested)
-                    {
-                        return nested;
-                    }
-                }
-            }
-            else if (FirstRefused(content, caller, objectSite, depth + 1) is { } nested)
-            {
-                return nested;
-            }
+            return content is not null && here.Caller.FieldAccessFor(field, here.Site) < FieldAccess.Write ? field : null;
         }
 
-        return null;
+        var items = member.Collection ? ((IEnumerable?)content ?? Array.Empty<object>()).Cast<object?>() : [content];
+        var inside = here with { Depth = here.Depth + 1 };
+        return items.Select(item => FirstRefused(item, inside)).FirstOrDefault(nested => nested is not null);
     }
+
+    /// <summary>Where the walk through an input is: the caller, the site of the nearest site-scoped object, and how deep.</summary>
+    private readonly record struct Walk(CallerAccess Caller, Guid? Site, int Depth);
 
     /// <summary>The members leading to sensitive fields: the fields themselves, and objects or lists that contain some.</summary>
     private static Member[] MembersOf(Type type)
     {
-        if (type.IsPrimitive || type == typeof(string) || type.Assembly.GetName().Name?.StartsWith("Karry.", StringComparison.Ordinal) != true)
+        if (!IsKarryObject(type))
         {
             return [];
         }
@@ -248,29 +260,33 @@ public static class SensitiveInputFilter
         }
     }
 
+    /// <summary>Only the platform's own types can carry sensitive fields: primitives, strings and framework types never do.</summary>
+    private static bool IsKarryObject(Type type) =>
+        !type.IsPrimitive && type != typeof(string) && type.Assembly.GetName().Name?.StartsWith("Karry.", StringComparison.Ordinal) == true;
+
     private static Member[] Describe(Type type)
     {
         var parameters = type.GetConstructors().SelectMany(c => c.GetParameters())
             .Select(p => (p.Name, p.GetCustomAttribute<SensitiveAttribute>()?.Field)).Where(p => p.Field is not null)
             .GroupBy(p => p.Name!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Field!, StringComparer.Ordinal);
-        var members = new List<Member>();
-        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanRead && p.GetIndexParameters().Length == 0))
+        return [.. type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanRead && p.GetIndexParameters().Length == 0)
+            .Select(property => MemberOf(property, parameters)).OfType<Member>()];
+    }
+
+    /// <summary>A sensitive property (marked on itself or on the constructor parameter), a list of objects with some, or an object with some.</summary>
+    private static Member? MemberOf(PropertyInfo property, Dictionary<string, string> parameters)
+    {
+        if ((property.GetCustomAttribute<SensitiveAttribute>()?.Field ?? parameters.GetValueOrDefault(property.Name)) is { } field)
         {
-            if ((property.GetCustomAttribute<SensitiveAttribute>()?.Field ?? parameters.GetValueOrDefault(property.Name)) is { } field)
-            {
-                members.Add(new Member(property, field, Collection: false));
-            }
-            else if (ElementType(property.PropertyType) is { } element && MembersOf(element).Length > 0)
-            {
-                members.Add(new Member(property, null, Collection: true));
-            }
-            else if (MembersOf(property.PropertyType).Length > 0)
-            {
-                members.Add(new Member(property, null, Collection: false));
-            }
+            return new Member(property, field, Collection: false);
         }
 
-        return [.. members];
+        if (ElementType(property.PropertyType) is { } element && MembersOf(element).Length > 0)
+        {
+            return new Member(property, null, Collection: true);
+        }
+
+        return MembersOf(property.PropertyType).Length > 0 ? new Member(property, null, Collection: false) : null;
     }
 
     private static Type? ElementType(Type type) =>
