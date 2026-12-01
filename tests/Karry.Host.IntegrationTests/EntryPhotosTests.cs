@@ -36,9 +36,9 @@ public sealed class EntryPhotosTests(BlobSyncHost host) : IClassFixture<BlobSync
         {
             commands = new[]
             {
-                Start(tablet, 1, company, earlier, at, "10.0", startPhoto),
-                End(tablet, 2, company, earlier, at.AddHours(4), "14.0", endPhoto),
-                Start(tablet, 3, company, later, at.AddHours(5), "14.0", Photo()),
+                Start(tablet, 1, company, new Segment(earlier, at, "10.0", startPhoto)),
+                End(tablet, 2, company, new Segment(earlier, at.AddHours(4), "14.0", endPhoto)),
+                Start(tablet, 3, company, new Segment(later, at.AddHours(5), "14.0", Photo())),
             },
         });
         upload.StatusCode.Should().Be(HttpStatusCode.OK, await upload.Content.ReadAsStringAsync(Ct));
@@ -51,13 +51,7 @@ public sealed class EntryPhotosTests(BlobSyncHost host) : IClassFixture<BlobSync
         using var detail = await GetAsync($"/api/v1/fieldops/entries/{later}", host.Admin(company));
         using var first = await GetAsync($"/api/v1/fieldops/entries/{earlier}", host.Admin(company));
 
-        start.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await start.Content.ReadAsByteArrayAsync(Ct)).Should().Equal(startPhoto);
-        start.Content.Headers.ContentType?.MediaType.Should().Be("image/jpeg");
-        var cache = start.Headers.CacheControl!;
-        (cache.Private, cache.MaxAge).Should().Be((true, TimeSpan.FromDays(1)));
-        cache.Extensions.Select(e => e.Name).Should().Equal("immutable");
-        start.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
+        await ShouldServeAsync(start, startPhoto);
         (await end.Content.ReadAsByteArrayAsync(Ct)).Should().Equal(endPhoto, "the end photo, with or without its prefix");
         notNamed.StatusCode.Should().Be(HttpStatusCode.NotFound, "a photo in the bucket that this entry does not name");
         malformed.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -67,28 +61,43 @@ public sealed class EntryPhotosTests(BlobSyncHost host) : IClassFixture<BlobSync
         (await first.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("previousOnMeter").ValueKind.Should().Be(JsonValueKind.Null, "the meter's first entry");
     }
 
-    private static JsonObject Start(TestTablet tablet, int sequence, Company company, Guid root, DateTimeOffset at, string value, byte[] photo) =>
+    /// <summary>The photo itself, as a JPEG, private to the caller for a day and never sniffed into something else.</summary>
+    private static async Task ShouldServeAsync(HttpResponseMessage response, byte[] photo)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadAsByteArrayAsync(Ct)).Should().Equal(photo);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("image/jpeg");
+        var cache = response.Headers.CacheControl!;
+        (cache.Private, cache.MaxAge).Should().Be((true, TimeSpan.FromDays(1)));
+        cache.Extensions.Select(e => e.Name).Should().Equal("immutable");
+        response.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
+    }
+
+    /// <summary>One end of an entry: its root, when, the meter reading and the photo.</summary>
+    private sealed record Segment(Guid Root, DateTimeOffset At, string Value, byte[] Photo);
+
+    private static JsonObject Start(TestTablet tablet, int sequence, Company company, Segment segment) =>
         SignedEntries.Command(tablet, sequence, "fieldops.shift_entry.start.v1", 1, company.Operator, new JsonObject
         {
-            ["rootId"] = root.ToString(),
+            ["rootId"] = segment.Root.ToString(),
             ["version"] = 1,
             ["assetId"] = company.Excavator.ToString(),
             ["meterId"] = company.Meter.ToString(),
-            ["startedAt"] = SignedEntries.Instant(at),
-            ["startValue"] = value,
+            ["startedAt"] = SignedEntries.Instant(segment.At),
+            ["startValue"] = segment.Value,
             ["fuelStartPercent"] = 80,
-            ["startPhoto"] = "sha256:" + Hex(photo),
+            ["startPhoto"] = "sha256:" + Hex(segment.Photo),
         });
 
-    private static JsonObject End(TestTablet tablet, int sequence, Company company, Guid root, DateTimeOffset at, string value, byte[] photo) =>
+    private static JsonObject End(TestTablet tablet, int sequence, Company company, Segment segment) =>
         SignedEntries.Command(tablet, sequence, "fieldops.shift_entry.end.v1", 2, company.Operator, new JsonObject
         {
-            ["rootId"] = root.ToString(),
+            ["rootId"] = segment.Root.ToString(),
             ["version"] = 2,
-            ["endedAt"] = SignedEntries.Instant(at),
-            ["endValue"] = value,
+            ["endedAt"] = SignedEntries.Instant(segment.At),
+            ["endValue"] = segment.Value,
             ["fuelEndPercent"] = 35,
-            ["endPhoto"] = "sha256:" + Hex(photo),
+            ["endPhoto"] = "sha256:" + Hex(segment.Photo),
         });
 
     /// <summary>A small JPEG-looking photo, different each time.</summary>
