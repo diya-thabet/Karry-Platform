@@ -101,6 +101,11 @@ Next, in this order:
    **Generated code:** `src/frontend/packages/api-client/src/schema.ts` is a hotspot only because it is regenerated
    (`pnpm --filter @karry/api-client generate`) with every API change, and `check:generated` fails CI if it differs
    from the generator's output. It is never refactored by hand: it is excluded in CodeScene (*Exclusions & Filters*).
-5. **Tooling below 9:** `tools/demo/generate_shifts.py` 6.91, `generate_fuel.py` 7.05, `generate_weighbridge.py` 7.31,
-   `deploy/keycloak/upgrade_realm.py` 8.15, `tools/i18n/nko_from_latin.py` 8.29, `tools/ci/coverage_gate.py` 8.38,
-   `tools/demo/fuel_oracle.py` 8.56, `deploy/observability/verify_stack.py` 8.71, `tools/docs/check_links.py` 8.91.
+5. **Tooling below 9:** step 16: `tools/demo/generate_shifts.py` 6.91, `generate_fuel.py` 7.05,
+   `generate_weighbridge.py` 7.31 (one class per site with small steps; the output is byte-identical for every seed, checked
+   against outputs recorded before the change, so the golden vectors hold), `tools/demo/fuel_oracle.py` 8.56,
+   `tools/ci/coverage_gate.py` 8.38, `tools/docs/check_links.py` 8.91 (old and new compared on a fixture of broken links
+   and on the docs), `tools/i18n/nko_from_latin.py` 8.29 (all 1825 messages spelled the same; no N'Ko typed by hand). The
+   fuel generator now refuses fewer than 4 machines with a clear error (it crashed with `IndexError`). Left:
+   `deploy/keycloak/upgrade_realm.py` 8.15 and `deploy/observability/verify_stack.py` 8.71, which only run against the
+   Keycloak or observability stack (`KeycloakLoginTests` runs the first on CI; locally `python3` is the Store stub).
