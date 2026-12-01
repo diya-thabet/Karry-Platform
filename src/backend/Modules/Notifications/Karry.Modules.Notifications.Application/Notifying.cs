@@ -111,7 +111,7 @@ public sealed class NoticeDelivery(INotificationStore store, INoticeAudiences au
         }
 
         // Web Push (ADR-0039 §5), in the same transaction: only for the people reached now, so a redelivered event alerts nobody twice.
-        await push.QueueAsync(tenant, rule, notice.Type, notice.SiteId, notice.Person, reached, cancellationToken).ConfigureAwait(false);
+        await push.QueueAsync(new PushAlert(tenant, rule, notice), reached, cancellationToken).ConfigureAwait(false);
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return reached.Count;
     }
