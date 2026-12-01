@@ -148,7 +148,7 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
         }
 
         var set = material.SetVersion(clock, version, today, caller.Subject);
-        return set.IsSuccess ? changed | set.Value : set.Error!;
+        return set.IsSuccess ? changed || set.Value : set.Error!;
     }
 
     private static bool SameAsInForce(Material material, DensityVersion version) =>
