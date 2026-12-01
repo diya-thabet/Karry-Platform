@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, Checkbox, DataTable, EmptyState, PageHeader, PageSkeleton, QuantityInput, SelectField, StatusChip, TextField, useToast, type MaterialState } from "@karry/ui";
 import { useAccess, useApi, useCurrentTenant, useWithStepUp } from "../app/api";
@@ -92,7 +92,8 @@ export function MaterialPage({ materialId }: { materialId?: string }) {
   const { loaded, tenant } = useCurrentTenant();
   const today = todayIn(tenant?.timeZone ?? "UTC");
 
-  if (!loaded || (materialId !== undefined && material.isPending)) {
+  const fetching = materialId !== undefined && material.isPending;
+  if (!loaded || fetching) {
     return <PageSkeleton />;
   }
 
@@ -141,7 +142,8 @@ function densityBody(draft: DensityDraft): DensityInput | null {
   const compacted = field(draft.compacted);
   const moisture = decimalText(draft.moisture.trim() === "" ? "0" : draft.moisture);
   const typed = [draft.bank, draft.loose, draft.compacted].filter((text) => text.trim() !== "");
-  if (typed.length === 0 || [bank, loose, compacted].filter((value) => value !== null).length !== typed.length || moisture === null) {
+  const allRead = [bank, loose, compacted].filter((value) => value !== null).length === typed.length;
+  if (typed.length === 0 || !allRead || moisture === null) {
     return null;
   }
 
@@ -152,44 +154,47 @@ function densityBody(draft: DensityDraft): DensityInput | null {
  * Densities in t/m³ and moisture in percent (US-P1-AST-04 AC1). Swell is derived from bank and loose (ADR-0025); typing
  * a swell instead fills the loose density from the bank one, as people often know their swell rather than ρ_loose.
  */
+/**
+ * The draft with one field changed. Swell is derived from bank and loose (ADR-0025); typing a swell instead fills the
+ * loose density from the bank one, as people often know their swell rather than the loose density.
+ */
+function withDensity(draft: DensityDraft, key: keyof DensityDraft, value: string): DensityDraft {
+  const next = { ...draft, [key]: value };
+  const bank = decimalText(next.bank);
+  if (key === "swell") {
+    const swell = decimalText(value);
+    next.loose = bank && swell ? looseFromSwell(bank, swell) ?? next.loose : next.loose;
+  } else if (key === "bank" || key === "loose") {
+    const loose = decimalText(next.loose);
+    next.swell = bank && loose ? swellPercent(bank, loose) ?? "" : "";
+  }
+
+  return next;
+}
+
+/** A number typed but not readable as one (shown once the form was submitted). */
+const unreadable = (checked: boolean, text: string) => checked && text.trim() !== "" && decimalText(text) === null;
+
+/** Densities in t/m³ and moisture in percent (US-P1-AST-04 AC1); see {@link withDensity} for the swell. */
 function DensityFields({ draft, onChange, checked }: { draft: DensityDraft; onChange: (draft: DensityDraft) => void; checked: boolean }) {
   const { t } = useTranslation();
-  const set = (key: keyof DensityDraft, value: string) => {
-    const next = { ...draft, [key]: value };
-    const bank = decimalText(next.bank);
-    if (key === "swell") {
-      const swell = decimalText(value);
-      next.loose = bank && swell ? looseFromSwell(bank, swell) ?? next.loose : next.loose;
-    } else if (key === "bank" || key === "loose") {
-      const loose = decimalText(next.loose);
-      next.swell = bank && loose ? swellPercent(bank, loose) ?? "" : "";
-    }
-
-    onChange(next);
-  };
-  const invalid = (text: string) => checked && text.trim() !== "" && decimalText(text) === null;
+  const set = (key: keyof DensityDraft) => (event: ChangeEvent<HTMLInputElement>) => { onChange(withDensity(draft, key, event.target.value)); };
+  const error = (text: string) => (unreadable(checked, text) ? t("portal.materials.numberInvalid") : undefined);
   const none = checked && [draft.bank, draft.loose, draft.compacted].every((text) => text.trim() === "");
 
   return (
     <div className="flex flex-col gap-2">
       <div className="grid gap-4 md:grid-cols-3">
         {materialStates.map((state) => (
-          <TextField
-            key={state}
-            label={`${t(`portal.materials.density.${state}`)} (t/m³)`}
-            inputMode="decimal"
-            value={draft[state]}
-            error={invalid(draft[state]) ? t("portal.materials.numberInvalid") : undefined}
-            onChange={(e) => { set(state, e.target.value); }}
-          />
+          <TextField key={state} label={`${t(`portal.materials.density.${state}`)} (t/m³)`} inputMode="decimal" value={draft[state]} error={error(draft[state])} onChange={set(state)} />
         ))}
         <TextField
           label={`${t("portal.materials.moisture")} (%)`}
           description={t("portal.materials.moistureHint")}
           inputMode="decimal"
           value={draft.moisture}
-          error={invalid(draft.moisture) ? t("portal.materials.numberInvalid") : undefined}
-          onChange={(e) => { set("moisture", e.target.value); }}
+          error={error(draft.moisture)}
+          onChange={set("moisture")}
         />
         <TextField
           label={`${t("portal.materials.swell")} (%)`}
@@ -197,7 +202,7 @@ function DensityFields({ draft, onChange, checked }: { draft: DensityDraft; onCh
           inputMode="decimal"
           value={draft.swell}
           disabled={decimalText(draft.bank) === null}
-          onChange={(e) => { set("swell", e.target.value); }}
+          onChange={set("swell")}
         />
       </div>
       {none && <p role="alert" className="font-semibold text-danger">{t("portal.materials.densityRequired")}</p>}
@@ -490,9 +495,39 @@ interface Side {
  * Converts a quantity with the densities valid on a date (US-P1-UNI-01 AC2, AC4): the API computes it (one engine for
  * every screen, ADR-0025); the result shows the factors it used on tap. Display rounds to 3 decimals only.
  */
+/** A side as the API takes it: a volume needs a state (the one chosen if the version has it, else its first); a mass has none. */
+const pickSide = (side: Side, states: MaterialState[]) =>
+  ({ unit: side.unit, state: side.unit === "m3" ? (states.includes(side.state) ? side.state : states[0] ?? null) : null });
+
+/** A factor as people read it: a density in t/m³, a fraction in percent, else the number. */
+function factorText(number: ReturnType<typeof useNumber>, value: number | string, unit: string) {
+  if (unit === "t/m3") return `${number(value)} t/m³`;
+  return unit === "fraction" ? `${number(Number(value) * 100, 2)} %` : number(value);
+}
+
+interface ConversionAsk {
+  material: Material;
+  quantity: string | null;
+  source: ReturnType<typeof pickSide>;
+  target: ReturnType<typeof pickSide>;
+  on: string;
+  enabled: boolean;
+}
+
+function useConversion({ material, quantity, source, target, on, enabled }: ConversionAsk) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...materialKey(material.id), "conversion", quantity, source, target, on],
+    queryFn: async () => (await api.POST("/api/v1/materials/{materialId}/conversions", {
+      params: { path: { materialId: material.id } },
+      body: { quantity: { value: quantity, unit: source.unit, state: source.state }, unit: target.unit, state: target.state, on, moisture: null },
+    })).data ?? null,
+    enabled,
+  });
+}
+
 function ConversionPanel({ material, today }: { material: Material; today: string }) {
   const { t } = useTranslation();
-  const api = useApi();
   const number = useNumber();
   const [on, setOn] = useState(today);
   const version = versionOn(material, on);
@@ -502,23 +537,17 @@ function ConversionPanel({ material, today }: { material: Material; today: strin
   const [to, setTo] = useState<Side>({ unit: "t", state: "bank" });
   const units = quantityUnits(t);
   const offered = stateOptions(t, states);
-  const pick = (side: Side) => ({ unit: side.unit, state: side.unit === "m3" ? (states.includes(side.state) ? side.state : states[0] ?? null) : null });
-  const source = pick(from);
-  const target = pick(to);
+  const source = pickSide(from, states);
+  const target = pickSide(to, states);
   const quantity = decimalText(value);
-
-  const conversion = useQuery({
-    queryKey: [...materialKey(material.id), "conversion", quantity, source, target, on],
-    queryFn: async () => (await api.POST("/api/v1/materials/{materialId}/conversions", {
-      params: { path: { materialId: material.id } },
-      body: { quantity: { value: quantity, unit: source.unit, state: source.state }, unit: target.unit, state: target.state, on, moisture: null },
-    })).data ?? null,
-    enabled: quantity !== null && version !== undefined && on !== "",
-  });
-
-  const result = conversion.data;
-  const factor = (factorValue: number | string, unit: string) =>
-    unit === "t/m3" ? `${number(factorValue)} t/m³` : unit === "fraction" ? `${number(Number(factorValue) * 100, 2)} %` : number(factorValue);
+  const conversion = useConversion({ material, quantity, source, target, on, enabled: quantity !== null && version !== undefined && on !== "" });
+  const result = quantity === null ? null : conversion.data;
+  const factors = result
+    ? [
+      ...result.factors.map((f) => ({ name: f.name, label: t(`portal.materials.factor.${f.name}`), value: factorText(number, f.value, f.unit) })),
+      { name: "densitiesFrom", label: t("portal.materials.factor.densitiesFrom"), value: result.densitiesFrom },
+    ]
+    : undefined;
 
   return (
     <section className="flex max-w-4xl flex-col gap-4 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)]" aria-labelledby="material-conversion">
@@ -541,7 +570,7 @@ function ConversionPanel({ material, today }: { material: Material; today: strin
         />
         <QuantityInput
           label={t("portal.materials.result")}
-          value={result && quantity !== null ? number(result.result.value, 3) : ""}
+          value={result ? number(result.result.value, 3) : ""}
           readOnly
           aria-live="polite"
           units={units}
@@ -553,10 +582,7 @@ function ConversionPanel({ material, today }: { material: Material; today: strin
           onStateChange={(state) => { setTo((side) => ({ ...side, state })); }}
           stateGroupLabel={t("portal.materials.stateOf", { side: t("portal.materials.result") })}
           factorsLabel={t("portal.materials.factors")}
-          factors={result && quantity !== null ? [
-            ...result.factors.map((f) => ({ name: f.name, label: t(`portal.materials.factor.${f.name}`), value: factor(f.value, f.unit) })),
-            { name: "densitiesFrom", label: t("portal.materials.factor.densitiesFrom"), value: result.densitiesFrom },
-          ] : undefined}
+          factors={factors}
         />
         <TextField label={t("portal.materials.on")} type="date" value={on} onChange={(e) => { setOn(e.target.value); }} />
       </div>
