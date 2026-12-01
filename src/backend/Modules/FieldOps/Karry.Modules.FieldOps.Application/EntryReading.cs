@@ -43,10 +43,26 @@ public static class FieldOpsPermissions
 /// (<c>open</c>, <c>closed</c>) and whether the current version is flagged. Newest first; <c>Cursor</c> is the last
 /// entry ID of the previous page.
 /// </summary>
-public sealed record EntrySearch(
-    Guid? SiteId = null, DateOnly? ShiftDate = null, string? ShiftCode = null, Guid? AssetId = null, Guid? OperatorId = null,
-    string? Status = null, bool? Flagged = null, Guid? Cursor = null, int? Limit = null)
+public sealed record EntrySearch
 {
+    public Guid? SiteId { get; init; }
+
+    public DateOnly? ShiftDate { get; init; }
+
+    public string? ShiftCode { get; init; }
+
+    public Guid? AssetId { get; init; }
+
+    public Guid? OperatorId { get; init; }
+
+    public string? Status { get; init; }
+
+    public bool? Flagged { get; init; }
+
+    public Guid? Cursor { get; init; }
+
+    public int? Limit { get; init; }
+
     /// <summary>Only these entries (root IDs, at most <see cref="EntryReading.MaxLimit"/>): the review queue's page at once (ADR-0038).</summary>
     public IReadOnlyList<Guid>? Ids { get; init; }
 
@@ -57,11 +73,26 @@ public sealed record EntrySearch(
     public DateOnly? To { get; init; }
 }
 
-/// <summary>A checked search for the reader; <c>Sites</c> null means every site of the company.</summary>
-public sealed record EntryQuery(
-    IReadOnlySet<Guid>? Sites, Guid? SiteId, DateOnly? ShiftDate, string? ShiftCode, Guid? AssetId, Guid? OperatorId,
-    ShiftEntryStatus? Status, bool? Flagged, Guid? After, int Take)
+/// <summary>A checked search for the reader, at most <c>Take</c> entries; <c>Sites</c> null means every site of the company.</summary>
+public sealed record EntryQuery(IReadOnlySet<Guid>? Sites, int Take)
 {
+    public Guid? SiteId { get; init; }
+
+    public DateOnly? ShiftDate { get; init; }
+
+    public string? ShiftCode { get; init; }
+
+    public Guid? AssetId { get; init; }
+
+    public Guid? OperatorId { get; init; }
+
+    public ShiftEntryStatus? Status { get; init; }
+
+    public bool? Flagged { get; init; }
+
+    /// <summary>The last entry ID of the previous page.</summary>
+    public Guid? After { get; init; }
+
     public IReadOnlyList<Guid>? Ids { get; init; }
 
     public DateOnly? From { get; init; }
@@ -121,6 +152,19 @@ public sealed class EntryReading(IShiftEntryReader reader, ICallerAccess caller,
     {
         ArgumentNullException.ThrowIfNull(search);
         var take = search.Limit ?? DefaultLimit;
+        if (Problem(search, take) is { } problem)
+        {
+            return problem;
+        }
+
+        var scope = caller.Current.ScopeOf(FieldOpsPermissions.EntriesRead);
+        var found = await reader.SearchAsync(QueryFor(search, scope.TenantWide ? null : scope.Sites, take + 1), cancellationToken).ConfigureAwait(false);
+        return found.Count > take ? new EntryPage([.. found.Take(take)], found[take - 1].RootId) : new EntryPage(found, null);
+    }
+
+    /// <summary>The first thing wrong with a search, in this order: the page size, the IDs, the period, the status.</summary>
+    private static Error? Problem(EntrySearch search, int take)
+    {
         if (take is < 1 or > MaxLimit)
         {
             return LimitInvalid;
@@ -131,30 +175,29 @@ public sealed class EntryReading(IShiftEntryReader reader, ICallerAccess caller,
             return IdsInvalid;
         }
 
-        if (search.From is { } from && search.To is { } to && to < from)
+        if ((search.From, search.To) is ({ } from, { } to) && to < from)
         {
             return PeriodInvalid;
         }
 
-        ShiftEntryStatus? status = null;
-        if (search.Status is not null)
-        {
-            if (!StatusCodes.TryGetValue(search.Status, out var parsed))
-            {
-                return StatusInvalid;
-            }
-
-            status = parsed;
-        }
-
-        var scope = caller.Current.ScopeOf(FieldOpsPermissions.EntriesRead);
-        var found = await reader.SearchAsync(
-            new EntryQuery(scope.TenantWide ? null : scope.Sites, search.SiteId, search.ShiftDate, search.ShiftCode, search.AssetId, search.OperatorId,
-                status, search.Flagged, search.Cursor, take + 1)
-            { Ids = search.Ids, From = search.From, To = search.To },
-            cancellationToken).ConfigureAwait(false);
-        return found.Count > take ? new EntryPage([.. found.Take(take)], found[take - 1].RootId) : new EntryPage(found, null);
+        return search.Status is { } code && !StatusCodes.ContainsKey(code) ? StatusInvalid : null;
     }
+
+    /// <summary>The reader's query for a checked search, on <paramref name="sites"/> (null: every site).</summary>
+    private static EntryQuery QueryFor(EntrySearch search, IReadOnlySet<Guid>? sites, int take) => new(sites, take)
+    {
+        SiteId = search.SiteId,
+        ShiftDate = search.ShiftDate,
+        ShiftCode = search.ShiftCode,
+        AssetId = search.AssetId,
+        OperatorId = search.OperatorId,
+        Status = search.Status is { } code ? StatusCodes[code] : null,
+        Flagged = search.Flagged,
+        After = search.Cursor,
+        Ids = search.Ids,
+        From = search.From,
+        To = search.To,
+    };
 
     /// <summary>An entry with all its versions, oldest first; outside the caller's sites it does not exist for them (404).</summary>
     public async Task<Result<IReadOnlyList<ShiftEntryVersion>>> GetAsync(Guid rootId, CancellationToken cancellationToken)
@@ -202,8 +245,7 @@ public sealed class EntryReading(IShiftEntryReader reader, ICallerAccess caller,
 
         var reference = sha256.StartsWith("sha256:", StringComparison.Ordinal) ? sha256 : "sha256:" + sha256;
         var hex = reference["sha256:".Length..];
-        var sentBy = versions.Value.FirstOrDefault(v => v.DeviceId != Guid.Empty && (v.StartPhoto == reference || v.EndPhoto == reference));
-        if (hex.Length != 64 || !hex.All(char.IsAsciiHexDigitLower) || sentBy is null)
+        if (!IsDigest(hex) || SentBy(versions.Value, reference) is not { } sentBy)
         {
             return PhotoNotFound;
         }
@@ -217,4 +259,11 @@ public sealed class EntryReading(IShiftEntryReader reader, ICallerAccess caller,
         var photo = await evidence.GetAsync(EvidenceKeys.For(company.Value, sentBy.DeviceId, hex), cancellationToken).ConfigureAwait(false);
         return photo is null ? PhotoNotFound : photo;
     }
+
+    /// <summary>64 lowercase hex digits.</summary>
+    private static bool IsDigest(string hex) => hex.Length == 64 && hex.All(char.IsAsciiHexDigitLower);
+
+    /// <summary>The first version a tablet sent that names the photo (as its start or end photo); a correction names no tablet.</summary>
+    private static ShiftEntryVersion? SentBy(IReadOnlyList<ShiftEntryVersion> versions, string reference) =>
+        versions.FirstOrDefault(v => v.DeviceId != Guid.Empty && (v.StartPhoto == reference || v.EndPhoto == reference));
 }
