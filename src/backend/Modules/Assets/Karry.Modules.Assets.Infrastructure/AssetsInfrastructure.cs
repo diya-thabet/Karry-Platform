@@ -22,6 +22,9 @@ public static class AssetsInfrastructure
         services.AddOutboxDispatcher<AssetsDbContext>(eventAssemblies: typeof(Domain.Asset).Assembly);
         services.AddScoped<IAssetStore, AssetStore>();
         services.AddScoped<AssetOperations>();
+        services.AddScoped<AssetCompany>();
+        services.AddScoped<AssetLabelOperations>();
+        services.AddScoped<AssetPhotoOperations>();
         services.AddSingleton<ILabelSheet, LabelSheet>();
         services.AddScoped<IMeterStore, MeterStore>();
         services.AddScoped<MeterOperations>();

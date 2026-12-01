@@ -252,7 +252,7 @@ public sealed class AssetsModule : IModule
         Respond(await assets.SetStatusAsync(new AssetId(assetId), request.Status, cancellationToken).ConfigureAwait(false), response);
 
     private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> SetPhotoAsync(
-        Guid assetId, HttpRequest request, HttpResponse response, [FromServices] AssetOperations assets, CancellationToken cancellationToken)
+        Guid assetId, HttpRequest request, HttpResponse response, [FromServices] AssetPhotoOperations photos, CancellationToken cancellationToken)
     {
         // One byte more than allowed is enough to refuse; a larger body is never read into memory.
         var buffer = new byte[AssetPhotos.MaxBytes + 1];
@@ -263,12 +263,12 @@ public sealed class AssetsModule : IModule
             length += read;
         }
 
-        return Respond(await assets.SetPhotoAsync(new AssetId(assetId), buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false), response);
+        return Respond(await photos.SetPhotoAsync(new AssetId(assetId), buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false), response);
     }
 
-    private static async Task<IResult> PhotoAsync(Guid assetId, HttpContext context, [FromServices] AssetOperations assets, CancellationToken cancellationToken)
+    private static async Task<IResult> PhotoAsync(Guid assetId, HttpContext context, [FromServices] AssetPhotoOperations photos, CancellationToken cancellationToken)
     {
-        var result = await assets.PhotoAsync(new AssetId(assetId), cancellationToken).ConfigureAwait(false);
+        var result = await photos.PhotoAsync(new AssetId(assetId), cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
@@ -283,23 +283,23 @@ public sealed class AssetsModule : IModule
     }
 
     private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> RemovePhotoAsync(
-        Guid assetId, HttpResponse response, [FromServices] AssetOperations assets, CancellationToken cancellationToken) =>
-        Respond(await assets.RemovePhotoAsync(new AssetId(assetId), cancellationToken).ConfigureAwait(false), response);
+        Guid assetId, HttpResponse response, [FromServices] AssetPhotoOperations photos, CancellationToken cancellationToken) =>
+        Respond(await photos.RemovePhotoAsync(new AssetId(assetId), cancellationToken).ConfigureAwait(false), response);
 
     private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> ResolveLabelAsync(
-        string label, HttpResponse response, [FromServices] AssetOperations assets, CancellationToken cancellationToken) =>
-        Respond(await assets.ResolveLabelAsync(label, cancellationToken).ConfigureAwait(false), response);
+        string label, HttpResponse response, [FromServices] AssetLabelOperations labels, CancellationToken cancellationToken) =>
+        Respond(await labels.ResolveLabelAsync(label, cancellationToken).ConfigureAwait(false), response);
 
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> LabelSheetAsync(
-        LabelSheetInput request, [FromServices] AssetOperations assets, CancellationToken cancellationToken)
+        LabelSheetInput request, [FromServices] AssetLabelOperations labels, CancellationToken cancellationToken)
     {
-        var result = await assets.LabelSheetAsync(request, cancellationToken).ConfigureAwait(false);
+        var result = await labels.LabelSheetAsync(request, cancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.File(result.Value, "application/pdf", "asset-labels.pdf") : result.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> ReissueLabelAsync(
-        Guid assetId, HttpResponse response, [FromServices] AssetOperations assets, CancellationToken cancellationToken) =>
-        Respond(await assets.ReissueLabelAsync(new AssetId(assetId), cancellationToken).ConfigureAwait(false), response);
+        Guid assetId, HttpResponse response, [FromServices] AssetLabelOperations labels, CancellationToken cancellationToken) =>
+        Respond(await labels.ReissueLabelAsync(new AssetId(assetId), cancellationToken).ConfigureAwait(false), response);
 
     private static async Task<Results<Ok<MeterListResponse>, ProblemHttpResult>> ListMetersAsync(
         Guid assetId, [FromServices] MeterOperations meters, CancellationToken cancellationToken)

@@ -118,9 +118,8 @@ public interface IAssetStore
 /// US-P1-AST-02: the company's machines, each change in the company's ledger. Registering an asset, or bringing a
 /// disposed one back, follows the asset limit (soft limit). A site role reads and manages only the assets on its sites.
 /// </summary>
-public sealed partial class AssetOperations(
-    IAssetStore store, IMeterStore meters, ILabelSheet labels, IObjectStore files, ISiteDirectory sites, ITenantDirectory tenants, ILimitGuard limits, ICallerAccess caller, ITenantContext tenant, TimeProvider clock,
-    ILogger<AssetOperations> logger)
+public sealed class AssetOperations(
+    IAssetStore store, IMeterStore meters, ISiteDirectory sites, ILimitGuard limits, ICallerAccess caller, AssetCompany company)
 {
     public const int DefaultLimit = 50;
     public const int MaxLimit = 200;
@@ -134,14 +133,6 @@ public sealed partial class AssetOperations(
     public static readonly Error SiteForbidden = Error.Forbidden("assets.site_forbidden", "You do not manage the site this asset is on.");
 
     public static readonly Error LimitInvalid = Error.Validation("assets.limit_invalid", $"A page holds 1 to {MaxLimit} assets.");
-
-    public static readonly Error LabelUnknown = Error.NotFound("assets.label_unknown", "This label belongs to no asset on your sites.");
-
-    public static readonly Error SheetInvalid = Error.Validation(
-        "assets.label_sheet_invalid", $"Print 1 to {MaxLabels} assets, skipping 0 to {ILabelSheet.PerPage - 1} labels of the first sheet.");
-
-    /// <summary>Ten sheets per print.</summary>
-    public const int MaxLabels = 10 * ILabelSheet.PerPage;
 
     public async Task<Result<AssetPage>> SearchAsync(AssetSearch search, CancellationToken cancellationToken)
     {
@@ -184,184 +175,11 @@ public sealed partial class AssetOperations(
         return asset is not null && Sees(asset) ? asset : NotFound;
     }
 
-    /// <summary>
-    /// The asset a scanned label points at (US-P1-AST-02 AC2, TC-P1-AST-001): only inside the caller's company (RLS) and
-    /// sites; any other label, including a reissued one, is unknown.
-    /// </summary>
-    public async Task<Result<Asset>> ResolveLabelAsync(string? label, CancellationToken cancellationToken)
+    /// <summary>Whether the caller sees the asset: it is on one of their sites (row-level security keeps it in the company).</summary>
+    public bool Sees(Asset asset)
     {
-        var asset = AssetLabels.Token(label) is { } token ? await store.FindByLabelAsync(token, cancellationToken).ConfigureAwait(false) : null;
-        return asset is not null && Sees(asset) ? asset : LabelUnknown;
-    }
-
-    private bool Sees(Asset asset) => caller.Current.ScopeOf(AssetsPermissions.RegistryRead).CoversSite(asset.SiteId);
-
-    /// <summary>A new label for an asset (the old one stops resolving); a disposed asset keeps its label.</summary>
-    public async Task<Result<Asset>> ReissueLabelAsync(AssetId id, CancellationToken cancellationToken)
-    {
-        var asset = await ManagedAsync(id, cancellationToken).ConfigureAwait(false);
-        if (!asset.IsSuccess)
-        {
-            return asset;
-        }
-
-        if (asset.Value.Status == AssetStatus.Disposed)
-        {
-            return AssetRules.Disposed;
-        }
-
-        asset.Value.ReissueLabel(clock, caller.Subject);
-        return await store.TrySaveAsync(asset.Value, cancellationToken).ConfigureAwait(false) ? asset : RecordVersions.Conflict;
-    }
-
-    /// <summary>
-    /// Replaces the asset's photo: the new object is stored first, then the asset (ledgered); the old object is removed
-    /// last, so a failure never leaves the asset pointing at nothing. When someone else changed the asset meanwhile the save
-    /// is refused (H-C1) and the new object, which nothing points to, is removed again.
-    /// </summary>
-    public async Task<Result<Asset>> SetPhotoAsync(AssetId id, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
-    {
-        var asset = await ManagedAsync(id, cancellationToken).ConfigureAwait(false);
-        if (!asset.IsSuccess)
-        {
-            return asset;
-        }
-
-        if (!files.Available)
-        {
-            return AssetPhotos.Unavailable;
-        }
-
-        var photo = AssetPhotos.Create(content.Span);
-        if (!photo.IsSuccess)
-        {
-            return photo.Error;
-        }
-
-        var old = asset.Value.Photo;
-        var changed = asset.Value.SetPhoto(clock, photo.Value, caller.Subject);
-        if (!changed.IsSuccess || !changed.Value)
-        {
-            return changed.IsSuccess ? asset : changed.Error;
-        }
-
-        var key = PhotoKey(id, photo.Value);
-        await files.PutAsync(key, content.ToArray(), photo.Value.ContentType, cancellationToken).ConfigureAwait(false);
-        if (!await store.TrySaveAsync(asset.Value, cancellationToken).ConfigureAwait(false))
-        {
-            await DiscardUnsavedPhotoAsync(id, key, cancellationToken).ConfigureAwait(false);
-            return RecordVersions.Conflict;
-        }
-
-        if (old is not null)
-        {
-            await RemoveReplacedAsync(PhotoKey(id, old), cancellationToken).ConfigureAwait(false);
-        }
-
-        return asset;
-    }
-
-    /// <summary>
-    /// Removes a stored photo whose asset was not saved, unless the other change saved the same picture: it has the same
-    /// key, and then it is theirs now and stays.
-    /// </summary>
-    private async Task DiscardUnsavedPhotoAsync(AssetId id, string key, CancellationToken cancellationToken)
-    {
-        var current = (await store.FindAsync(id, cancellationToken).ConfigureAwait(false))?.Photo;
-        if (current is null || PhotoKey(id, current) != key)
-        {
-            await RemoveReplacedAsync(key, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    public async Task<Result<Asset>> RemovePhotoAsync(AssetId id, CancellationToken cancellationToken)
-    {
-        var asset = await ManagedAsync(id, cancellationToken).ConfigureAwait(false);
-        if (!asset.IsSuccess || asset.Value.Photo is not { } old)
-        {
-            return asset;
-        }
-
-        if (!files.Available)
-        {
-            return AssetPhotos.Unavailable;
-        }
-
-        var removed = asset.Value.SetPhoto(clock, null, caller.Subject);
-        if (!removed.IsSuccess)
-        {
-            return removed.Error;
-        }
-
-        if (!await store.TrySaveAsync(asset.Value, cancellationToken).ConfigureAwait(false))
-        {
-            return RecordVersions.Conflict; // the asset still points at the old object: it stays
-        }
-
-        await RemoveReplacedAsync(PhotoKey(id, old), cancellationToken).ConfigureAwait(false);
-        return asset;
-    }
-
-    /// <summary>
-    /// The change is saved and ledgered by now: a storage outage at this point must not turn it into an error the caller
-    /// would retry (hardening plan H-R4). The orphaned object is logged; nothing points to it, so nobody can read it.
-    /// </summary>
-    private async Task RemoveReplacedAsync(string key, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await files.DeleteAsync(key, cancellationToken).ConfigureAwait(false);
-        }
-        catch (ObjectStoreUnavailableException ex)
-        {
-            LogOrphanedPhoto(logger, key, ex);
-        }
-    }
-
-    [LoggerMessage(EventId = 7301, Level = LogLevel.Warning, Message = "Replaced photo {Key} could not be removed (storage unavailable); the object is orphaned")]
-    private static partial void LogOrphanedPhoto(ILogger logger, string key, Exception exception);
-
-    /// <summary>The photo of an asset the caller may see.</summary>
-    public async Task<Result<(AssetPhoto Photo, byte[] Content)>> PhotoAsync(AssetId id, CancellationToken cancellationToken)
-    {
-        var asset = await GetAsync(id, cancellationToken).ConfigureAwait(false);
-        if (!asset.IsSuccess)
-        {
-            return asset.Error;
-        }
-
-        if (asset.Value.Photo is not { } photo || !files.Available)
-        {
-            return AssetPhotos.NotFound;
-        }
-
-        var stored = await files.GetAsync(PhotoKey(id, photo), cancellationToken).ConfigureAwait(false);
-        return stored is null ? AssetPhotos.NotFound : (photo, stored.Content);
-    }
-
-    /// <summary>The PDF of the labels of assets the caller manages, in the order given.</summary>
-    public async Task<Result<byte[]>> LabelSheetAsync(LabelSheetInput input, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        var skip = input.Skip ?? 0;
-        if (input.AssetIds is not { Count: > 0 and <= MaxLabels } ids || skip is < 0 or >= ILabelSheet.PerPage)
-        {
-            return SheetInvalid;
-        }
-
-        var assets = new List<Asset>();
-        foreach (var id in ids)
-        {
-            var asset = await ManagedAsync(new AssetId(id), cancellationToken).ConfigureAwait(false);
-            if (!asset.IsSuccess)
-            {
-                return asset.Error;
-            }
-
-            assets.Add(asset.Value);
-        }
-
-        return labels.Render(assets, skip);
+        ArgumentNullException.ThrowIfNull(asset);
+        return caller.Current.ScopeOf(AssetsPermissions.RegistryRead).CoversSite(asset.SiteId);
     }
 
     public async Task<Result<Asset>> RegisterAsync(AssetInput input, CancellationToken cancellationToken)
@@ -396,10 +214,10 @@ public sealed partial class AssetOperations(
             return refused;
         }
 
-        var asset = Asset.Register(clock, Tenant, code.Value, details.Value, siteId, caller.Subject);
+        var asset = Asset.Register(company.Clock, company.Tenant, code.Value, details.Value, siteId, caller.Subject);
         foreach (var (kind, initial, on) in newMeters.Value)
         {
-            meters.Add(Meter.Add(clock, Tenant, asset.Id, kind, initial, on, caller.Subject));
+            meters.Add(Meter.Add(company.Clock, company.Tenant, asset.Id, kind, initial, on, caller.Subject));
         }
 
         return await store.TrySaveAsync(asset, cancellationToken).ConfigureAwait(false) ? asset : CodeTaken;
@@ -445,7 +263,7 @@ public sealed partial class AssetOperations(
             return details.Error;
         }
 
-        return await SaveAsync(asset.Value, asset.Value.Change(clock, details.Value, caller.Subject), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(asset.Value, asset.Value.Change(company.Clock, details.Value, caller.Subject), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Moves an asset to another active site; the caller manages both.</summary>
@@ -462,7 +280,7 @@ public sealed partial class AssetOperations(
             return SiteInvalid;
         }
 
-        return await SaveAsync(asset.Value, asset.Value.MoveTo(clock, to, caller.Subject), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(asset.Value, asset.Value.MoveTo(company.Clock, to, caller.Subject), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<Result<Asset>> SetStatusAsync(AssetId id, string? status, CancellationToken cancellationToken)
@@ -486,16 +304,11 @@ public sealed partial class AssetOperations(
             return refused;
         }
 
-        return await SaveAsync(asset.Value, asset.Value.SetStatus(clock, parsed.Value, caller.Subject), cancellationToken).ConfigureAwait(false);
+        return await SaveAsync(asset.Value, asset.Value.SetStatus(company.Clock, parsed.Value, caller.Subject), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Today on the company's clock (its settings' time zone).</summary>
-    public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
-    {
-        var zone = (await tenants.FindAsync(Tenant, cancellationToken).ConfigureAwait(false))?.TimeZone ?? "UTC";
-        var date = Instant.FromDateTimeOffset(clock.GetUtcNow()).InZone(DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone) ?? DateTimeZone.Utc).Date;
-        return new DateOnly(date.Year, date.Month, date.Day);
-    }
+    public Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => company.TodayAsync(cancellationToken);
 
     /// <summary>An asset the caller may change: 404 when they cannot see it, 403 when they see it but do not manage its site.</summary>
     public async Task<Result<Asset>> ManagedAsync(AssetId id, CancellationToken cancellationToken)
@@ -527,8 +340,218 @@ public sealed partial class AssetOperations(
         // The code never changes here: only a change saved meanwhile refuses the save.
         return !changed.Value || await store.TrySaveAsync(asset, cancellationToken).ConfigureAwait(false) ? asset : RecordVersions.Conflict;
     }
+}
 
-    private string PhotoKey(AssetId id, AssetPhoto photo) => ObjectKeys.ForTenant(Tenant.Value, "assets", AssetPhotos.Key(id, photo));
+/// <summary>The current company of the asset operations: its ID, the clock, and today on its clock.</summary>
+public sealed class AssetCompany(ITenantDirectory tenants, ITenantContext tenant, TimeProvider clock)
+{
+    public TimeProvider Clock => clock;
 
-    private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Assets need a tenant.");
+    public TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Assets need a tenant.");
+
+    /// <summary>Today on the company's clock (its settings' time zone).</summary>
+    public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
+    {
+        var zone = (await tenants.FindAsync(Tenant, cancellationToken).ConfigureAwait(false))?.TimeZone ?? "UTC";
+        var date = Instant.FromDateTimeOffset(clock.GetUtcNow()).InZone(DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone) ?? DateTimeZone.Utc).Date;
+        return new DateOnly(date.Year, date.Month, date.Day);
+    }
+}
+
+/// <summary>Asset labels (US-P1-AST-02 AC2, ADR-0026): resolving a scanned label, reissuing one, printing sheets.</summary>
+public sealed class AssetLabelOperations(AssetOperations assets, IAssetStore store, ILabelSheet labels, AssetCompany company, ICallerAccess caller)
+{
+    public static readonly Error LabelUnknown = Error.NotFound("assets.label_unknown", "This label belongs to no asset on your sites.");
+
+    public static readonly Error SheetInvalid = Error.Validation(
+        "assets.label_sheet_invalid", $"Print 1 to {MaxLabels} assets, skipping 0 to {ILabelSheet.PerPage - 1} labels of the first sheet.");
+
+    /// <summary>Ten sheets per print.</summary>
+    public const int MaxLabels = 10 * ILabelSheet.PerPage;
+
+    /// <summary>
+    /// The asset a scanned label points at (US-P1-AST-02 AC2, TC-P1-AST-001): only inside the caller's company (RLS) and
+    /// sites; any other label, including a reissued one, is unknown.
+    /// </summary>
+    public async Task<Result<Asset>> ResolveLabelAsync(string? label, CancellationToken cancellationToken)
+    {
+        var asset = AssetLabels.Token(label) is { } token ? await store.FindByLabelAsync(token, cancellationToken).ConfigureAwait(false) : null;
+        return asset is not null && assets.Sees(asset) ? asset : LabelUnknown;
+    }
+
+    /// <summary>A new label for an asset (the old one stops resolving); a disposed asset keeps its label.</summary>
+    public async Task<Result<Asset>> ReissueLabelAsync(AssetId id, CancellationToken cancellationToken)
+    {
+        var asset = await assets.ManagedAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!asset.IsSuccess)
+        {
+            return asset;
+        }
+
+        if (asset.Value.Status == AssetStatus.Disposed)
+        {
+            return AssetRules.Disposed;
+        }
+
+        asset.Value.ReissueLabel(company.Clock, caller.Subject);
+        return await store.TrySaveAsync(asset.Value, cancellationToken).ConfigureAwait(false) ? asset : RecordVersions.Conflict;
+    }
+
+    /// <summary>The PDF of the labels of assets the caller manages, in the order given.</summary>
+    public async Task<Result<byte[]>> LabelSheetAsync(LabelSheetInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var skip = input.Skip ?? 0;
+        if (input.AssetIds is not { Count: > 0 and <= MaxLabels } ids || skip is < 0 or >= ILabelSheet.PerPage)
+        {
+            return SheetInvalid;
+        }
+
+        var managed = new List<Asset>();
+        foreach (var id in ids)
+        {
+            var asset = await assets.ManagedAsync(new AssetId(id), cancellationToken).ConfigureAwait(false);
+            if (!asset.IsSuccess)
+            {
+                return asset.Error;
+            }
+
+            managed.Add(asset.Value);
+        }
+
+        return labels.Render(managed, skip);
+    }
+}
+
+/// <summary>An asset's photo (ADR-0026): replaced, removed and read through the object store.</summary>
+public sealed partial class AssetPhotoOperations(
+    AssetOperations assets, IAssetStore store, IObjectStore files, AssetCompany company, ICallerAccess caller, ILogger<AssetPhotoOperations> logger)
+{
+    /// <summary>
+    /// Replaces the asset's photo: the new object is stored first, then the asset (ledgered); the old object is removed
+    /// last, so a failure never leaves the asset pointing at nothing. When someone else changed the asset meanwhile the save
+    /// is refused (H-C1) and the new object, which nothing points to, is removed again.
+    /// </summary>
+    public async Task<Result<Asset>> SetPhotoAsync(AssetId id, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    {
+        var asset = await assets.ManagedAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!asset.IsSuccess)
+        {
+            return asset;
+        }
+
+        if (!files.Available)
+        {
+            return AssetPhotos.Unavailable;
+        }
+
+        var photo = AssetPhotos.Create(content.Span);
+        if (!photo.IsSuccess)
+        {
+            return photo.Error;
+        }
+
+        var old = asset.Value.Photo;
+        var changed = asset.Value.SetPhoto(company.Clock, photo.Value, caller.Subject);
+        if (!changed.IsSuccess || !changed.Value)
+        {
+            return changed.IsSuccess ? asset : changed.Error;
+        }
+
+        var key = PhotoKey(asset.Value, photo.Value);
+        await files.PutAsync(key, content.ToArray(), photo.Value.ContentType, cancellationToken).ConfigureAwait(false);
+        if (!await store.TrySaveAsync(asset.Value, cancellationToken).ConfigureAwait(false))
+        {
+            await DiscardUnsavedPhotoAsync(asset.Value, key, cancellationToken).ConfigureAwait(false);
+            return RecordVersions.Conflict;
+        }
+
+        if (old is not null)
+        {
+            await RemoveReplacedAsync(PhotoKey(asset.Value, old), cancellationToken).ConfigureAwait(false);
+        }
+
+        return asset;
+    }
+
+    public async Task<Result<Asset>> RemovePhotoAsync(AssetId id, CancellationToken cancellationToken)
+    {
+        var asset = await assets.ManagedAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!asset.IsSuccess || asset.Value.Photo is not { } old)
+        {
+            return asset;
+        }
+
+        if (!files.Available)
+        {
+            return AssetPhotos.Unavailable;
+        }
+
+        var removed = asset.Value.SetPhoto(company.Clock, null, caller.Subject);
+        if (!removed.IsSuccess)
+        {
+            return removed.Error;
+        }
+
+        if (!await store.TrySaveAsync(asset.Value, cancellationToken).ConfigureAwait(false))
+        {
+            return RecordVersions.Conflict; // the asset still points at the old object: it stays
+        }
+
+        await RemoveReplacedAsync(PhotoKey(asset.Value, old), cancellationToken).ConfigureAwait(false);
+        return asset;
+    }
+
+    /// <summary>The photo of an asset the caller may see.</summary>
+    public async Task<Result<(AssetPhoto Photo, byte[] Content)>> PhotoAsync(AssetId id, CancellationToken cancellationToken)
+    {
+        var asset = await assets.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!asset.IsSuccess)
+        {
+            return asset.Error;
+        }
+
+        if (asset.Value.Photo is not { } photo || !files.Available)
+        {
+            return AssetPhotos.NotFound;
+        }
+
+        var stored = await files.GetAsync(PhotoKey(asset.Value, photo), cancellationToken).ConfigureAwait(false);
+        return stored is null ? AssetPhotos.NotFound : (photo, stored.Content);
+    }
+
+    /// <summary>
+    /// Removes a stored photo whose asset was not saved, unless the other change saved the same picture: it has the same
+    /// key, and then it is theirs now and stays.
+    /// </summary>
+    private async Task DiscardUnsavedPhotoAsync(Asset asset, string key, CancellationToken cancellationToken)
+    {
+        var current = (await store.FindAsync(asset.Id, cancellationToken).ConfigureAwait(false))?.Photo;
+        if (current is null || PhotoKey(asset, current) != key)
+        {
+            await RemoveReplacedAsync(key, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// The change is saved and ledgered by now: a storage outage at this point must not turn it into an error the caller
+    /// would retry (hardening plan H-R4). The orphaned object is logged; nothing points to it, so nobody can read it.
+    /// </summary>
+    private async Task RemoveReplacedAsync(string key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await files.DeleteAsync(key, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ObjectStoreUnavailableException ex)
+        {
+            LogOrphanedPhoto(logger, key, ex);
+        }
+    }
+
+    /// <summary>The object key of a photo, under the asset's company.</summary>
+    private static string PhotoKey(Asset asset, AssetPhoto photo) => ObjectKeys.ForTenant(asset.TenantId.Value, "assets", AssetPhotos.Key(asset.Id, photo));
+
+    [LoggerMessage(EventId = 7301, Level = LogLevel.Warning, Message = "Replaced photo {Key} could not be removed (storage unavailable); the object is orphaned")]
+    private static partial void LogOrphanedPhoto(ILogger logger, string key, Exception exception);
 }
