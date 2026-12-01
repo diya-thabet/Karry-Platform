@@ -16,12 +16,7 @@ const keys: Record<string, Shortcut> = {
  * the screen reader's own keys stay theirs) — TC-P2-VER-011.
  */
 export function shortcutOf(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "target">, root: Pick<Document, "querySelector">): Shortcut | null {
-  if (event.ctrlKey || event.metaKey || event.altKey) {
-    return null;
-  }
-
-  const target = event.target;
-  if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.closest("[role=combobox], [role=listbox]"))) {
+  if (withModifier(event) || typing(event.target)) {
     return null;
   }
 
@@ -30,6 +25,21 @@ export function shortcutOf(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaK
   }
 
   return keys[event.key.length === 1 ? event.key.toLowerCase() : event.key] ?? null;
+}
+
+/** Ctrl, Alt or Cmd held: the browser's and the screen reader's own keys. */
+const withModifier = (event: Pick<KeyboardEvent, "ctrlKey" | "metaKey" | "altKey">) => [event.ctrlKey, event.metaKey, event.altKey].some(Boolean);
+
+const textFields = ["INPUT", "TEXTAREA", "SELECT"];
+
+/** The key goes to something the person types into: a field, an editable area, a combobox or a list. */
+function typing(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+
+  const field = target.isContentEditable || textFields.includes(target.tagName);
+  return field || target.closest("[role=combobox], [role=listbox]") !== null;
 }
 
 /** The row a move lands on: J and K stop at the ends of the page instead of wrapping. */
