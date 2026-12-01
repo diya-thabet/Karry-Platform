@@ -243,46 +243,28 @@ public sealed class Truck : AggregateRoot<TruckId>, ITenantOwned
     }
 
     /// <summary>Someone checked an unverified truck (its review flag closes); false when it was not unverified.</summary>
-    public bool Verify(TimeProvider clock, string? actor)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        if (Status != TruckStatus.Unverified)
-        {
-            return false;
-        }
+    public bool Verify(TimeProvider clock, string? actor) =>
+        Transition(clock, Status == TruckStatus.Unverified, TruckStatus.Active, at => new TruckVerified(Id.Value, Plate, actor) { OccurredAt = at });
 
-        Status = TruckStatus.Active;
-        ChangedAt = clock.GetUtcNow();
-        Raise(new TruckVerified(Id.Value, Plate, actor) { OccurredAt = ChangedAt });
-        return true;
-    }
-
-    public bool Archive(TimeProvider clock, string? actor)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        if (Status == TruckStatus.Archived)
-        {
-            return false;
-        }
-
-        Status = TruckStatus.Archived;
-        ChangedAt = clock.GetUtcNow();
-        Raise(new TruckArchived(Id.Value, Plate, actor) { OccurredAt = ChangedAt });
-        return true;
-    }
+    public bool Archive(TimeProvider clock, string? actor) =>
+        Transition(clock, Status != TruckStatus.Archived, TruckStatus.Archived, at => new TruckArchived(Id.Value, Plate, actor) { OccurredAt = at });
 
     /// <summary>Back in use; an archived truck comes back active (it was in use before, so it was known).</summary>
-    public bool Restore(TimeProvider clock, string? actor)
+    public bool Restore(TimeProvider clock, string? actor) =>
+        Transition(clock, Status == TruckStatus.Archived, TruckStatus.Active, at => new TruckRestored(Id.Value, Plate, actor) { OccurredAt = at });
+
+    /// <summary>Moves to <paramref name="status"/> and raises what happened, when the move is <paramref name="allowed"/>; false otherwise.</summary>
+    private bool Transition(TimeProvider clock, bool allowed, TruckStatus status, Func<DateTimeOffset, DomainEvent> happened)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        if (Status != TruckStatus.Archived)
+        if (!allowed)
         {
             return false;
         }
 
-        Status = TruckStatus.Active;
+        Status = status;
         ChangedAt = clock.GetUtcNow();
-        Raise(new TruckRestored(Id.Value, Plate, actor) { OccurredAt = ChangedAt });
+        Raise(happened(ChangedAt));
         return true;
     }
 
@@ -367,14 +349,20 @@ public static partial class TruckRules
             return (RegisteredTare?)null;
         }
 
-        TareMethod? parsed = method?.Trim().ToLowerInvariant() switch
+        if ((kg, on, MethodOf(method)) is not ({ } mass, { } day, { } how))
         {
-            "weighed" => Domain.TareMethod.Weighed,
-            "declared" => Domain.TareMethod.Declared,
-            _ => null,
-        };
-        return (kg, on, parsed) is ({ } mass, { } day, { } how) && Mass(mass) && day <= today ? new RegisteredTare(mass, day, how) : TareInvalid;
+            return TareInvalid;
+        }
+
+        return Mass(mass) && day <= today ? new RegisteredTare(mass, day, how) : TareInvalid;
     }
+
+    private static TareMethod? MethodOf(string? method) => method?.Trim().ToLowerInvariant() switch
+    {
+        "weighed" => Domain.TareMethod.Weighed,
+        "declared" => Domain.TareMethod.Declared,
+        _ => null,
+    };
 
     public static Result<decimal?> Payload(decimal? kg) => kg is null ? (decimal?)null : Mass(kg.Value) ? kg : PayloadInvalid;
 

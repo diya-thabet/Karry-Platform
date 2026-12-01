@@ -322,27 +322,36 @@ public static partial class MaterialRules
 
     public static Result<DensityVersion> Version(DateOnly effectiveFrom, decimal? bank, decimal? loose, decimal? compacted, decimal? moisture)
     {
-        if (bank is null && loose is null && compacted is null)
+        var densities = new[] { (MaterialState.Bank, bank), (MaterialState.Loose, loose), (MaterialState.Compacted, compacted) };
+        if (densities.All(d => d.Item2 is null))
         {
             return DensityRequired;
         }
 
-        foreach (var (state, density) in new[] { (MaterialState.Bank, bank), (MaterialState.Loose, loose), (MaterialState.Compacted, compacted) })
+        foreach (var (state, density) in densities)
         {
-            if (density is { } value && (value < MinDensity || value > MaxDensity || value.Scale > Decimals))
+            if (density is { } value && !IsDensity(value))
             {
                 return DensityInvalid(state);
             }
         }
 
-        if (moisture is not { } w || w < 0m || w > MaxMoisture || w.Scale > Decimals)
+        if (moisture is not { } w || !IsMoisture(w))
         {
             return MoistureInvalid;
         }
 
         var version = new DensityVersion(effectiveFrom, Normal(bank), Normal(loose), Normal(compacted), w / 1.000000000000000000000000000000000m);
-        return version.Densities.Swell is { } swell && (swell < MinSwell || swell > MaxSwell) ? SwellInvalid(swell) : version;
+        return version.Densities.Swell is { } swell && !Within(swell, MinSwell, MaxSwell) ? SwellInvalid(swell) : version;
     }
+
+    private static bool Within(decimal value, decimal min, decimal max) => value >= min && value <= max;
+
+    /// <summary>A density in t/m³ within the plausible range, to at most <see cref="Decimals"/> decimals.</summary>
+    private static bool IsDensity(decimal value) => Within(value, MinDensity, MaxDensity) && value.Scale <= Decimals;
+
+    /// <summary>A moisture fraction from 0 to <see cref="MaxMoisture"/>, to at most <see cref="Decimals"/> decimals.</summary>
+    private static bool IsMoisture(decimal value) => Within(value, 0m, MaxMoisture) && value.Scale <= Decimals;
 
     // 1.50 and 1.5 are the same density: one representation, so "unchanged" is detected and the ledger is stable.
     private static decimal? Normal(decimal? value) => value / 1.000000000000000000000000000000000m;
