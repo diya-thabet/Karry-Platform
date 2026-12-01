@@ -108,16 +108,10 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
             return code.Error;
         }
 
-        var name = MaterialRules.Name(input.Name);
-        if (!name.IsSuccess)
+        var named = Named(input.Name, input.Kind);
+        if (!named.IsSuccess)
         {
-            return name.Error;
-        }
-
-        var kind = MaterialRules.Kind(input.Kind);
-        if (!kind.IsSuccess)
-        {
-            return kind.Error;
+            return named.Error;
         }
 
         var from = input.EffectiveFrom ?? await TodayAsync(cancellationToken).ConfigureAwait(false);
@@ -127,7 +121,7 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
             return version.Error;
         }
 
-        var material = Material.Create(clock, Tenant, code.Value, name.Value, kind.Value, version.Value, caller.Subject);
+        var material = Material.Create(clock, Tenant, code.Value, named.Value.Name, named.Value.Kind, version.Value, caller.Subject);
         return await store.TrySaveAsync(material, cancellationToken).ConfigureAwait(false) ? material : CodeTaken;
     }
 
@@ -149,50 +143,38 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
             return RecordVersions.Conflict;
         }
 
-        var name = MaterialRules.Name(input.Name);
-        if (!name.IsSuccess)
+        var named = Named(input.Name, input.Kind);
+        if (!named.IsSuccess)
         {
-            return name.Error;
+            return named.Error;
         }
 
-        var kind = MaterialRules.Kind(input.Kind);
-        if (!kind.IsSuccess)
-        {
-            return kind.Error;
-        }
-
-        if (material.Value.Change(clock, name.Value, kind.Value, caller.Subject) &&
-            !await store.TrySaveAsync(material.Value, cancellationToken).ConfigureAwait(false))
-        {
-            return RecordVersions.Conflict; // the code never changes: only a concurrent change refuses this save
-        }
-
-        return material;
+        // The code never changes: only a concurrent change refuses this save.
+        var changed = material.Value.Change(clock, named.Value.Name, named.Value.Kind, caller.Subject);
+        return await SavedAsync(material.Value, changed, cancellationToken).ConfigureAwait(false) ? material : RecordVersions.Conflict;
     }
 
-    public async Task<Result<Material>> ArchiveAsync(MaterialId id, CancellationToken cancellationToken)
+    public Task<Result<Material>> ArchiveAsync(MaterialId id, CancellationToken cancellationToken) =>
+        TransitionAsync(id, material => material.Archive(clock, caller.Subject), cancellationToken);
+
+    public Task<Result<Material>> RestoreAsync(MaterialId id, CancellationToken cancellationToken) =>
+        TransitionAsync(id, material => material.Restore(clock, caller.Subject), cancellationToken);
+
+    /// <summary>Archives or restores; a change saved meanwhile by someone else is a conflict.</summary>
+    private async Task<Result<Material>> TransitionAsync(MaterialId id, Func<Material, bool> transition, CancellationToken cancellationToken)
     {
         var material = await GetAsync(id, cancellationToken).ConfigureAwait(false);
-        if (material.IsSuccess && material.Value.Archive(clock, caller.Subject) &&
-            !await store.TrySaveAsync(material.Value, cancellationToken).ConfigureAwait(false))
+        if (!material.IsSuccess)
         {
-            return RecordVersions.Conflict;
+            return material;
         }
 
-        return material;
+        return await SavedAsync(material.Value, transition(material.Value), cancellationToken).ConfigureAwait(false) ? material : RecordVersions.Conflict;
     }
 
-    public async Task<Result<Material>> RestoreAsync(MaterialId id, CancellationToken cancellationToken)
-    {
-        var material = await GetAsync(id, cancellationToken).ConfigureAwait(false);
-        if (material.IsSuccess && material.Value.Restore(clock, caller.Subject) &&
-            !await store.TrySaveAsync(material.Value, cancellationToken).ConfigureAwait(false))
-        {
-            return RecordVersions.Conflict;
-        }
-
-        return material;
-    }
+    /// <summary>Saves a changed material; false when the save was refused (someone else changed it meanwhile). Nothing to save is a success.</summary>
+    private async Task<bool> SavedAsync(Material material, bool changed, CancellationToken cancellationToken) =>
+        !changed || await store.TrySaveAsync(material, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Sets the version starting on <paramref name="effectiveFrom"/>, a date after the company's today.</summary>
     public async Task<Result<DensityVersion>> SetVersionAsync(MaterialId id, DateOnly effectiveFrom, DensityInput input, CancellationToken cancellationToken)
@@ -217,12 +199,7 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
         }
 
         // The densities live in the material's row: two dates set at once would each rewrite the list (H-C1).
-        if (set.Value && !await store.TrySaveAsync(material.Value, cancellationToken).ConfigureAwait(false))
-        {
-            return RecordVersions.Conflict;
-        }
-
-        return version.Value;
+        return await SavedAsync(material.Value, set.Value, cancellationToken).ConfigureAwait(false) ? version.Value : RecordVersions.Conflict;
     }
 
     public async Task<Result<bool>> RemoveVersionAsync(MaterialId id, DateOnly effectiveFrom, CancellationToken cancellationToken)
@@ -252,12 +229,12 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
             return material.Error;
         }
 
-        if (Parse(input.Quantity) is not { } quantity || Unit.Find(input.Unit) is not { } unit || !StateMatches(unit, input.State, out var state))
+        if (Target(input) is not { } target)
         {
             return QuantityInvalid;
         }
 
-        if (input.Moisture is { } moisture && (moisture < 0m || moisture > MaterialRules.MaxMoisture))
+        if (!MoistureFits(input.Moisture))
         {
             return MaterialRules.MoistureInvalid;
         }
@@ -268,7 +245,7 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
             return NoVersion(on);
         }
 
-        var conversion = MaterialConversion.Convert(quantity, unit, state, version.Densities, input.Moisture);
+        var conversion = MaterialConversion.Convert(target.Quantity, target.Unit, target.State, version.Densities, input.Moisture);
         return conversion.IsSuccess ? new MaterialConversionResult(conversion.Value, version) : conversion.Error;
     }
 
@@ -279,6 +256,33 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
         var date = Instant.FromDateTimeOffset(clock.GetUtcNow()).InZone(DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone) ?? DateTimeZone.Utc).Date;
         return new DateOnly(date.Year, date.Month, date.Day);
     }
+
+    /// <summary>A material's name and kind, as the API and the import check them.</summary>
+    private static Result<(string Name, MaterialKind Kind)> Named(string? name, string? kind)
+    {
+        var checkedName = MaterialRules.Name(name);
+        if (!checkedName.IsSuccess)
+        {
+            return checkedName.Error;
+        }
+
+        var checkedKind = MaterialRules.Kind(kind);
+        return checkedKind.IsSuccess ? (checkedName.Value, checkedKind.Value) : checkedKind.Error;
+    }
+
+    /// <summary>What to convert and into what: a quantity, and a target unit with a state when the unit needs one; null when any of it does not read.</summary>
+    private static (Quantity Quantity, Unit Unit, MaterialState? State)? Target(ConversionInput input)
+    {
+        if (Parse(input.Quantity) is not { } quantity || Unit.Find(input.Unit) is not { } unit)
+        {
+            return null;
+        }
+
+        return StateMatches(unit, input.State, out var state) ? (quantity, unit, state) : null;
+    }
+
+    /// <summary>A measured moisture, when given, between 0 and <see cref="MaterialRules.MaxMoisture"/>.</summary>
+    private static bool MoistureFits(decimal? moisture) => moisture is not { } value || (value >= 0m && value <= MaterialRules.MaxMoisture);
 
     private static Result<DensityVersion> Version(DateOnly effectiveFrom, DensityInput? input) =>
         input is null ? MaterialRules.DensityRequired : MaterialRules.Version(effectiveFrom, input.Bank, input.Loose, input.Compacted, input.Moisture);

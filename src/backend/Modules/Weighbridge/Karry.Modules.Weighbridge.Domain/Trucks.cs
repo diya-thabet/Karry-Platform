@@ -135,7 +135,7 @@ public sealed class Hauler : AggregateRoot<HaulerId>, ITenantOwned
     public bool Change(TimeProvider clock, string name, string? phone, RecordStatus status, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        if (Name == name && Phone == phone && Status == status)
+        if ((Name, Phone, Status) == (name, phone, status))
         {
             return false;
         }
@@ -203,7 +203,7 @@ public sealed class Truck : AggregateRoot<TruckId>, ITenantOwned
 
     public uint Version { get; private set; }
 
-    public RegisteredTare? Tare => TareKg is { } kg && TareOn is { } on && TareMethod is { } method ? new RegisteredTare(kg, on, method) : null;
+    public RegisteredTare? Tare => (TareKg, TareOn, TareMethod) is ({ } kg, { } on, { } method) ? new RegisteredTare(kg, on, method) : null;
 
     public TruckDetails Details => new(HaulerId, Tare, MaxPayloadKg, Axles);
 
@@ -326,7 +326,7 @@ public static partial class TruckRules
     public static Result<string> Plate(string? plate)
     {
         var value = Spaces().Replace(plate?.Trim().ToUpperInvariant() ?? string.Empty, " ");
-        return value.Length is >= 2 and <= PlateMaxLength && PlatePattern().IsMatch(value) && Key(value).Length >= 2 ? value : PlateInvalid;
+        return IsPlate(value) ? value : PlateInvalid;
     }
 
     /// <summary>
@@ -362,7 +362,7 @@ public static partial class TruckRules
 
     public static Result<RegisteredTare?> Tare(decimal? kg, DateOnly? on, string? method, DateOnly today)
     {
-        if (kg is null && on is null && string.IsNullOrWhiteSpace(method))
+        if ((kg, on) is (null, null) && string.IsNullOrWhiteSpace(method))
         {
             return (RegisteredTare?)null;
         }
@@ -373,7 +373,7 @@ public static partial class TruckRules
             "declared" => Domain.TareMethod.Declared,
             _ => null,
         };
-        return kg is { } mass && Mass(mass) && on is { } day && day <= today && parsed is { } how ? new RegisteredTare(mass, day, how) : TareInvalid;
+        return (kg, on, parsed) is ({ } mass, { } day, { } how) && Mass(mass) && day <= today ? new RegisteredTare(mass, day, how) : TareInvalid;
     }
 
     public static Result<decimal?> Payload(decimal? kg) => kg is null ? (decimal?)null : Mass(kg.Value) ? kg : PayloadInvalid;
@@ -386,7 +386,11 @@ public static partial class TruckRules
 
     public static string MethodCode(TareMethod method) => method == Domain.TareMethod.Weighed ? "weighed" : "declared";
 
-    private static bool Mass(decimal kg) => kg > 0m && kg <= MaxKg && decimal.Truncate(kg) == kg;
+    /// <summary>A positive mass of whole kilograms, at most <see cref="MaxKg"/>.</summary>
+    private static bool Mass(decimal kg) => kg is > 0m and <= MaxKg && decimal.Truncate(kg) == kg;
+
+    /// <summary>2 to <see cref="PlateMaxLength"/> characters of letters, digits, spaces or dashes, with at least two letters or digits.</summary>
+    private static bool IsPlate(string value) => value.Length is >= 2 and <= PlateMaxLength && PlatePattern().IsMatch(value) && Key(value).Length >= 2;
 
     [GeneratedRegex(@"^[\p{L}\p{Nd}][\p{L}\p{Nd} -]*$", RegexOptions.CultureInvariant)]
     private static partial Regex PlatePattern();
