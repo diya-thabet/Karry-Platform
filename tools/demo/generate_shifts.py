@@ -28,6 +28,7 @@ import json
 import random
 import sys
 import uuid
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -59,96 +60,189 @@ def iso(moment: datetime) -> str:
     return moment.isoformat(timespec="seconds")
 
 
+@dataclass(frozen=True)
+class Plan:
+    """What to generate: the arguments of `generate`."""
+    seed: int = 1
+    sites: int = 2
+    assets: int = 5
+    days: int = 7
+    start: date = date(2026, 11, 2)
+    anomaly_rate: float = 0.05
+    anomalies: tuple[str, ...] = ANOMALIES
+    replacement_rate: float = 0.005
+
+    def check(self) -> None:
+        unknown = set(self.anomalies) - set(ANOMALIES)
+        if unknown:
+            raise ValueError(f"unknown anomalies: {', '.join(sorted(unknown))}")
+        if not (0 <= self.anomaly_rate <= 1 and 0 <= self.replacement_rate <= 1):
+            raise ValueError("rates are between 0 and 1")
+        if min(self.sites, self.assets, self.days) < 1:
+            raise ValueError("sites, assets and days are at least 1")
+
+    def meta(self) -> dict:
+        return {"generator": "tools/demo/generate_shifts.py", "seed": self.seed, "sites": self.sites,
+                "assets": self.assets, "days": self.days, "start": self.start.isoformat(),
+                "anomalyRate": self.anomaly_rate, "anomalies": list(self.anomalies),
+                "replacementRate": self.replacement_rate, "shiftHours": SHIFT_HOURS,
+                "skewLimitMinutes": SKEW_LIMIT.seconds // 60}
+
+
+@dataclass
+class Meter:
+    """An asset's meter as the shifts go by: its unit and its current reading."""
+    asset: dict
+    hours: bool
+    reading: Decimal
+
+    @property
+    def unit(self) -> str:
+        return self.asset["meter"]["unit"]
+
+
+@dataclass(frozen=True)
+class Slot:
+    """One shift of one day: its index in the day, name, dates and the anomaly drawn for it."""
+    day: int
+    index: int
+    name: str
+    started: datetime
+    kind: str | None
+
+    @property
+    def ended(self) -> datetime:
+        return self.started + timedelta(hours=SHIFT_HOURS)
+
+
+class _Run:
+    """One generation. Every random draw happens in a fixed order, so a seed always gives the same bytes."""
+
+    def __init__(self, plan: Plan) -> None:
+        self.plan = plan
+        self.g = Generator(plan.seed)
+        self.sites: list[dict] = []
+        self.assets: list[dict] = []
+        self.entries: list[dict] = []
+        self.events: list[dict] = []
+        self.photos: list[str] = []
+
+    def result(self) -> dict:
+        for s in range(self.plan.sites):
+            site = self.site(s)
+            for a in range(self.plan.assets):
+                self.history(site, self.asset(site, s, a))
+        return {"meta": self.plan.meta(), "sites": self.sites, "assets": self.assets, "meterEvents": self.events,
+                "entries": self.entries}
+
+    def site(self, s: int) -> dict:
+        g = self.g
+        site = {"id": g.id(), "name": f"Site {s + 1}", "deviceId": g.id(),
+                "operators": [g.id() for _ in range(len(SHIFTS) * 2)]}
+        self.sites.append(site)
+        return site
+
+    def asset(self, site: dict, s: int, a: int) -> Meter:
+        g = self.g
+        hours = a % 3 != 2  # two in three assets have an hour meter, the others an odometer
+        asset = {"id": g.id(), "siteId": site["id"], "code": f"S{s + 1}-A{a + 1:02d}",
+                 "meter": {"unit": "h" if hours else "km",
+                           "initial": str(g.amount(500, 20000) if hours else g.amount(10000, 300000))}}
+        self.assets.append(asset)
+        return Meter(asset, hours, Decimal(asset["meter"]["initial"]))
+
+    def history(self, site: dict, meter: Meter) -> None:
+        # Only hour meters have a shift limit, so an odometer never gets an oversized delta.
+        kinds = tuple(k for k in self.plan.anomalies if meter.hours or k != "oversized_delta")
+        for d in range(self.plan.days):
+            for n, (name, begins) in enumerate(SHIFTS):
+                started = datetime.combine(self.plan.start + timedelta(days=d), begins, ZONE)
+                self.entries.append(self.entry(site, meter, Slot(d, n, name, started, self.anomaly(kinds))))
+
+    def anomaly(self, kinds: tuple[str, ...]) -> str | None:
+        return self.g.rng.choice(kinds) if kinds and self.g.rng.random() < self.plan.anomaly_rate else None
+
+    def entry(self, site: dict, meter: Meter, slot: Slot) -> dict:
+        edge = ["crosses_midnight"] if slot.ended.date() != slot.started.date() else []
+        if self.g.rng.random() < self.plan.replacement_rate:
+            self.replace(meter, slot)
+            edge.append("meter_replacement")
+
+        first, last = self.readings(meter, slot.kind)
+        skew = self.skew(slot.kind)
+        start_photo, end_photo, kind = self.photos_for(slot.kind)
+        entry = {
+            "id": self.g.id(), "siteId": site["id"], "assetId": meter.asset["id"], "deviceId": site["deviceId"],
+            "operatorId": site["operators"][(slot.day * len(SHIFTS) + slot.index) % len(site["operators"])],
+            "shift": slot.name, "date": (self.plan.start + timedelta(days=slot.day)).isoformat(),
+            "unit": meter.unit,
+            "start": {"reading": str(first), "at": iso(slot.started), "deviceTime": iso(slot.started + skew),
+                      "photo": start_photo},
+            "end": None,
+            "expected_flags": [kind] if kind else [],
+            "edge_cases": edge,
+        }
+        if kind == "missing_end":
+            meter.reading = first + self.delta(meter.hours)
+        else:
+            entry["end"] = {"reading": str(last), "at": iso(slot.ended), "deviceTime": iso(slot.ended + skew),
+                            "photo": end_photo}
+            self.photos.append(end_photo)
+            meter.reading = last
+        return entry
+
+    def replace(self, meter: Meter, slot: Slot) -> None:
+        """A recorded meter replacement half an hour before the shift: the new meter starts low."""
+        new = self.g.amount(0, 5)
+        self.events.append({"id": self.g.id(), "assetId": meter.asset["id"], "type": "meter_replacement",
+                            "at": iso(slot.started - timedelta(minutes=30)), "unit": meter.unit,
+                            "oldFinal": str(meter.reading), "newInitial": str(new)})
+        meter.reading = new
+
+    def readings(self, meter: Meter, kind: str | None) -> tuple[Decimal, Decimal]:
+        """The start (the meter's reading, or beyond it for a gap) and the end (start + the shift's delta)."""
+        first = meter.reading
+        if kind == "continuity_gap":
+            first = meter.reading + self.g.amount(0.5, 20 if meter.hours else 200)
+        if meter.hours and kind == "oversized_delta":
+            delta = self.g.amount(SHIFT_HOURS + 1, SHIFT_HOURS + 6)
+        else:
+            delta = self.delta(meter.hours)
+        if kind == "negative_delta":
+            delta = -self.g.amount(0.5, 10)
+        return first, first + delta
+
+    def delta(self, hours: bool) -> Decimal:
+        """An ordinary shift's advance: 4 to 8 hours, or 20 to 120 km."""
+        return self.g.amount(4, SHIFT_HOURS) if hours else self.g.amount(20, 120)
+
+    def skew(self, kind: str | None) -> timedelta:
+        """The tablet's clock: within a minute and a half, or 11 minutes to 2 hours off for a skew."""
+        skew = timedelta(seconds=self.g.rng.randint(-90, 90))
+        if kind == "clock_skew":
+            skew = timedelta(minutes=self.g.rng.randint(11, 120) * self.g.rng.choice((-1, 1)))
+        return skew
+
+    def photos_for(self, kind: str | None) -> tuple[str, str, str | None]:
+        """The start and end photos; a reused end photo needs an earlier one, else the entry stays clean."""
+        start_photo = self.g.sha256()
+        reuse = kind == "reused_photo"
+        end_photo = self.g.rng.choice(self.photos) if reuse and self.photos else self.g.sha256()
+        if reuse and not self.photos:
+            kind = None  # nothing to reuse yet: the very first entry stays clean
+        self.photos.append(start_photo)
+        return start_photo, end_photo, kind
+
+
+ZONE = timezone.utc  # the pilot sites are on UTC+00:00; the offset is written out in every timestamp
+
+
 def generate(*, seed: int = 1, sites: int = 2, assets: int = 5, days: int = 7, start: date = date(2026, 11, 2),
              anomaly_rate: float = 0.05, anomalies: tuple[str, ...] = ANOMALIES,
              replacement_rate: float = 0.005) -> dict:
-    unknown = set(anomalies) - set(ANOMALIES)
-    if unknown:
-        raise ValueError(f"unknown anomalies: {', '.join(sorted(unknown))}")
-    if not 0 <= anomaly_rate <= 1 or not 0 <= replacement_rate <= 1:
-        raise ValueError("rates are between 0 and 1")
-    if min(sites, assets, days) < 1:
-        raise ValueError("sites, assets and days are at least 1")
-
-    g = Generator(seed)
-    zone = timezone.utc  # the pilot sites are on UTC+00:00; the offset is written out in every timestamp
-    out_sites, out_assets, entries, events, photos = [], [], [], [], []
-
-    for s in range(sites):
-        site = {"id": g.id(), "name": f"Site {s + 1}", "deviceId": g.id(),
-                "operators": [g.id() for _ in range(len(SHIFTS) * 2)]}
-        out_sites.append(site)
-        for a in range(assets):
-            hours = a % 3 != 2  # two in three assets have an hour meter, the others an odometer
-            asset = {"id": g.id(), "siteId": site["id"], "code": f"S{s + 1}-A{a + 1:02d}",
-                     "meter": {"unit": "h" if hours else "km",
-                               "initial": str(g.amount(500, 20000) if hours else g.amount(10000, 300000))}}
-            out_assets.append(asset)
-            meter = Decimal(asset["meter"]["initial"])
-            kinds = tuple(k for k in anomalies if hours or k != "oversized_delta")  # only hours have a shift limit
-
-            for d in range(days):
-                for n, (shift, begins) in enumerate(SHIFTS):
-                    started = datetime.combine(start + timedelta(days=d), begins, zone)
-                    ended = started + timedelta(hours=SHIFT_HOURS)
-                    kind = g.rng.choice(kinds) if kinds and g.rng.random() < anomaly_rate else None
-                    edge = ["crosses_midnight"] if ended.date() != started.date() else []
-
-                    if g.rng.random() < replacement_rate:
-                        new = g.amount(0, 5)
-                        events.append({"id": g.id(), "assetId": asset["id"], "type": "meter_replacement",
-                                       "at": iso(started - timedelta(minutes=30)), "unit": asset["meter"]["unit"],
-                                       "oldFinal": str(meter), "newInitial": str(new)})
-                        meter = new
-                        edge.append("meter_replacement")
-
-                    first = meter
-                    if kind == "continuity_gap":
-                        first = meter + g.amount(0.5, 20 if hours else 200)
-                    if hours:
-                        delta = (g.amount(SHIFT_HOURS + 1, SHIFT_HOURS + 6) if kind == "oversized_delta"
-                                 else g.amount(4, SHIFT_HOURS))
-                    else:
-                        delta = g.amount(20, 120)
-                    if kind == "negative_delta":
-                        delta = -g.amount(0.5, 10)
-                    last = first + delta
-
-                    skew = timedelta(seconds=g.rng.randint(-90, 90))
-                    if kind == "clock_skew":
-                        skew = timedelta(minutes=g.rng.randint(11, 120) * g.rng.choice((-1, 1)))
-
-                    start_photo = g.sha256()
-                    end_photo = g.rng.choice(photos) if kind == "reused_photo" and photos else g.sha256()
-                    if kind == "reused_photo" and not photos:
-                        kind = None  # nothing to reuse yet: the very first entry stays clean
-                    photos.append(start_photo)
-
-                    entry = {
-                        "id": g.id(), "siteId": site["id"], "assetId": asset["id"], "deviceId": site["deviceId"],
-                        "operatorId": site["operators"][(d * len(SHIFTS) + n) % len(site["operators"])],
-                        "shift": shift, "date": (start + timedelta(days=d)).isoformat(),
-                        "unit": asset["meter"]["unit"],
-                        "start": {"reading": str(first), "at": iso(started), "deviceTime": iso(started + skew),
-                                  "photo": start_photo},
-                        "end": None,
-                        "expected_flags": [kind] if kind else [],
-                        "edge_cases": edge,
-                    }
-                    if kind == "missing_end":
-                        meter = first + g.amount(4, SHIFT_HOURS) if hours else first + g.amount(20, 120)
-                    else:
-                        entry["end"] = {"reading": str(last), "at": iso(ended), "deviceTime": iso(ended + skew),
-                                        "photo": end_photo}
-                        photos.append(end_photo)
-                        meter = last
-                    entries.append(entry)
-
-    return {"meta": {"generator": "tools/demo/generate_shifts.py", "seed": seed, "sites": sites,
-                     "assets": assets, "days": days, "start": start.isoformat(), "anomalyRate": anomaly_rate,
-                     "anomalies": list(anomalies), "replacementRate": replacement_rate,
-                     "shiftHours": SHIFT_HOURS, "skewLimitMinutes": SKEW_LIMIT.seconds // 60},
-            "sites": out_sites, "assets": out_assets, "meterEvents": events, "entries": entries}
+    plan = Plan(seed, sites, assets, days, start, anomaly_rate, anomalies, replacement_rate)
+    plan.check()
+    return _Run(plan).result()
 
 
 def main(argv: list[str] | None = None) -> int:

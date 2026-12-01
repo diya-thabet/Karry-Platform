@@ -29,6 +29,7 @@ import json
 import random
 import sys
 import uuid
+from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -68,107 +69,154 @@ def tonnes(kg: int) -> str:
     return str((Decimal(kg) / 1000).quantize(Decimal("0.001")))
 
 
+@dataclass(frozen=True)
+class _Sale:
+    """Who carries what for whom."""
+    truck: dict
+    customer: dict
+    product: dict
+
+
+@dataclass(frozen=True)
+class _Passes:
+    """The two passes over the scale: when, and what the scale read."""
+    first_at: datetime
+    second_at: datetime
+    first_kg: int
+    second_kg: int
+
+
+class _WeighSite:
+    """One site: its trucks, customers and products, its days of tickets, then its seeded anomalies and a reversal."""
+
+    def __init__(self, g: Generator, data: dict, site_index: int, trucks: int) -> None:
+        self.g, self.data = g, data
+        self.site_id = g.id()
+        data["sites"].append({"id": self.site_id, "code": f"S{site_index + 1:02d}", "opens": OPEN.isoformat(),
+                              "closes": CLOSE.isoformat(), "ticket_prefix": f"S{site_index + 1:02d}-"})
+        self.fleet = [self.truck() for _ in range(trucks)]
+        self.customers = [{"id": g.id(), "site_ids": [self.site_id], "legal_name": f"Demo Client {index + 1:02d}",
+                           "tax_id": f"TX{g.rng.randint(100000, 999999)}", "status": "active",
+                           "basis": "t" if index % 3 else "m3_loose"} for index in range(10)]
+        self.customers[-1]["status"] = "blocked"
+        self.customers[-1]["blocked_reason"] = "Unpaid invoices"
+        self.products = [{"id": g.id(), "code": code, "name": name, "unit": "t"} for code, name in PRODUCTS]
+        data["trucks"] += self.fleet
+        data["customers"] += self.customers
+        data["products"] += self.products
+        self.active = [customer for customer in self.customers if customer["status"] == "active"]
+        self.number = 0
+
+    def truck(self) -> dict:
+        g = self.g
+        return {"id": g.id(), "site_id": self.site_id, "plate": g.plate(), "hauler_id": g.rng.choice(self.data["haulers"])["id"],
+                "registered_tare_kg": g.kg(9000, 16000), "max_payload_kg": g.kg(20000, 32000), "axles": g.rng.choice((3, 4, 5))}
+
+    def sale(self, truck: dict) -> _Sale:
+        """An active customer, then a product, drawn in that order."""
+        return _Sale(truck, self.g.rng.choice(self.active), self.g.rng.choice(self.products))
+
+    def issue(self, sale: _Sale, passes: _Passes) -> dict:
+        self.number += 1
+        item = ticket(self.g, self.site_id, self.number, sale, passes)
+        self.data["tickets"].append(item)
+        return item
+
+    def day(self, day: date) -> None:
+        """Each truck's trips from its first arrival until closing; a truck needs 45 to 120 minutes between trips."""
+        next_free = {truck["id"]: 6 * 60 + self.g.rng.randint(0, 90) for truck in self.fleet}
+        for truck in self.fleet:
+            while next_free[truck["id"]] + 30 < 18 * 60:
+                next_free[truck["id"]] = self.trip(truck, day, next_free[truck["id"]])
+
+    def trip(self, truck: dict, day: date, first_at: int) -> int:
+        """One ticket from `first_at` (minutes from midnight); returns when the truck is free again."""
+        g = self.g
+        second_at = first_at + g.rng.randint(15, 30)
+        tare = truck["registered_tare_kg"] + g.kg(-200, 200)
+        net = g.kg(int(truck["max_payload_kg"] * 0.6), int(truck["max_payload_kg"] * 0.97))
+        self.issue(self.sale(truck), _Passes(stamp(day, first_at), stamp(day, second_at), tare, tare + net))
+        return second_at + g.rng.randint(45, 120)
+
+    def seed(self, last: date) -> None:
+        """The anomalies, once each, on tickets of this site; then a reversal (wrong product)."""
+        site_tickets = [item for item in self.data["tickets"] if item["site_id"] == self.site_id]
+        self.tare_deviation(site_tickets[3])
+        self.overload(site_tickets[7])
+        self.impossible_turnaround(site_tickets[11])
+        self.after_hours(last)
+        site_tickets[15]["second_pass"]["photo"] = None
+        self.seeded("missing_photo", site_tickets[15])
+        self.blocked_customer(site_tickets[19])
+        original = site_tickets[23]
+        self.data["reversals"].append({"id": self.g.id(), "site_id": self.site_id, "original_ticket_id": original["id"],
+                                       "reason": "Wrong product", "weighmaster_signed": True,
+                                       "controller_countersigned": True, "at": original["second_pass"]["at"]})
+
+    def seeded(self, kind: str, item: dict) -> None:
+        self.data["seeded"].append({"kind": kind, "site_id": self.site_id, "ticket_id": item["id"]})
+
+    def truck_of(self, item: dict) -> dict:
+        return next(t for t in self.fleet if t["id"] == item["truck_id"])
+
+    def tare_deviation(self, victim: dict) -> None:
+        """The first pass 6 % above the registered tare."""
+        heavier = round(self.truck_of(victim)["registered_tare_kg"] * 1.06 / DIVISION_KG) * DIVISION_KG
+        set_weights(victim, heavier, heavier + victim["net_kg"])
+        self.seeded("tare_deviation", victim)
+
+    def overload(self, victim: dict) -> None:
+        """The net 8 % above the legal payload."""
+        over = round(self.truck_of(victim)["max_payload_kg"] * 1.08 / DIVISION_KG) * DIVISION_KG
+        set_weights(victim, victim["first_pass"]["weight_kg"], victim["first_pass"]["weight_kg"] + over)
+        self.seeded("overload", victim)
+
+    def impossible_turnaround(self, base: dict) -> None:
+        """A second outbound ticket 8 minutes after the truck's previous one."""
+        leave = datetime.fromisoformat(base["second_pass"]["at"])
+        sale = self.sale(self.truck_of(base))
+        empty = base["first_pass"]["weight_kg"]
+        quick = self.issue(sale, _Passes(leave + timedelta(minutes=2), leave + timedelta(minutes=8), empty, empty + self.g.kg(15000, 18000)))
+        self.seeded("impossible_turnaround", quick)
+
+    def after_hours(self, last: date) -> None:
+        """19:30 on the last day."""
+        truck = self.fleet[0]
+        sale = self.sale(truck)
+        empty = truck["registered_tare_kg"]
+        late = self.issue(sale, _Passes(stamp(last, 19 * 60 + 15), stamp(last, 19 * 60 + 30), empty, empty + self.g.kg(15000, 18000)))
+        self.seeded("after_hours", late)
+
+    def blocked_customer(self, victim: dict) -> None:
+        """The blocked customer, with the site manager's override."""
+        victim["customer_id"] = self.customers[-1]["id"]
+        victim["override"] = {"by": "site_manager", "reason": "Cash payment on site"}
+        self.seeded("blocked_customer", victim)
+
+
 def generate(*, seed: int = 1, sites: int = 1, trucks: int = 20, days: int = 5, start: date = date(2026, 11, 2)) -> dict:
     g = Generator(seed)
     data: dict = {"seed": seed, "start": start.isoformat(), "days": days, "sites": [], "haulers": [], "trucks": [], "customers": [],
                   "products": [], "tickets": [], "reversals": [], "seeded": []}
-    haulers = [{"id": g.id(), "name": name} for name in ("Transports Demo A", "Demo Haulage", "Camions du Nord", "Logistique Sud")]
-    data["haulers"] = haulers
+    data["haulers"] = [{"id": g.id(), "name": name} for name in ("Transports Demo A", "Demo Haulage", "Camions du Nord", "Logistique Sud")]
     for site_index in range(sites):
-        site_id = g.id()
-        data["sites"].append({"id": site_id, "code": f"S{site_index + 1:02d}", "opens": OPEN.isoformat(), "closes": CLOSE.isoformat(),
-                              "ticket_prefix": f"S{site_index + 1:02d}-"})
-        fleet = []
-        for _ in range(trucks):
-            fleet.append({"id": g.id(), "site_id": site_id, "plate": g.plate(), "hauler_id": g.rng.choice(haulers)["id"],
-                          "registered_tare_kg": g.kg(9000, 16000), "max_payload_kg": g.kg(20000, 32000), "axles": g.rng.choice((3, 4, 5))})
-        customers = [{"id": g.id(), "site_ids": [site_id], "legal_name": f"Demo Client {index + 1:02d}", "tax_id": f"TX{g.rng.randint(100000, 999999)}",
-                      "status": "active", "basis": "t" if index % 3 else "m3_loose"} for index in range(10)]
-        customers[-1]["status"] = "blocked"
-        customers[-1]["blocked_reason"] = "Unpaid invoices"
-        products = [{"id": g.id(), "code": code, "name": name, "unit": "t"} for code, name in PRODUCTS]
-        data["trucks"] += fleet
-        data["customers"] += customers
-        data["products"] += products
-        active = [customer for customer in customers if customer["status"] == "active"]
-
-        number = 0
+        site = _WeighSite(g, data, site_index, trucks)
         for offset in range(days):
-            day = start + timedelta(days=offset)
-            # Each truck's next possible arrival, in minutes from midnight; trips continue until closing.
-            next_free = {truck["id"]: 6 * 60 + g.rng.randint(0, 90) for truck in fleet}
-            for truck in fleet:
-                while next_free[truck["id"]] + 30 < 18 * 60:
-                    first_at = next_free[truck["id"]]
-                    second_at = first_at + g.rng.randint(15, 30)
-                    tare = truck["registered_tare_kg"] + g.kg(-200, 200)
-                    net = g.kg(int(truck["max_payload_kg"] * 0.6), int(truck["max_payload_kg"] * 0.97))
-                    number += 1
-                    data["tickets"].append(ticket(g, site_id, number, truck, g.rng.choice(active), g.rng.choice(products),
-                                                  stamp(day, first_at), stamp(day, second_at), tare, tare + net))
-                    next_free[truck["id"]] = second_at + g.rng.randint(45, 120)
-
-        site_tickets = [item for item in data["tickets"] if item["site_id"] == site_id]
-        day0 = start
-        last = start + timedelta(days=days - 1)
-
-        def seed_ticket(kind: str, item: dict) -> None:
-            data["seeded"].append({"kind": kind, "site_id": site_id, "ticket_id": item["id"]})
-
-        # tare_deviation: the first pass 6 % above the registered tare.
-        victim = site_tickets[3]
-        truck = next(t for t in fleet if t["id"] == victim["truck_id"])
-        heavier = round(truck["registered_tare_kg"] * 1.06 / DIVISION_KG) * DIVISION_KG
-        set_weights(victim, heavier, heavier + victim["net_kg"])
-        seed_ticket("tare_deviation", victim)
-        # overload: net 8 % above the legal payload.
-        victim = site_tickets[7]
-        truck = next(t for t in fleet if t["id"] == victim["truck_id"])
-        over = round(truck["max_payload_kg"] * 1.08 / DIVISION_KG) * DIVISION_KG
-        set_weights(victim, victim["first_pass"]["weight_kg"], victim["first_pass"]["weight_kg"] + over)
-        seed_ticket("overload", victim)
-        # impossible turnaround: a second outbound ticket 8 minutes after a truck's previous one.
-        base = site_tickets[11]
-        truck = next(t for t in fleet if t["id"] == base["truck_id"])
-        leave = datetime.fromisoformat(base["second_pass"]["at"])
-        number += 1
-        quick = ticket(g, site_id, number, truck, g.rng.choice(active), g.rng.choice(products), leave + timedelta(minutes=2),
-                       leave + timedelta(minutes=8), base["first_pass"]["weight_kg"], base["first_pass"]["weight_kg"] + g.kg(15000, 18000))
-        data["tickets"].append(quick)
-        seed_ticket("impossible_turnaround", quick)
-        # after hours: 19:30 on the last day.
-        truck = fleet[0]
-        number += 1
-        late = ticket(g, site_id, number, truck, g.rng.choice(active), g.rng.choice(products), stamp(last, 19 * 60 + 15), stamp(last, 19 * 60 + 30),
-                      truck["registered_tare_kg"], truck["registered_tare_kg"] + g.kg(15000, 18000))
-        data["tickets"].append(late)
-        seed_ticket("after_hours", late)
-        # missing photo on a second pass.
-        victim = site_tickets[15]
-        victim["second_pass"]["photo"] = None
-        seed_ticket("missing_photo", victim)
-        # blocked customer, with the site manager's override.
-        victim = site_tickets[19]
-        victim["customer_id"] = customers[-1]["id"]
-        victim["override"] = {"by": "site_manager", "reason": "Cash payment on site"}
-        seed_ticket("blocked_customer", victim)
-        # A reversal and its corrected ticket: wrong product chosen.
-        original = site_tickets[23]
-        data["reversals"].append({"id": g.id(), "site_id": site_id, "original_ticket_id": original["id"], "reason": "Wrong product",
-                                  "weighmaster_signed": True, "controller_countersigned": True, "at": original["second_pass"]["at"]})
-        del day0
+            site.day(start + timedelta(days=offset))
+        site.seed(start + timedelta(days=days - 1))
 
     data["golden"] = rules(data)
     return data
 
 
-def ticket(g: Generator, site_id: str, number: int, truck: dict, customer: dict, product: dict, first_at: datetime, second_at: datetime,
-           first_kg: int, second_kg: int) -> dict:
-    item = {"id": g.id(), "site_id": site_id, "number": number, "direction": "outbound", "truck_id": truck["id"],
-            "driver": f"Driver {g.rng.randint(1, 60):02d}", "customer_id": customer["id"], "product_id": product["id"],
-            "first_pass": {"at": first_at.isoformat(timespec="seconds"), "weight_kg": first_kg, "source": "MANUAL", "photo": g.sha256()},
-            "second_pass": {"at": second_at.isoformat(timespec="seconds"), "weight_kg": second_kg, "source": "MANUAL", "photo": g.sha256()}}
-    set_weights(item, first_kg, second_kg)
+def ticket(g: Generator, site_id: str, number: int, sale: _Sale, passes: _Passes) -> dict:
+    item = {"id": g.id(), "site_id": site_id, "number": number, "direction": "outbound", "truck_id": sale.truck["id"],
+            "driver": f"Driver {g.rng.randint(1, 60):02d}", "customer_id": sale.customer["id"], "product_id": sale.product["id"],
+            "first_pass": {"at": passes.first_at.isoformat(timespec="seconds"), "weight_kg": passes.first_kg, "source": "MANUAL",
+                           "photo": g.sha256()},
+            "second_pass": {"at": passes.second_at.isoformat(timespec="seconds"), "weight_kg": passes.second_kg, "source": "MANUAL",
+                            "photo": g.sha256()}}
+    set_weights(item, passes.first_kg, passes.second_kg)
     return item
 
 
@@ -177,6 +225,27 @@ def set_weights(item: dict, tare_kg: int, gross_kg: int) -> None:
     item["second_pass"]["weight_kg"] = gross_kg
     item["net_kg"] = gross_kg - tare_kg
     item["net_t"] = tonnes(gross_kg - tare_kg)
+
+
+def tare_deviates(item: dict, truck: dict) -> bool:
+    """RULE-WB-01: the first pass more than 3 % away from the registered tare."""
+    tare, registered = Decimal(item["first_pass"]["weight_kg"]), Decimal(truck["registered_tare_kg"])
+    return abs(tare - registered) / registered > TARE_DEVIATION
+
+
+def too_quick(before: datetime | None, leave: datetime) -> bool:
+    """RULE-WB-03: the truck left loaded less than the minimum turnaround after its previous ticket."""
+    return before is not None and leave - before < MIN_TURNAROUND
+
+
+def outside_hours(site: dict, leave: datetime) -> bool:
+    """RULE-WB-04: the ticket closed outside the site's opening hours."""
+    return not time.fromisoformat(site["opens"]) <= leave.time() <= time.fromisoformat(site["closes"])
+
+
+def photo_missing(item: dict) -> bool:
+    """RULE-WB-05: a manual weight without its indicator photo."""
+    return item["first_pass"]["photo"] is None or item["second_pass"]["photo"] is None
 
 
 def rules(data: dict) -> dict:
@@ -188,25 +257,17 @@ def rules(data: dict) -> dict:
     previous_leave: dict[str, datetime] = {}
     for item in sorted(data["tickets"], key=lambda entry: entry["second_pass"]["at"]):
         truck = trucks[item["truck_id"]]
-        tare = Decimal(item["first_pass"]["weight_kg"])
-        registered = Decimal(truck["registered_tare_kg"])
-        if abs(tare - registered) / registered > TARE_DEVIATION:
-            flags.append({"rule": "RULE-WB-01", "ticket_id": item["id"]})
-        if item["net_kg"] > truck["max_payload_kg"]:
-            flags.append({"rule": "RULE-WB-02", "ticket_id": item["id"]})
         leave = datetime.fromisoformat(item["second_pass"]["at"])
-        before = previous_leave.get(truck["id"])
-        if before is not None and leave - before < MIN_TURNAROUND:
-            flags.append({"rule": "RULE-WB-03", "ticket_id": item["id"]})
+        checks = (
+            ("RULE-WB-01", tare_deviates(item, truck)),
+            ("RULE-WB-02", item["net_kg"] > truck["max_payload_kg"]),
+            ("RULE-WB-03", too_quick(previous_leave.get(truck["id"]), leave)),
+            ("RULE-WB-04", outside_hours(sites[item["site_id"]], leave)),
+            ("RULE-WB-05", photo_missing(item)),
+            ("RULE-WB-07", customers[item["customer_id"]]["status"] == "blocked"),
+        )
         previous_leave[truck["id"]] = leave
-        site = sites[item["site_id"]]
-        opens, closes = time.fromisoformat(site["opens"]), time.fromisoformat(site["closes"])
-        if not opens <= leave.time() <= closes:
-            flags.append({"rule": "RULE-WB-04", "ticket_id": item["id"]})
-        if item["first_pass"]["photo"] is None or item["second_pass"]["photo"] is None:
-            flags.append({"rule": "RULE-WB-05", "ticket_id": item["id"]})
-        if customers[item["customer_id"]]["status"] == "blocked":
-            flags.append({"rule": "RULE-WB-07", "ticket_id": item["id"]})
+        flags += [{"rule": rule, "ticket_id": item["id"]} for rule, hit in checks if hit]
     return {"flags": flags}
 
 
