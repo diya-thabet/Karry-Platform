@@ -113,31 +113,24 @@ public sealed class Product : AggregateRoot<ProductId>, ITenantOwned
         return true;
     }
 
-    public bool Archive(TimeProvider clock, string? actor)
+    public bool Archive(TimeProvider clock, string? actor) =>
+        MoveTo(clock, ProductStatus.Archived, at => new ProductArchived(Id.Value, Code, actor) { OccurredAt = at });
+
+    public bool Restore(TimeProvider clock, string? actor) =>
+        MoveTo(clock, ProductStatus.Active, at => new ProductRestored(Id.Value, Code, actor) { OccurredAt = at });
+
+    /// <summary>Moves to <paramref name="status"/> and raises what happened; false when the product already is so.</summary>
+    private bool MoveTo(TimeProvider clock, ProductStatus status, Func<DateTimeOffset, DomainEvent> happened)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        if (Status == ProductStatus.Archived)
+        if (Status == status)
         {
             return false;
         }
 
-        Status = ProductStatus.Archived;
+        Status = status;
         ChangedAt = clock.GetUtcNow();
-        Raise(new ProductArchived(Id.Value, Code, actor) { OccurredAt = ChangedAt });
-        return true;
-    }
-
-    public bool Restore(TimeProvider clock, string? actor)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        if (Status == ProductStatus.Active)
-        {
-            return false;
-        }
-
-        Status = ProductStatus.Active;
-        ChangedAt = clock.GetUtcNow();
-        Raise(new ProductRestored(Id.Value, Code, actor) { OccurredAt = ChangedAt });
+        Raise(happened(ChangedAt));
         return true;
     }
 

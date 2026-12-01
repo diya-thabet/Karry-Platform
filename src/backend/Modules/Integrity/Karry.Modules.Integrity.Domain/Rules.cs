@@ -119,7 +119,7 @@ public sealed class RuleSetting : AggregateRoot<RuleSettingId>, ITenantOwned
 
         var current = RuleSettingRules.Effective(rule, Thresholds);
         var values = RuleSettingRules.Effective(rule, current.ToDictionary(c => c.Key, c => thresholds.TryGetValue(c.Key, out var v) ? v : c.Value, StringComparer.Ordinal));
-        if (!always && Enabled == enabled && values.Count == Thresholds.Count && values.All(v => Thresholds.TryGetValue(v.Key, out var x) && x == v.Value))
+        if (!always && Unchanged(enabled, values))
         {
             return false;
         }
@@ -129,6 +129,11 @@ public sealed class RuleSetting : AggregateRoot<RuleSettingId>, ITenantOwned
         Raise(new RuleSettingsChanged(Id.Value, Rule, enabled, values, actor) { OccurredAt = at });
         return true;
     }
+
+    private bool Unchanged(bool enabled, IReadOnlyDictionary<string, decimal> values) => Enabled == enabled && SameThresholds(values);
+
+    private bool SameThresholds(IReadOnlyDictionary<string, decimal> values) =>
+        values.Count == Thresholds.Count && values.All(v => Thresholds.TryGetValue(v.Key, out var x) && x == v.Value);
 }
 
 /// <summary>What a company may set (ADR-0036 §1), shared by the settings and their reading.</summary>
