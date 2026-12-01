@@ -153,8 +153,8 @@ public sealed class UploadBatchValidator : AbstractValidator<UploadBatch>
 /// and the device is told it is revoked (§3).
 /// </summary>
 public sealed partial class SyncUploads(
-    IInboxStore store, IDeviceDirectory devices, SyncCommandTypes handlers, IServiceScopeFactory scopes, ITenantContext tenant,
-    IEvidenceStore evidenceStore, SyncBlobMetrics blobMetrics, IIntegrityFlags integrity, TimeProvider clock, ILogger<SyncUploads> logger)
+    IInboxStore store, IDeviceDirectory devices, SyncCommandRunner runner, IIntegrityFlags integrity, ITenantContext tenant, TimeProvider clock,
+    ILogger<SyncUploads> logger)
 {
     public static readonly Error Revoked = Error.Forbidden(PermissionMiddleware.RevokedDeviceCode, "This tablet has been revoked.");
 
@@ -186,7 +186,7 @@ public sealed partial class SyncUploads(
         var plan = await InboxRules.DecideAsync(
             session.LastSequence, session.Stored, [.. earlier.Values.Select(w => new UploadCandidate(w.Id, w.Sequence, SignatureValid: true))],
             commands.Select(c => new UploadCandidate(c.Id, c.Sequence, Verify(key, c))),
-            c => HandleAsync(
+            c => runner.HandleAsync(
                 upload, c.Index >= 0 ? new Arrival(commands[c.Index], uploaded[c.Index].Payload, upload.Now, offset) : Arrival.Of(earlier[c.Id]), cancellationToken))
             .ConfigureAwait(false);
         foreach (var held in plan.Held)
@@ -256,12 +256,64 @@ public sealed partial class SyncUploads(
         }
     }
 
-    /// <summary>
-    /// One upload of a tablet: its session, the tablet, its company, the server's time when it came, and the commands
-    /// kept as unhandled so far (each is kept once).
-    /// </summary>
-    private sealed record Upload(IInboxSession Session, DeviceCaller Caller, TenantId Tenant, DateTimeOffset Now, HashSet<CommandId> KeptUnhandled);
+    /// <summary>The command as stored; the validator has already checked every part.</summary>
+    private static SignedCommand Signed(UploadedCommand command) =>
+        InboxRules.TryParseCommandId(command.CommandId, out var id) && InboxRules.TryParseDeviceTime(command.DeviceTime, out var deviceTime)
+            ? new SignedCommand(id, command.Sequence, command.Type!, deviceTime, CommandBody.Canonical(command)!, command.Signature!)
+            : throw new InvalidOperationException("The batch was not validated.");
 
+    private static bool Verify(DeviceKey key, SignedCommand command)
+    {
+        Span<byte> signature = stackalloc byte[75];
+        if (Base64Url.DecodeFromChars(command.Signature, signature, out var consumed, out var written) != System.Buffers.OperationStatus.Done
+            || consumed != command.Signature.Length || written != 64)
+        {
+            return false;
+        }
+
+        using var ecdsa = ECDsa.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = key.X, Y = key.Y } });
+        return ecdsa.VerifyData(Encoding.UTF8.GetBytes(command.Body), signature[..64], HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+    }
+
+    [LoggerMessage(EventId = 7201, Level = LogLevel.Warning, Message = "Revoked device {DeviceId} uploaded commands; {Count} new one(s) quarantined")]
+    private static partial void LogQuarantined(ILogger logger, Guid deviceId, int count);
+
+    [LoggerMessage(EventId = 7202, Level = LogLevel.Warning, Message = "Device {DeviceId} uploaded {Count} command(s) whose signature does not verify")]
+    private static partial void LogBadSignatures(ILogger logger, Guid deviceId, int count);
+
+    [LoggerMessage(EventId = 7205, Level = LogLevel.Information, Message = "Device {DeviceId}: {Stored} of {Count} waiting command(s) handled after their gap closed")]
+    private static partial void LogPromoted(ILogger logger, Guid deviceId, int stored, int count);
+}
+
+/// <summary>
+/// One upload of a tablet: its session, the tablet, its company, the server's time when it came, and the commands
+/// kept as unhandled so far (each is kept once).
+/// </summary>
+internal sealed record Upload(IInboxSession Session, DeviceCaller Caller, TenantId Tenant, DateTimeOffset Now, HashSet<CommandId> KeptUnhandled);
+
+/// <summary>
+/// A command as it came: now, or earlier for one that waited for an earlier number, which keeps the time and clock
+/// offset of its arrival (ADR-0031 §4, §6).
+/// </summary>
+internal sealed record Arrival(SignedCommand Command, JsonElement Payload, DateTimeOffset ReceivedAt, int ClockOffsetMs)
+{
+    public static Arrival Of(WaitingCommand waiting) => new(waiting.Command, PayloadOf(waiting.Body), waiting.ReceivedAt, waiting.ClockOffsetMs);
+
+    /// <summary>The payload of a stored command, from the text the tablet signed.</summary>
+    private static JsonElement PayloadOf(string body)
+    {
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.GetProperty("payload").Clone();
+    }
+}
+
+/// <summary>
+/// Hands one command of an upload to its type's handler (ADR-0031 §2–§3), after checking the blobs it names (ADR-0032):
+/// a savepoint per command, so a handler that throws or rejects leaves nothing behind and the batch goes on.
+/// </summary>
+public sealed partial class SyncCommandRunner(
+    SyncCommandTypes handlers, IServiceScopeFactory scopes, IEvidenceStore evidenceStore, SyncBlobMetrics blobMetrics, ILogger<SyncCommandRunner> logger)
+{
     /// <summary>A command being handled: its upload, how it came, and the blobs it names (checked).</summary>
     private sealed record Handling(Upload Upload, Arrival Arrival, IReadOnlyList<EvidenceRef> Evidence)
     {
@@ -274,7 +326,7 @@ public sealed partial class SyncUploads(
     /// Hands a command that is next in the device's sequence to its type's handler, inside a savepoint: if the handler
     /// throws or rejects, nothing of the command remains and the batch goes on (ADR-0031 §2–§3).
     /// </summary>
-    private async Task<UploadDecision> HandleAsync(Upload upload, Arrival arrival, CancellationToken cancellationToken)
+    internal async Task<UploadDecision> HandleAsync(Upload upload, Arrival arrival, CancellationToken cancellationToken)
     {
         if (handlers.HandlerOf(arrival.Command.Type) is not { } handlerType)
         {
@@ -454,56 +506,12 @@ public sealed partial class SyncUploads(
     private static bool Holds(BlobHead head, EvidenceRef blob) =>
         (head.Size, head.Sha256, head.ContentType) == (blob.Size, SyncBlobRules.ToBase64(blob.Sha256), blob.ContentType);
 
-    /// <summary>
-    /// A command as it came: now, or earlier for one that waited for an earlier number, which keeps the time and clock
-    /// offset of its arrival (ADR-0031 §4, §6).
-    /// </summary>
-    private sealed record Arrival(SignedCommand Command, JsonElement Payload, DateTimeOffset ReceivedAt, int ClockOffsetMs)
-    {
-        public static Arrival Of(WaitingCommand waiting) => new(waiting.Command, PayloadOf(waiting.Body), waiting.ReceivedAt, waiting.ClockOffsetMs);
-    }
-
-    /// <summary>The payload of a stored command, from the text the tablet signed.</summary>
-    private static JsonElement PayloadOf(string body)
-    {
-        using var document = JsonDocument.Parse(body);
-        return document.RootElement.GetProperty("payload").Clone();
-    }
-
-    /// <summary>The command as stored; the validator has already checked every part.</summary>
-    private static SignedCommand Signed(UploadedCommand command) =>
-        InboxRules.TryParseCommandId(command.CommandId, out var id) && InboxRules.TryParseDeviceTime(command.DeviceTime, out var deviceTime)
-            ? new SignedCommand(id, command.Sequence, command.Type!, deviceTime, CommandBody.Canonical(command)!, command.Signature!)
-            : throw new InvalidOperationException("The batch was not validated.");
-
-    private static bool Verify(DeviceKey key, SignedCommand command)
-    {
-        Span<byte> signature = stackalloc byte[75];
-        if (Base64Url.DecodeFromChars(command.Signature, signature, out var consumed, out var written) != System.Buffers.OperationStatus.Done
-            || consumed != command.Signature.Length || written != 64)
-        {
-            return false;
-        }
-
-        using var ecdsa = ECDsa.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = key.X, Y = key.Y } });
-        return ecdsa.VerifyData(Encoding.UTF8.GetBytes(command.Body), signature[..64], HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
-    }
-
     [LoggerMessage(EventId = 7209, Level = LogLevel.Warning, Message = "Command {CommandId} of tablet {DeviceId} was rejected for good ({Code}) and kept in its sequence")]
     private static partial void LogKeptRejected(ILogger logger, Guid deviceId, Guid commandId, string code);
 
     [LoggerMessage(EventId = 7208, Level = LogLevel.Warning,
         Message = "Security: command {CommandId} of tablet {DeviceId} names blob {Sha256}, but the store holds other content under its key")]
     private static partial void LogBlobMismatch(ILogger logger, Guid deviceId, Guid commandId, string sha256);
-
-    [LoggerMessage(EventId = 7201, Level = LogLevel.Warning, Message = "Revoked device {DeviceId} uploaded commands; {Count} new one(s) quarantined")]
-    private static partial void LogQuarantined(ILogger logger, Guid deviceId, int count);
-
-    [LoggerMessage(EventId = 7202, Level = LogLevel.Warning, Message = "Device {DeviceId} uploaded {Count} command(s) whose signature does not verify")]
-    private static partial void LogBadSignatures(ILogger logger, Guid deviceId, int count);
-
-    [LoggerMessage(EventId = 7205, Level = LogLevel.Information, Message = "Device {DeviceId}: {Stored} of {Count} waiting command(s) handled after their gap closed")]
-    private static partial void LogPromoted(ILogger logger, Guid deviceId, int stored, int count);
 
     [LoggerMessage(EventId = 7203, Level = LogLevel.Warning, Message = "Device {DeviceId} sent a command of type {Type}, which no module handles; kept unhandled")]
     private static partial void LogTypeUnknown(ILogger logger, Guid deviceId, string type);

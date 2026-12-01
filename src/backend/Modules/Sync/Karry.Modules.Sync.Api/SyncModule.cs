@@ -32,6 +32,7 @@ public sealed class SyncModule : IModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<SyncChanges>();
         services.AddScoped<SyncUploads>();
+        services.AddScoped<SyncCommandRunner>();
         services.SyncCommandTypes(); // modules add their handlers with AddSyncCommandHandler (ADR-0031 §5)
         services.AddScoped<IValidator<UploadBatch>, UploadBatchValidator>();
         services.AddScoped<SyncBlobs>();
