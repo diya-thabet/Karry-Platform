@@ -2,6 +2,7 @@ using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Devices;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Contracts;
+using Karry.Modules.Notifications.Contracts;
 using Karry.Modules.Notifications.Domain;
 using Karry.Modules.Tenancy.Contracts;
 using Karry.SharedKernel.Results;
@@ -85,12 +86,14 @@ public static class PushEndpoints
         "notifications.push_endpoint_invalid", "A push subscription must be an HTTPS address of a browser's push service.");
 
     public static bool IsAllowed(string? endpoint) =>
-        endpoint is { Length: > 0 and <= MaxLength }
-        && Uri.TryCreate(endpoint, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps
-        && uri.IsDefaultPort
-        && string.IsNullOrEmpty(uri.UserInfo)
-        && Hosts.Any(host => uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + host, StringComparison.OrdinalIgnoreCase));
+        endpoint is { Length: > 0 and <= MaxLength } && Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && IsPushService(uri);
+
+    /// <summary>HTTPS on the default port, no user info, on a push service's host or a subdomain of one.</summary>
+    private static bool IsPushService(Uri uri) =>
+        uri is { Scheme: "https", IsDefaultPort: true, UserInfo: "" } && Hosts.Any(host => IsHostOrBelow(uri.Host, host));
+
+    private static bool IsHostOrBelow(string candidate, string host) =>
+        candidate.Equals(host, StringComparison.OrdinalIgnoreCase) || candidate.EndsWith("." + host, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -114,7 +117,7 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
             return NoAccount;
         }
 
-        return await SubscribeAsync(PushOwner.Person, me, null, endpoint, cancellationToken).ConfigureAwait(false);
+        return await SubscribeAsync(new Subscriber(PushOwner.Person, me, SiteId: null), endpoint, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Removes the caller's subscription of this endpoint; another person's is left alone.</summary>
@@ -125,7 +128,8 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
             return NoAccount;
         }
 
-        if (endpoint is not null && await store.SubscriptionAsync(endpoint, cancellationToken).ConfigureAwait(false) is { Owner: PushOwner.Person } mine && mine.OwnerId == me)
+        var existing = endpoint is null ? null : await store.SubscriptionAsync(endpoint, cancellationToken).ConfigureAwait(false);
+        if (existing is { Owner: PushOwner.Person } mine && mine.OwnerId == me)
         {
             store.Remove(mine);
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
@@ -135,7 +139,7 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
     }
 
     public Task<Result<bool>> SubscribeDeviceAsync(DeviceCaller device, string? endpoint, CancellationToken cancellationToken) =>
-        SubscribeAsync(PushOwner.Device, device.DeviceId, device.SiteId, endpoint, cancellationToken);
+        SubscribeAsync(new Subscriber(PushOwner.Device, device.DeviceId, device.SiteId), endpoint, cancellationToken);
 
     /// <summary>Removes every subscription of the calling tablet (it has one browser).</summary>
     public async Task UnsubscribeDeviceAsync(DeviceCaller device, CancellationToken cancellationToken)
@@ -148,7 +152,13 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Result<bool>> SubscribeAsync(PushOwner owner, Guid ownerId, Guid? siteId, string? endpoint, CancellationToken cancellationToken)
+    /// <summary>Who a subscription is for: a person (no site) or a tablet and its site.</summary>
+    private sealed record Subscriber(PushOwner Owner, Guid Id, Guid? SiteId)
+    {
+        public bool Owns(PushSubscription subscription) => (subscription.Owner, subscription.OwnerId, subscription.SiteId) == (Owner, Id, SiteId);
+    }
+
+    private async Task<Result<bool>> SubscribeAsync(Subscriber subscriber, string? endpoint, CancellationToken cancellationToken)
     {
         if (!PushEndpoints.IsAllowed(endpoint))
         {
@@ -162,7 +172,7 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
 
         var company = tenant.Current ?? throw new InvalidOperationException("Subscriptions belong to a tenant.");
         var existing = await store.SubscriptionAsync(endpoint!, cancellationToken).ConfigureAwait(false);
-        if (existing is not null && existing.Owner == owner && existing.OwnerId == ownerId && existing.SiteId == siteId)
+        if (existing is not null && subscriber.Owns(existing))
         {
             return true;
         }
@@ -173,7 +183,7 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        store.Add(PushSubscription.For(clock, company, owner, ownerId, siteId, endpoint!));
+        store.Add(PushSubscription.For(clock, company, subscriber.Owner, subscriber.Id, subscriber.SiteId, endpoint!));
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
@@ -189,40 +199,55 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
 /// </summary>
 public sealed class PushFanOut(IPushStore pushes, INotificationStore notices, IPushSwitch pushSwitch, TimeProvider clock)
 {
-    public async Task<int> QueueAsync(TenantId tenant, AudienceRule rule, string type, Guid? siteId, Guid? person, IReadOnlyCollection<Guid> recipients, CancellationToken cancellationToken)
+    public async Task<int> QueueAsync(PushAlert alert, IReadOnlyCollection<Guid> recipients, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(rule);
+        ArgumentNullException.ThrowIfNull(alert);
         ArgumentNullException.ThrowIfNull(recipients);
-        if (!rule.Channels.Contains(NoticeChannels.Push) || recipients.Count == 0 || !await pushSwitch.OnAsync(cancellationToken).ConfigureAwait(false))
+        if (!alert.Rule.Channels.Contains(NoticeChannels.Push) || recipients.Count == 0 || !await pushSwitch.OnAsync(cancellationToken).ConfigureAwait(false))
         {
             return 0;
         }
 
-        IReadOnlyList<PushSubscription> targets;
-        if (rule.Tablet)
+        var targets = alert.Rule.Tablet
+            ? await TabletsAsync(alert.Notice, cancellationToken).ConfigureAwait(false)
+            : await BrowsersAsync(alert.Notice.Type, recipients, cancellationToken).ConfigureAwait(false);
+        return targets.Count == 0 ? 0 : await QueuePingsAsync(alert.Tenant, targets, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A tablet notice alerts the tablets of its site, unless its person turned push off for the type.</summary>
+    private async Task<IReadOnlyList<PushSubscription>> TabletsAsync(Notice notice, CancellationToken cancellationToken)
+    {
+        if (notice.SiteId is not { } site)
         {
-            var off = person is { } who && await PushOffAsync(who, type, cancellationToken).ConfigureAwait(false);
-            targets = off || siteId is not { } site ? [] : await pushes.OfSiteDevicesAsync(site, cancellationToken).ConfigureAwait(false);
+            return [];
         }
-        else
+
+        if (notice.Person is { } who && await PushOffAsync(who, notice.Type, cancellationToken).ConfigureAwait(false))
         {
-            var kept = new List<Guid>();
-            foreach (var recipient in recipients)
+            return [];
+        }
+
+        return await pushes.OfSiteDevicesAsync(site, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The browsers of the recipients who kept push for the type.</summary>
+    private async Task<IReadOnlyList<PushSubscription>> BrowsersAsync(string type, IReadOnlyCollection<Guid> recipients, CancellationToken cancellationToken)
+    {
+        var kept = new List<Guid>();
+        foreach (var recipient in recipients)
+        {
+            if (!await PushOffAsync(recipient, type, cancellationToken).ConfigureAwait(false))
             {
-                if (!await PushOffAsync(recipient, type, cancellationToken).ConfigureAwait(false))
-                {
-                    kept.Add(recipient);
-                }
+                kept.Add(recipient);
             }
-
-            targets = kept.Count == 0 ? [] : await pushes.OfPeopleAsync(kept, cancellationToken).ConfigureAwait(false);
         }
 
-        if (targets.Count == 0)
-        {
-            return 0;
-        }
+        return kept.Count == 0 ? [] : await pushes.OfPeopleAsync(kept, cancellationToken).ConfigureAwait(false);
+    }
 
+    /// <summary>One ping per target that has none waiting yet.</summary>
+    private async Task<int> QueuePingsAsync(TenantId tenant, IReadOnlyList<PushSubscription> targets, CancellationToken cancellationToken)
+    {
         var waiting = await pushes.WaitingAsync([.. targets.Select(t => t.Id)], cancellationToken).ConfigureAwait(false);
         var queued = 0;
         foreach (var target in targets.Where(t => !waiting.Contains(t.Id)))
@@ -236,8 +261,11 @@ public sealed class PushFanOut(IPushStore pushes, INotificationStore notices, IP
 
     private async Task<bool> PushOffAsync(Guid person, string type, CancellationToken cancellationToken) =>
         (await notices.PreferencesOfAsync(person, cancellationToken).ConfigureAwait(false))
-        .Any(p => p.Type == type && p.Channel == NoticeChannels.Push && !p.Enabled);
+        .Any(p => (p.Type, p.Channel, p.Enabled) == (type, NoticeChannels.Push, false));
 }
+
+/// <summary>A stored notice to alert by push: its company, the rule of its type and the notice itself.</summary>
+public sealed record PushAlert(TenantId Tenant, AudienceRule Rule, Notice Notice);
 
 /// <summary>Sends the current company's due pings; a subscription that is gone is deleted (ADR-0039 §5).</summary>
 public sealed class PushDeliveries(IPushStore store, IPushSender sender, TimeProvider clock)
@@ -249,35 +277,42 @@ public sealed class PushDeliveries(IPushStore store, IPushSender sender, TimePro
         var sent = 0;
         foreach (var ping in await store.DuePingsAsync(now, BatchSize, cancellationToken).ConfigureAwait(false))
         {
-            if (await store.SubscriptionAsync(ping.SubscriptionId, cancellationToken).ConfigureAwait(false) is not { } subscription)
+            if (await DeliverAsync(ping, cancellationToken).ConfigureAwait(false))
             {
-                ping.GiveUp("gone");
-            }
-            else
-            {
-                switch (await sender.PingAsync(subscription.Endpoint, cancellationToken).ConfigureAwait(false))
-                {
-                    case PushOutcome.Sent:
-                        ping.Sent();
-                        sent++;
-                        break;
-                    case PushOutcome.Gone:
-                        store.Remove(subscription);
-                        ping.GiveUp("gone");
-                        break;
-                    case PushOutcome.NotConfigured:
-                        ping.Failed(clock, "not_configured");
-                        break;
-                    default:
-                        ping.Failed(clock, "push_failed");
-                        break;
-                }
+                sent++;
             }
 
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         }
 
         return sent;
+    }
+
+    /// <summary>Sends one ping and records what became of it; true when the push service took it.</summary>
+    private async Task<bool> DeliverAsync(PushPing ping, CancellationToken cancellationToken)
+    {
+        if (await store.SubscriptionAsync(ping.SubscriptionId, cancellationToken).ConfigureAwait(false) is not { } subscription)
+        {
+            ping.GiveUp("gone");
+            return false;
+        }
+
+        var outcome = await sender.PingAsync(subscription.Endpoint, cancellationToken).ConfigureAwait(false);
+        switch (outcome)
+        {
+            case PushOutcome.Sent:
+                ping.Sent();
+                break;
+            case PushOutcome.Gone:
+                store.Remove(subscription);
+                ping.GiveUp("gone");
+                break;
+            default:
+                ping.Failed(clock, outcome == PushOutcome.NotConfigured ? "not_configured" : "push_failed");
+                break;
+        }
+
+        return outcome == PushOutcome.Sent;
     }
 }
 

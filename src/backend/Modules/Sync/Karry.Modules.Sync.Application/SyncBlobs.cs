@@ -76,23 +76,39 @@ public static class CommandEvidenceRefs
             return null;
         }
 
-        var refs = new List<EvidenceRef>();
-        foreach (var item in evidence.EnumerateArray())
+        var refs = evidence.EnumerateArray().Select(RefOf).ToList();
+        if (refs.Any(r => r is null))
         {
-            if (item.ValueKind != JsonValueKind.Object
-                || !item.TryGetProperty("sha256", out var sha256) || sha256.ValueKind != JsonValueKind.String || !SyncBlobRules.IsSha256Hex(sha256.GetString())
-                || !item.TryGetProperty("size", out var size) || size.ValueKind != JsonValueKind.Number || !size.TryGetInt64(out var bytes) || bytes is < 1 or > SyncBlobRules.MaxBytes
-                || !item.TryGetProperty("contentType", out var type) || type.ValueKind != JsonValueKind.String || !SyncBlobRules.ContentTypes.Contains(type.GetString()!))
-            {
-                return null;
-            }
-
-            refs.Add(new EvidenceRef(sha256.GetString()!, bytes, type.GetString()!));
+            return null;
         }
 
         // The same blob named twice is one blob; the same hash with another size or type is a malformed payload.
-        var distinct = refs.Distinct().ToList();
+        var distinct = refs.Distinct().Select(r => r!).ToList();
         return distinct.DistinctBy(r => r.Sha256).Count() == distinct.Count ? distinct : null;
+    }
+
+    /// <summary>One reference: a SHA-256 in hex, a size the store accepts and an allowed media type; null when malformed.</summary>
+    private static EvidenceRef? RefOf(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var (sha256, size, type) = (StringOf(item, "sha256"), SizeOf(item), StringOf(item, "contentType"));
+        return (sha256, size, type) is ({ } hash, { } bytes, { } media) && SyncBlobRules.IsSha256Hex(hash) && SyncBlobRules.ContentTypes.Contains(media)
+            ? new EvidenceRef(hash, bytes, media)
+            : null;
+    }
+
+    private static string? StringOf(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    /// <summary>The size in bytes, 1 to <see cref="SyncBlobRules.MaxBytes"/>; null otherwise.</summary>
+    private static long? SizeOf(JsonElement item)
+    {
+        var number = item.TryGetProperty("size", out var size) && size.ValueKind == JsonValueKind.Number && size.TryGetInt64(out var bytes) ? bytes : (long?)null;
+        return number is >= 1 and <= SyncBlobRules.MaxBytes ? number : null;
     }
 }
 
@@ -125,7 +141,8 @@ public sealed class SyncBlobs(IEvidenceStore store, EvidenceStoreOptions options
         var tenantId = tenant.Current ?? throw new InvalidOperationException("A device request always runs for its tenant.");
         var key = EvidenceKeys.For(tenantId.Value, caller.DeviceId, blob.Sha256!);
         var sha256 = SyncBlobRules.ToBase64(blob.Sha256!);
-        if (await store.HeadAsync(key, cancellationToken).ConfigureAwait(false) is { } head && head.Sha256 == sha256 && head.Size == blob.Size)
+        var head = await store.HeadAsync(key, cancellationToken).ConfigureAwait(false);
+        if ((head?.Sha256, head?.Size) == (sha256, blob.Size))
         {
             metrics.Count(SyncBlobMetrics.Exists);
             return new BlobUpload(true, key, null, null, null);
