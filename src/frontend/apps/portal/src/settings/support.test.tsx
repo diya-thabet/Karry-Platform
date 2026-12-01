@@ -1,11 +1,11 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
-import { createI18n, pseudoClose, pseudoOpen } from "@karry/i18n";
+import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { fakeApi, supportSession } from "../testing/fakeApi";
 import { findTable } from "../testing/tables";
+import { seriousViolations, untranslatedTexts } from "../testing/localization";
 
 const admin = ["identity.support.manage"];
 const running = supportSession();
@@ -117,18 +117,7 @@ describe("support access (US-P1-OPS-03 AC3)", () => {
     await vi.waitFor(() => { expect(document.querySelector("table[aria-busy]")).toBeNull(); }); // skeleton rows first
     await vi.waitFor(() => { expect(document.querySelectorAll("tbody tr")).toHaveLength(2); });
 
-    const walker = document.createTreeWalker(document.querySelector("main") ?? document.body, NodeFilter.SHOW_TEXT);
-    const untranslated: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const hidden = node.parentElement?.closest("[aria-hidden=true], [translate=no], time, script, style") !== null;
-      if (text !== "" && !hidden && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
-        untranslated.push(text);
-      }
-    }
-
-    expect(untranslated).toEqual([]);
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(untranslatedTexts({ root: document.querySelector("main") ?? document.body, skip: "[aria-hidden=true], [translate=no], time, script, style" })).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 });

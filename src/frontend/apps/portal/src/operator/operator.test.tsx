@@ -5,8 +5,8 @@ import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { fakeApi, operatorTenant, subscriptionOf } from "../testing/fakeApi";
 import { actionsFor, isOperator, slugFrom, slugValid } from "./api";
-import { seriousViolations, untranslatedTexts } from "../testing/localization";
 import { findTable } from "../testing/tables";
+import { seriousViolations, shownAsIs, untranslatedTexts } from "../testing/localization";
 
 const nord = operatorTenant();
 const sud = operatorTenant({
@@ -179,7 +179,7 @@ describe("operator console (US-P1-OPS-03 AC1)", () => {
 
     // Data shown as it is: counts, amounts, the dash of an unknown count.
     const isData = (text: string) => /^(—|[\d\s.,€]+|.*\d.*€.*|€.*\d.*)$/.test(text);
-    expect(untranslatedTexts({ alsoShownAsIs: "time", isData })).toEqual([]);
+    expect(untranslatedTexts({ skip: `${shownAsIs}, time`, isData })).toEqual([]);
   });
 
   it("has no serious accessibility violation, with the new company form open", async () => {
@@ -383,7 +383,7 @@ describe("operator console: one company (US-P1-OPS-03 AC1, US-P1-BIL-02)", () =>
     await vi.waitFor(() => { expect(document.querySelectorAll("dl div").length).toBeGreaterThan(2); });
 
     const isPlanVersion = (text: string) => /^[a-z]+ v\d+$/.test(text); // a plan code and version, shown as it is
-    expect(untranslatedTexts({ alsoShownAsIs: "time", isData: isPlanVersion })).toEqual([]);
+    expect(untranslatedTexts({ skip: `${shownAsIs}, time`, isData: isPlanVersion })).toEqual([]);
     expect(await seriousViolations()).toEqual([]);
   });
 });

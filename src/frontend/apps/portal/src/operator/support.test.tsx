@@ -2,10 +2,11 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
-import { createI18n, pseudoClose, pseudoOpen } from "@karry/i18n";
+import { createI18n, pseudoOpen } from "@karry/i18n";
 import { App } from "../App";
 import { fakeApi, operatorTenant, supportSession } from "../testing/fakeApi";
 import { findTable } from "../testing/tables";
+import { seriousViolations, untranslatedTexts } from "../testing/localization";
 
 const nord = operatorTenant();
 const nordPage = `/operator/companies/${nord.id}`;
@@ -196,23 +197,11 @@ describe("support access from the operator console (US-P1-OPS-03 AC3)", () => {
 
     await screen.findByRole("dialog");
 
-    const untranslated = (root: Element) => {
-      const found: string[] = [];
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = node.textContent?.trim() ?? "";
-        const hidden = node.parentElement?.closest("[aria-hidden=true], [translate=no], time, script, style, option, select") !== null;
-        if (text !== "" && !hidden && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
-          found.push(text);
-        }
-      }
-
-      return found;
-    };
+    const untranslated = (root: Element) =>
+      untranslatedTexts({ root, skip: "[aria-hidden=true], [translate=no], time, script, style, option, select" });
 
     expect(untranslated(screen.getByRole("dialog"))).toEqual([]);
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 
   it("shows a translated banner that passes the accessibility check", async () => {

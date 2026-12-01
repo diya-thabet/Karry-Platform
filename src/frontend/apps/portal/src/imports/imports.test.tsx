@@ -1,11 +1,11 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
-import { createI18n, pseudoClose, pseudoOpen } from "@karry/i18n";
+import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { fakeApi, user } from "../testing/fakeApi";
 import { findTable } from "../testing/tables";
+import { seriousViolations, untranslatedTexts } from "../testing/localization";
 
 const importer = ["imports.files.manage", "organization.sites.manage", "identity.users.manage", "identity.users.read"];
 
@@ -107,19 +107,9 @@ describe("Excel import wizard (US-P1-ORG-03)", () => {
     fireEvent.change(input, { target: { files: [workbook()] } });
     await screen.findByText("A3", undefined, { timeout: 4000 });
 
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const untranslated: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const hidden = node.parentElement?.closest("[aria-hidden=true], [translate=no], script, style, option, select") !== null;
       // Data shown as it is: file name, row numbers, cell references, dates.
-      const data = /^(sites\.xlsx|\d+|[A-Z]+\d+|—|.*\d{4}.*)$/.test(text);
-      if (text !== "" && !hidden && !data && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
-        untranslated.push(text);
-      }
-    }
-
-    expect(untranslated).toEqual([]);
+    const isData = (text: string) => /^(sites\.xlsx|\d+|[A-Z]+\d+|—|.*\d{4}.*)$/.test(text);
+    expect(untranslatedTexts({ isData })).toEqual([]);
   });
 
   it("has no serious accessibility violation on the report", async () => {
@@ -127,8 +117,7 @@ describe("Excel import wizard (US-P1-ORG-03)", () => {
     await upload();
     await findTable("Problems found", { timeout: 4000 });
 
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 });
 
