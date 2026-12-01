@@ -39,6 +39,76 @@ interface Signed {
 const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
 const photoHash = (value: unknown) => (typeof value === "string" && value.startsWith("sha256:") ? value.slice(7) : null);
 
+const isShiftCommand = (type: string) => type === startCommand || type === endCommand;
+
+/** The entry and record of one of this operator's shift commands of the period; null for any other command. */
+function ownShiftRecord(command: OutboxRecord, operatorId: string, since: number): { entryId: string; record: Record<string, unknown> } | null {
+  if (!isShiftCommand(command.type) || Date.parse(command.deviceTime) < since) {
+    return null;
+  }
+
+  const { record, envelope } = command.payload as Signed;
+  const entryId = text(record?.rootId);
+  if (!record || entryId === null) {
+    return null;
+  }
+
+  return envelope?.signer?.userId === operatorId ? { entryId, record } : null;
+}
+
+const blankRow = (entryId: string): HistoryRow => ({
+  entryId, assetId: null, startedAt: null, startValue: null, endedAt: null, endValue: null, status: "submitted", code: null, flags: [], photo: null, review: null, start: null,
+});
+
+/** The start's values to sign it again after a refusal; none without a machine or a reading. */
+function restartOf(row: HistoryRow, record: Record<string, unknown>): HistoryRow["start"] {
+  if (row.assetId === null || row.startValue === null) {
+    return null;
+  }
+
+  return { assetId: row.assetId, startValue: row.startValue, fuelStartPercent: Number(record.fuelStartPercent), remarks: text(record.remarks) ?? "" };
+}
+
+function readStart(row: HistoryRow, record: Record<string, unknown>) {
+  row.assetId = text(record.assetId);
+  row.startedAt = text(record.startedAt);
+  row.startValue = text(record.startValue);
+  row.photo = photoHash(record.startPhoto) ?? row.photo;
+  row.start = restartOf(row, record);
+}
+
+function readEnd(row: HistoryRow, record: Record<string, unknown>) {
+  row.endedAt = text(record.endedAt);
+  row.endValue = text(record.endValue);
+  row.photo = photoHash(record.endPhoto) ?? row.photo;
+}
+
+const stillToSend = (command: OutboxRecord) => command.status === "pending" || command.status === "waiting";
+
+/** A refusal shows over everything, then what is still to send. */
+function readStatus(row: HistoryRow, command: OutboxRecord) {
+  if (command.status === "rejected") {
+    row.status = "rejected";
+    row.code = command.code;
+  } else if (row.status !== "rejected" && stillToSend(command)) {
+    row.status = "queued";
+  }
+}
+
+/** The controller's decision, on an entry the server stored (the newest version decided counts). */
+function readDecision(row: HistoryRow, outcomes: readonly ReviewOutcomeRow[]) {
+  const decided = outcomes.filter((o) => o.recordId === row.entryId).sort((a, b) => b.recordVersion - a.recordVersion)[0];
+  if (row.status !== "submitted" || !decided) {
+    return;
+  }
+
+  const approved = decided.status === "approved";
+  row.status = approved ? "approved" : "refused";
+  row.review = approved ? null : { reasonCode: decided.reasonCode, comment: decided.comment };
+}
+
+const entryTime = (row: HistoryRow) => Date.parse(row.startedAt ?? row.endedAt ?? "") || 0;
+
 /**
  * The operator's shift entries of the last {@link historyDays} days, newest first, from the commands this tablet
  * signed for them. One row per entry: its start and end, and the worst state of its commands (a refusal shows over
@@ -47,52 +117,22 @@ const photoHash = (value: unknown) => (typeof value === "string" && value.starts
 export function historyRows(commands: readonly OutboxRecord[], operatorId: string, now: Date, outcomes: readonly ReviewOutcomeRow[] = []): HistoryRow[] {
   const since = now.getTime() - historyDays * 24 * 60 * 60 * 1000;
   const rows = new Map<string, HistoryRow>();
-  const ordered = [...commands].sort((a, b) => a.sequence - b.sequence);
-  for (const command of ordered) {
-    const { record, envelope } = command.payload as Signed;
-    const entryId = text(record?.rootId);
-    if ((command.type !== startCommand && command.type !== endCommand) || !record || entryId === null
-      || envelope?.signer?.userId !== operatorId || Date.parse(command.deviceTime) < since) {
+  for (const command of [...commands].sort((a, b) => a.sequence - b.sequence)) {
+    const own = ownShiftRecord(command, operatorId, since);
+    if (!own) {
       continue;
     }
 
-    const row: HistoryRow = rows.get(entryId) ?? {
-      entryId, assetId: null, startedAt: null, startValue: null, endedAt: null, endValue: null, status: "submitted", code: null, flags: [], photo: null, review: null, start: null,
-    };
-    if (command.type === startCommand) {
-      row.assetId = text(record.assetId);
-      row.startedAt = text(record.startedAt);
-      row.startValue = text(record.startValue);
-      row.photo = photoHash(record.startPhoto) ?? row.photo;
-      row.start = row.assetId === null || row.startValue === null ? null : {
-        assetId: row.assetId, startValue: row.startValue, fuelStartPercent: Number(record.fuelStartPercent), remarks: text(record.remarks) ?? "",
-      };
-    } else {
-      row.endedAt = text(record.endedAt);
-      row.endValue = text(record.endValue);
-      row.photo = photoHash(record.endPhoto) ?? row.photo;
-    }
-
-    if (command.status === "rejected") {
-      row.status = "rejected";
-      row.code = command.code;
-    } else if (row.status !== "rejected" && (command.status === "pending" || command.status === "waiting")) {
-      row.status = "queued";
-    }
-
+    const row = rows.get(own.entryId) ?? blankRow(own.entryId);
+    (command.type === startCommand ? readStart : readEnd)(row, own.record);
+    readStatus(row, command);
     row.flags = [...new Set([...row.flags, ...command.flags])];
-    rows.set(entryId, row);
+    rows.set(own.entryId, row);
   }
 
-  // The controller's decision, on an entry the server stored (the newest version decided counts).
   for (const row of rows.values()) {
-    const decided = outcomes.filter((o) => o.recordId === row.entryId).sort((a, b) => b.recordVersion - a.recordVersion)[0];
-    if (row.status === "submitted" && decided) {
-      row.status = decided.status === "approved" ? "approved" : "refused";
-      row.review = decided.status === "approved" ? null : { reasonCode: decided.reasonCode, comment: decided.comment };
-    }
+    readDecision(row, outcomes);
   }
 
-  const time = (row: HistoryRow) => Date.parse(row.startedAt ?? row.endedAt ?? "") || 0;
-  return [...rows.values()].sort((a, b) => time(b) - time(a));
+  return [...rows.values()].sort((a, b) => entryTime(b) - entryTime(a));
 }

@@ -76,36 +76,49 @@ export function localDate(timeZone: string, instant: number): string {
   return isoDate(wallClock(timeZone, instant));
 }
 
+/** A site's shift calendar: its time zone, the versions of its shift pattern and its non-working days. */
+interface SiteCalendar {
+  timeZone: string;
+  versions: readonly ShiftPatternRow[];
+  nonWorkingDays: ReadonlySet<string>;
+}
+
+const newestFirst = (a: ShiftPatternRow, b: ShiftPatternRow) => (a.effectiveFrom < b.effectiveFrom ? 1 : a.effectiveFrom > b.effectiveFrom ? -1 : 0);
+
+const byCode = (a: ResolvedShift, b: ResolvedShift) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0);
+
+/** The shifts of one pattern version starting on a local day; a shift ending at or before its start time ends the next day. */
+function shiftsOn(timeZone: string, version: ShiftPatternRow, day: number): ResolvedShift[] {
+  const date = isoDate(day);
+  const weekday = dayCodes[new Date(day).getUTCDay()] ?? "sun";
+  return version.shifts.filter((shift) => shift.days.includes(weekday)).map((shift) => {
+    const startMinutes = minutes(shift.start);
+    const endMinutes = minutes(shift.end);
+    const startsAt = instantOf(timeZone, day + startMinutes * 60_000);
+    const endsAt = instantOf(timeZone, day + (endMinutes > startMinutes ? 0 : dayMs) + endMinutes * 60_000);
+    return { date, code: shift.code, name: shift.name, startsAt, endsAt };
+  }).filter((shift) => shift.endsAt > shift.startsAt);
+}
+
 /** The shifts starting on each local date from `from` to `to` (inclusive), ordered by start then code. */
-export function shiftsBetween(timeZone: string, versions: readonly ShiftPatternRow[], nonWorkingDays: ReadonlySet<string>, from: string, to: string): ResolvedShift[] {
-  const ordered = [...versions].sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : a.effectiveFrom > b.effectiveFrom ? -1 : 0));
+export function shiftsBetween(calendar: SiteCalendar, from: string, to: string): ResolvedShift[] {
+  const ordered = [...calendar.versions].sort(newestFirst);
   const result: ResolvedShift[] = [];
   for (let day = dateAt(from); day <= dateAt(to); day += dayMs) {
     const date = isoDate(day);
     const version = ordered.find((v) => v.effectiveFrom <= date);
-    if (nonWorkingDays.has(date) || !version) {
-      continue;
-    }
-
-    const weekday = dayCodes[new Date(day).getUTCDay()] ?? "sun";
-    for (const shift of version.shifts.filter((s) => s.days.includes(weekday))) {
-      const startMinutes = minutes(shift.start);
-      const endMinutes = minutes(shift.end);
-      const startsAt = instantOf(timeZone, day + startMinutes * 60_000);
-      const endsAt = instantOf(timeZone, day + (endMinutes > startMinutes ? 0 : dayMs) + endMinutes * 60_000);
-      if (endsAt > startsAt) {
-        result.push({ date, code: shift.code, name: shift.name, startsAt, endsAt });
-      }
+    if (version && !calendar.nonWorkingDays.has(date)) {
+      result.push(...shiftsOn(calendar.timeZone, version, day));
     }
   }
 
-  return result.sort((a, b) => a.startsAt - b.startsAt || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+  return result.sort((a, b) => a.startsAt - b.startsAt || byCode(a, b));
 }
 
 /** The shift an entry made at `instant` belongs to, or null (a gap between shifts, a non-working day). */
 export function shiftAt(timeZone: string, versions: readonly ShiftPatternRow[], nonWorkingDays: ReadonlySet<string>, instant: number): ResolvedShift | null {
   const today = dateAt(localDate(timeZone, instant));
-  const near = shiftsBetween(timeZone, versions, nonWorkingDays, isoDate(today - dayMs), isoDate(today + dayMs));
+  const near = shiftsBetween({ timeZone, versions, nonWorkingDays }, isoDate(today - dayMs), isoDate(today + dayMs));
   return near.find((s) => s.startsAt <= instant && instant < s.endsAt)
     ?? near.find((s) => s.startsAt - earlyStartMs <= instant && instant < s.startsAt)
     ?? null;
