@@ -86,10 +86,9 @@ public sealed class CallerAccess
     public FieldAccess FieldAccessFor(string field, Guid? siteId)
     {
         var level = FieldAccess.Hidden;
-        foreach (var assignment in Assignments)
+        foreach (var assignment in Assignments.Where(a => Covers(a, siteId)))
         {
-            var applies = assignment.TenantWide || (siteId is { } site && assignment.SiteId == site);
-            if (applies && assignment.Fields.TryGetValue(field, out var granted) && granted > level)
+            if (assignment.Fields.TryGetValue(field, out var granted) && granted > level)
             {
                 level = granted;
             }
@@ -97,6 +96,11 @@ public sealed class CallerAccess
 
         return level;
     }
+
+    /// <summary>A company-wide assignment covers every site; a site's, only that site.</summary>
+    private static bool Covers(AccessAssignment assignment, Guid? siteId) => assignment.TenantWide || IsSite(assignment, siteId);
+
+    private static bool IsSite(AccessAssignment assignment, Guid? siteId) => siteId is { } site && assignment.SiteId == site;
 
     /// <summary>The built-in role of a support session (ADR-0029 §4); no company can create or hold it.</summary>
     public const string SupportRole = "support";
@@ -122,39 +126,51 @@ public sealed class CallerAccess
             return Nobody;
         }
 
-        var tenantWide = new HashSet<string>(StringComparer.Ordinal);
-        var sites = new Dictionary<string, List<Guid>>(StringComparer.Ordinal);
-        var warehouses = new Dictionary<string, List<Guid>>(StringComparer.Ordinal);
+        var grants = new Grants();
         foreach (var assignment in assignments)
         {
             foreach (var code in assignment.Permissions)
             {
-                switch (catalog.Permission(code)?.Scope, assignment)
-                {
-                    case (null, _):
-                        break; // withdrawn from the catalogue: grants nothing
-                    case (_, { TenantWide: true }):
-                        tenantWide.Add(code);
-                        break;
-                    case (ScopeKind.Site or ScopeKind.Warehouse, { SiteId: { } site }):
-                        Add(sites, code, site);
-                        break;
-                    case (ScopeKind.Warehouse, { WarehouseId: { } warehouse }):
-                        Add(warehouses, code, warehouse);
-                        break;
-                    default:
-                        break; // a tenant permission from a site role, a site permission from a warehouse role: nothing
-                }
+                grants.Grant(catalog.Permission(code)?.Scope, assignment, code);
             }
         }
 
-        var grants = tenantWide.Concat(sites.Keys).Concat(warehouses.Keys).Distinct(StringComparer.Ordinal).ToFrozenDictionary(
-            code => code,
-            code => tenantWide.Contains(code)
-                ? ScopeSet.Everywhere
-                : ScopeSet.Of(sites.GetValueOrDefault(code) ?? [], warehouses.GetValueOrDefault(code) ?? []),
-            StringComparer.Ordinal);
-        return new CallerAccess(grants, assignments);
+        return new CallerAccess(grants.Build(), assignments);
+    }
+
+    /// <summary>Where each permission applies: company-wide, or the sites and warehouses of the assignments that grant it.</summary>
+    private sealed class Grants
+    {
+        private readonly HashSet<string> tenantWide = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<Guid>> sites = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<Guid>> warehouses = new(StringComparer.Ordinal);
+
+        public void Grant(ScopeKind? scope, AccessAssignment assignment, string code)
+        {
+            switch (scope, assignment)
+            {
+                case (null, _):
+                    break; // withdrawn from the catalogue: grants nothing
+                case (_, { TenantWide: true }):
+                    tenantWide.Add(code);
+                    break;
+                case (ScopeKind.Site or ScopeKind.Warehouse, { SiteId: { } site }):
+                    Add(sites, code, site);
+                    break;
+                case (ScopeKind.Warehouse, { WarehouseId: { } warehouse }):
+                    Add(warehouses, code, warehouse);
+                    break;
+                default:
+                    break; // a tenant permission from a site role, a site permission from a warehouse role: nothing
+            }
+        }
+
+        public FrozenDictionary<string, ScopeSet> Build() =>
+            tenantWide.Concat(sites.Keys).Concat(warehouses.Keys).Distinct(StringComparer.Ordinal).ToFrozenDictionary(code => code, ScopeOf, StringComparer.Ordinal);
+
+        private ScopeSet ScopeOf(string code) => tenantWide.Contains(code)
+            ? ScopeSet.Everywhere
+            : ScopeSet.Of(sites.GetValueOrDefault(code) ?? [], warehouses.GetValueOrDefault(code) ?? []);
     }
 
     private static void Add(Dictionary<string, List<Guid>> into, string code, Guid id)
