@@ -123,7 +123,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     {
         var root = Guid.CreateVersion7();
 
-        (await HandleAsync(TenantA, StartShiftEntry.Name, Signed(Record(root, ShiftStart, "10.0"), 1, geo: Geo(36.80451234, 10.0056, 12.2))))
+        (await HandleAsync(TenantA, StartShiftEntry.Name, Signed(Record(root, ShiftStart, "10.0"), 1, new SignedContext(Geo: Geo(36.80451234, 10.0056, 12.2)))))
             .Should().Be(new HandlerOutcome.Accepted(root));
         (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 2, ShiftStart.AddHours(8), "18.0", new EndOptions { Geo = Geo(-36.8, -10.5, 0) })))
             .Should().Be(new HandlerOutcome.Accepted(root));
@@ -136,7 +136,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     [Fact]
     public async Task A_position_out_of_range_is_refused_with_its_envelope()
     {
-        var outcome = await HandleAsync(TenantA, StartShiftEntry.Name, Signed(Record(Guid.CreateVersion7(), ShiftStart, "10.0"), 1, geo: Geo(91, 10, 5)));
+        var outcome = await HandleAsync(TenantA, StartShiftEntry.Name, Signed(Record(Guid.CreateVersion7(), ShiftStart, "10.0"), 1, new SignedContext(Geo: Geo(91, 10, 5))));
 
         outcome.Should().Be(new HandlerOutcome.Rejected(EnvelopeCodes.Invalid, false));
         await NothingWrittenAsync();
@@ -235,7 +235,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         (await HandleAsync(TenantA, StartShiftEntry.Name, changedRecord)).Should().Be(SignedRecord.EnvelopeMismatch);
         (await HandleAsync(TenantA, StartShiftEntry.Name, otherRecordId)).Should().Be(SignedRecord.EnvelopeMismatch);
         (await HandleAsync(TenantA, StartShiftEntry.Name, badSignature)).Should().Be(new HandlerOutcome.Rejected(EnvelopeCodes.SignatureInvalid, false));
-        (await HandleAsync(TenantA, StartShiftEntry.Name, otherTablet, device: Guid.CreateVersion7())).Should().Be(new HandlerOutcome.Rejected(EnvelopeCodes.DeviceMismatch, false));
+        (await HandleAsync(TenantA, StartShiftEntry.Name, otherTablet, new Tablet(Device: Guid.CreateVersion7()))).Should().Be(new HandlerOutcome.Rejected(EnvelopeCodes.DeviceMismatch, false));
         await NothingWrittenAsync();
     }
 
@@ -710,7 +710,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         {
             Meter = awayMeter,
             Signer = Guid.CreateVersion7(),
-        }), site: OtherSite);
+        }), new Tablet(Site: OtherSite));
         await HandleAsync(TenantB, StartShiftEntry.Name, Start(otherCompany, ShiftStart, "1.0", new StartOptions
         {
             Meter = siteMeter,
@@ -766,7 +766,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         {
             Meter = movedMeter,
             Signer = Guid.CreateVersion7(),
-        }), site: OtherSite);
+        }), new Tablet(Site: OtherSite));
 
         var delta = await MeterStatesAsync(TenantA, since: cursor);
 
@@ -991,115 +991,168 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     [InlineData(1337)]
     public async Task Every_planted_anomaly_comes_out_as_its_flag_and_nothing_else_does(int seed)
     {
-        var random = new Random(seed);
+        var planter = new AnomalyPlanter(new Random(seed), DateTimeOffset.UtcNow);
         geofence.Outside = latitude => latitude == 36.9m ? 250m : 0m;
-        var now = DateTimeOffset.UtcNow;
-        var expected = new List<string>();
-        var used = new List<string>();
-        var planted = new Dictionary<string, int>(StringComparer.Ordinal);
-        bool Plant(string rule, double chance)
+        for (var m = 0; m < 4; m++)
+        {
+            await PlantHistoryAsync(planter, FreshMeter());
+        }
+
+        var flags = await RowsAsync(TenantA, "SELECT f.rule || '|' || coalesce(e.root_id, f.subject_id) || '|' || f.key FROM integrity.flags f "
+            + "LEFT JOIN (SELECT DISTINCT envelope_id, root_id FROM fieldops.shift_entries) e ON e.envelope_id = f.subject_id WHERE f.closed_at IS NULL");
+        flags.Should().BeEquivalentTo(planter.Expected, $"seed {seed} planted {planter.Summary}");
+        planter.Planted.Keys.Should().BeEquivalentTo(
+            ["RULE-FO-01", "RULE-FO-02", "RULE-FO-03", "RULE-FO-04", "RULE-FO-05", "RULE-FO-06", "RULE-FO-09"], "each seed plants every rule of a signed fact");
+    }
+
+    /// <summary>One meter's history: 2 to 5 shifts in order, each a start and an end (the last one maybe still running).</summary>
+    private async Task PlantHistoryAsync(AnomalyPlanter planter, Guid meter)
+    {
+        var shifts = planter.Random.Next(2, 6);
+        (Guid Root, decimal End)? before = null;
+        for (var i = 0; i < shifts; i++)
+        {
+            var segment = new PlantedSegment(Guid.CreateVersion7(), meter, ShiftStart.AddHours(12 * i));
+            var startValue = planter.StartValue(meter, before, segment.Root);
+            await PlantStartAsync(planter, segment, startValue);
+
+            // Every segment ends but the last one in about half the histories: a running segment is not compared.
+            if (i == shifts - 1 && planter.Random.Next(2) == 0)
+            {
+                break;
+            }
+
+            var endValue = Math.Max(0m, startValue + planter.Delta(segment.Root));
+            await PlantEndAsync(planter, segment, endValue);
+            before = (segment.Root, endValue);
+        }
+    }
+
+    private async Task PlantStartAsync(AnomalyPlanter planter, PlantedSegment segment, decimal startValue)
+    {
+        var signer = Guid.CreateVersion7();
+        if (planter.Flag("RULE-FO-09", segment.Root, "start"))
+        {
+            signers.Refused[signer] = new FieldSignerRefusal(FieldSignerRefusals.NotOnSite);
+        }
+
+        var facts = planter.Facts(segment.Root, "start");
+        var start = Start(segment.Root, segment.StartedAt, Text(startValue), new StartOptions
+        {
+            Meter = segment.Meter,
+            Signer = signer,
+            Photo = facts.Photo,
+            Captured = facts.Captured,
+            Geo = facts.Geo,
+            DeviceTime = facts.DeviceTime,
+        });
+        (await HandleAsync(TenantA, StartShiftEntry.Name, start)).Should().NotBeOfType<HandlerOutcome.Rejected>();
+    }
+
+    private async Task PlantEndAsync(AnomalyPlanter planter, PlantedSegment segment, decimal endValue)
+    {
+        var facts = planter.Facts(segment.Root, "end");
+        var end = End(segment.Root, 2, segment.StartedAt.AddHours(8), Text(endValue), new EndOptions
+        {
+            Photo = facts.Photo,
+            Captured = facts.Captured,
+            Geo = facts.Geo,
+            DeviceTime = facts.DeviceTime,
+        });
+        (await HandleAsync(TenantA, EndShiftEntry.Name, end)).Should().NotBeOfType<HandlerOutcome.Rejected>();
+    }
+
+    private sealed record PlantedSegment(Guid Root, Guid Meter, DateTimeOffset StartedAt);
+
+    /// <summary>What a signed fact carries in the seeded test: its photo and, when planted, an anomaly of its own.</summary>
+    private sealed record PlantedFacts(string Photo, bool Captured, JsonObject? Geo, string? DeviceTime);
+
+    /// <summary>
+    /// Plants anomalies at random and records the flag each must open. The draws happen in a fixed order, so a seed always
+    /// plants the same anomalies.
+    /// </summary>
+    private sealed class AnomalyPlanter(Random random, DateTimeOffset now)
+    {
+        private readonly List<string> used = [];
+
+        public Random Random => random;
+
+        public List<string> Expected { get; } = [];
+
+        public Dictionary<string, int> Planted { get; } = new(StringComparer.Ordinal);
+
+        public string Summary => string.Join(", ", Planted.Select(p => $"{p.Key} ×{p.Value}"));
+
+        public bool Plant(string rule, double chance)
         {
             var yes = random.NextDouble() < chance;
             if (yes)
             {
-                planted[rule] = planted.GetValueOrDefault(rule) + 1;
+                Planted[rule] = Planted.GetValueOrDefault(rule) + 1;
             }
 
             return yes;
         }
 
-        for (var m = 0; m < 4; m++)
+        /// <summary>An anomaly on one signed fact: the flag's subject is its envelope, its key the part (start or end).</summary>
+        public bool Flag(string rule, Guid root, string part)
         {
-            var meter = FreshMeter();
-            var shifts = random.Next(2, 6);
-            (Guid Root, decimal End)? before = null;
-            for (var i = 0; i < shifts; i++)
+            var yes = Plant(rule, 0.15);
+            if (yes)
             {
-                var root = Guid.CreateVersion7();
-                var startedAt = ShiftStart.AddHours(12 * i);
-                var due = before?.End ?? 1000m + random.Next(0, 5000);
-                var startValue = due;
-                if (before is { } previous && Plant("RULE-FO-01", 0.3))
-                {
-                    startValue = due + (random.Next(1, 200) / 10m * (random.Next(2) == 0 ? -1 : 1));
-                    startValue = startValue < 0 ? due + 1m : startValue;
-                    expected.Add($"RULE-FO-01|{meter}|{previous.Root}>{root}");
-                }
-
-                var signer = Guid.CreateVersion7();
-                if (PlantedFlag("RULE-FO-09", "start"))
-                {
-                    signers.Refused[signer] = new FieldSignerRefusal(FieldSignerRefusals.NotOnSite);
-                }
-
-                var start = Start(root, startedAt, Text(startValue), new StartOptions
-                {
-                    Meter = meter,
-                    Signer = signer,
-                    Photo = PlantedPhoto("start"),
-                    Captured = !PlantedFlag("RULE-FO-05", "start"),
-                    Geo = PlantedFlag("RULE-FO-04", "start") ? Geo(36.9, 10.0, 15) : null,
-                    DeviceTime = PlantedFlag("RULE-FO-03", "start") ? DeviceTime(now.AddHours(3)) : null,
-                });
-                (await HandleAsync(TenantA, StartShiftEntry.Name, start)).Should().NotBeOfType<HandlerOutcome.Rejected>();
-
-                // Every segment ends but the last one in about half the histories: a running segment is not compared.
-                if (i == shifts - 1 && random.Next(2) == 0)
-                {
-                    break;
-                }
-
-                var delta = random.Next(0, 81) / 10m;
-                if (Plant("RULE-FO-02", 0.25))
-                {
-                    delta = random.Next(2) == 0 ? -random.Next(1, 50) / 10m : 8.5m + (random.Next(1, 100) / 10m);
-                    expected.Add($"RULE-FO-02|{root}|delta");
-                }
-
-                var endValue = Math.Max(0m, startValue + delta);
-                var end = End(root, 2, startedAt.AddHours(8), Text(endValue), new EndOptions
-                {
-                    Photo = PlantedPhoto("end"),
-                    Captured = !PlantedFlag("RULE-FO-05", "end"),
-                    Geo = PlantedFlag("RULE-FO-04", "end") ? Geo(36.9, 10.0, 15) : null,
-                    DeviceTime = PlantedFlag("RULE-FO-03", "end") ? DeviceTime(now.AddHours(3)) : null,
-                });
-                (await HandleAsync(TenantA, EndShiftEntry.Name, end)).Should().NotBeOfType<HandlerOutcome.Rejected>();
-                before = (root, endValue);
-
-                // An anomaly on one signed fact: the flag's subject is its envelope, its key the part (start or end).
-                bool PlantedFlag(string rule, string part)
-                {
-                    var yes = Plant(rule, 0.15);
-                    if (yes)
-                    {
-                        expected.Add($"{rule}|{root}|{part}");
-                    }
-
-                    return yes;
-                }
-
-                // A photo of an earlier entry, now and then; otherwise a fresh one.
-                string PlantedPhoto(string part)
-                {
-                    if (used.Count > 0 && Plant("RULE-FO-06", 0.1))
-                    {
-                        expected.Add($"RULE-FO-06|{root}|{part}");
-                        return used[random.Next(used.Count)];
-                    }
-
-                    var photo = NextPhoto();
-                    used.Add(photo);
-                    return photo;
-                }
+                Expected.Add($"{rule}|{root}|{part}");
             }
+
+            return yes;
         }
 
-        var flags = await RowsAsync(TenantA, "SELECT f.rule || '|' || coalesce(e.root_id, f.subject_id) || '|' || f.key FROM integrity.flags f "
-            + "LEFT JOIN (SELECT DISTINCT envelope_id, root_id FROM fieldops.shift_entries) e ON e.envelope_id = f.subject_id WHERE f.closed_at IS NULL");
-        flags.Should().BeEquivalentTo(expected, $"seed {seed} planted {string.Join(", ", planted.Select(p => $"{p.Key} ×{p.Value}"))}");
-        planted.Keys.Should().BeEquivalentTo(
-            ["RULE-FO-01", "RULE-FO-02", "RULE-FO-03", "RULE-FO-04", "RULE-FO-05", "RULE-FO-06", "RULE-FO-09"], "each seed plants every rule of a signed fact");
+        /// <summary>The photo, then a missing capture record, a position outside the site and a skewed clock, in that order.</summary>
+        public PlantedFacts Facts(Guid root, string part) => new(
+            Photo(root, part),
+            !Flag("RULE-FO-05", root, part),
+            Flag("RULE-FO-04", root, part) ? Geo(36.9, 10.0, 15) : null,
+            Flag("RULE-FO-03", root, part) ? DeviceTime(now.AddHours(3)) : null);
+
+        /// <summary>A photo of an earlier entry, now and then; otherwise a fresh one.</summary>
+        private string Photo(Guid root, string part)
+        {
+            if (used.Count > 0 && Plant("RULE-FO-06", 0.1))
+            {
+                Expected.Add($"RULE-FO-06|{root}|{part}");
+                return used[random.Next(used.Count)];
+            }
+
+            var photo = NextPhoto();
+            used.Add(photo);
+            return photo;
+        }
+
+        /// <summary>The meter's last end (a random first value), or now and then a start that does not continue it.</summary>
+        public decimal StartValue(Guid meter, (Guid Root, decimal End)? before, Guid root)
+        {
+            var due = before?.End ?? 1000m + random.Next(0, 5000);
+            if (before is not { } previous || !Plant("RULE-FO-01", 0.3))
+            {
+                return due;
+            }
+
+            var value = due + (random.Next(1, 200) / 10m * (random.Next(2) == 0 ? -1 : 1));
+            Expected.Add($"RULE-FO-01|{meter}|{previous.Root}>{root}");
+            return value < 0 ? due + 1m : value;
+        }
+
+        /// <summary>An ordinary 0 to 8 hours, or now and then a delta out of bounds (negative, or beyond 8.5 h).</summary>
+        public decimal Delta(Guid root)
+        {
+            var delta = random.Next(0, 81) / 10m;
+            if (!Plant("RULE-FO-02", 0.25))
+            {
+                return delta;
+            }
+
+            Expected.Add($"RULE-FO-02|{root}|delta");
+            return random.Next(2) == 0 ? -random.Next(1, 50) / 10m : 8.5m + (random.Next(1, 100) / 10m);
+        }
     }
 
     private static string Text(decimal value) => value.ToString("0.0###", System.Globalization.CultureInfo.InvariantCulture);
@@ -1139,12 +1192,12 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         };
     }
 
-    private static JsonObject Record(Guid root, DateTimeOffset startedAt, string startValue, Guid? meter = null, Guid? asset = null) => new()
+    private static JsonObject Record(Guid root, DateTimeOffset startedAt, string startValue) => new()
     {
         ["rootId"] = root.ToString(),
         ["version"] = 1,
-        ["assetId"] = (asset ?? Asset).ToString(),
-        ["meterId"] = (meter ?? HourMeter).ToString(),
+        ["assetId"] = Asset.ToString(),
+        ["meterId"] = HourMeter.ToString(),
         ["startedAt"] = startedAt.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
         ["startValue"] = startValue,
         ["fuelStartPercent"] = 75,
@@ -1190,7 +1243,9 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     private JsonObject Start(Guid root, DateTimeOffset startedAt, string startValue, StartOptions? options = null)
     {
         options ??= new StartOptions();
-        var record = Record(root, startedAt, startValue, options.Meter, options.Asset);
+        var record = Record(root, startedAt, startValue);
+        record["assetId"] = (options.Asset ?? Asset).ToString();
+        record["meterId"] = (options.Meter ?? HourMeter).ToString();
         record["startPhoto"] = options.Photo ?? NextPhoto();
         if (options.Previous is { } id)
         {
@@ -1202,7 +1257,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             record["remarks"] = options.Remarks;
         }
 
-        return Captured(Signed(record, 1, options.Signer, options.Geo, options.DeviceTime), record["startPhoto"]!.GetValue<string>(), options.Captured);
+        return Captured(Signed(record, 1, new SignedContext(options.Signer, options.Geo, options.DeviceTime)), record["startPhoto"]!.GetValue<string>(), options.Captured);
     }
 
     private static int photos;
@@ -1247,12 +1302,16 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             record["stoppages"] = JsonNode.Parse(options.Stoppages);
         }
 
-        return Captured(Signed(record, version, geo: options.Geo, deviceTime: options.DeviceTime), endPhoto, options.Captured);
+        return Captured(Signed(record, version, new SignedContext(Geo: options.Geo, DeviceTime: options.DeviceTime)), endPhoto, options.Captured);
     }
 
+    /// <summary>Who signed (else the operator), where the tablet was and its clock when signing (else the ordinary ones).</summary>
+    private sealed record SignedContext(Guid? Signer = null, JsonObject? Geo = null, string? DeviceTime = null);
+
     /// <summary>The command payload: the record, an envelope naming it, and the tablet's signature over the envelope.</summary>
-    private JsonObject Signed(JsonObject record, int version, Guid? signer = null, JsonObject? geo = null, string? deviceTime = null)
+    private JsonObject Signed(JsonObject record, int version, SignedContext? context = null)
     {
+        var (signer, geo, deviceTime) = context ?? new SignedContext();
         using var recordDocument = JsonDocument.Parse(record.ToJsonString());
         var envelope = new JsonObject
         {
@@ -1274,7 +1333,10 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     }
 
     /// <summary>Runs a handler as the Sync module does: in the tenant, joined to the upload's transaction, rolled back when rejected.</summary>
-    private async Task<HandlerOutcome> HandleAsync(Guid tenant, string type, JsonObject payload, Guid? device = null, Guid? site = null)
+    /// <summary>The tablet a command came from: this site's, unless the test names another device or site.</summary>
+    private sealed record Tablet(Guid? Device = null, Guid? Site = null);
+
+    private async Task<HandlerOutcome> HandleAsync(Guid tenant, string type, JsonObject payload, Tablet? from = null)
     {
         // The signature covers the envelope as built; a test that changes it afterwards gets a bad signature.
         using var document = JsonDocument.Parse(payload.ToJsonString());
@@ -1286,7 +1348,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         var handlerType = scope.ServiceProvider.GetRequiredService<SyncCommandTypes>().HandlerOf(type)!;
         var handler = (ISyncCommandHandler)scope.ServiceProvider.GetRequiredService(handlerType);
         var now = DateTimeOffset.UtcNow;
-        var command = new VerifiedCommand(Guid.CreateVersion7(), device ?? Device, site ?? Site, 1, type, document.RootElement.Clone(), now, now, 0, payload.ToJsonString());
+        var command = new VerifiedCommand(Guid.CreateVersion7(), from?.Device ?? Device, from?.Site ?? Site, 1, type, document.RootElement.Clone(), now, now, 0, payload.ToJsonString());
 
         var outcome = await handler.HandleAsync(command, new Joined(connection, transaction), Ct);
         if (outcome is HandlerOutcome.Rejected)
@@ -1323,10 +1385,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         await using var transaction = await connection.BeginTransactionAsync(Ct);
         await using var scope = services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
-        await using (var set = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenant}', true)", connection, transaction))
-        {
-            await set.ExecuteNonQueryAsync(Ct);
-        }
+        await SetTenantAsync(connection, transaction, tenant);
 
         await work(scope.ServiceProvider, connection, transaction);
         await transaction.CommitAsync(Ct);
@@ -1347,10 +1406,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         await using var connection = new NpgsqlConnection(database.App);
         await connection.OpenAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(Ct);
-        await using (var set = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenant}', true)", connection, transaction))
-        {
-            await set.ExecuteNonQueryAsync(Ct);
-        }
+        await SetTenantAsync(connection, transaction, tenant);
 
         var rows = new List<string>();
         await using (var command = new NpgsqlCommand(sql, connection, transaction))
@@ -1366,13 +1422,14 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         return rows;
     }
 
-    private async Task ExecuteAsAdminAsync(string sql)
+    /// <summary>Row-level security reads the company from the transaction's <c>app.tenant_id</c>.</summary>
+    private static async Task SetTenantAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid tenant)
     {
-        await using var connection = new NpgsqlConnection(database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync(Ct);
+        await using var set = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenant}', true)", connection, transaction);
+        await set.ExecuteNonQueryAsync(Ct);
     }
+
+    private Task ExecuteAsAdminAsync(string sql) => ExecuteAsync(database.Admin, sql);
 
     private static async Task<T> ScalarAsync<T>(string connectionString, string sql)
     {
