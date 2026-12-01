@@ -1,11 +1,11 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
-import { createI18n, pseudoClose, pseudoOpen } from "@karry/i18n";
+import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { fakeApi, operatorTenant, subscriptionOf } from "../testing/fakeApi";
 import { actionsFor, isOperator, slugFrom, slugValid } from "./api";
+import { seriousViolations, untranslatedTexts } from "../testing/localization";
 import { findTable } from "../testing/tables";
 
 const nord = operatorTenant();
@@ -24,6 +24,25 @@ async function renderAs(path: string, api: ReturnType<typeof fakeApi>, options: 
   const auth = await signedInAuth(options.operator === false ? {} : { platformRole: "operator", givenName: "Ops", familyName: "Karry" });
   render(<App i18n={i18n} auth={auth} api={api.client} history={createMemoryHistory({ initialEntries: [path] })} />);
 }
+
+type Api = ReturnType<typeof fakeApi>;
+
+/** The POST requests the page sent. */
+const posts = (api: Api) => api.sent.filter((s) => s.method === "POST");
+
+/** Types into a dialog's fields, found by their labels, in order. */
+function fill(dialog: HTMLElement, values: [label: string | RegExp, value: string][]) {
+  for (const [label, value] of values) {
+    fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+  }
+}
+
+async function newCompanyDialog() {
+  fireEvent.click(await screen.findByRole("button", { name: "New company" }));
+  return screen.findByRole("dialog", { name: "New company" });
+}
+
+const administrator = (first: string, email: string): [string | RegExp, string][] => [["First name", first], ["Last name", "Admin"], [/^E-mail/, email]];
 
 describe("operator console (US-P1-OPS-03 AC1)", () => {
   it("lists every company with its plan, subscription, size, MRR and activity, and the MRR total", async () => {
@@ -81,14 +100,11 @@ describe("operator console (US-P1-OPS-03 AC1)", () => {
   it("creates a company with an address from its name and invites its first administrator", async () => {
     const api = fakeApi({ permissions: [], operatorTenants: [nord] });
     await renderAs("/operator", api);
-    fireEvent.click(await screen.findByRole("button", { name: "New company" }));
-    const dialog = await screen.findByRole("dialog", { name: "New company" });
+    const dialog = await newCompanyDialog();
 
-    fireEvent.change(within(dialog).getByLabelText("Company name"), { target: { value: "Carrière de Sfax" } });
+    fill(dialog, [["Company name", "Carrière de Sfax"]]);
     expect(within(dialog).getByLabelText(/^Address/)).toHaveValue("carriere-de-sfax");
-    fireEvent.change(within(dialog).getByLabelText("First name"), { target: { value: "Amel" } });
-    fireEvent.change(within(dialog).getByLabelText("Last name"), { target: { value: "Admin" } });
-    fireEvent.change(within(dialog).getByLabelText(/^E-mail/), { target: { value: "amel@sfax.test" } });
+    fill(dialog, administrator("Amel", "amel@sfax.test"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Create the company" }));
 
     expect(await screen.findByText("Carrière de Sfax created")).toBeInTheDocument();
@@ -103,47 +119,37 @@ describe("operator console (US-P1-OPS-03 AC1)", () => {
   it("creates a company without an administrator and warns when an invitation could not be sent", async () => {
     const api = fakeApi({ permissions: [], invitationDelivered: false });
     await renderAs("/operator", api);
-    fireEvent.click(await screen.findByRole("button", { name: "New company" }));
-    let dialog = await screen.findByRole("dialog", { name: "New company" });
-    fireEvent.change(within(dialog).getByLabelText("Company name"), { target: { value: "Gafsa" } });
+    let dialog = await newCompanyDialog();
+    fill(dialog, [["Company name", "Gafsa"]]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create the company" }));
     expect(await screen.findByText("Gafsa created")).toBeInTheDocument();
-    expect(api.sent.find((s) => s.method === "POST")?.body).toEqual({ slug: "gafsa", name: "Gafsa", admin: null });
+    expect(posts(api)[0]?.body).toEqual({ slug: "gafsa", name: "Gafsa", admin: null });
 
-    fireEvent.click(screen.getByRole("button", { name: "New company" }));
-    dialog = await screen.findByRole("dialog", { name: "New company" });
-    fireEvent.change(within(dialog).getByLabelText("Company name"), { target: { value: "Kef" } });
-    fireEvent.change(within(dialog).getByLabelText(/^Address/), { target: { value: "kef-carriere" } });
-    fireEvent.change(within(dialog).getByLabelText("First name"), { target: { value: "Sami" } });
-    fireEvent.change(within(dialog).getByLabelText("Last name"), { target: { value: "Admin" } });
-    fireEvent.change(within(dialog).getByLabelText(/^E-mail/), { target: { value: "sami@kef.test" } });
+    dialog = await newCompanyDialog();
+    fill(dialog, [["Company name", "Kef"], [/^Address/, "kef-carriere"], ...administrator("Sami", "sami@kef.test")]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create the company" }));
     expect(await screen.findByText("The invitation to sami@kef.test could not be sent: send it again from the company later.")).toBeInTheDocument();
-    expect(api.sent.filter((s) => s.method === "POST").at(-1)?.body).toMatchObject({ slug: "kef-carriere" });
+    expect(posts(api).at(-1)?.body).toMatchObject({ slug: "kef-carriere" });
   });
 
   it("refuses a missing name, a bad address and half an administrator before asking the API", async () => {
     const api = fakeApi({ permissions: [] });
     await renderAs("/operator", api);
-    fireEvent.click(await screen.findByRole("button", { name: "New company" }));
-    const dialog = await screen.findByRole("dialog", { name: "New company" });
+    const dialog = await newCompanyDialog();
 
-    fireEvent.change(within(dialog).getByLabelText(/^Address/), { target: { value: "-x" } });
-    fireEvent.change(within(dialog).getByLabelText(/^E-mail/), { target: { value: "not-an-address" } });
+    fill(dialog, [[/^Address/, "-x"], [/^E-mail/, "not-an-address"]]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create the company" }));
 
     expect(await within(dialog).findByText("Give the company a name.")).toBeInTheDocument();
     expect(within(dialog).getByText(/3 to 40 lowercase letters/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Give the administrator's first name/)).toBeInTheDocument();
-    expect(api.sent.filter((s) => s.method === "POST")).toEqual([]);
+    expect(posts(api)).toEqual([]);
 
-    fireEvent.change(within(dialog).getByLabelText("Company name"), { target: { value: "Gafsa" } });
-    fireEvent.change(within(dialog).getByLabelText(/^Address/), { target: { value: "gafsa" } });
-    fireEvent.change(within(dialog).getByLabelText(/^E-mail/), { target: { value: "sami@gafsa.test" } });
+    fill(dialog, [["Company name", "Gafsa"], [/^Address/, "gafsa"], [/^E-mail/, "sami@gafsa.test"]]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Create the company" }));
     await new Promise((settled) => setTimeout(settled, 100)); // a request would have left by now
     expect(within(dialog).getByText(/Give the administrator's first name/)).toBeInTheDocument();
-    expect(api.sent.filter((s) => s.method === "POST")).toEqual([]);
+    expect(posts(api)).toEqual([]);
   });
 
   it("suggests addresses the API accepts", () => {
@@ -171,28 +177,16 @@ describe("operator console (US-P1-OPS-03 AC1)", () => {
     await vi.waitFor(() => { expect(document.querySelectorAll("tbody tr:not([aria-hidden])")).toHaveLength(3); });
     await vi.waitFor(() => { expect(document.querySelector("table[aria-busy]")).toBeNull(); }); // three skeleton rows come first
 
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const untranslated: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const hidden = node.parentElement?.closest("[aria-hidden=true], [translate=no], time, script, style, option, select") !== null;
-      // Data shown as it is: counts, amounts, the dash of an unknown count.
-      const data = /^(—|[\d\s.,€]+|.*\d.*€.*|€.*\d.*)$/.test(text);
-      if (text !== "" && !hidden && !data && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
-        untranslated.push(text);
-      }
-    }
-
-    expect(untranslated).toEqual([]);
+    // Data shown as it is: counts, amounts, the dash of an unknown count.
+    const isData = (text: string) => /^(—|[\d\s.,€]+|.*\d.*€.*|€.*\d.*)$/.test(text);
+    expect(untranslatedTexts({ alsoShownAsIs: "time", isData })).toEqual([]);
   });
 
   it("has no serious accessibility violation, with the new company form open", async () => {
     await renderAs("/operator", fakeApi({ permissions: [], operatorTenants: [nord, sud] }));
-    fireEvent.click(await screen.findByRole("button", { name: "New company" }));
-    await screen.findByRole("dialog", { name: "New company" });
+    await newCompanyDialog();
 
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 });
 
@@ -339,10 +333,7 @@ describe("operator console: one company (US-P1-OPS-03 AC1, US-P1-BIL-02)", () =>
     fireEvent.click(await screen.findByRole("button", { name: "Record an invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "Record an invoice" });
 
-    fireEvent.change(within(dialog).getByLabelText("Number"), { target: { value: " K-2026-002 " } });
-    fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "590,50" } });
-    fireEvent.change(within(dialog).getByLabelText("Issued"), { target: { value: "2026-10-01" } });
-    fireEvent.change(within(dialog).getByLabelText("Due"), { target: { value: "2026-10-31" } });
+    fill(dialog, [["Number", " K-2026-002 "], ["Amount", "590,50"], ["Issued", "2026-10-01"], ["Due", "2026-10-31"]]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Record" }));
 
     expect(await screen.findByText("Invoice recorded")).toBeInTheDocument();
@@ -361,23 +352,19 @@ describe("operator console: one company (US-P1-OPS-03 AC1, US-P1-BIL-02)", () =>
     fireEvent.click(await screen.findByRole("button", { name: "Record an invoice" }));
     const dialog = await screen.findByRole("dialog", { name: "Record an invoice" });
 
-    fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "0" } });
-    fireEvent.change(within(dialog).getByLabelText("Issued"), { target: { value: "2026-10-10" } });
-    fireEvent.change(within(dialog).getByLabelText("Due"), { target: { value: "2026-10-09" } });
+    fill(dialog, [["Amount", "0"], ["Issued", "2026-10-10"], ["Due", "2026-10-09"]]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Record" }));
     expect(await within(dialog).findByText("Give the invoice number.")).toBeInTheDocument();
     expect(within(dialog).getByText(/An amount above 0/)).toBeInTheDocument();
     expect(within(dialog).getByText("The due date cannot be before the issue date.")).toBeInTheDocument();
-    expect(api.sent.filter((s) => s.method === "POST")).toEqual([]);
+    expect(posts(api)).toEqual([]);
 
-    fireEvent.change(within(dialog).getByLabelText("Number"), { target: { value: "K-2026-001" } });
-    fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "ten" } });
-    fireEvent.change(within(dialog).getByLabelText("Due"), { target: { value: "2026-10-10" } });
+    fill(dialog, [["Number", "K-2026-001"], ["Amount", "ten"], ["Due", "2026-10-10"]]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Record" }));
     await new Promise((settled) => setTimeout(settled, 100)); // a request would have left by now
-    expect(api.sent.filter((s) => s.method === "POST")).toEqual([]);
+    expect(posts(api)).toEqual([]);
 
-    fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "10" } });
+    fill(dialog, [["Amount", "10"]]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Record" }));
     expect(await screen.findByText("An invoice with this number is already recorded.")).toBeInTheDocument();
   });
@@ -395,19 +382,8 @@ describe("operator console: one company (US-P1-OPS-03 AC1, US-P1-BIL-02)", () =>
     await vi.waitFor(() => { expect(document.querySelectorAll("tbody tr")).toHaveLength(1); });
     await vi.waitFor(() => { expect(document.querySelectorAll("dl div").length).toBeGreaterThan(2); });
 
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const untranslated: string[] = [];
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent?.trim() ?? "";
-      const hidden = node.parentElement?.closest("[aria-hidden=true], [translate=no], time, script, style, option, select") !== null;
-      const data = /^[a-z]+ v\d+$/.test(text); // a plan code and version, shown as it is
-      if (text !== "" && !hidden && !data && !text.includes(pseudoOpen) && !text.includes(pseudoClose)) {
-        untranslated.push(text);
-      }
-    }
-
-    expect(untranslated).toEqual([]);
-    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
-    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+    const isPlanVersion = (text: string) => /^[a-z]+ v\d+$/.test(text); // a plan code and version, shown as it is
+    expect(untranslatedTexts({ alsoShownAsIs: "time", isData: isPlanVersion })).toEqual([]);
+    expect(await seriousViolations()).toEqual([]);
   });
 });
