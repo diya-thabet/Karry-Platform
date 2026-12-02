@@ -95,6 +95,26 @@ export interface ProductRow { id: string; code: string; name: string; saleUnit: 
 /** A price list version of the desk's site (Sales `prices`): the site's (no customer) or a customer's, from `effectiveFrom`. */
 export interface PriceRow { id: string; customerId: string | null; currency: string; effectiveFrom: string; lines: { productId: string; unitPrice: string }[] }
 
+/**
+ * A truck on the scale between its two passes (P3.5, ADR-0045 §6): its first pass, kept on the desk only until the
+ * second pass signs the ticket (a first pass is not a ticket; lost with the device, the truck is weighed again).
+ * `kg` is a decimal string; `photo` is the indicator photo with its capture record, as the app took it.
+ */
+export interface OpenTruckRecord {
+  /** The ticket's ID, given at the first pass (UUIDv7). */
+  id: string;
+  truckId: string;
+  plate: string;
+  /** `outbound` (a sale: empty first), `inbound` (a supply: full first). */
+  direction: "outbound" | "inbound";
+  customerId: string | null;
+  productId: string;
+  driver: string | null;
+  firstPass: { kg: string; at: string; photo: unknown };
+  /** Who weighed it (the unlocked person). */
+  weighmasterId: string;
+}
+
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
 export const deskCollections = ["trucks", "customers", "products", "prices"] as const;
 
@@ -194,6 +214,7 @@ export type KarryOfflineDb = Dexie & {
   customers: EntityTable<CustomerRow, "id">;
   products: EntityTable<ProductRow, "id">;
   prices: EntityTable<PriceRow, "id">;
+  openTrucks: EntityTable<OpenTruckRecord, "id">;
   noticeReads: EntityTable<NoticeReadRecord, "id">;
   drafts: EntityTable<DraftRecord, "id">;
   syncState: EntityTable<SyncStateRecord, "collection">;
@@ -203,7 +224,7 @@ export type KarryOfflineDb = Dexie & {
 };
 
 /**
- * Opens the tablet's database, schema v9 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 the weighbridge desk's data of P3.5). Indexes serve the offline screens: machines by code, label
+ * Opens the tablet's database, schema v10 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 the weighbridge desk's data and v10 its open trucks, P3.5). Indexes serve the offline screens: machines by code, label
  * code, site and words (multi-entry); users by employee ID; meters by machine; the outbox by sequence.
  */
 export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
@@ -258,6 +279,10 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
     customers: "id, code",
     products: "id, code",
     prices: "id, customerId",
+  });
+  // v10 (P3.5): trucks between their two passes, by truck.
+  db.version(10).stores({
+    openTrucks: "id, truckId",
   });
   return db;
 }

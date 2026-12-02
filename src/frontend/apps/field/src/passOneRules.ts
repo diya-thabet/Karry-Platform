@@ -1,0 +1,84 @@
+import { uuidv7, type KarryOfflineDb, type OpenTruckRecord, type TruckRow } from "@karry/offline";
+import type { Photo } from "./camera";
+
+/** `outbound`: a sale, the truck comes in empty; `inbound`: a supply, it comes in full (ADR-0044 §1). */
+export type Direction = OpenTruckRecord["direction"];
+
+/** The heaviest weight a desk takes, in kg: above any legal road vehicle, so a typo of one digit too many is caught. */
+export const maxWeighKg = 100_000;
+
+/** What the weighmaster entered for the first pass. */
+export interface PassOneInput {
+  direction: Direction;
+  customerId: string | null;
+  productId: string | null;
+  /** As typed: whole kilograms, spaces allowed between thousands ("14 250"). */
+  weight: string;
+  photo: Photo | null;
+  driver: string;
+}
+
+/** Why the first pass cannot be kept yet, in the order of the form. */
+export type PassOneProblem = "product" | "weight" | "photo";
+
+/**
+ * The weight typed for a pass as a decimal string of whole kilograms, or null when it is not one: digits only (spaces
+ * between groups allowed), more than 0 and at most {@link maxWeighKg}. A comma or a point is refused, since "14,250"
+ * could be either 14 250 kg or 14.25 kg: the indicator shows whole kilograms.
+ */
+export function weighedKg(text: string): string | null {
+  const digits = text.trim().replace(/\s/g, "");
+  if (!/^\d{1,6}$/.test(digits)) {
+    return null;
+  }
+
+  const kg = Number(digits);
+  return kg > 0 && kg <= maxWeighKg ? String(kg) : null;
+}
+
+/** What is missing or wrong before the first pass can be kept (a manual weight needs its indicator photo, RULE-WB-05). */
+export function passOneProblems(input: PassOneInput): PassOneProblem[] {
+  const problems: PassOneProblem[] = [];
+  if (input.productId === null) {
+    problems.push("product");
+  }
+
+  if (weighedKg(input.weight) === null) {
+    problems.push("weight");
+  }
+
+  if (input.photo === null) {
+    problems.push("photo");
+  }
+
+  return problems;
+}
+
+/**
+ * Keeps the first pass on the desk (ADR-0045 §6): the truck is now open, waiting for its second pass. Refused (null)
+ * while a problem remains or while the truck is already open, so one truck is never on the scale twice.
+ */
+export async function keepPassOne(db: KarryOfflineDb, truck: TruckRow, input: PassOneInput, who: { userId: string; at: Date }): Promise<OpenTruckRecord | null> {
+  const kg = weighedKg(input.weight);
+  if (passOneProblems(input).length > 0 || kg === null || input.productId === null || input.photo === null) {
+    return null;
+  }
+
+  const open: OpenTruckRecord = {
+    id: uuidv7(), truckId: truck.id, plate: truck.plate, direction: input.direction, customerId: input.customerId, productId: input.productId,
+    driver: input.driver.trim() === "" ? null : input.driver.trim(), firstPass: { kg, at: who.at.toISOString(), photo: input.photo }, weighmasterId: who.userId,
+  };
+  return db.transaction("rw", db.openTrucks, async () => {
+    if (await db.openTrucks.where("truckId").equals(truck.id).count() > 0) {
+      return null;
+    }
+
+    await db.openTrucks.add(open);
+    return open;
+  });
+}
+
+/** The trucks waiting for their second pass, the oldest first. */
+export async function openTrucks(db: KarryOfflineDb): Promise<OpenTruckRecord[]> {
+  return (await db.openTrucks.toArray()).sort((a, b) => a.firstPass.at.localeCompare(b.firstPass.at));
+}

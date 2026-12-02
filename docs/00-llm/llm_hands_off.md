@@ -367,7 +367,11 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Mistake (line endings):** Python `open(p, 'w')` on Windows writes CRLF; `dotnet format` then fails with ENDOFLINE. Write with `newline=''` (or use Edit), and count `` with `tr -cd '' | wc -c` (Git Bash `grep $''` missed them).
 - **Mistake (git):** a background `git commit && git push` raced a branch switch (`index.lock`). Wait for a background git command before running another.
 - **Slice 3** (branch `feat/p3.5-desk-shell`, ADR-0045 §6): `DeviceRecord.role`, `DeskHome` in `App.tsx`, `Desk.tsx` (plate search, truck card), Dexie v9, `searchTrucks`/`plateKey` in `@karry/offline`; `lastRefresh` reads the field collections only. Enter searches the current text when the list shown is for earlier keystrokes (the test caught the race).
-- **Next:** slice 4, pass 1 and open trucks (weight, indicator photo, direction, customer and product, keyboard shortcuts; `openTrucks` Dexie table).
+- **Slice 4** (branch `feat/p3.5-desk-pass1`, ADR-0045 §7): `PassOne.tsx` (form), `passOneRules.ts` (`weighedKg`, `passOneProblems`, `keepPassOne`, `openTrucks`), Dexie v10 `openTrucks`.
+  - On Windows, `passOne.ts` and `PassOne.tsx` collide (TS1149, case only): rules files are `*Rules.ts`.
+  - `TextField` takes no `ref` (use `autoFocus`); the field app's test setup now stubs what Radix Select needs (`scrollIntoView`), guarded for node-environment tests.
+  - A `Uint8Array` read back from fake-indexeddb is from another realm: compare its bytes (`Array.from`), not the object.
+- **Next:** slice 5, the second pass: net, price preview, warnings from shared vectors (`tests/vectors/scale-ticket-rules.json`, read by the server's rule tests and the desk's), the blocked-customer override.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

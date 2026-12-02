@@ -1,8 +1,10 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
-import { Lock, Truck } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Lock, Scale, Truck } from "lucide-react";
 import { intlLocale, useTranslation } from "@karry/i18n";
-import type { TruckRow } from "@karry/offline";
+import { searchTrucks, type OpenTruckRecord, type TruckRow } from "@karry/offline";
 import { Button, StatusChip, TextField } from "@karry/ui";
+import { openTrucks } from "./passOneRules";
+import { PassOne, type PassOneEnvironment } from "./PassOne";
 
 /** Finds the desk's trucks by any part of the plate (`searchTrucks` over the tablet's data). */
 export type TruckSearch = (text: string) => Promise<TruckRow[]>;
@@ -37,7 +39,7 @@ function TruckCard({ truck }: { truck: TruckRow }) {
  * The plate search (US-P3-WB-01): the weighmaster types the characters they read, anywhere in the plate; Enter takes
  * the first truck found. Works without network, over the trucks the desk downloaded.
  */
-function PlateSearch({ search, onSelect }: { search: TruckSearch; onSelect: (truck: TruckRow | null) => void }) {
+function PlateSearch({ search, onSelect }: { search: TruckSearch; onSelect: (truck: TruckRow | null, weigh: boolean) => void }) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
   // The trucks found and the text they were found for: Enter never takes a truck found for earlier keystrokes.
@@ -62,11 +64,11 @@ function PlateSearch({ search, onSelect }: { search: TruckSearch; onSelect: (tru
         autoCapitalize="characters"
         autoComplete="off"
         spellCheck={false}
-        onChange={(e) => { setText(e.target.value); onSelect(null); void look(e.target.value); }}
+        onChange={(e) => { setText(e.target.value); onSelect(null, false); void look(e.target.value); }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            void (found.text === text ? Promise.resolve(found.trucks) : search(text)).then((trucks) => { if (trucks[0]) { onSelect(trucks[0]); } });
+            void (found.text === text ? Promise.resolve(found.trucks) : search(text)).then((trucks) => { if (trucks[0]) { onSelect(trucks[0], true); } });
           }
         }}
       />
@@ -76,7 +78,7 @@ function PlateSearch({ search, onSelect }: { search: TruckSearch; onSelect: (tru
             <ul aria-label={t("field.desk.results")} className="grid gap-2 sm:grid-cols-2">
               {found.trucks.map((truck) => (
                 <li key={truck.id}>
-                  <Button block variant="secondary" onClick={() => { onSelect(truck); }} className="justify-start font-mono text-xl">
+                  <Button block variant="secondary" onClick={() => { onSelect(truck, false); }} className="justify-start font-mono text-xl">
                     <Truck aria-hidden className="size-6" />
                     {truck.plate}
                   </Button>
@@ -88,20 +90,78 @@ function PlateSearch({ search, onSelect }: { search: TruckSearch; onSelect: (tru
   );
 }
 
+/** The trucks on their first pass, oldest first: the weighmaster sees at once who waits to come back on the scale. */
+function OpenTrucks({ open, onSelect }: { open: OpenTruckRecord[]; onSelect: (truckId: string) => void }) {
+  const { t } = useTranslation();
+  const kg = useKg();
+  return (
+    <section aria-label={t("field.desk.openTrucks")} className="flex flex-col gap-2 rounded-xl border-[length:var(--karry-border-width)] border-border bg-surface p-4">
+      <h2 className="text-xl font-semibold">{t("field.desk.openTrucks")}</h2>
+      {open.length === 0
+        ? <p className="text-text-muted">{t("field.desk.noOpenTruck")}</p>
+        : (
+            <ul className="flex flex-col gap-2">
+              {open.map((o) => (
+                <li key={o.id}>
+                  <Button block variant="secondary" onClick={() => { onSelect(o.truckId); }} className="justify-between">
+                    <span className="font-mono font-bold" translate="no">{o.plate}</span>
+                    <span>{t("field.desk.openSince", { value: kg(o.firstPass.kg), at: new Date(o.firstPass.at) })}</span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+    </section>
+  );
+}
+
+/** The chosen truck and what comes next: its first pass, or (open already) a wait for its second pass. */
+function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone }: {
+  environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: boolean; onWeigh: () => void; onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const kg = useKg();
+  if (weighing && !open) {
+    return <PassOne environment={environment} truck={truck} onKept={onDone} onCancel={onDone} />;
+  }
+
+  return (
+    <>
+      <TruckCard truck={truck} />
+      {open
+        ? <p role="status" className="rounded-xl bg-primary-soft p-4 font-medium">{t("field.desk.onFirstPass", { value: kg(open.firstPass.kg), at: new Date(open.firstPass.at) })}</p>
+        : (
+            <Button onClick={onWeigh} className="min-h-16 text-xl">
+              <Scale aria-hidden className="size-7" />
+              {t("field.desk.weighPassOne")}
+            </Button>
+          )}
+    </>
+  );
+}
+
 /**
  * The weighbridge desk (P3.5, ADR-0045 §1): opened instead of the shift screens on a device enrolled as a desk. A wide
- * layout from 1024 px (the weighing on the left, the tablet's state on the right), one column below; keyboard first.
+ * layout from 1024 px (the weighing on the left, the open trucks and the tablet's state on the right), one column
+ * below; keyboard first: Enter in the plate field takes the first truck found and starts its first pass.
  */
-export function Desk({ who, lock, search, status }: {
+export function Desk({ who, lock, environment, status }: {
   /** Who is unlocked, shown on every screen (T-01). */
   who: string;
   lock: () => void;
-  search: TruckSearch;
+  environment: PassOneEnvironment;
   /** The tablet's state: updates, storage, reference data and outbox. */
   status: ReactNode;
 }) {
   const { t } = useTranslation();
+  const { db } = environment;
   const [truck, setTruck] = useState<TruckRow | null>(null);
+  const [weighing, setWeighing] = useState(false);
+  const [open, setOpen] = useState<OpenTruckRecord[]>([]);
+  const refresh = useCallback(() => { void openTrucks(db).then(setOpen); }, [db]);
+  useEffect(refresh, [refresh]);
+  const search = useCallback((text: string) => searchTrucks(db, text), [db]);
+  const select = (chosen: TruckRow | null, weigh: boolean) => { setTruck(chosen); setWeighing(weigh); };
 
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col gap-6 p-4">
@@ -120,10 +180,16 @@ export function Desk({ who, lock, search, status }: {
       </header>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <main className="flex flex-col gap-5">
-          <PlateSearch search={search} onSelect={setTruck} />
-          {truck && <TruckCard truck={truck} />}
+          <PlateSearch search={search} onSelect={select} />
+          {truck && (
+            <ChosenTruck environment={environment} truck={truck} open={open.find((o) => o.truckId === truck.id)} weighing={weighing}
+              onWeigh={() => { setWeighing(true); }} onDone={() => { setWeighing(false); refresh(); }} />
+          )}
         </main>
-        <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">{status}</aside>
+        <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">
+          <OpenTrucks open={open} onSelect={(truckId) => { void db.trucks.get(truckId).then((found) => { select(found ?? null, false); }); }} />
+          {status}
+        </aside>
       </div>
     </div>
   );

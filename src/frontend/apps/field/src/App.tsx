@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CircleCheck, Download, Droplets, FilePen, HardDriveDownload, History as HistoryIcon, Lock, Mountain, Play, ScanLine, Square, TriangleAlert, type LucideIcon } from "lucide-react";
 import { I18nProvider, useTranslation, type I18n } from "@karry/i18n";
-import { searchTrucks, type DeviceRecord, type KarryOfflineDb, type SettingsRecord } from "@karry/offline";
+import type { DeviceRecord, KarryOfflineDb, SettingsRecord } from "@karry/offline";
 import { Button, LanguageDirection, LanguageSwitcher, ThemeProvider, ThemeSwitcher } from "@karry/ui";
 import { Desk } from "./Desk";
 import { Enroll } from "./Enroll";
@@ -261,12 +261,14 @@ function DeskHome({ environment, device, session, autoLockMinutes, lock }: {
 }) {
   const { t } = useTranslation();
   useAutoLock(autoLockMinutes, lock);
-  const search = useCallback((text: string) => searchTrucks(environment.db, text), [environment.db]);
+  const desk = useMemo(() => ({
+    db: environment.db, camera: environment.camera, take: (video: HTMLVideoElement) => environment.take(video, device.deviceId), userId: session.userId,
+  }), [environment, device.deviceId, session.userId]);
   return (
     <Desk
       who={t("field.unlock.user", { name: session.name, employeeId: session.employeeId })}
       lock={lock}
-      search={search}
+      environment={desk}
       status={(
         <>
           <UpdateOffer updates={environment.updates} />
