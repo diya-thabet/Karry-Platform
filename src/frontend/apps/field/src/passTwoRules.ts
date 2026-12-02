@@ -70,9 +70,16 @@ function weightError(input: TicketCheckInput): TicketError | null {
   return tare.source === "stored_tare" && !input.storedTareAllowed ? "weighbridge.stored_tare_not_allowed" : null;
 }
 
+/** A reason of 1 to 200 characters once trimmed. */
+const isReason = (reason: string) => reason.length > 0 && reason.length <= overrideReasonMaxLength;
+
+/** An override names who gave it and why. */
 function overrideGiven(override: TicketCheckInput["override"]): boolean {
-  const reason = override?.reason.trim() ?? "";
-  return override !== null && override.by.trim() !== "" && reason.length > 0 && reason.length <= overrideReasonMaxLength;
+  if (override === null) {
+    return false;
+  }
+
+  return override.by.trim() !== "" && isReason(override.reason.trim());
 }
 
 /** The net, the server's refusal if any, and the flags, as the server's `TicketRules` gives them. */
