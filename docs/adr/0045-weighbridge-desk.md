@@ -77,6 +77,21 @@ materials collection when the desk's price preview needs it (slice 5).
   pull. The "last refresh" time reads the field collections only, so a field tablet, which never gets the desk's,
   still has one.
 
+### 7. First pass and open trucks (as built, P3.5 slice 4)
+
+- **Starting:** Enter in the plate field starts the first pass of the first truck found (the weight field has the
+  focus); a truck chosen with the mouse shows its card and a "first pass" button.
+- **The form:** direction (`outbound`, a sale, by default; `inbound`, a supply), the customer (optional: a walk-in sale;
+  a blocked one is marked, the override comes at the second pass), the product (required), the weight, the driver
+  (optional) and the indicator photo through the app's camera (RULE-WB-05: a typed weight needs it). Enter in the
+  weight field keeps the pass.
+- **The weight:** whole kilograms as the indicator shows them, spaces between groups allowed, more than 0 and at most
+  100 000 kg; a comma or a point is refused, since "14,250" could be 14 250 kg or 14.25 kg (`weighedKg`).
+- **Open trucks:** the first pass is kept in Dexie (`openTrucks`, schema v10) with the ticket's ID (UUIDv7), the
+  weighmaster and the photo; one truck is never open twice (checked in the write's transaction). The desk lists the
+  open trucks, oldest first, beside the weighing; a chosen open truck shows its first pass and waits for the second
+  (slice 5).
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

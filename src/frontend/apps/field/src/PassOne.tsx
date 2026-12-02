@@ -1,0 +1,139 @@
+import { Suspense, useEffect, useState } from "react";
+import { Camera as CameraIcon, CircleCheck, RotateCcw, Scale } from "lucide-react";
+import { useTranslation } from "@karry/i18n";
+import type { CustomerRow, KarryOfflineDb, ProductRow, TruckRow } from "@karry/offline";
+import { Button, SelectField, TextField } from "@karry/ui";
+import type { Camera, Photo } from "./camera";
+import { PhotoCapture } from "./lazyParts";
+import { PartBoundary } from "./PartBoundary";
+import { keepPassOne, passOneProblems, type Direction, type PassOneInput } from "./passOneRules";
+
+/** What the first pass needs from the desk. */
+export interface PassOneEnvironment {
+  db: KarryOfflineDb;
+  camera: Camera | null;
+  take: (video: HTMLVideoElement) => Promise<Photo>;
+  /** The unlocked weighmaster. */
+  userId: string;
+}
+
+const noCustomer = "none";
+
+/** The customers who may load here and the active products, as the desk downloaded them. */
+function useParties(db: KarryOfflineDb) {
+  const [parties, setParties] = useState<{ customers: CustomerRow[]; products: ProductRow[] }>({ customers: [], products: [] });
+  useEffect(() => {
+    void Promise.all([db.customers.orderBy("code").toArray(), db.products.orderBy("code").toArray()])
+      .then(([customers, products]) => { setParties({ customers, products }); });
+  }, [db]);
+  return parties;
+}
+
+/** The indicator photo: taken with the app's camera (RULE-WB-05), retaken until kept. */
+function IndicatorPhoto({ environment, photo, onPhoto }: { environment: PassOneEnvironment; photo: Photo | null; onPhoto: (photo: Photo) => void }) {
+  const { t } = useTranslation();
+  const [capturing, setCapturing] = useState(false);
+  if (capturing) {
+    return (
+      <PartBoundary fallback={<p role="alert" className="font-medium text-danger">{t("field.start.partMissing")}</p>}>
+        <Suspense fallback={<p>{t("field.start.loading")}</p>}>
+          <PhotoCapture camera={environment.camera} take={environment.take} label={t("field.desk.indicatorPhoto")}
+            onPhoto={(taken) => { onPhoto(taken); setCapturing(false); }} onCancel={() => { setCapturing(false); }} />
+        </Suspense>
+      </PartBoundary>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Button variant={photo ? "secondary" : "primary"} onClick={() => { setCapturing(true); }} className="min-h-14 text-lg">
+        {photo ? <RotateCcw aria-hidden className="size-6" /> : <CameraIcon aria-hidden className="size-6" />}
+        {t(photo ? "field.desk.retakePhoto" : "field.desk.takePhoto")}
+      </Button>
+      {photo && <p className="flex items-center gap-2 font-medium text-success"><CircleCheck aria-hidden className="size-5" />{t("field.desk.photoTaken")}</p>}
+    </div>
+  );
+}
+
+/**
+ * The first pass (US-P3-WB-01): direction, customer (optional: a walk-in sale) and product, the indicator's weight
+ * typed with the weight field focused, the indicator photo. Kept on the desk; the truck is then open.
+ */
+/** Keeping the pass: the problems shown once the weighmaster tried, and whether the truck was open already. */
+function useKeep(environment: PassOneEnvironment, truck: TruckRow, input: PassOneInput, onKept: () => void) {
+  const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const problems = passOneProblems(input);
+  const keep = async () => {
+    setTried(true);
+    if (problems.length > 0) {
+      return;
+    }
+
+    const kept = await keepPassOne(environment.db, truck, input, { userId: environment.userId, at: new Date() });
+    if (kept) {
+      onKept();
+    } else {
+      setRefused(true);
+    }
+  };
+  return { keep, refused, shown: tried ? problems : [] };
+}
+
+/** The customer (optional; a blocked one is marked) and the product of the pass. */
+function Parties({ db, input, shown, change }: {
+  db: KarryOfflineDb; input: PassOneInput; shown: string[]; change: (values: Partial<PassOneInput>) => void;
+}) {
+  const { t } = useTranslation();
+  const { customers, products } = useParties(db);
+  return (
+    <>
+      <SelectField label={t("field.desk.customer")} value={input.customerId ?? noCustomer}
+        options={[{ value: noCustomer, label: t("field.desk.noCustomer") }, ...customers.map((c) => ({
+          value: c.id, label: `${c.code} · ${c.legalName}${c.blocked ? ` · ${t("field.desk.blocked")}` : ""}`,
+        }))]}
+        onValueChange={(value) => { change({ customerId: value === noCustomer ? null : value }); }} />
+      <SelectField label={t("field.desk.product")} value={input.productId ?? undefined} placeholder={t("field.desk.pickProduct")}
+        error={shown.includes("product") ? t("field.desk.productRequired") : undefined}
+        options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
+        onValueChange={(value) => { change({ productId: value }); }} />
+    </>
+  );
+}
+
+export function PassOne({ environment, truck, onKept, onCancel }: {
+  environment: PassOneEnvironment;
+  truck: TruckRow;
+  onKept: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [input, setInput] = useState<PassOneInput>({ direction: "outbound", customerId: null, productId: null, weight: "", photo: null, driver: "" });
+  const change = (values: Partial<PassOneInput>) => { setInput((current) => ({ ...current, ...values })); };
+  const { keep, refused, shown } = useKeep(environment, truck, input, onKept);
+
+  return (
+    <section aria-label={t("field.desk.passOne")} className="flex flex-col gap-4 rounded-xl border-[length:var(--karry-border-width)] border-primary bg-surface p-4">
+      <h2 className="text-2xl font-semibold">{t("field.desk.passOneOf", { plate: truck.plate })}</h2>
+      <SelectField label={t("field.desk.direction")} value={input.direction}
+        options={(["outbound", "inbound"] as const).map((d) => ({ value: d, label: t(`field.desk.direction.${d}`) }))}
+        onValueChange={(value) => { change({ direction: value as Direction }); }} />
+      <TextField autoFocus label={t("field.desk.weight")} description={t("field.desk.weightHint")} inputMode="numeric" autoComplete="off"
+        value={input.weight} error={shown.includes("weight") ? t("field.desk.weightInvalid") : undefined} className="text-2xl"
+        onChange={(e) => { change({ weight: e.target.value }); }}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void keep(); } }} />
+      <Parties db={environment.db} input={input} shown={shown} change={change} />
+      <TextField label={t("field.desk.driver")} autoComplete="off" value={input.driver} onChange={(e) => { change({ driver: e.target.value }); }} />
+      <IndicatorPhoto environment={environment} photo={input.photo} onPhoto={(photo) => { change({ photo }); }} />
+      {shown.includes("photo") && <p role="alert" className="font-medium text-danger">{t("field.desk.photoRequired")}</p>}
+      {refused && <p role="alert" className="font-medium text-danger">{t("field.desk.alreadyOpen")}</p>}
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={() => { void keep(); }} className="min-h-14 text-lg">
+          <Scale aria-hidden className="size-6" />
+          {t("field.desk.keepPassOne")}
+        </Button>
+        <Button variant="secondary" onClick={onCancel} className="min-h-14">{t("field.desk.cancel")}</Button>
+      </div>
+    </section>
+  );
+}

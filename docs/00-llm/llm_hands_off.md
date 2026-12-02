@@ -367,7 +367,11 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Mistake (line endings):** Python `open(p, 'w')` on Windows writes CRLF; `dotnet format` then fails with ENDOFLINE. Write with `newline=''` (or use Edit), and count `` with `tr -cd '' | wc -c` (Git Bash `grep $''` missed them).
 - **Mistake (git):** a background `git commit && git push` raced a branch switch (`index.lock`). Wait for a background git command before running another.
 - **Slice 3** (#340, ADR-0045 §6): `DeviceRecord.role`, `DeskHome` in `App.tsx`, `Desk.tsx` (plate search, truck card), Dexie v9, `searchTrucks`/`plateKey` in `@karry/offline`; `lastRefresh` reads the field collections only. Enter searches the current text when the list shown is for earlier keystrokes (the test caught the race).
-- **Next:** slice 4, pass 1 and open trucks (weight, indicator photo, direction, customer and product, keyboard shortcuts; `openTrucks` Dexie table).
+- **Slice 4** (#341, ADR-0045 §7): `PassOne.tsx` (form), `passOneRules.ts` (`weighedKg`, `passOneProblems`, `keepPassOne`, `openTrucks`), Dexie v10 `openTrucks`.
+  - On Windows, `passOne.ts` and `PassOne.tsx` collide (TS1149, case only): rules files are `*Rules.ts`.
+  - `TextField` takes no `ref` (use `autoFocus`); the field app's test setup now stubs what Radix Select needs (`scrollIntoView`), guarded for node-environment tests.
+  - A `Uint8Array` read back from fake-indexeddb is from another realm: compare its bytes (`Array.from`), not the object.
+- **Next:** slice 5, the second pass: net, price preview, warnings from shared vectors (`tests/vectors/scale-ticket-rules.json`, read by the server's rule tests and the desk's), the blocked-customer override.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 
@@ -381,7 +385,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   - CodeScene on new code: 5 arguments (`Verification(section, hash, uri, english, roll)`) and a method with many `??`/ternaries both fail; pack arguments in a private record struct, and move branches to helpers.
 - **GitHub outage (2026-12-02 afternoon):** Actions had a major outage, so PRs got no checks; the merge guard waited, then refused on the first failure it saw. Check githubstatus.com before suspecting the repository.
 - **Mistake:** a status message claimed PR #333 was open before it was pushed. Report a PR only after `gh pr create` returns its URL.
-- **Next:** P3.5, the weighbridge desk, per [its slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.5-desk-plan.md): slices 1 and 2 merged (#338, #339), slice 3 in review; the `cross-spawn` bump after 2026-12-05 18:49 UTC.
+- **Next:** P3.5, the weighbridge desk, per [its slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.5-desk-plan.md): slices 1 to 3 merged (#338, #339, #340), slice 4 in review; the `cross-spawn` bump after 2026-12-05 18:49 UTC.
 - **Local gotcha:** `KeycloakLoginTests.The_realm_upgrade_script_finds_a_freshly_imported_realm_up_to_date` fails on this Windows machine because it starts `python3` (only `python` exists here); CI (Linux) runs it.
 
 ### 2026-12-02 (afternoon) — P3.Q closed; P3.3 ticket numbering done (agent)
