@@ -439,14 +439,7 @@ public static partial class ShiftRules
 
     public static Result<(NonWorkingDayKind Kind, string Name)> ValidateDay(string? kind, string? name)
     {
-        NonWorkingDayKind? parsed = kind?.Trim().ToLowerInvariant() switch
-        {
-            "public-holiday" => NonWorkingDayKind.PublicHoliday,
-            "closure" => NonWorkingDayKind.Closure,
-            "other" => NonWorkingDayKind.Other,
-            _ => null,
-        };
-        if (parsed is not { } value)
+        if (KindOf(kind) is not { } value)
         {
             return Error.Validation("organization.day_kind_invalid", "The kind is \"public-holiday\", \"closure\" or \"other\".");
         }
@@ -456,6 +449,14 @@ public static partial class ShiftRules
             ? Error.Validation("organization.day_name_invalid", $"A name is 1 to {DayNameMaxLength} characters.")
             : (value, trimmed);
     }
+
+    private static NonWorkingDayKind? KindOf(string? kind) => kind?.Trim().ToLowerInvariant() switch
+    {
+        "public-holiday" => NonWorkingDayKind.PublicHoliday,
+        "closure" => NonWorkingDayKind.Closure,
+        "other" => NonWorkingDayKind.Other,
+        _ => null,
+    };
 
     public static string KindCode(NonWorkingDayKind kind) => kind switch
     {
@@ -477,42 +478,50 @@ public static partial class ShiftRules
     private static TimeOnly? ParseTime(string? text) =>
         text is not null && TimePattern.Parse(text.Trim()) is { Success: true } parsed ? parsed.Value.ToTimeOnly() : null;
 
-    // Minutes of the week each shift occupies on the wall clock (Monday 00:00 = 0), wrapping from Sunday to Monday.
+    private const int MinutesPerWeek = 7 * 24 * 60;
+
+    /// <summary>The first two spans of the week that overlap, by shift code; null when none do.</summary>
     private static (string A, string B)? FirstOverlap(List<ShiftDefinition> shifts)
     {
-        const int week = 7 * 24 * 60;
-        var spans = new List<(string Code, int From, int To)>();
-        foreach (var shift in shifts)
-        {
-            var length = (int)shift.WallLength.TotalMinutes;
-            foreach (var day in shift.Days)
-            {
-                var from = ((((int)day + 6) % 7) * 24 * 60) + (shift.Start.Hour * 60) + shift.Start.Minute;
-                var to = from + length;
-                if (to <= week)
-                {
-                    spans.Add((shift.Code, from, to));
-                }
-                else
-                {
-                    spans.Add((shift.Code, from, week));
-                    spans.Add((shift.Code, 0, to - week));
-                }
-            }
-        }
-
+        var spans = shifts.SelectMany(Spans).ToList();
         for (var i = 0; i < spans.Count; i++)
         {
-            for (var j = i + 1; j < spans.Count; j++)
+            var span = spans[i];
+            var j = spans.FindIndex(i + 1, span.Overlaps);
+            if (j >= 0)
             {
-                if (spans[i].From < spans[j].To && spans[j].From < spans[i].To)
-                {
-                    return (spans[i].Code, spans[j].Code);
-                }
+                return (span.Code, spans[j].Code);
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Minutes of the week a shift occupies on the wall clock (Monday 00:00 = 0), day by day, wrapping from Sunday to
+    /// Monday.
+    /// </summary>
+    private static IEnumerable<WeekSpan> Spans(ShiftDefinition shift)
+    {
+        var length = (int)shift.WallLength.TotalMinutes;
+        foreach (var day in shift.Days)
+        {
+            var from = ((((int)day + 6) % 7) * 24 * 60) + (shift.Start.Hour * 60) + shift.Start.Minute;
+            var to = from + length;
+            if (to <= MinutesPerWeek)
+            {
+                yield return new WeekSpan(shift.Code, from, to);
+                continue;
+            }
+
+            yield return new WeekSpan(shift.Code, from, MinutesPerWeek);
+            yield return new WeekSpan(shift.Code, 0, to - MinutesPerWeek);
+        }
+    }
+
+    private readonly record struct WeekSpan(string Code, int From, int To)
+    {
+        public bool Overlaps(WeekSpan other) => From < other.To && other.From < To;
     }
 
     [GeneratedRegex("^[A-Z0-9][A-Z0-9-]{0,15}$", RegexOptions.CultureInvariant)]

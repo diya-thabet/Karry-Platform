@@ -257,7 +257,7 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
         ArgumentNullException.ThrowIfNull(policy);
         PolicyVersion = policy.Version;
         DueAt = CreatedAt.AddHours(policy.Terms.SlaHours);
-        if (!policy.Terms.AutoApprove || Flags.Count > 0 || Status != ReviewStatuses.Pending)
+        if (!AutoApproves(policy))
         {
             return null;
         }
@@ -275,7 +275,7 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
     public ReviewAction? Escalate(TimeProvider clock, DateTimeOffset now, string escalateTo)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        if (EscalatedAt is not null || now < DueAt || (Status != ReviewStatuses.Pending && Status != ReviewStatuses.AwaitingSecond))
+        if (!Escalates(now))
         {
             return null;
         }
@@ -284,6 +284,28 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
         Risk = ReviewRisk.Overdue;
         Raise(new ReviewItemEscalated(Id.Value, RecordId, RecordVersion, SiteId, DueAt, escalateTo, PolicyVersion) { OccurredAt = now });
         return Action(clock, ReviewActionKinds.Escalate, "sla", null, escalateTo, now);
+    }
+
+    /// <summary>The policy approves on its own, and this item is pending without a flag.</summary>
+    private bool AutoApproves(EffectivePolicy policy)
+    {
+        if (!policy.Terms.AutoApprove || Flags.Count > 0)
+        {
+            return false;
+        }
+
+        return Status == ReviewStatuses.Pending;
+    }
+
+    /// <summary>Not escalated yet, due, and still waiting for a decision (pending or awaiting a second approval).</summary>
+    private bool Escalates(DateTimeOffset now)
+    {
+        if (EscalatedAt is not null || now < DueAt)
+        {
+            return false;
+        }
+
+        return Status == ReviewStatuses.Pending || Status == ReviewStatuses.AwaitingSecond;
     }
 
     /// <summary>Approves a pending item (US-P2-VER-02); who may is the caller's business (permissions, separation of duties).</summary>

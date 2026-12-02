@@ -45,20 +45,19 @@ public sealed class RoleAdministration(
         }
 
         var basis = found.Value;
-        var permissions = command.Permissions ?? (IReadOnlyCollection<string>?)basis?.Permissions ?? [];
+        var permissions = PermissionsOf(command, basis);
         var levels = ValidLevels(command.FieldLevels, basis?.FieldLevels, permissions);
         if (!levels.IsSuccess)
         {
             return levels.Error;
         }
 
-        var after = Effective(permissions, levels.Value);
-        if ((Escalation(permissions) ?? StepUpFor(Empty, after)) is { } refused)
+        if (Refusal(permissions, Empty, Effective(permissions, levels.Value)) is { } refused)
         {
             return refused;
         }
 
-        var created = CustomRole.Create(clock, Tenant, command.Name, command.Description, basis?.Code, command.Office ?? basis?.Office ?? true,
+        var created = CustomRole.Create(clock, Tenant, command.Name, command.Description, basis?.Code, OfficeOf(command, basis),
             permissions, levels.Value, caller.Subject);
         if (!created.IsSuccess)
         {
@@ -94,19 +93,18 @@ public sealed class RoleAdministration(
 
         // Only permissions it gains count for escalation: anyone allowed to manage roles may remove rights.
         var added = permissions.Where(p => !current.Permissions.Contains(p)).ToList();
-        if ((Escalation(added) ?? StepUpFor(current, Effective(permissions, levels.Value))) is { } refused)
+        if (Refusal(added, current, Effective(permissions, levels.Value)) is { } refused)
         {
             return refused;
         }
 
-        var role = (await store.CustomRolesAsync(cancellationToken).ConfigureAwait(false)).Single(r => r.Code == code);
-        // The role list may be cached: the stored row decides. A change that alters nothing never reaches the save's
-        // own check, so a request made against an older version would otherwise be answered 200 instead of 409.
-        if (!RecordVersions.Matches(role.Version, expectedVersion))
+        var stored = await StoredAsync(code, expectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!stored.IsSuccess)
         {
-            return RecordVersions.Conflict;
+            return stored.Error;
         }
 
+        var role = stored.Value;
         var changed = role.Change(clock, command.Name, command.Description, permissions, levels.Value, caller.Subject);
         if (!changed.IsSuccess)
         {
@@ -114,6 +112,26 @@ public sealed class RoleAdministration(
         }
 
         return changed.Value ? await SavedAsync(code, roles, cancellationToken).ConfigureAwait(false) : current;
+    }
+
+    /// <summary>The permissions asked for, else the basis role's, else none.</summary>
+    private static IReadOnlyCollection<string> PermissionsOf(CreateRole command, RoleView? basis) =>
+        command.Permissions ?? (IReadOnlyCollection<string>?)basis?.Permissions ?? [];
+
+    /// <summary>An office role unless said otherwise, by the request or the basis role.</summary>
+    private static bool OfficeOf(CreateRole command, RoleView? basis) => command.Office ?? basis?.Office ?? true;
+
+    /// <summary>Granting what the caller does not hold refuses first; then a privileged change asks for a recent sign-in.</summary>
+    private Error? Refusal(IEnumerable<string> gained, RoleView before, RoleView after) => Escalation(gained) ?? StepUpFor(before, after);
+
+    /// <summary>
+    /// The stored custom role. The role list may be cached: the stored row decides. A change that alters nothing never
+    /// reaches the save's own check, so a request made against an older version would otherwise be answered 200 instead of 409.
+    /// </summary>
+    private async Task<Result<CustomRole>> StoredAsync(string code, uint? expectedVersion, CancellationToken cancellationToken)
+    {
+        var role = (await store.CustomRolesAsync(cancellationToken).ConfigureAwait(false)).Single(r => r.Code == code);
+        return RecordVersions.Matches(role.Version, expectedVersion) ? role : RecordVersions.Conflict;
     }
 
     public async Task<Result<RoleView>> ChangeFieldLevelsAsync(string code, ChangeFieldLevels command, CancellationToken cancellationToken, uint? expectedVersion = null)
