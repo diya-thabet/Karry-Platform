@@ -55,75 +55,113 @@ public sealed partial class CountersignEnvelopes(IServiceScopeFactory scopes, IS
             published = [.. await scope.ServiceProvider.GetRequiredService<IServerKeyBook>().KeyIdsAsync(cancellationToken).ConfigureAwait(false)];
         }
 
-        var countersigned = 0;
-        var failed = 0;
-        var down = !signer.Available;
-        DateTimeOffset? oldest = null;
+        var run = new Run(published) { Down = !signer.Available };
         foreach (var tenant in tenants)
         {
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
-                var book = scope.ServiceProvider.GetRequiredService<ICountersignBook>();
-                for (var batch = 0; !down && batch < MaxBatchesPerTenant; batch++)
-                {
-                    var pending = await book.PendingAsync(BatchSize, cancellationToken).ConfigureAwait(false);
-                    foreach (var envelope in pending)
-                    {
-                        var signature = await signer.SignAsync(Countersignatures.Digest(envelope.EnvelopeHash, envelope.ReceivedAt), cancellationToken).ConfigureAwait(false);
-                        if (!published.Contains(signature.KeyId))
-                        {
-                            await scope.ServiceProvider.GetRequiredService<IServerKeyBook>()
-                                .AddAsync(await signer.KeysAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
-                            published.Add(signature.KeyId);
-                        }
-
-                        if (await book.RecordAsync(envelope, signature, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
-                        {
-                            countersigned++;
-                            metrics.Countersigned();
-                        }
-                    }
-
-                    if (pending.Count < BatchSize)
-                    {
-                        break;
-                    }
-                }
-
-                // What is left pending for this tenant (the lag), measured after the run's work.
-                Track(await book.PendingAsync(1, cancellationToken).ConfigureAwait(false));
-            }
-            catch (ServerSignerUnavailableException ex)
-            {
-                // The service is down: stop signing for this run, but keep measuring the other tenants' lag.
-                down = true;
-                metrics.Failed();
-                LogSignerDown(logger, ex);
-                failed++;
-                await using var scope = scopes.CreateAsyncScope();
-                scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
-                Track(await scope.ServiceProvider.GetRequiredService<ICountersignBook>().PendingAsync(1, cancellationToken).ConfigureAwait(false));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                failed++;
-                metrics.Failed();
-                LogTenantFailed(logger, ex, tenant.ToString());
-            }
+            await TenantAsync(run, tenant, cancellationToken).ConfigureAwait(false);
         }
 
-        var lag = oldest is { } o ? clock.GetUtcNow() - o : (TimeSpan?)null;
+        var lag = run.Oldest is { } o ? clock.GetUtcNow() - o : (TimeSpan?)null;
         metrics.Measured(lag ?? TimeSpan.Zero);
-        return new CountersignRun(tenants.Count, countersigned, lag, down, failed);
+        return new CountersignRun(tenants.Count, run.Countersigned, lag, run.Down, run.Failed);
+    }
 
-        void Track(IReadOnlyList<PendingEnvelope> stillPending)
+    /// <summary>What a run did so far: the key versions published, envelopes signed, failures, the oldest still pending.</summary>
+    private sealed class Run(HashSet<string> published)
+    {
+        public HashSet<string> Published { get; } = published;
+
+        public bool Down { get; set; }
+
+        public int Countersigned { get; set; }
+
+        public int Failed { get; set; }
+
+        public DateTimeOffset? Oldest { get; private set; }
+
+        /// <summary>The oldest envelope still pending of a tenant, after the run's work (the lag).</summary>
+        public void Track(IReadOnlyList<PendingEnvelope> stillPending)
         {
-            if (stillPending is [var first] && (oldest is null || first.ReceivedAt < oldest))
+            if (stillPending is not [var first])
             {
-                oldest = first.ReceivedAt;
+                return;
             }
+
+            if (Oldest is null || first.ReceivedAt < Oldest)
+            {
+                Oldest = first.ReceivedAt;
+            }
+        }
+    }
+
+    /// <summary>One tenant: its batches while the service answers, then what is left pending. A failure stops this tenant only.</summary>
+    private async Task TenantAsync(Run run, SharedKernel.Tenancy.TenantId tenant, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
+            var book = scope.ServiceProvider.GetRequiredService<ICountersignBook>();
+            for (var batch = 0; !run.Down && batch < MaxBatchesPerTenant; batch++)
+            {
+                if (await BatchAsync(run, new TenantBook(scope.ServiceProvider, book), cancellationToken).ConfigureAwait(false) < BatchSize)
+                {
+                    break;
+                }
+            }
+
+            // What is left pending for this tenant (the lag), measured after the run's work.
+            run.Track(await book.PendingAsync(1, cancellationToken).ConfigureAwait(false));
+        }
+        catch (ServerSignerUnavailableException ex)
+        {
+            // The service is down: stop signing for this run, but keep measuring the other tenants' lag.
+            run.Down = true;
+            metrics.Failed();
+            LogSignerDown(logger, ex);
+            run.Failed++;
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
+            run.Track(await scope.ServiceProvider.GetRequiredService<ICountersignBook>().PendingAsync(1, cancellationToken).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            run.Failed++;
+            metrics.Failed();
+            LogTenantFailed(logger, ex, tenant.ToString());
+        }
+    }
+
+    /// <summary>A tenant's services (its scope) and its envelopes.</summary>
+    private sealed record TenantBook(IServiceProvider Services, ICountersignBook Book);
+
+    /// <summary>The oldest pending envelopes, each signed and recorded; returns how many were pending in the batch.</summary>
+    private async Task<int> BatchAsync(Run run, TenantBook tenant, CancellationToken cancellationToken)
+    {
+        var pending = await tenant.Book.PendingAsync(BatchSize, cancellationToken).ConfigureAwait(false);
+        foreach (var envelope in pending)
+        {
+            await CountersignAsync(run, tenant, envelope, cancellationToken).ConfigureAwait(false);
+        }
+
+        return pending.Count;
+    }
+
+    /// <summary>Signs one envelope; a key version not yet published is published first, so any verifier can check it.</summary>
+    private async Task CountersignAsync(Run run, TenantBook tenant, PendingEnvelope envelope, CancellationToken cancellationToken)
+    {
+        var signature = await signer.SignAsync(Countersignatures.Digest(envelope.EnvelopeHash, envelope.ReceivedAt), cancellationToken).ConfigureAwait(false);
+        if (!run.Published.Contains(signature.KeyId))
+        {
+            await tenant.Services.GetRequiredService<IServerKeyBook>().AddAsync(await signer.KeysAsync(cancellationToken).ConfigureAwait(false), cancellationToken)
+                .ConfigureAwait(false);
+            run.Published.Add(signature.KeyId);
+        }
+
+        if (await tenant.Book.RecordAsync(envelope, signature, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false))
+        {
+            run.Countersigned++;
+            metrics.Countersigned();
         }
     }
 
