@@ -68,6 +68,25 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-01")]
+    public async Task Other_modules_read_an_issued_ticket_with_its_truck_plate_and_nothing_of_an_unknown_one()
+    {
+        var quarry = await QuarryAsync(Basis.LooseCubicMetres);
+        var block = await quarry.ReserveAsync(host);
+        var ticket = await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(block.First)));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(quarry.Tenant));
+        var facts = scope.ServiceProvider.GetRequiredService<Contracts.ITicketFacts>();
+        var read = (await facts.FindAsync(ticket.Id.Value, Ct))!;
+
+        (read.Number, read.Basis, read.Amount, read.CubicMetresLoose, read.EnvelopeId).Should().Be((block.First, "m3-loose", 519.21m, 17.307m, ticket.EnvelopeId));
+        (read.FirstPass.Source, read.SecondPass.Kg, read.Weighmaster).Should().Be(("manual", ticket.SecondPass.Kg, quarry.Weighmaster));
+        read.TruckPlate.Should().NotBeEmpty();
+        (await facts.FindAsync(Guid.CreateVersion7(), Ct)).Should().BeNull();
+    }
+
+    [Fact]
     [Trait("TestCase", "TC-P3-WB-003")]
     public async Task The_ticket_keeps_the_price_it_was_issued_at_when_a_new_price_follows()
     {

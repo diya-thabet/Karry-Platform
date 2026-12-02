@@ -61,8 +61,9 @@ public static class ScaleTicketPdf
         title.Format.Font.Bold = true;
         section.AddParagraph(content.Company).Format.Font.Bold = true;
         section.AddParagraph($"{content.Site.Code} · {content.Site.Name}").Format.SpaceAfter = Unit.FromPoint(6);
-        Lines(section, content, english, roll);
-        Verification(section, content.Hash(), verification, english, roll);
+        var style = new Style(english, roll);
+        Lines(section, content, style);
+        Verification(section, new Mark(content.Hash(), verification), style);
         return document;
     }
 
@@ -81,8 +82,9 @@ public static class ScaleTicketPdf
         (page.LeftMargin, page.RightMargin, page.TopMargin, page.BottomMargin) = (margin, margin, margin, margin);
     }
 
-    private static void Lines(Section section, ScaleTicketContent content, bool english, bool roll)
+    private static void Lines(Section section, ScaleTicketContent content, Style style)
     {
+        var (english, roll) = style;
         var table = section.AddTable();
         table.AddColumn(Unit.FromMillimeter(roll ? 26 : 40));
         table.AddColumn(Unit.FromMillimeter(roll ? 46 : 84));
@@ -96,8 +98,9 @@ public static class ScaleTicketPdf
         }
     }
 
-    private static void Verification(Section section, string hash, Uri verification, bool english, bool roll)
+    private static void Verification(Section section, Mark mark, Style style)
     {
+        var ((hash, verification), (english, roll)) = (mark, style);
         var qr = section.AddParagraph();
         qr.Format.SpaceBefore = Unit.FromPoint(8);
         qr.Format.Alignment = ParagraphAlignment.Center;
@@ -110,4 +113,10 @@ public static class ScaleTicketPdf
         text.AddLineBreak();
         text.AddText($"{(english ? "Check this ticket" : "Vérifier ce ticket")} : {verification.GetLeftPart(UriPartial.Path)}");
     }
+
+    /// <summary>How the ticket is printed: its labels' language, and on a roll or a sheet.</summary>
+    private readonly record struct Style(bool English, bool Roll);
+
+    /// <summary>What lets a reader check the ticket: the content hash and the public page's address (with its token).</summary>
+    private readonly record struct Mark(string Hash, Uri Verification);
 }

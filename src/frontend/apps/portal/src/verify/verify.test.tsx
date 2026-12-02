@@ -91,7 +91,7 @@ describe("public verification page (ADR-0040 §4, US-P2-SIG-06)", () => {
   });
 
   it("names a weighbridge ticket by its number and day, without a shift", async () => {
-    await open(server({ document: { type: "scale_ticket", shiftCode: null, reference: "4207 (P-0192F0A1-3)" } }));
+    await open(server({ document: { type: "scale_ticket", shiftCode: "", reference: "4207 (P-0192F0A1-3)" } }));
 
     expect(await screen.findByText("Ticket de pesée")).toBeInTheDocument();
     expect(screen.getByText("4207 (P-0192F0A1-3)")).toBeInTheDocument();

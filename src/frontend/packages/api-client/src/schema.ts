@@ -4634,7 +4634,8 @@ export interface components {
         /**
          * @description What the public page shows of a genuine document (ADR-0040 §4, US-P2-SIG-06): what and whose it is, its hashes and
          *     its signature, no person's name. `PdfMatches` answers a PDF hash the visitor sent (TC-P2-DOC-002), null if none.
-         *     `ShiftDate` is the document's day; `ShiftCode` is a shift report's, `Reference` a ticket's number.
+         *     `ShiftDate` is the document's day; `ShiftCode` is a shift report's (empty for a document of no shift, so the
+         *     contract stays as it was), `Reference` a ticket's number.
          */
         VerifiedDocument: {
             /** Format: uuid */
@@ -4645,7 +4646,7 @@ export interface components {
             siteName: string;
             /** Format: date */
             shiftDate: string;
-            shiftCode: null | string;
+            shiftCode: string;
             /** Format: date-time */
             issuedAt: string;
             contentHash: string;
