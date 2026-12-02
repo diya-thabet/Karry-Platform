@@ -59,21 +59,11 @@ function IndicatorPhoto({ environment, photo, onPhoto }: { environment: PassOneE
  * The first pass (US-P3-WB-01): direction, customer (optional: a walk-in sale) and product, the indicator's weight
  * typed with the weight field focused, the indicator photo. Kept on the desk; the truck is then open.
  */
-export function PassOne({ environment, truck, onKept, onCancel }: {
-  environment: PassOneEnvironment;
-  truck: TruckRow;
-  onKept: () => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation();
-  const { customers, products } = useParties(environment.db);
-  const [input, setInput] = useState<PassOneInput>({ direction: "outbound", customerId: null, productId: null, weight: "", photo: null, driver: "" });
+/** Keeping the pass: the problems shown once the weighmaster tried, and whether the truck was open already. */
+function useKeep(environment: PassOneEnvironment, truck: TruckRow, input: PassOneInput, onKept: () => void) {
   const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState(false);
-  const change = (values: Partial<PassOneInput>) => { setInput((current) => ({ ...current, ...values })); };
   const problems = passOneProblems(input);
-  const shown = tried ? problems : [];
-
   const keep = async () => {
     setTried(true);
     if (problems.length > 0) {
@@ -87,6 +77,40 @@ export function PassOne({ environment, truck, onKept, onCancel }: {
       setRefused(true);
     }
   };
+  return { keep, refused, shown: tried ? problems : [] };
+}
+
+/** The customer (optional; a blocked one is marked) and the product of the pass. */
+function Parties({ db, input, shown, change }: {
+  db: KarryOfflineDb; input: PassOneInput; shown: string[]; change: (values: Partial<PassOneInput>) => void;
+}) {
+  const { t } = useTranslation();
+  const { customers, products } = useParties(db);
+  return (
+    <>
+      <SelectField label={t("field.desk.customer")} value={input.customerId ?? noCustomer}
+        options={[{ value: noCustomer, label: t("field.desk.noCustomer") }, ...customers.map((c) => ({
+          value: c.id, label: `${c.code} · ${c.legalName}${c.blocked ? ` · ${t("field.desk.blocked")}` : ""}`,
+        }))]}
+        onValueChange={(value) => { change({ customerId: value === noCustomer ? null : value }); }} />
+      <SelectField label={t("field.desk.product")} value={input.productId ?? undefined} placeholder={t("field.desk.pickProduct")}
+        error={shown.includes("product") ? t("field.desk.productRequired") : undefined}
+        options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
+        onValueChange={(value) => { change({ productId: value }); }} />
+    </>
+  );
+}
+
+export function PassOne({ environment, truck, onKept, onCancel }: {
+  environment: PassOneEnvironment;
+  truck: TruckRow;
+  onKept: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [input, setInput] = useState<PassOneInput>({ direction: "outbound", customerId: null, productId: null, weight: "", photo: null, driver: "" });
+  const change = (values: Partial<PassOneInput>) => { setInput((current) => ({ ...current, ...values })); };
+  const { keep, refused, shown } = useKeep(environment, truck, input, onKept);
 
   return (
     <section aria-label={t("field.desk.passOne")} className="flex flex-col gap-4 rounded-xl border-[length:var(--karry-border-width)] border-primary bg-surface p-4">
@@ -98,15 +122,7 @@ export function PassOne({ environment, truck, onKept, onCancel }: {
         value={input.weight} error={shown.includes("weight") ? t("field.desk.weightInvalid") : undefined} className="text-2xl"
         onChange={(e) => { change({ weight: e.target.value }); }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void keep(); } }} />
-      <SelectField label={t("field.desk.customer")} value={input.customerId ?? noCustomer}
-        options={[{ value: noCustomer, label: t("field.desk.noCustomer") }, ...customers.map((c) => ({
-          value: c.id, label: `${c.code} · ${c.legalName}${c.blocked ? ` · ${t("field.desk.blocked")}` : ""}`,
-        }))]}
-        onValueChange={(value) => { change({ customerId: value === noCustomer ? null : value }); }} />
-      <SelectField label={t("field.desk.product")} value={input.productId ?? undefined} placeholder={t("field.desk.pickProduct")}
-        error={shown.includes("product") ? t("field.desk.productRequired") : undefined}
-        options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
-        onValueChange={(value) => { change({ productId: value }); }} />
+      <Parties db={environment.db} input={input} shown={shown} change={change} />
       <TextField label={t("field.desk.driver")} autoComplete="off" value={input.driver} onChange={(e) => { change({ driver: e.target.value }); }} />
       <IndicatorPhoto environment={environment} photo={input.photo} onPhoto={(photo) => { change({ photo }); }} />
       {shown.includes("photo") && <p role="alert" className="font-medium text-danger">{t("field.desk.photoRequired")}</p>}
