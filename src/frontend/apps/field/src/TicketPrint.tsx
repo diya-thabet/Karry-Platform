@@ -42,6 +42,18 @@ function PriceLines({ price }: { price: NonNullable<DeskTicketRecord["price"]> }
   );
 }
 
+/** What only some tickets carry: the price (if the copy kept one) and the flags for review. */
+function TicketExtras({ ticket }: { ticket: DeskTicketRecord }) {
+  const { t } = useTranslation();
+  const flags = ticket.flags.map((flag) => t(`field.desk.flag.${flag}`)).join(", ");
+  return (
+    <>
+      {ticket.price && <PriceLines price={ticket.price} />}
+      {flags && <p>{t("field.desk.flagged")} {flags}</p>}
+    </>
+  );
+}
+
 /**
  * The printed ticket (P3.5 slice 7, ADR-0045 §13): its number (or provisional number), the truck, the parties, both
  * weighings, the net, the price if the copy has one, the flags and the weighmaster. The QR to verify it is on the server's
@@ -67,8 +79,7 @@ export function TicketSheet({ ticket, format }: { ticket: DeskTicketRecord; form
         <Line label={t("field.ticket.second")} value={t("field.ticket.weighing", { value: f.kg(ticket.second.kg), at: f.when(ticket.second.at) })} />
         <Line label={t("field.ticket.net")} value={t("field.ticket.netValue", { value: f.kg(ticket.netKg), tonnes: f.tonnes(ticket.netKg) })} />
       </dl>
-      {ticket.price && <PriceLines price={ticket.price} />}
-      {ticket.flags.length > 0 && <p>{t("field.desk.flagged")} {ticket.flags.map((flag) => t(`field.desk.flag.${flag}`)).join(", ")}</p>}
+      <TicketExtras ticket={ticket} />
       <p>{t("field.ticket.weighmaster", { name: ticket.weighmaster })}</p>
       <p className="ticket-note">{t("field.ticket.qrLater")}</p>
       <p className="ticket-id">{ticket.id}</p>
