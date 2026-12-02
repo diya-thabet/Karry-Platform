@@ -31,9 +31,7 @@ internal sealed class IdentitySync(IdentityDbContext db) : ISyncSource
         var users = await db.Users.AsNoTracking()
             .Where(u => u.Kind == UserKind.Field && (since == null ? u.Status == UserStatus.Active : u.ChangedAt >= since))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        bool InScope(UserAccount u) =>
-            u.Kind == UserKind.Field && u.Status == UserStatus.Active && u.EmployeeId is not null
-            && u.Roles.Any(r => r.SiteId is null || r.SiteId == scope.SiteId);
+        bool InScope(UserAccount u) => TabletUsers.OnSite(u, scope.SiteId);
 
         return
         [
