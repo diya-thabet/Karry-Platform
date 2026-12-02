@@ -187,30 +187,39 @@ public sealed class NumberingModelTests
         /// <summary>The desk's tickets reach the server in its issue order: block numbers are consumed, provisional ones renumbered.</summary>
         private void Sync(Desk desk)
         {
-            var provisional = new List<ProvisionalTicket>();
-            foreach (var ticket in desk.Pending.OrderBy(p => p.Sequence))
+            var pending = desk.Pending.OrderBy(p => p.Sequence).ToList();
+            desk.Pending.Clear();
+            foreach (var ticket in pending.Where(t => t.Number is not null))
             {
-                if (ticket.Number is { } number)
-                {
-                    var block = blocks.Values.Single(b => b.DeviceId == desk.Id && number >= b.First && number <= b.Last);
-                    block.Consume(clock, desk.Id, number).IsSuccess.Should().BeTrue("a desk consumes its block in order");
-                    Record(number, desk, ticket.Sequence);
-                }
-                else
-                {
-                    provisional.Add(new ProvisionalTicket(desk.Id, ticket.Sequence, ticket.Provisional!));
-                }
+                Consume(desk, ticket);
             }
 
-            desk.Pending.Clear();
-            if (provisional.Count > 0)
+            var provisional = pending.Where(t => t.Number is null).Select(t => new ProvisionalTicket(desk.Id, t.Sequence, t.Provisional!)).ToList();
+            Renumber(desk, provisional);
+        }
+
+        /// <summary>A ticket numbered from the desk's block: the block takes that number, in order.</summary>
+        private void Consume(Desk desk, Issued ticket)
+        {
+            var number = ticket.Number!.Value;
+            var block = blocks.Values.Single(b => b.DeviceId == desk.Id && number >= b.First && number <= b.Last);
+            block.Consume(clock, desk.Id, number).IsSuccess.Should().BeTrue("a desk consumes its block in order");
+            Record(number, desk, ticket.Sequence);
+        }
+
+        /// <summary>The desk's provisional tickets get final numbers, in its issue order.</summary>
+        private void Renumber(Desk desk, List<ProvisionalTicket> provisional)
+        {
+            if (provisional.Count == 0)
             {
-                var (block, numbers) = NumberingRules.Renumber(clock, counter, provisional).Value;
-                blocks[block.Id] = block;
-                foreach (var renumbered in numbers)
-                {
-                    Record(renumbered.Number, desk, renumbered.Ticket.DeviceSequence);
-                }
+                return;
+            }
+
+            var (block, numbers) = NumberingRules.Renumber(clock, counter, provisional).Value;
+            blocks[block.Id] = block;
+            foreach (var renumbered in numbers)
+            {
+                Record(renumbered.Number, desk, renumbered.Ticket.DeviceSequence);
             }
         }
 
