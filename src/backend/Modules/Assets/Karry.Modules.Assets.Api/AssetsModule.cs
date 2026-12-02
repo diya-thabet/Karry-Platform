@@ -41,6 +41,14 @@ public sealed class AssetsModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
+        MapRegister(endpoints);
+        MapPhotoAndLabels(endpoints);
+        MapMeters(endpoints);
+    }
+
+    /// <summary>The type catalogue and the register: search, read, register, change, move, status.</summary>
+    private static void MapRegister(IEndpointRouteBuilder endpoints)
+    {
         endpoints.MapGet("/types", ListAssetTypes)
             .RequirePermission(AssetsPermissions.RegistryRead)
             .WithName("ListAssetTypes");
@@ -87,7 +95,11 @@ public sealed class AssetsModule : IModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("SetAssetStatus");
+    }
 
+    /// <summary>The photo and the QR labels.</summary>
+    private static void MapPhotoAndLabels(IEndpointRouteBuilder endpoints)
+    {
         // Photo (US-P1-AST-02 AC1): in object storage, streamed after the same checks as the asset.
         endpoints.MapPut("/{assetId:guid}/photo", SetPhotoAsync)
             .RequirePermission(AssetsPermissions.RegistryManage)
@@ -134,7 +146,11 @@ public sealed class AssetsModule : IModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("ReissueAssetLabel");
+    }
 
+    /// <summary>The meters, their readings, events and evidence.</summary>
+    private static void MapMeters(IEndpointRouteBuilder endpoints)
+    {
         // Meters (US-P1-AST-03): readings are only ever added (TC-P1-AST-002); there is no route to change or remove one.
         endpoints.MapGet("/{assetId:guid}/meters", ListMetersAsync)
             .RequirePermission(AssetsPermissions.RegistryRead)
@@ -210,10 +226,10 @@ public sealed class AssetsModule : IModule
         TypedResults.Ok(new AssetTypeListResponse([.. AssetTypes.All.Select(AssetTypeResponse.From)]));
 
     private static async Task<Results<Ok<AssetListResponse>, ProblemHttpResult>> SearchAssetsAsync(
-        [FromServices] AssetOperations assets, CancellationToken cancellationToken,
-        string? q = null, Guid? siteId = null, string? type = null, string? status = null, string? cursor = null, int? limit = null)
+        [FromServices] AssetOperations assets, [AsParameters] AssetSearchQuery query, CancellationToken cancellationToken)
     {
-        var result = await assets.SearchAsync(new AssetSearch(q, siteId, type, status, cursor, limit), cancellationToken).ConfigureAwait(false);
+        var search = new AssetSearch(query.Q, query.SiteId, query.Type, query.Status, query.Cursor, query.Limit);
+        var result = await assets.SearchAsync(search, cancellationToken).ConfigureAwait(false);
         return result.IsSuccess
             ? TypedResults.Ok(new AssetListResponse([.. result.Value.Items.Select(AssetResponse.From)], result.Value.NextCursor))
             : result.Error.ToProblem();
@@ -234,27 +250,29 @@ public sealed class AssetsModule : IModule
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the form was filled from; a newer asset is a 409 (H-C1).</summary>
     private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> ChangeAssetAsync(
-        Guid assetId, AssetChangeInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] AssetOperations assets, CancellationToken cancellationToken)
+        Guid assetId, AssetChangeInput request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] AssetCall call)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         return expected.IsSuccess
-            ? Respond(await assets.ChangeAsync(new AssetId(assetId), request, cancellationToken, expected.Value).ConfigureAwait(false), response)
+            ? Respond(await call.Assets.ChangeAsync(new AssetId(assetId), request, call.CancellationToken, expected.Value).ConfigureAwait(false), call.Response)
             : expected.Error.ToProblem();
     }
 
-    private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> MoveAssetAsync(
-        Guid assetId, AssetMoveRequest request, HttpResponse response, [FromServices] AssetOperations assets, CancellationToken cancellationToken) =>
-        Respond(await assets.MoveAsync(new AssetId(assetId), request.SiteId, cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> MoveAssetAsync(Guid assetId, AssetMoveRequest request, [AsParameters] AssetCall call) =>
+        Respond(await call.Assets.MoveAsync(new AssetId(assetId), request.SiteId, call.CancellationToken).ConfigureAwait(false), call.Response);
 
-    private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> SetAssetStatusAsync(
-        Guid assetId, AssetStatusRequest request, HttpResponse response, [FromServices] AssetOperations assets, CancellationToken cancellationToken) =>
-        Respond(await assets.SetStatusAsync(new AssetId(assetId), request.Status, cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> SetAssetStatusAsync(Guid assetId, AssetStatusRequest request, [AsParameters] AssetCall call) =>
+        Respond(await call.Assets.SetStatusAsync(new AssetId(assetId), request.Status, call.CancellationToken).ConfigureAwait(false), call.Response);
 
-    private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> SetPhotoAsync(
-        Guid assetId, HttpRequest request, HttpResponse response, [FromServices] AssetPhotoOperations photos, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> SetPhotoAsync(Guid assetId, [AsParameters] PhotoCall call)
     {
-        // One byte more than allowed is enough to refuse; a larger body is never read into memory.
+        var content = await ReadLimitedAsync(call.Request, call.CancellationToken).ConfigureAwait(false);
+        return Respond(await call.Photos.SetPhotoAsync(new AssetId(assetId), content, call.CancellationToken).ConfigureAwait(false), call.Response);
+    }
+
+    /// <summary>The request body up to one byte more than a photo may be: enough to refuse; a larger body is never read into memory.</summary>
+    private static async Task<ReadOnlyMemory<byte>> ReadLimitedAsync(HttpRequest request, CancellationToken cancellationToken)
+    {
         var buffer = new byte[AssetPhotos.MaxBytes + 1];
         var length = 0;
         int read;
@@ -263,7 +281,7 @@ public sealed class AssetsModule : IModule
             length += read;
         }
 
-        return Respond(await photos.SetPhotoAsync(new AssetId(assetId), buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false), response);
+        return buffer.AsMemory(0, length);
     }
 
     private static async Task<IResult> PhotoAsync(Guid assetId, HttpContext context, [FromServices] AssetPhotoOperations photos, CancellationToken cancellationToken)
@@ -318,49 +336,41 @@ public sealed class AssetsModule : IModule
     }
 
     private static async Task<Results<Ok<MeterResponse>, ProblemHttpResult>> SetMeterStatusAsync(
-        Guid assetId, Guid meterId, MeterStatusRequest request, [FromServices] MeterOperations meters, CancellationToken cancellationToken)
+        Guid assetId, Guid meterId, MeterStatusRequest request, [AsParameters] MeterCall call)
     {
-        var result = await meters.SetStatusAsync(new AssetId(assetId), new MeterId(meterId), request.Status, cancellationToken).ConfigureAwait(false);
+        var result = await call.Meters.SetStatusAsync(new AssetId(assetId), new MeterId(meterId), request.Status, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(MeterResponse.From(result.Value)) : result.Error.ToProblem();
     }
 
     private static async Task<Results<Created<ReadingResponse>, ProblemHttpResult>> RecordReadingAsync(
-        Guid assetId, Guid meterId, ReadingInput request, [FromServices] MeterOperations meters, CancellationToken cancellationToken)
+        Guid assetId, Guid meterId, ReadingInput request, [AsParameters] MeterCall call)
     {
-        var result = await meters.RecordAsync(new AssetId(assetId), new MeterId(meterId), request, cancellationToken).ConfigureAwait(false);
+        var result = await call.Meters.RecordAsync(new AssetId(assetId), new MeterId(meterId), request, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess
             ? TypedResults.Created($"/api/v1/assets/{assetId}/meters/{meterId}/readings", ReadingResponse.From(result.Value))
             : result.Error.ToProblem();
     }
 
     private static async Task<Results<Created<MeterEventResponse>, ProblemHttpResult>> RecordMeterEventAsync(
-        Guid assetId, Guid meterId, MeterEventInput request, [FromServices] MeterOperations meters, CancellationToken cancellationToken)
+        Guid assetId, Guid meterId, MeterEventInput request, [AsParameters] MeterCall call)
     {
-        var result = await meters.RecordEventAsync(new AssetId(assetId), new MeterId(meterId), request, cancellationToken).ConfigureAwait(false);
+        var result = await call.Meters.RecordEventAsync(new AssetId(assetId), new MeterId(meterId), request, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess
             ? TypedResults.Created($"/api/v1/assets/{assetId}/meters/{meterId}/events", MeterEventResponse.From(result.Value))
             : result.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<MeterEvidenceResponse>, ProblemHttpResult>> UploadMeterEvidenceAsync(
-        Guid assetId, Guid meterId, HttpRequest request, [FromServices] MeterOperations meters, CancellationToken cancellationToken)
+        Guid assetId, Guid meterId, HttpRequest request, [AsParameters] MeterCall call)
     {
-        // One byte more than allowed is enough to refuse; a larger body is never read into memory.
-        var buffer = new byte[AssetPhotos.MaxBytes + 1];
-        var length = 0;
-        int read;
-        while (length < buffer.Length && (read = await request.Body.ReadAsync(buffer.AsMemory(length), cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            length += read;
-        }
-
-        var result = await meters.UploadEvidenceAsync(new AssetId(assetId), new MeterId(meterId), buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
+        var content = await ReadLimitedAsync(request, call.CancellationToken).ConfigureAwait(false);
+        var result = await call.Meters.UploadEvidenceAsync(new AssetId(assetId), new MeterId(meterId), content, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(new MeterEvidenceResponse(result.Value)) : result.Error.ToProblem();
     }
 
-    private static async Task<IResult> MeterEvidenceAsync(
-        Guid assetId, Guid meterId, string sha256, HttpContext context, [FromServices] MeterOperations meters, CancellationToken cancellationToken)
+    private static async Task<IResult> MeterEvidenceAsync(Guid assetId, Guid meterId, string sha256, [AsParameters] MeterFileCall call)
     {
+        var (meters, context, cancellationToken) = call;
         var result = await meters.EvidenceAsync(new AssetId(assetId), new MeterId(meterId), sha256, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
@@ -382,9 +392,10 @@ public sealed class AssetsModule : IModule
     }
 
     private static async Task<Results<Ok<ReadingListResponse>, ProblemHttpResult>> ListReadingsAsync(
-        Guid assetId, Guid meterId, [FromServices] MeterOperations meters, CancellationToken cancellationToken, Guid? cursor = null, int? limit = null)
+        Guid assetId, Guid meterId, [AsParameters] MeterCall call, [AsParameters] PageQuery page)
     {
-        var result = await meters.ReadingsAsync(new AssetId(assetId), new MeterId(meterId), new PageRequest(cursor, limit), cancellationToken).ConfigureAwait(false);
+        var request = new PageRequest(page.Cursor, page.Limit);
+        var result = await call.Meters.ReadingsAsync(new AssetId(assetId), new MeterId(meterId), request, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess
             ? TypedResults.Ok(new ReadingListResponse([.. result.Value.Items.Select(ReadingResponse.From)], result.Value.NextCursor))
             : result.Error.ToProblem();
@@ -403,6 +414,31 @@ public sealed class AssetsModule : IModule
 }
 
 public sealed record AssetMoveRequest(Guid? SiteId);
+
+/// <summary>What the host gives an asset handler: the operations, the response (its <c>ETag</c>), the request's cancellation.</summary>
+internal readonly record struct AssetCall([property: FromServices] AssetOperations Assets, HttpResponse Response, CancellationToken CancellationToken);
+
+/// <summary>What the host gives a photo handler: the photo operations, the request (its body), the response, the cancellation.</summary>
+internal readonly record struct PhotoCall(
+    [property: FromServices] AssetPhotoOperations Photos, HttpRequest Request, HttpResponse Response, CancellationToken CancellationToken);
+
+/// <summary>What the host gives a meter handler: the meter operations and the request's cancellation.</summary>
+internal readonly record struct MeterCall([property: FromServices] MeterOperations Meters, CancellationToken CancellationToken);
+
+/// <summary>What the host gives a meter file handler: the meter operations, the context (its response headers), the cancellation.</summary>
+internal readonly record struct MeterFileCall([property: FromServices] MeterOperations Meters, HttpContext Context, CancellationToken CancellationToken);
+
+/// <summary>The register's search, as the query string names it (all optional).</summary>
+internal readonly record struct AssetSearchQuery(
+    [property: FromQuery(Name = "q")] string? Q,
+    [property: FromQuery(Name = "siteId")] Guid? SiteId,
+    [property: FromQuery(Name = "type")] string? Type,
+    [property: FromQuery(Name = "status")] string? Status,
+    [property: FromQuery(Name = "cursor")] string? Cursor,
+    [property: FromQuery(Name = "limit")] int? Limit);
+
+/// <summary>A page of a list, as the query string names it: the cursor and the size (both optional).</summary>
+internal readonly record struct PageQuery([property: FromQuery(Name = "cursor")] Guid? Cursor, [property: FromQuery(Name = "limit")] int? Limit);
 
 /// <summary><c>Status</c>: active, in-repair, idle or disposed.</summary>
 public sealed record AssetStatusRequest(string? Status);
