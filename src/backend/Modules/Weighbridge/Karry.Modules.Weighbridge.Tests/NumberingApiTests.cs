@@ -105,6 +105,33 @@ public sealed class NumberingApiTests(WeighbridgeHost host) : IClassFixture<Weig
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-01")]
+    public async Task A_single_pass_on_the_stored_tare_is_allowed_with_a_recent_sign_in_and_the_desk_sees_it()
+    {
+        var (tenant, token) = await TenantAsync();
+        using var desk = host.Desk(tenant, Guid.CreateVersion7());
+        var settings = await SendAsync(HttpMethod.Get, Settings, token);
+        (await Json(settings)).GetProperty("storedTareAllowed").GetBoolean().Should().BeFalse("off by default");
+        var version = settings.Headers.ETag!.Tag;
+
+        (await PutStoredTareAsync(token, new StoredTareChange(true, version))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        var recent = Recent(tenant);
+        (await Json(await PutStoredTareAsync(recent, new StoredTareChange(null, version)))).GetProperty("code").GetString()
+            .Should().Be("weighbridge.stored_tare_invalid");
+
+        var allowed = await PutStoredTareAsync(recent, new StoredTareChange(true, version));
+        allowed.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await Json(allowed);
+        (body.GetProperty("storedTareAllowed").GetBoolean(), body.GetProperty("policy").GetString()).Should().Be((true, "online_only"));
+        (await PutStoredTareAsync(recent, new StoredTareChange(false, version))).StatusCode.Should().Be(HttpStatusCode.Conflict,
+            "the form was filled from the version before");
+        (await PutStoredTareAsync(recent, new StoredTareChange(true, allowed.Headers.ETag!.Tag))).StatusCode.Should().Be(HttpStatusCode.OK,
+            "the setting in force again changes nothing");
+        (await Json(await desk.SendAsync(HttpMethod.Get, $"{Settings}/desk"))).GetProperty("storedTareAllowed").GetBoolean().Should().BeTrue();
+        (await LedgerAsync(tenant)).Should().Be("weighbridge.stored_tare_policy_changed.v1");
+    }
+
+    [Fact]
     public async Task What_a_block_has_left_is_voided_with_a_reason_and_never_handed_out_again()
     {
         var (tenant, token) = await TenantAsync();
@@ -219,6 +246,14 @@ public sealed class NumberingApiTests(WeighbridgeHost host) : IClassFixture<Weig
         return await host.Client.SendAsync(request, Ct);
     }
 
+    /// <summary>A stored-tare change from the form filled at its version (<c>If-Match</c>).</summary>
+    private async Task<HttpResponseMessage> PutStoredTareAsync(Office who, StoredTareChange change)
+    {
+        using var request = Request(HttpMethod.Put, $"{Settings}/stored-tare", who, new { allowed = change.Allowed });
+        request.Headers.TryAddWithoutValidation("If-Match", change.Version);
+        return await host.Client.SendAsync(request, Ct);
+    }
+
     private static HttpRequestMessage Request(HttpMethod method, string path, Office who, object? body)
     {
         var request = new HttpRequestMessage(method, path);
@@ -235,6 +270,9 @@ public sealed class NumberingApiTests(WeighbridgeHost host) : IClassFixture<Weig
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", who.Token);
         return request;
     }
+
+    /// <summary>Whether a single pass on the stored tare is allowed (null: not said), from the form filled at <c>Version</c>.</summary>
+    private sealed record StoredTareChange(bool? Allowed, string Version);
 
     /// <summary>A person of the company's office, by their bearer token.</summary>
     private readonly record struct Office(string Token);
