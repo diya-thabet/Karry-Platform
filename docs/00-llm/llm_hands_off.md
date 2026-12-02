@@ -351,6 +351,16 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-12-02 (night) — P3.5 slice 1: device role (agent)
+
+- **Slice 1** (branch `feat/p3.5-desk-role`, ADR-0045 §4): an enrollment code carries a role, `field` (default) or `weighbridge`; the device keeps it for life (re-enrol to change it).
+  - `DeviceRoles` lives in **SharedKernel**, because Identity.Domain references SharedKernel only (BuildingBlocks would be a layering break).
+  - Device authentication adds the claim `device_role`; `DeviceCaller.Role` and `SyncScope.Role` carry it, so slice 2's sources decide what a desk gets without trusting the app.
+  - Column default `'field'` plus check constraints; existing rows need nothing.
+  - The generated OpenAPI marks init-with-default properties as optional, so the portal reads `role ?? "field"` (the `restrict-template-expressions` lint rule catches `undefined` in a translation key).
+- **Local runs:** Identity 225/226 (the known `python3` Keycloak test), Sync 59, BuildingBlocks 284 + 57, architecture 34, authorization 10, Workers 14, isolation 794, Host 67/67 (the health test failed once on a container connection and passed on rerun), portal tablets 6/6.
+- **Next:** slice 2, the desk's sync collections: Weighbridge `trucks` (tenant-wide, not site-bound), Sales `customers` (allowed sites), `products`, `prices` (own site, today and the next version), only for a `weighbridge` scope.
+
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 
 - **Merged:** slice 1 (#328, the ticket in the domain), 2a (#329, Sales directory and Materials density book), 2b (#330, storage, issuing, portal reads), 2c (#331, the signed command `weighbridge.ticket.issue.v1`; Trust holds the strict `SignedPayloads` reader).
