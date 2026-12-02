@@ -27,27 +27,27 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
         var other = await SeedAsync(host.B);
         using var desk = await host.TabletAsync(a, "weighbridge");
 
-        var changes = (await PullAsync(desk)).GetProperty("changes");
+        var changes = new DeskChanges(await PullAsync(desk));
 
-        Ids(changes, "trucks").Should().Equal(seeded.Truck);
-        var truck = Rows(changes, "trucks").Single();
+        changes.Trucks.Ids.Should().Equal(seeded.Truck);
+        var truck = changes.Trucks.Rows.Single();
         truck.GetProperty("plateKey").GetString().Should().Be("TN123A4567");
-        Number(truck, "tareKg").Should().Be(14_250m, "masses in kg");
-        Number(truck, "maxPayloadKg").Should().Be(26_000m);
+        Number(truck.GetProperty("tareKg")).Should().Be(14_250m, "masses in kg");
+        Number(truck.GetProperty("maxPayloadKg")).Should().Be(26_000m);
         truck.GetProperty("status").GetString().Should().Be("active");
-        Ids(changes, "customers").Should().Equal(seeded.Customer);
-        var customer = Rows(changes, "customers").Single();
+        changes.Customers.Ids.Should().Equal(seeded.Customer);
+        var customer = changes.Customers.Rows.Single();
         customer.GetProperty("basis").GetString().Should().Be("t");
         customer.GetProperty("blocked").GetBoolean().Should().BeTrue();
         customer.GetProperty("blockedReason").GetString().Should().Be("Impayés");
-        Ids(changes, "products").Should().Equal(seeded.Product);
-        Rows(changes, "products").Single().GetProperty("saleUnit").GetString().Should().Be("t");
-        changes.GetProperty("prices").GetProperty("replace").GetBoolean().Should().BeTrue();
-        Rows(changes, "prices").Select(p => p.GetProperty("effectiveFrom").GetString()).Should().Equal(Day(0), Day(3));
-        Number(Rows(changes, "prices").First().GetProperty("lines")[0], "unitPrice").Should().Be(30.5m);
+        changes.Products.Ids.Should().Equal(seeded.Product);
+        changes.Products.Rows.Single().GetProperty("saleUnit").GetString().Should().Be("t");
+        changes.Prices.Replace.Should().BeTrue();
+        changes.Prices.Rows.Select(p => p.GetProperty("effectiveFrom").GetString()).Should().Equal(Day(0), Day(3));
+        Number(changes.Prices.Rows[0].GetProperty("lines")[0].GetProperty("unitPrice")).Should().Be(30.5m);
         foreach (var id in new[] { other.Truck, other.Customer, other.Product, seeded.SouthCustomer })
         {
-            changes.GetRawText().Should().NotContain(id.ToString());
+            changes.Raw.Should().NotContain(id.ToString());
         }
     }
 
@@ -59,10 +59,7 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
 
         var changes = (await PullAsync(tablet)).GetProperty("changes");
 
-        foreach (var collection in DeskCollections)
-        {
-            changes.TryGetProperty(collection, out _).Should().BeFalse(collection);
-        }
+        changes.EnumerateObject().Select(c => c.Name).Should().NotIntersectWith(DeskCollections);
     }
 
     [Fact]
@@ -73,39 +70,39 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
         using var desk = await host.TabletAsync(a, "weighbridge");
         var cursor = (await PullAsync(desk)).GetProperty("cursor").GetString()!;
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var admin = host.Admin(a);
+        var admin = new Admin(host, a);
 
-        await Ok(host.SendAsync(HttpMethod.Post, $"/api/v1/weighbridge/trucks/{seeded.Truck}/archive", admin));
-        await Ok(host.SendAsync(HttpMethod.Post, $"/api/v1/sales/products/{seeded.Product}/archive", admin));
-        await Ok(host.SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{seeded.Customer}/unblock", admin));
+        await admin.PostAsync($"/api/v1/weighbridge/trucks/{seeded.Truck}/archive");
+        await admin.PostAsync($"/api/v1/sales/products/{seeded.Product}/archive");
+        await admin.PostAsync($"/api/v1/sales/customers/{seeded.Customer}/unblock");
 
-        var changes = (await PullAsync(desk, cursor)).GetProperty("changes");
+        var changes = new DeskChanges(await PullAsync(desk, cursor));
 
-        Removes(changes, "trucks").Should().Contain(seeded.Truck);
-        Removes(changes, "products").Should().Contain(seeded.Product);
-        Removes(changes, "customers").Should().Contain(seeded.SouthCustomer, "it loads at South only");
-        Ids(changes, "customers").Should().Contain(seeded.Customer);
-        Rows(changes, "customers").Single(c => c.GetProperty("id").GetGuid() == seeded.Customer).GetProperty("blocked").GetBoolean().Should().BeFalse();
-        Rows(changes, "prices").Should().HaveCount(2, "prices come whole at every pull");
+        changes.Trucks.Removes.Should().Contain(seeded.Truck);
+        changes.Products.Removes.Should().Contain(seeded.Product);
+        changes.Customers.Removes.Should().Contain(seeded.SouthCustomer, "it loads at South only");
+        changes.Customers.Ids.Should().Contain(seeded.Customer);
+        changes.Customers.Rows.Single(c => c.GetProperty("id").GetGuid() == seeded.Customer).GetProperty("blocked").GetBoolean().Should().BeFalse();
+        changes.Prices.Rows.Should().HaveCount(2, "prices come whole at every pull");
     }
 
     /// <summary>A truck, a blocked customer of North and one of South, a product, and North's price versions.</summary>
     private async Task<Seeded> SeedAsync(Company company)
     {
-        var admin = host.Admin(company);
-        var truck = await CreatedAsync("/api/v1/weighbridge/trucks", admin, new
+        var admin = new Admin(host, company);
+        var truck = await admin.CreateAsync("/api/v1/weighbridge/trucks", new
         {
             plate = "TN 123 A 4567",
             tare = new { kg = 14_250m, on = Day(-1), method = "weighed" },
             maxPayloadKg = 26_000m,
         });
-        var customer = await CreatedAsync("/api/v1/sales/customers", admin, Customer("CLI-N", company.North));
-        var south = await CreatedAsync("/api/v1/sales/customers", admin, Customer("CLI-S", company.South));
-        await Ok(host.SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{customer}/block", admin, new { reason = "Impayés" }));
-        var product = await CreatedAsync("/api/v1/sales/products", admin, new { code = "G-0/31", name = "Grave 0/31.5", materialId = company.Material, saleUnit = "t" });
+        var customer = await admin.CreateAsync("/api/v1/sales/customers", Customer("CLI-N", company.North));
+        var south = await admin.CreateAsync("/api/v1/sales/customers", Customer("CLI-S", company.South));
+        await admin.PostAsync($"/api/v1/sales/customers/{customer}/block", new { reason = "Impayés" });
+        var product = await admin.CreateAsync("/api/v1/sales/products", new { code = "G-0/31", name = "Grave 0/31.5", materialId = company.Material, saleUnit = "t" });
         foreach (var (starts, price) in new[] { (0, 30.5m), (3, 32m) })
         {
-            await CreatedAsync("/api/v1/sales/price-lists", admin, new
+            await admin.CreateAsync("/api/v1/sales/price-lists", new
             {
                 siteId = company.North,
                 customerId = (Guid?)null,
@@ -116,7 +113,7 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
         }
 
         // Another site's list never reaches North's desk.
-        await CreatedAsync("/api/v1/sales/price-lists", admin, new
+        await admin.CreateAsync("/api/v1/sales/price-lists", new
         {
             siteId = company.South,
             customerId = (Guid?)null,
@@ -138,14 +135,6 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
         allowedSiteIds = new[] { site },
     };
 
-    private async Task<Guid> CreatedAsync(string path, string token, object body)
-    {
-        var response = await host.SendAsync(HttpMethod.Post, path, token, body);
-        var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.Created, text);
-        return JsonDocument.Parse(text).RootElement.GetProperty("id").GetGuid();
-    }
-
     private static async Task<JsonElement> PullAsync(TestTablet tablet, string? cursor = null)
     {
         var response = await tablet.SendAsync(HttpMethod.Get, cursor is null ? Changes : $"{Changes}?cursor={Uri.EscapeDataString(cursor)}");
@@ -155,25 +144,56 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
     }
 
     /// <summary>A decimal as the API writes it (a string, or a number).</summary>
-    private static decimal Number(JsonElement row, string name)
-    {
-        var value = row.GetProperty(name);
-        return value.ValueKind == JsonValueKind.String ? decimal.Parse(value.GetString()!, CultureInfo.InvariantCulture) : value.GetDecimal();
-    }
-
-    private static List<JsonElement> Rows(JsonElement changes, string collection) =>
-        [.. changes.GetProperty(collection).GetProperty("upserts").EnumerateArray()];
-
-    private static IEnumerable<Guid> Ids(JsonElement changes, string collection) => Rows(changes, collection).Select(r => r.GetProperty("id").GetGuid());
-
-    private static IEnumerable<Guid> Removes(JsonElement changes, string collection) =>
-        changes.GetProperty(collection).GetProperty("removes").EnumerateArray().Select(r => r.GetGuid());
-
-    private static async Task Ok(Task<HttpResponseMessage> call)
-    {
-        var response = await call;
-        response.IsSuccessStatusCode.Should().BeTrue(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-    }
+    private static decimal Number(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String ? decimal.Parse(value.GetString()!, CultureInfo.InvariantCulture) : value.GetDecimal();
 
     private sealed record Seeded(Guid Truck, Guid Customer, Guid SouthCustomer, Guid Product);
+
+    /// <summary>The company's Tenant Admin changing data through the API.</summary>
+    private sealed class Admin(SyncHost host, Company company)
+    {
+        private readonly string token = host.Admin(company);
+
+        public async Task<Guid> CreateAsync(string path, object body)
+        {
+            var response = await host.SendAsync(HttpMethod.Post, path, token, body);
+            var text = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            response.StatusCode.Should().Be(HttpStatusCode.Created, text);
+            return JsonDocument.Parse(text).RootElement.GetProperty("id").GetGuid();
+        }
+
+        public async Task PostAsync(string path, object? body = null)
+        {
+            var response = await host.SendAsync(HttpMethod.Post, path, token, body);
+            response.IsSuccessStatusCode.Should().BeTrue(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        }
+    }
+
+    /// <summary>The desk's four collections of one pull.</summary>
+    private sealed class DeskChanges(JsonElement set)
+    {
+        private readonly JsonElement changes = set.GetProperty("changes");
+
+        public string Raw => changes.GetRawText();
+
+        public DeskCollection Trucks => new(changes.GetProperty("trucks"));
+
+        public DeskCollection Customers => new(changes.GetProperty("customers"));
+
+        public DeskCollection Products => new(changes.GetProperty("products"));
+
+        public DeskCollection Prices => new(changes.GetProperty("prices"));
+    }
+
+    /// <summary>One collection of a pull: its rows, their IDs, the IDs to drop, and whether it is whole.</summary>
+    private sealed class DeskCollection(JsonElement collection)
+    {
+        public List<JsonElement> Rows => [.. collection.GetProperty("upserts").EnumerateArray()];
+
+        public IEnumerable<Guid> Ids => Rows.Select(r => r.GetProperty("id").GetGuid());
+
+        public IEnumerable<Guid> Removes => collection.GetProperty("removes").EnumerateArray().Select(r => r.GetGuid());
+
+        public bool Replace => collection.GetProperty("replace").GetBoolean();
+    }
 }

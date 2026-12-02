@@ -9,8 +9,12 @@ namespace Karry.Modules.Weighbridge.Infrastructure;
 /// A truck as the weighbridge desk keeps it (<c>@karry/offline</c> <c>TruckRow</c>): the plate and its search key, the
 /// registered tare (kg, and the day it was established) and the legal payload (kg). Masses in kg.
 /// </summary>
-public sealed record TruckSyncRow(Guid Id, string Plate, string PlateKey, string Status, decimal? TareKg, DateOnly? TareOn)
+public sealed record TruckSyncRow(Guid Id, string Plate, string PlateKey, string Status)
 {
+    public decimal? TareKg { get; init; }
+
+    public DateOnly? TareOn { get; init; }
+
     public decimal? MaxPayloadKg { get; init; }
 }
 
@@ -42,8 +46,10 @@ internal sealed class TrucksSync(WeighbridgeDbContext db) : ISyncSource
     }
 
     private static TruckSyncRow Row(Truck truck) =>
-        new(truck.Id.Value, truck.Plate, truck.PlateKey, truck.Status == TruckStatus.Unverified ? "unverified" : "active", truck.TareKg, truck.TareOn)
+        new(truck.Id.Value, truck.Plate, truck.PlateKey, truck.Status == TruckStatus.Unverified ? "unverified" : "active")
         {
+            TareKg = truck.TareKg,
+            TareOn = truck.TareOn,
             MaxPayloadKg = truck.MaxPayloadKg,
         };
 }

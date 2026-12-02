@@ -48,16 +48,18 @@ internal sealed class DeskSalesSync(SalesDbContext db, ITenantDirectory tenants,
             return [];
         }
 
+        var pull = new DeskPull(scope.SiteId, since);
         return
         [
-            await CustomersAsync(scope.SiteId, since, cancellationToken).ConfigureAwait(false),
-            await ProductsAsync(since, cancellationToken).ConfigureAwait(false),
-            await PricesAsync(scope.SiteId, cancellationToken).ConfigureAwait(false),
+            await CustomersAsync(pull, cancellationToken).ConfigureAwait(false),
+            await ProductsAsync(pull, cancellationToken).ConfigureAwait(false),
+            await PricesAsync(pull, cancellationToken).ConfigureAwait(false),
         ];
     }
 
-    private async Task<SyncDelta> CustomersAsync(Guid siteId, DateTimeOffset? since, CancellationToken cancellationToken)
+    private async Task<SyncDelta> CustomersAsync(DeskPull pull, CancellationToken cancellationToken)
     {
+        var (siteId, since) = pull;
         // The allowed sites are a JSON list: the company's customers are few, so the site is checked here.
         var customers = await db.Customers.AsNoTracking()
             .Where(c => since == null || c.ChangedAt >= since)
@@ -69,8 +71,9 @@ internal sealed class DeskSalesSync(SalesDbContext db, ITenantDirectory tenants,
             since is null ? [] : [.. customers.Where(c => !c.MayLoadAt(siteId)).Select(c => c.Id.Value)]);
     }
 
-    private async Task<SyncDelta> ProductsAsync(DateTimeOffset? since, CancellationToken cancellationToken)
+    private async Task<SyncDelta> ProductsAsync(DeskPull pull, CancellationToken cancellationToken)
     {
+        var since = pull.Since;
         var products = await db.Products.AsNoTracking()
             .Where(p => since == null ? p.Status == ProductStatus.Active : p.ChangedAt >= since)
             .OrderBy(p => p.Code)
@@ -81,8 +84,9 @@ internal sealed class DeskSalesSync(SalesDbContext db, ITenantDirectory tenants,
             [.. products.Where(p => p.Status != ProductStatus.Active).Select(p => p.Id.Value)]);
     }
 
-    private async Task<SyncDelta> PricesAsync(Guid siteId, CancellationToken cancellationToken)
+    private async Task<SyncDelta> PricesAsync(DeskPull pull, CancellationToken cancellationToken)
     {
+        var siteId = pull.SiteId;
         var company = tenant.Current ?? throw new InvalidOperationException("Sales needs a tenant.");
         var zone = (await tenants.FindAsync(company, cancellationToken).ConfigureAwait(false))?.TimeZone;
         var versions = await db.PriceLists.AsNoTracking()
@@ -104,4 +108,7 @@ internal sealed class DeskSalesSync(SalesDbContext db, ITenantDirectory tenants,
 
     private static PriceSyncRow PriceRow(PriceList list) =>
         new(list.Id.Value, list.CustomerId, list.Currency, list.EffectiveFrom) { Lines = list.Lines };
+
+    /// <summary>What a desk asks for: its site, and the changes since when (null: a snapshot).</summary>
+    private readonly record struct DeskPull(Guid SiteId, DateTimeOffset? Since);
 }
