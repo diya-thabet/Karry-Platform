@@ -385,10 +385,10 @@ public sealed class IsolationHost : IAsyncLifetime
     private Task<Guid> SeedTicketAsync(Guid tenant, Guid site, Guid truck) => InsertAsync(
             """
             INSERT INTO weighbridge.scale_tickets (id, tenant_id, site_id, device_id, number, weighmaster, direction, truck_id, product_id,
-                first_kg, first_at, first_source, second_kg, second_at, second_source, net_kg, tonnes, priced_quantity, amount, sale, flags, issued_at)
+                first_kg, first_at, first_source, second_kg, second_at, second_source, net_kg, tonnes, priced_quantity, amount, sale, flags, envelope_id, command_id, issued_at)
             VALUES ($1, $2, $3, gen_random_uuid(), 4201, gen_random_uuid(), 'Outbound', $4, gen_random_uuid(),
                 14242, now(), 'Manual', 38484, now(), 'Manual', 24242, 24.242, 24.242, 727.26,
-                '{"basis":1,"price":{"priceListId":"00000000-0000-7000-8000-000000000001","unitPrice":30,"currency":"TND"}}', '[]', now())
+                '{"basis":1,"price":{"priceListId":"00000000-0000-7000-8000-000000000001","unitPrice":30,"currency":"TND"}}', '[]', gen_random_uuid(), gen_random_uuid(), now())
             """, tenant, site, truck);
 
     private Task<Guid> SeedProductAsync(Guid tenant, Guid material, string name) => InsertAsync(

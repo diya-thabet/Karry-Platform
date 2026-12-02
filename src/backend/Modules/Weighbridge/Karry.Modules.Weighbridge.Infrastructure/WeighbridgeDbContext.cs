@@ -2,6 +2,7 @@ using System.Data.Common;
 using Karry.BuildingBlocks.Imports;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
+using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
@@ -141,6 +142,9 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
                 given.Property(o => o.Reason).HasColumnName("override_reason").HasMaxLength(TicketRules.ReasonMaxLength);
             });
             ticket.HasIndex(t => new { t.TenantId, t.SiteId, t.IssuedAt });
+
+            // One signed record, one ticket: an envelope never signs two.
+            ticket.HasIndex(t => new { t.TenantId, t.EnvelopeId }).IsUnique();
             ticket.Ignore(t => t.DomainEvents);
             ticket.Ignore(t => t.AggregateKey);
         });
@@ -314,7 +318,11 @@ internal sealed class NumberingStore(WeighbridgeDbContext db, ITenantContext ten
     {
         ArgumentNullException.ThrowIfNull(reserve);
         var company = tenant.Current?.Value ?? throw new InvalidOperationException("Numbering needs a tenant.");
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        // Its own transaction, unless a sync upload's is joined (a provisional ticket renumbered on sync): then that one's.
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
+            : null;
 
         // The site's counter, created at 1 the first time, then locked: two desks never get the same range.
         await db.Database.ExecuteSqlInterpolatedAsync(
@@ -326,14 +334,14 @@ internal sealed class NumberingStore(WeighbridgeDbContext db, ITenantContext ten
         var block = reserve(counter);
         if (!block.IsSuccess)
         {
-            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            await (transaction?.RollbackAsync(cancellationToken) ?? Task.CompletedTask).ConfigureAwait(false);
             db.ChangeTracker.Clear();
             return block;
         }
 
         db.Blocks.Add(block.Value);
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false); // the counter, the block, its outbox and ledger rows
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        await (transaction?.CommitAsync(cancellationToken) ?? Task.CompletedTask).ConfigureAwait(false);
         return block;
     }
 
@@ -386,6 +394,8 @@ internal sealed class NumberingStore(WeighbridgeDbContext db, ITenantContext ten
 
 internal sealed class TicketStore(WeighbridgeDbContext db) : ITicketStore
 {
+    public Task JoinAsync(ISyncTransaction transaction, CancellationToken cancellationToken) => db.JoinAsync(transaction, cancellationToken);
+
     public Task<ScaleTicket?> FindAsync(ScaleTicketId id, CancellationToken cancellationToken) =>
         db.Tickets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken);
 
@@ -440,6 +450,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketSources>();
         services.AddScoped<TicketIssuing>();
         services.AddScoped<TicketReading>();
+        services.AddSyncCommandHandler<IssueTicket>(IssueTicket.Name);
         return services;
     }
 }

@@ -51,4 +51,8 @@ public sealed class ClockSkewTests
             var found = ClockSkew.Judge(Received.AddMilliseconds(-delay - offset), offset, Received, Tolerance);
             return found is { Reason: ClockSkew.KnownOffset } && found.MinutesAhead == (long)Math.Round(-offset / 60_000.0, MidpointRounding.AwayFromZero);
         });
+
+    [Fact]
+    public void The_rule_judges_every_offset_a_command_may_carry() =>
+        ClockSkew.MaxOffsetMs.Should().Be(Karry.Modules.Trust.Contracts.SignedPayloads.MaxClockOffsetMs);
 }

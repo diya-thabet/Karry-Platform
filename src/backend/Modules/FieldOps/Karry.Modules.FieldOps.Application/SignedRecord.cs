@@ -21,13 +21,13 @@ public sealed record SignedRecord(JsonElement Record, JsonElement Envelope, stri
     public static readonly HandlerOutcome.Rejected EnvelopeMismatch = new("fieldops.envelope_mismatch", Retryable: false);
 
     /// <summary>The photos' capture records the tablet signs with the command (ADR-0032 §5); kept with the command as received.</summary>
-    public const string CapturesMember = "captures";
+    public const string CapturesMember = Trust.Contracts.SignedPayloads.CapturesMember;
 
     /// <summary>
     /// The tablet's clock as it knew it when signing, <c>{"offsetMs": server − tablet}</c> (ADR-0031 §6), for the clock
     /// skew rule (RULE-FO-03). Optional: a tablet that never measured it, or an older app, sends none (offset 0).
     /// </summary>
-    public const string ClockMember = "clock";
+    public const string ClockMember = Trust.Contracts.SignedPayloads.ClockMember;
 
     /// <summary>The signed shift entry record, or a final rejection when the payload or the envelope's binding to the record is wrong.</summary>
     public static (SignedRecord? Signed, HandlerOutcome.Rejected? Problem) Read(JsonElement payload, Guid rootId, int version) =>

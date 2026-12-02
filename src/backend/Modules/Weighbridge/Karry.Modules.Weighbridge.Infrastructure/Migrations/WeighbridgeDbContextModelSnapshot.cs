@@ -295,6 +295,10 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uuid")
                         .HasColumnName("device_id");
@@ -304,6 +308,10 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)")
                         .HasColumnName("direction");
+
+                    b.Property<Guid>("EnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("envelope_id");
 
                     b.Property<string>("Flags")
                         .IsRequired()
@@ -345,6 +353,10 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_scale_tickets_tenant_id");
+
+                    b.HasIndex("TenantId", "EnvelopeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_scale_tickets_tenant_id_envelope_id");
 
                     b.HasIndex("TenantId", "DeviceId", "ProvisionalNumber")
                         .IsUnique()

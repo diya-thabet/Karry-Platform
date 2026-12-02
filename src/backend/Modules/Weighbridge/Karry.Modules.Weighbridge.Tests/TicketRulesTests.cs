@@ -164,6 +164,7 @@ public sealed class TicketRulesTests
 
     private static IssueRequest Request(TicketWeighing weighing, IssueContext context) => new()
     {
+        Origin = new TicketOrigin(new ScaleTicketId(Guid.CreateVersion7()), Guid.CreateVersion7(), Guid.CreateVersion7()),
         SiteId = Guid.CreateVersion7(),
         DeviceId = Guid.CreateVersion7(),
         Number = TicketNumber.Final(42),

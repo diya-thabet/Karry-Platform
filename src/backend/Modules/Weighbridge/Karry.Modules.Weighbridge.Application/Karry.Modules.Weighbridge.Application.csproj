@@ -10,6 +10,7 @@
     <!-- A ticket reads its customer, product and price (Sales) and the loose density in force (Materials), ADR-0044. -->
     <ProjectReference Include="../../Sales/Karry.Modules.Sales.Contracts/Karry.Modules.Sales.Contracts.csproj" />
     <ProjectReference Include="../../Materials/Karry.Modules.Materials.Contracts/Karry.Modules.Materials.Contracts.csproj" />
+    <ProjectReference Include="../../Trust/Karry.Modules.Trust.Contracts/Karry.Modules.Trust.Contracts.csproj" />
     <ProjectReference Include="../../../Karry.BuildingBlocks/Karry.BuildingBlocks.csproj" />
   </ItemGroup>
 </Project>
