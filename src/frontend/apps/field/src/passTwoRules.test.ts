@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
-import { checkTicket, deskWarnings, type TicketCheckInput, type WeightSource } from "./passTwoRules";
+import type { CustomerRow, OpenTruckRecord, TruckRow } from "@karry/offline";
+import type { Photo } from "./camera";
+import { checkTicket, deskWarnings, passTwoResult, type PassTwoInput, type TicketCheckInput, type WeightSource } from "./passTwoRules";
 
 interface Vector {
   name: string;
@@ -33,5 +35,30 @@ describe("the second pass's rules, shared with the server (scale-ticket-rules.js
     expect(check).toEqual(vector.expect);
     const truck = { tareKg: vector.desk.tareKg === null ? null : String(vector.desk.tareKg), maxPayloadKg: vector.desk.maxPayloadKg === null ? null : String(vector.desk.maxPayloadKg) };
     expect(deskWarnings(input(vector), check.net, truck)).toEqual(vector.desk.warnings);
+  });
+});
+
+describe("the second pass as typed at the desk", () => {
+  const open = { direction: "outbound", firstPass: { kg: "14250" } } as OpenTruckRecord;
+  const truck = { tareKg: "14250", maxPayloadKg: "26000" } as TruckRow;
+  const blocked = { blocked: true } as CustomerRow;
+  const photo = {} as Photo;
+  const typed = (values: Partial<PassTwoInput>): PassTwoInput => ({ weight: "38 250", photo, overrideBy: "", overrideReason: "", ...values });
+
+  it("has no result until the weight is one", () => {
+    expect(passTwoResult(open, truck, null, typed({ weight: "" }))).toBeNull();
+    expect(passTwoResult(open, truck, null, typed({ weight: "38,250" }))).toBeNull();
+  });
+
+  it("is ready to sign with a weight, its photo and no refusal", () => {
+    expect(passTwoResult(open, truck, null, typed({}))).toEqual({ check: { net: 24000, error: null, flags: [] }, warnings: [], ready: true });
+    expect(passTwoResult(open, truck, null, typed({ photo: null }))?.ready).toBe(false);
+    expect(passTwoResult(open, truck, null, typed({ weight: "10000" }))?.ready).toBe(false);
+  });
+
+  it("takes a blocked customer's override only with who and why", () => {
+    expect(passTwoResult(open, truck, blocked, typed({}))?.check.error).toBe("weighbridge.customer_blocked");
+    expect(passTwoResult(open, truck, blocked, typed({ overrideBy: "Leila Mansour" }))?.ready).toBe(false);
+    expect(passTwoResult(open, truck, blocked, typed({ overrideBy: "Leila Mansour", overrideReason: "Paiement reçu" }))).toMatchObject({ ready: true, check: { flags: ["RULE-WB-07"] } });
   });
 });

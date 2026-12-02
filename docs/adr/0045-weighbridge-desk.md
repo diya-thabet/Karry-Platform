@@ -104,6 +104,16 @@ The desk adds warnings that never stop a ticket: `over_payload` (net above the t
 `tare_deviation` (the empty weighing more than 3 % from the registered tare, RULE-WB-01's default until the company
 setting of P3.7; 3 % exactly is not warned). Refused weights get their refusal, not warnings.
 
+### 9. Second pass at the desk (as built, P3.5 slice 5b)
+
+Choosing an open truck (from the list or by its plate) opens its second pass: the first pass recalled (weight, time,
+direction), the weight field focused, the indicator photo, and, as the weight is typed, the net with the refusal the
+server would give, the desk's warnings and the flags. Both passes are typed (`manual`): the registered tare is not
+offered at the desk until it knows the company's setting (`storedTareAllowed`, slice 6 with the numbering block). A
+blocked customer shows why it is blocked and a site manager's override (who, and a reason of 200 characters at most);
+without both the server's refusal stays. `passTwoResult` says when the ticket may be signed: a weight, its photo and no
+refusal. The price preview waits for slice 5c: the desk must first know whether the person at it may see prices.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

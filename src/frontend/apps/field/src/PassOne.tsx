@@ -30,7 +30,7 @@ function useParties(db: KarryOfflineDb) {
 }
 
 /** The indicator photo: taken with the app's camera (RULE-WB-05), retaken until kept. */
-function IndicatorPhoto({ environment, photo, onPhoto }: { environment: PassOneEnvironment; photo: Photo | null; onPhoto: (photo: Photo) => void }) {
+export function IndicatorPhoto({ environment, photo, onPhoto }: { environment: PassOneEnvironment; photo: Photo | null; onPhoto: (photo: Photo) => void }) {
   const { t } = useTranslation();
   const [capturing, setCapturing] = useState(false);
   if (capturing) {

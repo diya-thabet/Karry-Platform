@@ -1,5 +1,6 @@
-import type { OpenTruckRecord } from "@karry/offline";
-import { maxWeighKg } from "./passOneRules";
+import type { CustomerRow, OpenTruckRecord, TruckRow } from "@karry/offline";
+import type { Photo } from "./camera";
+import { maxWeighKg, weighedKg } from "./passOneRules";
 
 /**
  * The second pass at the desk (ADR-0044 §1-§2, ADR-0045 §8): the same net, refusals and flags as the server's
@@ -118,4 +119,35 @@ export function deskWarnings(input: Pick<TicketCheckInput, "direction" | "first"
   }
 
   return warnings;
+}
+
+/** The second pass as typed: the weight, its photo, and a site manager's override of a blocked customer. */
+export interface PassTwoInput {
+  weight: string;
+  photo: Photo | null;
+  overrideBy: string;
+  overrideReason: string;
+}
+
+/** What the second pass gives: the check as the server will make it, the desk's warnings, and whether it may be signed. */
+export interface PassTwoResult {
+  check: TicketCheck;
+  warnings: ReturnType<typeof deskWarnings>;
+  /** A weight, its photo and no refusal: the ticket can be signed (slice 6). */
+  ready: boolean;
+}
+
+/** The result of the second pass for an open truck, recomputed on every keystroke. */
+export function passTwoResult(open: OpenTruckRecord, truck: TruckRow, customer: CustomerRow | null, input: PassTwoInput): PassTwoResult | null {
+  const kg = weighedKg(input.weight);
+  if (kg === null) {
+    return null;
+  }
+
+  const weighing = { direction: open.direction, first: { kg: Number(open.firstPass.kg), source: "manual" as const }, second: { kg: Number(kg), source: "manual" as const } };
+  const check = checkTicket({
+    ...weighing, storedTareAllowed: false, customerBlocked: customer?.blocked ?? false,
+    override: input.overrideBy.trim() === "" && input.overrideReason.trim() === "" ? null : { by: input.overrideBy, reason: input.overrideReason },
+  });
+  return { check, warnings: deskWarnings(weighing, check.net, truck), ready: check.error === null && input.photo !== null };
 }

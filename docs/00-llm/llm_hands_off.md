@@ -371,7 +371,10 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   - On Windows, `passOne.ts` and `PassOne.tsx` collide (TS1149, case only): rules files are `*Rules.ts`.
   - `TextField` takes no `ref` (use `autoFocus`); the field app's test setup now stubs what Radix Select needs (`scrollIntoView`), guarded for node-environment tests.
   - A `Uint8Array` read back from fake-indexeddb is from another realm: compare its bytes (`Array.from`), not the object.
-- **Next:** slice 5, the second pass: net, price preview, warnings from shared vectors (`tests/vectors/scale-ticket-rules.json`, read by the server's rule tests and the desk's), the blocked-customer override.
+- **Slice 3 is #340; slice 2 merged (#339).** Slice 3 was pushed from a separate worktree (`git worktree add`), so the uncommitted slice 5 work stayed in place.
+- **Slice 5** (branch `feat/p3.5-desk-pass2`): 5a, the shared vectors `tests/vectors/scale-ticket-rules.json` (`TicketRuleVectorsTests`, `passTwoRules.test.ts` with `// @vitest-environment node`), ADR-0045 §8; 5b, `PassTwo.tsx` (keyed by the open truck, so typed values never carry to another truck) and `passTwoResult` in `passTwoRules.ts` (a component file exporting a function fails `react-refresh/only-export-components`), ADR-0045 §9.
+  - Decision: the price preview moved to slice 5c (the desk must know who may see unit prices); the registered tare is not offered at the desk until it knows the company's setting (slice 6).
+- **Next:** slice 5c (price visibility and preview), then slice 6 (sign and enqueue `weighbridge.ticket.issue.v1`). Open each stacked PR after the previous merges: slice 4 (`feat/p3.5-desk-pass1`) after #340, then slice 5.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

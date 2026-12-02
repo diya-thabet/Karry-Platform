@@ -5,6 +5,7 @@ import { searchTrucks, type OpenTruckRecord, type TruckRow } from "@karry/offlin
 import { Button, StatusChip, TextField } from "@karry/ui";
 import { openTrucks } from "./passOneRules";
 import { PassOne, type PassOneEnvironment } from "./PassOne";
+import { PassTwo } from "./PassTwo";
 
 /** Finds the desk's trucks by any part of the plate (`searchTrucks` over the tablet's data). */
 export type TruckSearch = (text: string) => Promise<TruckRow[]>;
@@ -115,12 +116,11 @@ function OpenTrucks({ open, onSelect }: { open: OpenTruckRecord[]; onSelect: (tr
   );
 }
 
-/** The chosen truck and what comes next: its first pass, or (open already) a wait for its second pass. */
+/** The chosen truck and what comes next: its first pass, or (open already) its second pass. */
 function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone }: {
   environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: boolean; onWeigh: () => void; onDone: () => void;
 }) {
   const { t } = useTranslation();
-  const kg = useKg();
   if (weighing && !open) {
     return <PassOne environment={environment} truck={truck} onKept={onDone} onCancel={onDone} />;
   }
@@ -129,7 +129,7 @@ function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone }: {
     <>
       <TruckCard truck={truck} />
       {open
-        ? <p role="status" className="rounded-xl bg-primary-soft p-4 font-medium">{t("field.desk.onFirstPass", { value: kg(open.firstPass.kg), at: new Date(open.firstPass.at) })}</p>
+        ? <PassTwo key={open.id} environment={environment} open={open} truck={truck} />
         : (
             <Button onClick={onWeigh} className="min-h-16 text-xl">
               <Scale aria-hidden className="size-7" />
