@@ -1321,6 +1321,7 @@
   "portal.reviewPolicies.description": "How entries are reviewed: what is approved without a person, when a correction needs a second approver, and how long a review may wait. Entries already waiting keep the version they started under.",
   "portal.reviewPolicies.empty": "No policy",
   "portal.reviewPolicies.type.fieldops.shift_entry": "Shift entries",
+  "portal.reviewPolicies.type.weighbridge.scale_ticket": "Weighbridge tickets",
   "portal.reviewPolicies.defaults": "The defaults apply: no version has been published.",
   "portal.reviewPolicies.inForce": "Version {version}, in force since {at}, published by {by}",
   "portal.reviewPolicies.autoApprove": "Approve entries without flags automatically",

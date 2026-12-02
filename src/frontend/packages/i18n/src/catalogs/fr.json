@@ -1321,6 +1321,7 @@
   "portal.reviewPolicies.description": "Comment les saisies sont vérifiées : ce qui est validé sans personne, quand une correction demande un second approbateur et combien de temps une vérification peut attendre. Les saisies déjà en attente gardent la version sous laquelle elles ont commencé.",
   "portal.reviewPolicies.empty": "Aucune politique",
   "portal.reviewPolicies.type.fieldops.shift_entry": "Saisies de poste",
+  "portal.reviewPolicies.type.weighbridge.scale_ticket": "Tickets de pesée",
   "portal.reviewPolicies.defaults": "Les valeurs par défaut s’appliquent : aucune version n’a été publiée.",
   "portal.reviewPolicies.inForce": "Version {version}, en vigueur depuis le {at}, publiée par {by}",
   "portal.reviewPolicies.autoApprove": "Valider automatiquement les saisies sans alerte",

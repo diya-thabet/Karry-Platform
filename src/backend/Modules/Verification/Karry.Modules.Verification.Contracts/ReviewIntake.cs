@@ -93,6 +93,9 @@ public static class ReviewRecordTypes
 {
     /// <summary>A shift entry's ended version (FieldOps, ADR-0034).</summary>
     public const string ShiftEntry = "fieldops.shift_entry";
+
+    /// <summary>A scale ticket as issued (Weighbridge, ADR-0044 §6): reviewed, never corrected; a wrong ticket is reversed.</summary>
+    public const string ScaleTicket = "weighbridge.scale_ticket";
 }
 
 /// <summary>

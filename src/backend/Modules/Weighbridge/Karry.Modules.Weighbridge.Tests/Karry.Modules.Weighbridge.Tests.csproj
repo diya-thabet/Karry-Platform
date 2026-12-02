@@ -18,6 +18,7 @@
     <ProjectReference Include="../../Organization/Karry.Modules.Organization.Api/Karry.Modules.Organization.Api.csproj" />
     <ProjectReference Include="../../Materials/Karry.Modules.Materials.Api/Karry.Modules.Materials.Api.csproj" />
     <ProjectReference Include="../../Sales/Karry.Modules.Sales.Api/Karry.Modules.Sales.Api.csproj" />
+    <ProjectReference Include="../../Verification/Karry.Modules.Verification.Api/Karry.Modules.Verification.Api.csproj" />
     <ProjectReference Include="../../../../../tests/Karry.Testing/Karry.Testing.csproj" />
   </ItemGroup>
 </Project>

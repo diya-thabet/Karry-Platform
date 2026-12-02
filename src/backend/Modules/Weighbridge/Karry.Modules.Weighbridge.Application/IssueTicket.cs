@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Karry.BuildingBlocks.Devices;
 using Karry.BuildingBlocks.Sync;
-using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Trust.Contracts;
 using Karry.Modules.Weighbridge.Domain;
 
@@ -122,7 +121,7 @@ public sealed partial record TicketRecord
 /// new. Unlike a field fact (ADR-0031 §3), a ticket breaking a rule at issue is refused for good (ADR-0044 §2): a blocked
 /// customer without an override, a number the desk does not hold, a price that is missing.
 /// </summary>
-public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, IEnvelopeRecorder envelopes, ITenantContext tenant) : ISyncCommandHandler
+public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, TicketEvidence evidence) : ISyncCommandHandler
 {
     public const string Name = "weighbridge.ticket.issue.v1";
 
@@ -150,8 +149,8 @@ public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, IEn
             return stored.EnvelopeId == signed.EnvelopeId ? Outcome(stored) : TicketExists;
         }
 
-        var refused = await RecordEnvelopeAsync(new SignedTicketCall(signed, command, transaction), cancellationToken).ConfigureAwait(false);
-        return refused ?? await IssuedAsync(signed, command, cancellationToken).ConfigureAwait(false);
+        var refused = await evidence.RecordAsync(command, transaction, signed.Payload, cancellationToken).ConfigureAwait(false);
+        return refused ?? await IssuedAsync(new SignedTicketCall(signed, command, transaction), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The ticket record and its envelope, bound to each other; a final rejection when either is not right.</summary>
@@ -171,23 +170,21 @@ public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, IEn
         };
     }
 
-    /// <summary>The envelope with the device's signature, checked and stored by Trust in the upload's transaction.</summary>
-    private async Task<HandlerOutcome.Rejected?> RecordEnvelopeAsync(SignedTicketCall call, CancellationToken cancellationToken)
+    /// <summary>The ticket issued, and put up for review with the signed record's hash.</summary>
+    private async Task<HandlerOutcome> IssuedAsync(SignedTicketCall call, CancellationToken cancellationToken)
     {
-        var company = tenant.Current ?? throw new InvalidOperationException("A sync command is handled in its tenant.");
         var (signed, command, transaction) = call;
-        var submission = new EnvelopeSubmission(company.Value, command.DeviceId, command.CommandId, signed.Payload.Envelope, signed.Payload.DeviceSignature, command.ReceivedAt);
-        var outcome = await envelopes.RecordAsync(transaction.Connection, transaction.Transaction, submission, cancellationToken).ConfigureAwait(false);
-        return outcome is EnvelopeOutcome.Refused refusedBy ? new HandlerOutcome.Rejected(refusedBy.Code, Retryable: false) : null;
-    }
-
-    private async Task<HandlerOutcome> IssuedAsync(SignedTicket signed, VerifiedCommand command, CancellationToken cancellationToken)
-    {
         var origin = new TicketOrigin(new ScaleTicketId(signed.Record.TicketId), signed.EnvelopeId, command.CommandId);
         var draft = signed.Record.Draft(origin, signed.Signer, command.Sequence);
         var desk = new DeviceCaller(command.DeviceId, command.SiteId, Revoked: false);
         var issued = await issuing.IssueAsync(desk, draft, cancellationToken).ConfigureAwait(false);
-        return issued.IsSuccess ? Outcome(issued.Value) : new HandlerOutcome.Rejected(issued.Error.Code, Retryable: false);
+        if (!issued.IsSuccess)
+        {
+            return new HandlerOutcome.Rejected(issued.Error.Code, Retryable: false);
+        }
+
+        await evidence.SubmitAsync(transaction, issued.Value, signed.PayloadHash, cancellationToken).ConfigureAwait(false);
+        return Outcome(issued.Value);
     }
 
     /// <summary>Accepted, or stored with its flags for a look (a stored tare, a blocked customer's override).</summary>
@@ -200,6 +197,9 @@ public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, IEn
         /// <summary>The envelope's ID (empty while it may still be malformed: then it matches no stored ticket).</summary>
         public Guid EnvelopeId =>
             Payload.Envelope.TryGetProperty("envelopeId", out var id) && Guid.TryParse(id.GetString(), out var parsed) ? parsed : Guid.Empty;
+
+        /// <summary>The hash the envelope gives the record (Trust checked it is the record's).</summary>
+        public string PayloadHash => Payload.Envelope.GetProperty("payloadHash").GetString()!;
 
         public Guid Signer => Guid.Parse(Payload.Envelope.GetProperty("signer").GetProperty("userId").GetString()!);
     }

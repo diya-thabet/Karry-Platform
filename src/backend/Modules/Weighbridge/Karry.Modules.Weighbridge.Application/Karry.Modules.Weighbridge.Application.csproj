@@ -11,6 +11,7 @@
     <ProjectReference Include="../../Sales/Karry.Modules.Sales.Contracts/Karry.Modules.Sales.Contracts.csproj" />
     <ProjectReference Include="../../Materials/Karry.Modules.Materials.Contracts/Karry.Modules.Materials.Contracts.csproj" />
     <ProjectReference Include="../../Trust/Karry.Modules.Trust.Contracts/Karry.Modules.Trust.Contracts.csproj" />
+    <ProjectReference Include="../../Verification/Karry.Modules.Verification.Contracts/Karry.Modules.Verification.Contracts.csproj" />
     <ProjectReference Include="../../../Karry.BuildingBlocks/Karry.BuildingBlocks.csproj" />
   </ItemGroup>
 </Project>
