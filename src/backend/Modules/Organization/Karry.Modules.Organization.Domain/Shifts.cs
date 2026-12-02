@@ -65,21 +65,24 @@ public sealed record NonWorkingDaySet(Guid SiteId, DateOnly Date, string Kind, s
 [AuditSubject("site", nameof(SiteId))]
 public sealed record NonWorkingDayRemoved(Guid SiteId, DateOnly Date, string Kind, string Name, string? Actor) : DomainEvent;
 
+/// <summary>The site a pattern version or a non-working day belongs to, and its company.</summary>
+public readonly record struct ShiftSite(TenantId Tenant, SiteId Site);
+
+/// <summary>A pattern version: the first local date (site clock) it applies to, and its shifts.</summary>
+public sealed record PatternVersion(DateOnly EffectiveFrom, IReadOnlyList<ShiftDefinition> Shifts);
+
+/// <summary>A day off: the date, why (holiday, closure, other) and its name.</summary>
+public sealed record DayOff(DateOnly Date, NonWorkingDayKind Kind, string Name);
+
 /// <summary>
 /// One version of a site's shift pattern (US-P1-ORG-02 AC1, ADR-0024): the shifts that run from <see cref="EffectiveFrom"/>
 /// until the next version. A version that has taken effect is never changed, so past instances are never rewritten.
 /// </summary>
 public sealed class ShiftPattern : AggregateRoot<ShiftPatternId>, ITenantOwned, ISiteScoped
 {
-    private ShiftPattern(ShiftPatternId id, TenantId tenantId, SiteId siteId, DateOnly effectiveFrom, IReadOnlyList<ShiftDefinition> shifts, DateTimeOffset at)
+    private ShiftPattern(ShiftPatternId id)
         : base(id)
     {
-        TenantId = tenantId;
-        SiteId = siteId;
-        EffectiveFrom = effectiveFrom;
-        Shifts = shifts;
-        CreatedAt = at;
-        ChangedAt = at;
     }
 
     // EF Core
@@ -103,13 +106,22 @@ public sealed class ShiftPattern : AggregateRoot<ShiftPatternId>, ITenantOwned, 
 
     public DateTimeOffset ChangedAt { get; private set; }
 
-    public static ShiftPattern Create(TimeProvider clock, TenantId tenant, SiteId site, DateOnly effectiveFrom, IReadOnlyList<ShiftDefinition> shifts, string? actor)
+    public static ShiftPattern Create(TimeProvider clock, ShiftSite site, PatternVersion version, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(shifts);
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(version.Shifts);
         var at = clock.GetUtcNow();
-        var pattern = new ShiftPattern(EntityId.New<ShiftPatternId>(clock), tenant, site, effectiveFrom, shifts, at);
-        pattern.Raise(new ShiftPatternSet(site.Value, effectiveFrom, null, ShiftRules.Snapshot(shifts), actor) { OccurredAt = at });
+        var pattern = new ShiftPattern(EntityId.New<ShiftPatternId>(clock))
+        {
+            TenantId = site.Tenant,
+            SiteId = site.Site,
+            EffectiveFrom = version.EffectiveFrom,
+            Shifts = version.Shifts,
+            CreatedAt = at,
+            ChangedAt = at,
+        };
+        pattern.Raise(new ShiftPatternSet(site.Site.Value, version.EffectiveFrom, null, ShiftRules.Snapshot(version.Shifts), actor) { OccurredAt = at });
         return pattern;
     }
 
@@ -143,15 +155,9 @@ public sealed class ShiftPattern : AggregateRoot<ShiftPatternId>, ITenantOwned, 
 /// <summary>A day a site does not work (US-P1-ORG-02 AC2): no shift starts on it. Read later by the weather engine.</summary>
 public sealed class NonWorkingDay : AggregateRoot<NonWorkingDayId>, ITenantOwned, ISiteScoped
 {
-    private NonWorkingDay(NonWorkingDayId id, TenantId tenantId, SiteId siteId, DateOnly date, NonWorkingDayKind kind, string name, DateTimeOffset at)
+    private NonWorkingDay(NonWorkingDayId id)
         : base(id)
     {
-        TenantId = tenantId;
-        SiteId = siteId;
-        Date = date;
-        Kind = kind;
-        Name = name;
-        ChangedAt = at;
     }
 
     // EF Core
@@ -174,12 +180,21 @@ public sealed class NonWorkingDay : AggregateRoot<NonWorkingDayId>, ITenantOwned
 
     public DateTimeOffset ChangedAt { get; private set; }
 
-    public static NonWorkingDay Create(TimeProvider clock, TenantId tenant, SiteId site, DateOnly date, NonWorkingDayKind kind, string name, string? actor)
+    public static NonWorkingDay Create(TimeProvider clock, ShiftSite site, DayOff off, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(off);
         var at = clock.GetUtcNow();
-        var day = new NonWorkingDay(EntityId.New<NonWorkingDayId>(clock), tenant, site, date, kind, name, at);
-        day.Raise(new NonWorkingDaySet(site.Value, date, ShiftRules.KindCode(kind), name, actor) { OccurredAt = at });
+        var day = new NonWorkingDay(EntityId.New<NonWorkingDayId>(clock))
+        {
+            TenantId = site.Tenant,
+            SiteId = site.Site,
+            Date = off.Date,
+            Kind = off.Kind,
+            Name = off.Name,
+            ChangedAt = at,
+        };
+        day.Raise(new NonWorkingDaySet(site.Site.Value, off.Date, ShiftRules.KindCode(off.Kind), off.Name, actor) { OccurredAt = at });
         return day;
     }
 
@@ -212,8 +227,20 @@ public sealed class NonWorkingDay : AggregateRoot<NonWorkingDayId>, ITenantOwned
 /// A shift on a date, computed from the rules (ADR-0024): start and end as instants, the local date it starts on (an
 /// instance belongs to its start date) and the time zone used.
 /// </summary>
-public sealed record ComputedShift(DateOnly Date, string Code, string Name, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string TimeZone)
+public sealed record ComputedShift
 {
+    public required DateOnly Date { get; init; }
+
+    public required string Code { get; init; }
+
+    public required string Name { get; init; }
+
+    public required DateTimeOffset StartsAt { get; init; }
+
+    public required DateTimeOffset EndsAt { get; init; }
+
+    public required string TimeZone { get; init; }
+
     public TimeSpan Length => EndsAt - StartsAt;
 }
 
@@ -328,7 +355,7 @@ public static class ShiftCalendar
                 var ends = zone.ResolveLocal(endDate.At(LocalTime.FromTimeOnly(shift.End)), Resolver).ToDateTimeOffset().ToUniversalTime();
                 if (ends > starts)
                 {
-                    result.Add(new ComputedShift(date, shift.Code, shift.Name, starts, ends, timeZone));
+                    result.Add(new ComputedShift { Date = date, Code = shift.Code, Name = shift.Name, StartsAt = starts, EndsAt = ends, TimeZone = timeZone });
                 }
             }
         }

@@ -185,7 +185,7 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
         var pattern = patterns.SingleOrDefault(p => p.EffectiveFrom == effectiveFrom);
         if (pattern is null)
         {
-            pattern = ShiftPattern.Create(clock, site.Value.TenantId, siteId, effectiveFrom, shifts.Value, caller.Subject);
+            pattern = ShiftPattern.Create(clock, new ShiftSite(site.Value.TenantId, siteId), new PatternVersion(effectiveFrom, shifts.Value), caller.Subject);
             store.Add(pattern);
         }
         else if (!pattern.Change(clock, shifts.Value, caller.Subject))
@@ -249,7 +249,7 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
         var day = (await store.NonWorkingDaysAsync(siteId, date, date, cancellationToken).ConfigureAwait(false)).SingleOrDefault();
         if (day is null)
         {
-            day = NonWorkingDay.Create(clock, site.Value.TenantId, siteId, date, details.Value.Kind, details.Value.Name, caller.Subject);
+            day = NonWorkingDay.Create(clock, new ShiftSite(site.Value.TenantId, siteId), new DayOff(date, details.Value.Kind, details.Value.Name), caller.Subject);
             store.Add(day);
         }
         else if (!day.Change(clock, details.Value.Kind, details.Value.Name, caller.Subject))

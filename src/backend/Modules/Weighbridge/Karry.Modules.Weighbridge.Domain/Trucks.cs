@@ -84,19 +84,21 @@ public sealed record TruckArchived(Guid TruckId, string Plate, string? Actor) : 
 [AuditSubject("truck", nameof(TruckId))]
 public sealed record TruckRestored(Guid TruckId, string Plate, string? Actor) : DomainEvent;
 
+/// <summary>A hauler's name (checked) and phone (optional).</summary>
+public sealed record HaulerContact(string Name, string? Phone);
+
+/// <summary>A truck to register: its plate (as people write it) and its details.</summary>
+public sealed record NewTruck(string Plate, TruckDetails Details);
+
+/// <summary>A plate nobody knew, seen at the desk, and the hauler named there (if any).</summary>
+public sealed record SeenTruck(string Plate, Guid? HaulerId);
+
 /// <summary>A haulage company whose trucks cross the scale (US-P3-SAL-04 AC1). Tenant-owned; archived, never deleted.</summary>
 public sealed class Hauler : AggregateRoot<HaulerId>, ITenantOwned
 {
-    private Hauler(HaulerId id, TenantId tenantId, string name, string? phone, DateTimeOffset at)
+    private Hauler(HaulerId id)
         : base(id)
     {
-        TenantId = tenantId;
-        Name = name;
-        NameKey = TruckRules.Key(name);
-        Phone = phone;
-        Status = RecordStatus.Active;
-        CreatedAt = at;
-        ChangedAt = at;
     }
 
     // EF Core
@@ -122,19 +124,31 @@ public sealed class Hauler : AggregateRoot<HaulerId>, ITenantOwned
 
     public uint Version { get; private set; }
 
-    public static Hauler Create(TimeProvider clock, TenantId tenant, string name, string? phone, string? actor)
+    public static Hauler Create(TimeProvider clock, TenantId tenant, HaulerContact contact, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(contact);
         var at = clock.GetUtcNow();
-        var hauler = new Hauler(EntityId.New<HaulerId>(clock), tenant, name, phone, at);
-        hauler.Raise(new HaulerCreated(hauler.Id.Value, name, phone, actor) { OccurredAt = at });
+        var hauler = new Hauler(EntityId.New<HaulerId>(clock))
+        {
+            TenantId = tenant,
+            Name = contact.Name,
+            NameKey = TruckRules.Key(contact.Name),
+            Phone = contact.Phone,
+            Status = RecordStatus.Active,
+            CreatedAt = at,
+            ChangedAt = at,
+        };
+        hauler.Raise(new HaulerCreated(hauler.Id.Value, contact.Name, contact.Phone, actor) { OccurredAt = at });
         return hauler;
     }
 
     /// <summary>New name, phone and status; false when nothing changed.</summary>
-    public bool Change(TimeProvider clock, string name, string? phone, RecordStatus status, string? actor)
+    public bool Change(TimeProvider clock, HaulerContact contact, RecordStatus status, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(contact);
+        var (name, phone) = contact;
         if ((Name, Phone, Status) == (name, phone, status))
         {
             return false;
@@ -156,16 +170,9 @@ public sealed class Hauler : AggregateRoot<HaulerId>, ITenantOwned
 /// </summary>
 public sealed class Truck : AggregateRoot<TruckId>, ITenantOwned
 {
-    private Truck(TruckId id, TenantId tenantId, string plate, TruckDetails details, TruckStatus status, DateTimeOffset at)
+    private Truck(TruckId id)
         : base(id)
     {
-        TenantId = tenantId;
-        Plate = plate;
-        PlateKey = TruckRules.Key(plate);
-        Apply(details);
-        Status = status;
-        CreatedAt = at;
-        ChangedAt = at;
     }
 
     // EF Core
@@ -208,20 +215,36 @@ public sealed class Truck : AggregateRoot<TruckId>, ITenantOwned
     public TruckDetails Details => new(HaulerId, Tare, MaxPayloadKg, Axles);
 
     /// <summary>A truck registered with its details (portal, import): active at once.</summary>
-    public static Truck Register(TimeProvider clock, TenantId tenant, string plate, TruckDetails details, string? actor) =>
-        Create(clock, tenant, plate, details, TruckStatus.Active, actor);
+    public static Truck Register(TimeProvider clock, TenantId tenant, NewTruck truck, string? actor) =>
+        Create(clock, tenant, truck, new Creation(TruckStatus.Active, actor));
 
     /// <summary>A plate nobody knew, created at the desk so the truck can be weighed (US-P3-SAL-04 AC2): unverified.</summary>
-    public static Truck CreateUnknown(TimeProvider clock, TenantId tenant, string plate, Guid? haulerId, string? actor) =>
-        Create(clock, tenant, plate, new TruckDetails(haulerId, null, null, null), TruckStatus.Unverified, actor);
+    public static Truck CreateUnknown(TimeProvider clock, TenantId tenant, SeenTruck seen, string? actor)
+    {
+        ArgumentNullException.ThrowIfNull(seen);
+        return Create(clock, tenant, new NewTruck(seen.Plate, new TruckDetails(seen.HaulerId, null, null, null)), new Creation(TruckStatus.Unverified, actor));
+    }
 
-    private static Truck Create(TimeProvider clock, TenantId tenant, string plate, TruckDetails details, TruckStatus status, string? actor)
+    /// <summary>How a truck comes in: its first status, and who created it.</summary>
+    private readonly record struct Creation(TruckStatus Status, string? Actor);
+
+    private static Truck Create(TimeProvider clock, TenantId tenant, NewTruck created, Creation how)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(created);
+        ArgumentNullException.ThrowIfNull(created.Details);
         var at = clock.GetUtcNow();
-        var truck = new Truck(EntityId.New<TruckId>(clock), tenant, plate, details, status, at);
-        truck.Raise(new TruckCreated(truck.Id.Value, plate, details, status.ToString().ToLowerInvariant(), actor) { OccurredAt = at });
+        var truck = new Truck(EntityId.New<TruckId>(clock))
+        {
+            TenantId = tenant,
+            Plate = created.Plate,
+            PlateKey = TruckRules.Key(created.Plate),
+            Status = how.Status,
+            CreatedAt = at,
+            ChangedAt = at,
+        };
+        truck.Apply(created.Details);
+        truck.Raise(new TruckCreated(truck.Id.Value, created.Plate, created.Details, how.Status.ToString().ToLowerInvariant(), how.Actor) { OccurredAt = at });
         return truck;
     }
 
