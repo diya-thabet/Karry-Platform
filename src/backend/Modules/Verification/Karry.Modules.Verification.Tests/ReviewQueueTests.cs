@@ -22,16 +22,29 @@ public sealed class ReviewQueueTests(VerificationHost host) : IClassFixture<Veri
 {
     private static readonly DateTimeOffset Morning = new(2026, 11, 23, 6, 0, 0, TimeSpan.Zero);
 
+    /// <summary>A shift entry's version 2 of an 8-hour morning shift, with these flags.</summary>
+    private static SubmittedRecord ShiftEntry(IReadOnlyList<string> flags) => new()
+    {
+        RecordType = ReviewRecordTypes.ShiftEntry,
+        RecordId = Guid.CreateVersion7(),
+        RecordVersion = 2,
+        RecordHash = "sha256:" + new string('a', 64),
+        SiteId = Guid.CreateVersion7(),
+        ProducedBy = Guid.CreateVersion7(),
+        AssetId = null,
+        CoveredFrom = Morning,
+        CoveredTo = Morning.AddHours(8),
+        Flags = flags,
+    };
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public void An_item_ranks_flagged_when_submitted_with_flags_and_overdue_once_escalated()
     {
         var clock = TimeProvider.System;
-        var plain = ReviewItem.Submit(clock, new TenantId(Guid.CreateVersion7()), ReviewRecordTypes.ShiftEntry, Guid.CreateVersion7(), 2, "sha256:" + new string('a', 64),
-            Guid.CreateVersion7(), Guid.CreateVersion7(), null, Morning, Morning.AddHours(8), []);
-        var flagged = ReviewItem.Submit(clock, new TenantId(Guid.CreateVersion7()), ReviewRecordTypes.ShiftEntry, Guid.CreateVersion7(), 2, "sha256:" + new string('a', 64),
-            Guid.CreateVersion7(), Guid.CreateVersion7(), null, Morning, Morning.AddHours(8), ["RULE-FO-01"]);
+        var plain = ReviewItem.Submit(clock, new TenantId(Guid.CreateVersion7()), ShiftEntry([]));
+        var flagged = ReviewItem.Submit(clock, new TenantId(Guid.CreateVersion7()), ShiftEntry(["RULE-FO-01"]));
         plain.Pin(clock, EffectivePolicy.Defaults);
 
         (plain.Risk, flagged.Risk).Should().Be((ReviewRisk.None, ReviewRisk.Flagged));

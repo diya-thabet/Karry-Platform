@@ -189,8 +189,15 @@ public sealed class ReviewDecisions(
         }
 
         var (item, reason, _) = correction.Value;
-        var result = item.Correct(clock, caller.Subject, reason, corrected.Value.Version, corrected.Value.Hash,
-            [.. corrected.Value.Changes.Select(c => new CorrectionChange(c.Field, c.Before, c.After))], corrected.Value.Material);
+        var result = item.Correct(clock, new ItemCorrection
+        {
+            Actor = caller.Subject,
+            Reason = reason,
+            ToVersion = corrected.Value.Version,
+            ToHash = corrected.Value.Hash,
+            Changes = [.. corrected.Value.Changes.Select(c => new CorrectionChange(c.Field, c.Before, c.After))],
+            Material = corrected.Value.Material,
+        });
         if (!result.IsSuccess)
         {
             return result.Error;

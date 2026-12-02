@@ -11,7 +11,7 @@ public sealed class InboxRulesTests
 
     /// <summary>Every command that reaches its handler is accepted; <paramref name="handled"/> collects them in order.</summary>
     private static Task<UploadPlan> DecideAsync(long last, IReadOnlySet<CommandId> stored, UploadCandidate[] commands, UploadCandidate[]? waiting = null, List<UploadCandidate>? handled = null) =>
-        InboxRules.DecideAsync(last, stored, waiting ?? NothingWaiting, commands, c =>
+        InboxRules.DecideAsync(new DeviceInbox(last, stored, waiting ?? NothingWaiting), commands, c =>
         {
             handled?.Add(c);
             return Task.FromResult(UploadDecision.Accepted(c.Id));
@@ -22,8 +22,7 @@ public sealed class InboxRulesTests
     {
         var (flagged, refused, after) = (Id(), Id(), Id());
 
-        var plan = await InboxRules.DecideAsync(0, NothingStored, NothingWaiting, [new(flagged, 1, true), new(refused, 2, true), new(after, 3, true)],
-            c => Task.FromResult(c.Id == flagged
+        var plan = await InboxRules.DecideAsync(new DeviceInbox(0, NothingStored, NothingWaiting), [new(flagged, 1, true), new(refused, 2, true), new(after, 3, true)], c => Task.FromResult(c.Id == flagged
                 ? new UploadDecision(c.Id, UploadOutcome.Conflict, null, Flags: ["test.flag"])
                 : UploadDecision.Rejected(c.Id, InboxRules.HandlerFailed, retryable: true)));
 
@@ -39,8 +38,7 @@ public sealed class InboxRulesTests
     {
         var (refused, after, waiting) = (Id(), Id(), Id());
 
-        var plan = await InboxRules.DecideAsync(0, NothingStored, [new(waiting, 4, true)], [new(refused, 1, true), new(after, 2, true), new(Id(), 3, true)],
-            c => Task.FromResult(c.Id == refused ? UploadDecision.RejectedAndKept(c.Id, "sync.blob_mismatch") : UploadDecision.Accepted(c.Id)));
+        var plan = await InboxRules.DecideAsync(new DeviceInbox(0, NothingStored, [new(waiting, 4, true)]), [new(refused, 1, true), new(after, 2, true), new(Id(), 3, true)], c => Task.FromResult(c.Id == refused ? UploadDecision.RejectedAndKept(c.Id, "sync.blob_mismatch") : UploadDecision.Accepted(c.Id)));
 
         plan.Decisions[0].Should().Be(UploadDecision.RejectedAndKept(refused, "sync.blob_mismatch"));
         plan.Decisions[0].Retryable.Should().BeFalse();
@@ -175,8 +173,7 @@ public sealed class InboxRulesTests
     {
         var (ahead, next) = (Id(), Id());
 
-        var plan = await InboxRules.DecideAsync(0, NothingStored, NothingWaiting, [new(ahead, 2, true), new(next, 1, true)],
-            c => Task.FromResult(c.Id == ahead ? UploadDecision.Rejected(c.Id, InboxRules.HandlerFailed, retryable: true) : UploadDecision.Accepted(c.Id)));
+        var plan = await InboxRules.DecideAsync(new DeviceInbox(0, NothingStored, NothingWaiting), [new(ahead, 2, true), new(next, 1, true)], c => Task.FromResult(c.Id == ahead ? UploadDecision.Rejected(c.Id, InboxRules.HandlerFailed, retryable: true) : UploadDecision.Accepted(c.Id)));
 
         plan.Decisions.Select(d => d.Code).Should().Equal(InboxRules.HandlerFailed, null);
         plan.Held.Should().BeEmpty("the tablet keeps it and sends it again");

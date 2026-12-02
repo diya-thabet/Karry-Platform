@@ -93,16 +93,18 @@ A file scored `0` is not scored (index files, configurations, interface-only fil
 | 24 | #315 | `coverage_gate.py` (same output on 5 report sets), Organization domain `Sites.cs` (`Polygon`), `Shifts.cs` (`ValidateDay`, `FirstOverlap`), Billing `Subscription.cs` (`Due`, terms `Validate`), Verification `ReviewItems.cs` (`Pin`, `Escalate`), `RoleAdministration.cs` (`CreateAsync`, `ChangeAsync`) |
 | 25 | #316 | Assets `Assets.cs` (search, register, photo upload), `UserImports.cs`, `CustomerImports.cs` (one row at a time), `upgrade_realm.py` (same admin calls and output in 6912 states of a fake Keycloak), `verify_stack.py` (same requests and output in 1152 states of a fake Grafana) |
 | 26 | #317 | Domain methods: Assets `Meters.RecordEvent` (cc 23, a `MeterEventReport` and one step per kind), Billing `Plan.Publish`, Identity `Device` (code reading, key size) and `UserAccount` (contact, unlock), Assets `AssetRules.Details`, Sales price lines and resolution; Sync `StoredCommand` base of the three stored commands (same EF model: `dotnet ef migrations has-pending-model-changes`) |
-| 27 | this | Arguments as records: Identity `TabletKey`/`TabletDetails` (`Device.Enrol`), `NewOfficeUser`/`NewFieldUser` (`UserAccount` factories); Billing `PlanDraft`; Sales `NewPriceList`; Assets `AssetDescription`, `NewAsset`, `NewMeter`; constructors take the ID only (EF binds it) and meter readings and events are built with initializers; every EF model unchanged |
+| 27 | #318 | Arguments as records: Identity `TabletKey`/`TabletDetails` (`Device.Enrol`), `NewOfficeUser`/`NewFieldUser` (`UserAccount` factories); Billing `PlanDraft`; Sales `NewPriceList`; Assets `AssetDescription`, `NewAsset`, `NewMeter`; constructors take the ID only (EF binds it) and meter readings and events are built with initializers; every EF model unchanged |
+| 28 | this | Verification `SubmittedRecord`, `ItemCorrection` (required init properties), the action's `Decision`; Sync `CommandSource`, `CommandOutcome`, `EvidenceContent`, `DeviceInbox` for the stored commands, processed commands, evidence and upload decisions; EF models unchanged |
 
 KPIs of 2 Dec (job 8695209, before step 23): average 9.63, hotspot health 9.73, worst file 8.14.
 
-Left below 9 after step 27: the long argument lists of `ReviewItems`, `SubscriptionTerms` (a record carried by ledger
-events: its shape is their JSON), `Inbox`, Weighbridge `Trucks` and Organization `Shifts`, and the argument lists of
+Left below 9 after step 28: the long argument lists of `SubscriptionTerms` (a record carried by ledger events: its shape
+is their JSON), Weighbridge `Trucks` and Organization `Shifts`, and the argument lists of
 the `IntegrityFindings` sync helpers and of the `AssetsModule.cs` endpoints and `SiteInput` (each one changes a contract or
 the OpenAPI document, so they need their own step). Domain constructors are the next design step: EF Core and the events
 use them: a constructor taking the ID only (EF binds it) with the rest set in an initializer, and a record for what a
-factory receives (`NewAsset`, `PlanDraft`), keep the EF model as it was. A base class shared by entities that are not one entity (`StoredCommand`) leaves the EF model as it was;
+factory receives (`NewAsset`, `PlanDraft`), keep the EF model as it was. A record of more than five values uses required init properties (a long positional
+record is itself a long constructor). A base class shared by entities that are not one entity (`StoredCommand`) leaves the EF model as it was;
 check it with `dotnet ef migrations has-pending-model-changes --project <Infrastructure> --context <Module>DbContext`.
 
 A script that only runs against the full stack is checked by running the old and the new version against a scripted
