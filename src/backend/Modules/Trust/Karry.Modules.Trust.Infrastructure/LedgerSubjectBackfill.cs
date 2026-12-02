@@ -23,53 +23,77 @@ internal sealed class LedgerSubjectBackfill(IServiceScopeFactory scopes, EventSe
         var added = 0;
         foreach (var tenant in tenants)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
-            var db = scope.ServiceProvider.GetRequiredService<TrustDbContext>();
-            var sites = new Dictionary<(string Entity, string Id), Guid>(); // latest site per entity, this run
-            for (long after = 0; ;)
-            {
-                var entries = await db.LedgerEntries.AsNoTracking()
-                    .Where(e => e.Seq > after && !db.LedgerSubjects.Any(s => s.Seq == e.Seq))
-                    .OrderBy(e => e.Seq).Take(Batch)
-                    .Select(e => new { e.Seq, e.EventType, e.Payload })
-                    .ToListAsync(cancellationToken).ConfigureAwait(false);
-                if (entries.Count == 0)
-                {
-                    break;
-                }
-
-                foreach (var entry in entries)
-                {
-                    if (events.Deserialize(entry.EventType, entry.Payload) is { } domainEvent)
-                    {
-                        var subject = AuditSubject.Of(domainEvent);
-                        var site = subject.SiteId ?? await LatestSiteAsync(db, sites, subject, cancellationToken).ConfigureAwait(false);
-                        if (site is { } known && subject.EntityId is { } entityId)
-                        {
-                            sites[(subject.Entity, entityId)] = known;
-                        }
-
-                        db.LedgerSubjects.Add(new LedgerSubjectRow
-                        {
-                            TenantId = tenant,
-                            Seq = entry.Seq,
-                            Actor = subject.Actor,
-                            EntityType = subject.Entity,
-                            EntityId = subject.EntityId,
-                            SiteId = site,
-                        });
-                        added++;
-                    }
-                }
-
-                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-                db.ChangeTracker.Clear();
-                after = entries[^1].Seq;
-            }
+            added += await RunAsync(tenant, cancellationToken).ConfigureAwait(false);
         }
 
         return added;
+    }
+
+    /// <summary>One tenant's entries without a subject row, in batches by sequence.</summary>
+    private async Task<int> RunAsync(TenantId tenant, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
+        var db = scope.ServiceProvider.GetRequiredService<TrustDbContext>();
+        var run = new TenantRun(db, new Dictionary<(string Entity, string Id), Guid>(), tenant); // latest site per entity, this run
+        var added = 0;
+        for (long after = 0; ;)
+        {
+            var entries = await db.LedgerEntries.AsNoTracking()
+                .Where(e => e.Seq > after && !db.LedgerSubjects.Any(s => s.Seq == e.Seq))
+                .OrderBy(e => e.Seq).Take(Batch)
+                .Select(e => new PendingEntry(e.Seq, e.EventType, e.Payload))
+                .ToListAsync(cancellationToken).ConfigureAwait(false);
+            if (entries.Count == 0)
+            {
+                return added;
+            }
+
+            foreach (var entry in entries)
+            {
+                if (await SubjectRowAsync(run, entry, cancellationToken).ConfigureAwait(false) is { } row)
+                {
+                    db.LedgerSubjects.Add(row);
+                    added++;
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            db.ChangeTracker.Clear();
+            after = entries[^1].Seq;
+        }
+    }
+
+    private sealed record PendingEntry(long Seq, string EventType, string Payload);
+
+    /// <summary>One tenant's backfill: its database, the latest site found per entity so far, the tenant.</summary>
+    private sealed record TenantRun(TrustDbContext Db, Dictionary<(string Entity, string Id), Guid> Sites, TenantId Tenant);
+
+    /// <summary>The entry's subject, its site the event's own or its entity's latest; null for an event no module reads any more.</summary>
+    private async Task<LedgerSubjectRow?> SubjectRowAsync(TenantRun run, PendingEntry entry, CancellationToken cancellationToken)
+    {
+        var (db, sites, tenant) = run;
+        if (events.Deserialize(entry.EventType, entry.Payload) is not { } domainEvent)
+        {
+            return null;
+        }
+
+        var subject = AuditSubject.Of(domainEvent);
+        var site = subject.SiteId ?? await LatestSiteAsync(db, sites, subject, cancellationToken).ConfigureAwait(false);
+        if (site is { } known && subject.EntityId is { } entityId)
+        {
+            sites[(subject.Entity, entityId)] = known;
+        }
+
+        return new LedgerSubjectRow
+        {
+            TenantId = tenant,
+            Seq = entry.Seq,
+            Actor = subject.Actor,
+            EntityType = subject.Entity,
+            EntityId = subject.EntityId,
+            SiteId = site,
+        };
     }
 
     /// <summary>Like the ledger writer: an entry without a site takes its entity's latest known one.</summary>

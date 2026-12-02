@@ -36,12 +36,12 @@ public sealed class VerifyLedgerHandler(ILedgerReader ledger, ITenantContext ten
         var result = await LedgerVerifier.VerifyAsync(watch.Observe(ledger.ReadChainAsync(cancellationToken), cancellationToken), cancellationToken)
             .ConfigureAwait(false);
 
-        if (watch.Mismatch is { } mismatch && (result.IsValid || result.FirstBrokenSequence > mismatch.Sequence))
+        if (watch.Mismatch is { } mismatch && FirstProblem(mismatch, result))
         {
             return Report(ChainVerification.Broken(mismatch.Sequence - 1, mismatch.Sequence, mismatch.Message), watch.Count);
         }
 
-        if (result.IsValid && watch.LastAnchored is { } last && last > result.EntriesChecked)
+        if (EntriesRemoved(result, watch.LastAnchored) is { } last)
         {
             return Report(ChainVerification.Broken(result.EntriesChecked, result.EntriesChecked + 1,
                 $"the chain ends at {result.EntriesChecked} but sequence {last} was anchored (entries removed)"), watch.Count);
@@ -49,6 +49,13 @@ public sealed class VerifyLedgerHandler(ILedgerReader ledger, ITenantContext ten
 
         return Report(result, expected?.Anchors.Count);
     }
+
+    /// <summary>The anchor mismatch is the first problem: the chain itself is intact, or breaks only after it.</summary>
+    private static bool FirstProblem(AnchorProblem mismatch, ChainVerification result) => result.IsValid || result.FirstBrokenSequence > mismatch.Sequence;
+
+    /// <summary>The last anchored sequence, when an intact chain ends before it (entries were removed).</summary>
+    private static long? EntriesRemoved(ChainVerification result, long? lastAnchored) =>
+        result.IsValid && lastAnchored > result.EntriesChecked ? lastAnchored : null;
 
     /// <summary>Compares entries with their anchored hashes while they stream through the chain check.</summary>
     private sealed class AnchorWatch(IEnumerable<LedgerAnchor> anchors)
@@ -66,8 +73,7 @@ public sealed class VerifyLedgerHandler(ILedgerReader ledger, ITenantContext ten
         {
             await foreach (var entry in entries.WithCancellation(token).ConfigureAwait(false))
             {
-                if (Mismatch is null && hashes.TryGetValue(entry.Sequence, out var anchoredHash)
-                    && !string.Equals(anchoredHash, entry.EntryHash, StringComparison.Ordinal))
+                if (Mismatch is null && Differs(entry))
                 {
                     Mismatch = new AnchorProblem(entry.Sequence, $"entry {entry.Sequence} differs from its WORM anchor (the chain was rewritten)");
                 }
@@ -75,6 +81,10 @@ public sealed class VerifyLedgerHandler(ILedgerReader ledger, ITenantContext ten
                 yield return entry;
             }
         }
+
+        /// <summary>The entry was anchored with another hash.</summary>
+        private bool Differs(LedgerEntry entry) =>
+            hashes.TryGetValue(entry.Sequence, out var anchoredHash) && !string.Equals(anchoredHash, entry.EntryHash, StringComparison.Ordinal);
     }
 
     private LedgerVerificationReport Report(ChainVerification result, int? anchorsChecked) =>
@@ -86,7 +96,12 @@ public sealed class VerifyLedgerHandler(ILedgerReader ledger, ITenantContext ten
 
     private async Task<LoadedAnchors?> LoadAnchorsAsync(CancellationToken cancellationToken)
     {
-        if (anchors is null || signatures is null || tenant.Current is not { } current)
+        if (anchors is null || signatures is null)
+        {
+            return null;
+        }
+
+        if (tenant.Current is not { } current)
         {
             return null;
         }

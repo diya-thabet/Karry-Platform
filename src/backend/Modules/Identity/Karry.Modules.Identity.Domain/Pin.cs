@@ -38,17 +38,15 @@ public static class Pin
     /// <summary>Constant-time check of <paramref name="pin"/> against a stored hash; false for any malformed hash.</summary>
     public static bool Verify(string? pin, string? stored)
     {
-        var parts = (stored ?? string.Empty).Split('$');
-        if (pin is null || parts.Length != 4 || parts[0] != Scheme
-            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var iterations) || iterations < 1)
+        if (pin is null || Parse(stored) is not { } hash)
         {
             return false;
         }
 
         try
         {
-            var expected = Convert.FromBase64String(parts[3]);
-            var actual = Rfc2898DeriveBytes.Pbkdf2(pin, Convert.FromBase64String(parts[2]), iterations, HashAlgorithmName.SHA256, expected.Length);
+            var expected = Convert.FromBase64String(hash.Hash);
+            var actual = Rfc2898DeriveBytes.Pbkdf2(pin, Convert.FromBase64String(hash.Salt), hash.Iterations, HashAlgorithmName.SHA256, expected.Length);
             return CryptographicOperations.FixedTimeEquals(actual, expected);
         }
         catch (FormatException)
@@ -64,23 +62,37 @@ public static class Pin
     public static PinVerifier? Verifier(string? stored, byte[] pinKey)
     {
         ArgumentNullException.ThrowIfNull(pinKey);
-        var parts = (stored ?? string.Empty).Split('$');
-        if (parts.Length != 4 || parts[0] != Scheme
-            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var iterations) || iterations < 1)
+        if (Parse(stored) is not { } parsed)
         {
             return null;
         }
 
         try
         {
-            var hash = Convert.FromBase64String(parts[3]);
-            _ = Convert.FromBase64String(parts[2]);
-            return new PinVerifier(parts[2], iterations, Convert.ToBase64String(HMACSHA256.HashData(pinKey, hash)));
+            var hash = Convert.FromBase64String(parsed.Hash);
+            _ = Convert.FromBase64String(parsed.Salt);
+            return new PinVerifier(parsed.Salt, parsed.Iterations, Convert.ToBase64String(HMACSHA256.HashData(pinKey, hash)));
         }
         catch (FormatException)
         {
             return null;
         }
+    }
+
+    /// <summary>A stored hash's parts (base64 salt and hash, as stored); null unless it is <c>scheme$iterations$salt$hash</c> with at least one iteration.</summary>
+    private sealed record StoredHash(int Iterations, string Salt, string Hash);
+
+    private static StoredHash? Parse(string? stored)
+    {
+        var parts = (stored ?? string.Empty).Split('$');
+        if (parts.Length != 4 || parts[0] != Scheme)
+        {
+            return null;
+        }
+
+        return int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var iterations) && iterations >= 1
+            ? new StoredHash(iterations, parts[2], parts[3])
+            : null;
     }
 
     private static bool IsTrivial(string pin)

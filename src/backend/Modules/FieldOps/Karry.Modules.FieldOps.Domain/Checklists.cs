@@ -143,7 +143,7 @@ public static partial class ChecklistRules
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(answers);
         var items = template.Items.ToDictionary(i => i.Code, StringComparer.Ordinal);
-        if (answers.Count != items.Count || answers.Select(a => a.Item).Distinct(StringComparer.Ordinal).Count() != answers.Count)
+        if (!OnceEach(answers, items.Count))
         {
             return null;
         }
@@ -151,18 +151,12 @@ public static partial class ChecklistRules
         var critical = new List<string>();
         foreach (var answer in answers)
         {
-            if (!items.TryGetValue(answer.Item, out var item) || !ChecklistAnswers.All.Contains(answer.Answer))
+            if (!items.TryGetValue(answer.Item, out var item) || !Fits(item, answer))
             {
                 return null;
             }
 
-            var notOk = answer.Answer == ChecklistAnswers.NotOk;
-            if ((notOk && item.PhotoOnNotOk && answer.Photo is null) || (!notOk && answer.Photo is not null))
-            {
-                return null;
-            }
-
-            if (notOk && item.Critical)
+            if (item.Critical && answer.Answer == ChecklistAnswers.NotOk)
             {
                 critical.Add(item.Code);
             }
@@ -170,6 +164,17 @@ public static partial class ChecklistRules
 
         return critical;
     }
+
+    /// <summary>As many answers as items, none twice (that every one names an item is checked answer by answer).</summary>
+    private static bool OnceEach(IReadOnlyList<ChecklistAnswer> answers, int items) =>
+        answers.Count == items && answers.Select(a => a.Item).Distinct(StringComparer.Ordinal).Count() == answers.Count;
+
+    private static bool Fits(ChecklistItem item, ChecklistAnswer answer) => ChecklistAnswers.All.Contains(answer.Answer) && PhotoFits(item, answer);
+
+    /// <summary>A photo where a Not OK of this item asks for one; never a photo with any other answer.</summary>
+    private static bool PhotoFits(ChecklistItem item, ChecklistAnswer answer) => answer.Answer == ChecklistAnswers.NotOk
+        ? !item.PhotoOnNotOk || answer.Photo is not null
+        : answer.Photo is null;
 
     [GeneratedRegex("^[a-z][a-z0-9-]{1,39}$")]
     private static partial Regex TypeCode();

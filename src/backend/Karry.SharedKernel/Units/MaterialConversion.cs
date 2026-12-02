@@ -54,62 +54,97 @@ public static class MaterialConversion
             return NotConvertible;
         }
 
-        var from = quantity.Unit.Dimension;
-        if (from == unit.Dimension && quantity.State == state)
+        if (quantity.Unit.Dimension == unit.Dimension && quantity.State == state)
         {
             return new Conversion(quantity.To(unit), []);
         }
 
-        if (from is not (Dimension.Volume or Dimension.Mass) || unit.Dimension is not (Dimension.Volume or Dimension.Mass))
+        if (!Physical(quantity.Unit.Dimension) || !Physical(unit.Dimension))
         {
             return NotConvertible;
         }
 
-        var w = moisture ?? densities.Moisture;
-        List<ConversionFactor> factors = [];
-        decimal tonnes;
-        if (from == Dimension.Mass)
+        var converting = new Converting(quantity, densities, moisture ?? densities.Moisture);
+        var tonnes = Tonnes(converting);
+        if (!tonnes.IsSuccess)
         {
-            tonnes = quantity.To(Unit.Tonne).Value;
-        }
-        else
-        {
-            var source = quantity.State!.Value;
-            if (densities.Of(source) is not { } density)
-            {
-                return DensityMissing(source);
-            }
-
-            factors.Add(Density(source, density));
-            tonnes = quantity.Value * density * (1m + w);
+            return tonnes.Error;
         }
 
-        if (unit.Dimension == Dimension.Mass)
+        if (unit.Dimension != Dimension.Mass)
         {
-            factors.Add(new ConversionFactor("moisture", w, "fraction"));
-            return new Conversion(Quantity.Tonnes(tonnes).To(unit), factors);
+            return ToVolume(converting, tonnes.Value, unit, state);
         }
 
+        converting.Factors.Add(Moisture(converting.Moisture));
+        return new Conversion(Quantity.Tonnes(tonnes.Value).To(unit), converting.Factors);
+    }
+
+    /// <summary>A conversion under way: what is converted, with which densities and moisture, and the factors used so far.</summary>
+    private sealed record Converting(Quantity Quantity, MaterialDensities Densities, decimal Moisture)
+    {
+        public List<ConversionFactor> Factors { get; } = [];
+    }
+
+    /// <summary>Only volumes and masses convert into each other through a material.</summary>
+    private static bool Physical(Dimension dimension) => dimension is Dimension.Volume or Dimension.Mass;
+
+    /// <summary>The quantity as dry-plus-moisture mass in tonnes: <c>M = V_state × ρ_state × (1 + w)</c> for a volume.</summary>
+    private static Result<decimal> Tonnes(Converting converting)
+    {
+        var quantity = converting.Quantity;
+        if (quantity.Unit.Dimension == Dimension.Mass)
+        {
+            return quantity.To(Unit.Tonne).Value;
+        }
+
+        var source = quantity.State!.Value;
+        if (converting.Densities.Of(source) is not { } density)
+        {
+            return DensityMissing(source);
+        }
+
+        converting.Factors.Add(Density(source, density));
+        return quantity.Value * density * (1m + converting.Moisture);
+    }
+
+    /// <summary>The mass as a volume in <paramref name="state"/>: <c>V_state = M / (ρ_state × (1 + w))</c>.</summary>
+    private static Result<Conversion> ToVolume(Converting converting, decimal tonnes, Unit unit, MaterialState? state)
+    {
         if (state is not { } target)
         {
             return NotConvertible; // unreachable: a volume unit always has a state (checked above)
         }
 
-        if (densities.Of(target) is not { } targetDensity)
+        if (converting.Densities.Of(target) is not { } targetDensity)
         {
             return DensityMissing(target);
         }
 
-        factors.Add(Density(target, targetDensity));
-        factors.Add(new ConversionFactor("moisture", w, "fraction"));
-        if (from == Dimension.Volume && densities.Swell is { } swell && target != quantity.State && target is MaterialState.Bank or MaterialState.Loose
-            && quantity.State is MaterialState.Bank or MaterialState.Loose)
+        converting.Factors.Add(Density(target, targetDensity));
+        converting.Factors.Add(Moisture(converting.Moisture));
+        if (converting.Densities.Swell is { } swell && SwellApplies(converting.Quantity, target))
         {
-            factors.Add(new ConversionFactor("swell", swell, "fraction"));
+            converting.Factors.Add(new ConversionFactor("swell", swell, "fraction"));
         }
 
-        return new Conversion(new Quantity(tonnes / (targetDensity * (1m + w)), unit, target), factors);
+        return new Conversion(new Quantity(tonnes / (targetDensity * (1m + converting.Moisture)), unit, target), converting.Factors);
     }
+
+    /// <summary>A volume moving between bank and loose: the swell is the factor people know for it.</summary>
+    private static bool SwellApplies(Quantity quantity, MaterialState target)
+    {
+        if (quantity.Unit.Dimension != Dimension.Volume || quantity.State == target)
+        {
+            return false;
+        }
+
+        return BankOrLoose(target) && BankOrLoose(quantity.State);
+    }
+
+    private static bool BankOrLoose(MaterialState? state) => state is MaterialState.Bank or MaterialState.Loose;
+
+    private static ConversionFactor Moisture(decimal moisture) => new("moisture", moisture, "fraction");
 
     private static ConversionFactor Density(MaterialState state, decimal value) => new($"density.{MaterialStates.Code(state)}", value, "t/m3");
 }
