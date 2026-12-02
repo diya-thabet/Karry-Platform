@@ -191,7 +191,8 @@ public sealed class MeterOperations(IMeterStore store, AssetOperations assets, I
             return problem;
         }
 
-        var recorded = meter.Value.RecordEvent(clock, kind.Value, occurredAt, input.ValueBefore, input.ValueAfter, input.Reason, input.Photos, caller.Subject);
+        var reported = new MeterEventReport(kind.Value, occurredAt, input.ValueBefore, input.ValueAfter, input.Reason, input.Photos);
+        var recorded = meter.Value.RecordEvent(clock, reported, caller.Subject);
         if (!recorded.IsSuccess)
         {
             return recorded;

@@ -25,6 +25,12 @@ public enum MeterStatus
 }
 
 /// <summary>
+/// A meter event as reported (ADR-0036 §5): its kind and instant, the values before and after (which a kind needs
+/// depends on it), the reason and the photos.
+/// </summary>
+public sealed record MeterEventReport(MeterEventKind Kind, DateTimeOffset OccurredAt, decimal? Before, decimal? After, string? Reason, IReadOnlyList<string>? Photos);
+
+/// <summary>
 /// One reading of a meter (US-P1-AST-03 AC2): the value shown at a moment. Rows are append-only (trigger and grants):
 /// a wrong reading is corrected by a later one, never by an edit.
 /// </summary>
@@ -293,104 +299,127 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
     /// before − after (the value after becomes the last reading, a failed meter counts again); FAILED needs a counting
     /// meter and stops it; REPAIRED needs a failed meter and a value not below the last reading, and makes it count again.
     /// </summary>
-    public Result<MeterEvent> RecordEvent(
-        TimeProvider clock, MeterEventKind kind, DateTimeOffset occurredAt, decimal? before, decimal? after, string? reason, IReadOnlyList<string>? photos, string? actor)
+    public Result<MeterEvent> RecordEvent(TimeProvider clock, MeterEventReport input, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(input);
+        if (EventProblem(clock, input) is { } problem)
+        {
+            return problem;
+        }
+
+        Result<(decimal? Before, decimal? After)> applied = input.Kind switch
+        {
+            MeterEventKind.Replaced or MeterEventKind.Reset => Restart(clock, input, actor),
+            MeterEventKind.Failed => Fail(clock, input, actor),
+            MeterEventKind.Repaired => Repair(clock, input, actor),
+            _ => MeterRules.EventKindInvalid,
+        };
+        return applied.IsSuccess ? Recorded(clock, input with { Before = applied.Value.Before, After = applied.Value.After }, actor) : applied.Error;
+    }
+
+    /// <summary>The checks of any event, in this order: a meter still in use, the reason, the photos, the time, the values.</summary>
+    private Error? EventProblem(TimeProvider clock, MeterEventReport input)
+    {
         if (Status == MeterStatus.Replaced)
         {
             return MeterRules.NotCounting;
         }
 
-        if (MeterRules.EventReason(reason) is { } badReason)
+        if ((MeterRules.EventReason(input.Reason) ?? MeterRules.EventPhotos(input.Photos)) is { } bad)
         {
-            return badReason;
+            return bad;
         }
 
-        if (MeterRules.EventPhotos(photos) is { } badPhotos)
-        {
-            return badPhotos;
-        }
+        return TimeProblem(clock, input.OccurredAt) ?? ValueProblem(input.Before) ?? ValueProblem(input.After);
+    }
 
+    /// <summary>Not in the future, and not before the last reading.</summary>
+    private Error? TimeProblem(TimeProvider clock, DateTimeOffset occurredAt)
+    {
         if (occurredAt > clock.GetUtcNow() + MeterRules.ClockTolerance)
         {
             return MeterRules.ReadInFuture;
         }
 
-        if (occurredAt < LastReadAt)
+        return occurredAt < LastReadAt ? MeterRules.ReadBeforeLast(LastReadAt) : null;
+    }
+
+    private static Error? ValueProblem(decimal? value) => value is { } v ? MeterRules.Value(v) : null;
+
+    /// <summary>
+    /// REPLACED or RESET: both values; the value before not below the last reading of a counting meter. The offset moves
+    /// by before − after, the value after becomes the last reading, and a failed meter counts again.
+    /// </summary>
+    private Result<(decimal? Before, decimal? After)> Restart(TimeProvider clock, MeterEventReport input, string? actor)
+    {
+        if (input.Before is not { } final || input.After is not { } initial)
         {
-            return MeterRules.ReadBeforeLast(LastReadAt);
+            return MeterRules.EventValuesMissing;
         }
 
-        foreach (var value in new[] { before, after })
+        if (Status == MeterStatus.Ok && final < LastValue)
         {
-            if (value is { } v && MeterRules.Value(v) is { } invalid)
-            {
-                return invalid;
-            }
+            return MeterRules.Decreased(LastValue);
         }
 
-        switch (kind)
+        Offset += final - initial;
+        SetCounting(clock, actor);
+        Append(clock, initial, input.OccurredAt, actor);
+        return (input.Before, input.After);
+    }
+
+    /// <summary>FAILED: a counting meter, the value shown (if any) not below the last reading; it stops counting.</summary>
+    private Result<(decimal? Before, decimal? After)> Fail(TimeProvider clock, MeterEventReport input, string? actor)
+    {
+        if (Status != MeterStatus.Ok)
         {
-            case MeterEventKind.Replaced or MeterEventKind.Reset:
-                if (before is not { } final || after is not { } initial)
-                {
-                    return MeterRules.EventValuesMissing;
-                }
-
-                if (Status == MeterStatus.Ok && final < LastValue)
-                {
-                    return MeterRules.Decreased(LastValue);
-                }
-
-                Offset += final - initial;
-                SetCounting(clock, actor);
-                Append(clock, initial, occurredAt, actor);
-                break;
-            case MeterEventKind.Failed:
-                if (Status != MeterStatus.Ok)
-                {
-                    return MeterRules.NotCounting;
-                }
-
-                if (before is { } shown && shown < LastValue)
-                {
-                    return MeterRules.Decreased(LastValue);
-                }
-
-                after = null;
-                SetStatus(clock, MeterStatus.Failed, actor);
-                break;
-            case MeterEventKind.Repaired:
-                if (Status != MeterStatus.Failed)
-                {
-                    return MeterRules.NotFailed;
-                }
-
-                if (after is not { } read)
-                {
-                    return MeterRules.EventValuesMissing;
-                }
-
-                if (read < LastValue)
-                {
-                    return MeterRules.Decreased(LastValue);
-                }
-
-                before = null;
-                SetCounting(clock, actor);
-                Append(clock, read, occurredAt, actor);
-                break;
-            default:
-                return MeterRules.EventKindInvalid;
+            return MeterRules.NotCounting;
         }
 
+        if (input.Before is { } shown && shown < LastValue)
+        {
+            return MeterRules.Decreased(LastValue);
+        }
+
+        SetStatus(clock, MeterStatus.Failed, actor);
+        return (input.Before, (decimal?)null);
+    }
+
+    /// <summary>REPAIRED: a failed meter and a value after not below the last reading; it counts again from that value.</summary>
+    private Result<(decimal? Before, decimal? After)> Repair(TimeProvider clock, MeterEventReport input, string? actor)
+    {
+        if (Status != MeterStatus.Failed)
+        {
+            return MeterRules.NotFailed;
+        }
+
+        if (input.After is not { } read)
+        {
+            return MeterRules.EventValuesMissing;
+        }
+
+        if (read < LastValue)
+        {
+            return MeterRules.Decreased(LastValue);
+        }
+
+        SetCounting(clock, actor);
+        Append(clock, read, input.OccurredAt, actor);
+        return ((decimal?)null, input.After);
+    }
+
+    /// <summary>The event as recorded (the values it keeps), pending for the store, and raised.</summary>
+    private MeterEvent Recorded(TimeProvider clock, MeterEventReport input, string? actor)
+    {
         var recorded = new MeterEvent(
-            EntityId.New<MeterId>(clock).Value, TenantId, Id, AssetId, kind, occurredAt, before, after, reason!.Trim(), [.. photos!], clock.GetUtcNow(), actor);
+            EntityId.New<MeterId>(clock).Value, TenantId, Id, AssetId, input.Kind, input.OccurredAt, input.Before, input.After, input.Reason!.Trim(),
+            [.. input.Photos!], clock.GetUtcNow(), actor);
         pendingEvents.Add(recorded);
         ChangedAt = recorded.RecordedAt;
         Raise(new MeterEventRecorded(
-            Id.Value, AssetId.Value, recorded.Id, MeterRules.EventKindCode(kind), occurredAt, before, after, recorded.Reason, recorded.Photos, actor)
+            Id.Value, AssetId.Value, recorded.Id, MeterRules.EventKindCode(input.Kind), input.OccurredAt, input.Before, input.After, recorded.Reason,
+            recorded.Photos, actor)
         { OccurredAt = ChangedAt });
         return recorded;
     }
