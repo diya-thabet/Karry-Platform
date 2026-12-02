@@ -78,7 +78,7 @@ public sealed class MonthlyRevenueTests
     {
         var subscription = Subscription.StartTrial(clock, Tenant, plan, actor: null);
         subscription.Activate(clock, "op").IsSuccess.Should().BeTrue();
-        subscription.ChangeTerms(clock, SubscriptionTerms.Of(plan, period, sites, extraAssets), "op").IsSuccess.Should().BeTrue();
+        subscription.ChangeTerms(clock, SubscriptionTerms.Of(plan, period, new SubscriptionOptions { Sites = sites, ExtraAssets = extraAssets }), "op").IsSuccess.Should().BeTrue();
         return subscription;
     }
 

@@ -128,7 +128,8 @@ internal sealed class ShiftEntryReviewFacts(
     /// </summary>
     private async Task ReevaluateAsync(Joined joined, ShiftEntryVersion corrected, CancellationToken cancellationToken)
     {
-        await IntegrityFindings.SyncContinuityAsync(store, meterEvents, integrity, joined, corrected.MeterId, corrected.MeterKind, corrected.SiteId, cancellationToken)
+        await IntegrityFindings.SyncContinuityAsync(
+            new FindingsTarget(store, integrity, joined), meterEvents, new MeterAt(corrected.MeterId, corrected.MeterKind, corrected.SiteId), cancellationToken)
             .ConfigureAwait(false);
         if (corrected.EndValue is null)
         {

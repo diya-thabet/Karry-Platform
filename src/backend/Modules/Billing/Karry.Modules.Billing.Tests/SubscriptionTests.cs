@@ -166,7 +166,7 @@ public sealed class SubscriptionTests
     public void Terms_change_with_before_and_after_and_only_while_the_subscription_is_in_use()
     {
         var subscription = In(SubscriptionStatus.Active);
-        var terms = SubscriptionTerms.Of(Professional, BillingPeriod.Annual, sites: 3, addOns: new Dictionary<string, int> { [AddOns.AiCopilot] = 1 });
+        var terms = SubscriptionTerms.Of(Professional, BillingPeriod.Annual, new SubscriptionOptions { Sites = 3, AddOns = new Dictionary<string, int> { [AddOns.AiCopilot] = 1 } });
 
         subscription.ChangeTerms(clock, terms, "op").Value.Should().BeTrue();
         var changed = subscription.DomainEvents.OfType<SubscriptionTermsChanged>().Single();

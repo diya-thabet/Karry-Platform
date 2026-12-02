@@ -67,7 +67,7 @@ public sealed class EntitlementRulesTests
         Dictionary<string, int>? limitOverrides = null)
     {
         var subscription = Subscription.StartTrial(clock, new TenantId(Guid.CreateVersion7()), professional, actor: null);
-        subscription.ChangeTerms(clock, SubscriptionTerms.Of(professional, BillingPeriod.Monthly, sites, extraAssets, addOns, extraFeatures, limitOverrides), "op");
+        subscription.ChangeTerms(clock, SubscriptionTerms.Of(professional, BillingPeriod.Monthly, new SubscriptionOptions { Sites = sites, ExtraAssets = extraAssets, AddOns = addOns, ExtraFeatures = extraFeatures, LimitOverrides = limitOverrides }), "op");
         return EntitlementRules.Resolve(professional, subscription);
     }
 }
