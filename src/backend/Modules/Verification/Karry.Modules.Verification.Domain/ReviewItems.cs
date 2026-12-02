@@ -153,6 +153,52 @@ public sealed record ReviewAction : ITenantOwned
 public sealed record ReviewItemCreated(Guid ItemId, string RecordType, Guid RecordId, int RecordVersion, string RecordHash, Guid SiteId) : DomainEvent;
 
 /// <summary>
+/// A record version submitted for review: what it is (type, ID, version, hash), where and by whom it was produced, the
+/// asset and the time it covers, and the integrity flags it carries.
+/// </summary>
+public sealed record SubmittedRecord
+{
+    public required string RecordType { get; init; }
+
+    public required Guid RecordId { get; init; }
+
+    public required int RecordVersion { get; init; }
+
+    public required string RecordHash { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required Guid ProducedBy { get; init; }
+
+    public Guid? AssetId { get; init; }
+
+    public required DateTimeOffset CoveredFrom { get; init; }
+
+    public DateTimeOffset? CoveredTo { get; init; }
+
+    public required IReadOnlyList<string> Flags { get; init; }
+}
+
+/// <summary>
+/// A correction of a pending item's record (US-P2-VER-04): who and why, the new version and its hash, the field changes,
+/// and whether the change is material (a second approver is then needed).
+/// </summary>
+public sealed record ItemCorrection
+{
+    public required string? Actor { get; init; }
+
+    public required string? Reason { get; init; }
+
+    public required int ToVersion { get; init; }
+
+    public required string ToHash { get; init; }
+
+    public required IReadOnlyList<CorrectionChange> Changes { get; init; }
+
+    public required bool Material { get; init; }
+}
+
+/// <summary>
 /// One record version waiting for, or carrying, a decision (ADR-0037 §2). It keeps a snapshot of the facts the record
 /// type gave when the version was submitted: who produced it, the asset and the time it covers, its flags and the hash
 /// of the version as signed, so a decision is bound to exactly what the reviewer saw.
@@ -217,33 +263,35 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
     /// <summary>The row version (<c>xmin</c>, H-C1): two reviewers acting at once, one wins (TC-P2-VER-008).</summary>
     public uint Version { get; private set; }
 
-    public static ReviewItem Submit(
-        TimeProvider clock, TenantId tenant, string recordType, Guid recordId, int recordVersion, string recordHash, Guid siteId, Guid producedBy,
-        Guid? assetId, DateTimeOffset coveredFrom, DateTimeOffset? coveredTo, IReadOnlyList<string> flags)
+    public static ReviewItem Submit(TimeProvider clock, TenantId tenant, SubmittedRecord record)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentException.ThrowIfNullOrWhiteSpace(recordType);
-        ArgumentException.ThrowIfNullOrWhiteSpace(recordHash);
-        ArgumentNullException.ThrowIfNull(flags);
-        ArgumentOutOfRangeException.ThrowIfLessThan(recordVersion, 1);
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentException.ThrowIfNullOrWhiteSpace(record.RecordType);
+        ArgumentException.ThrowIfNullOrWhiteSpace(record.RecordHash);
+        ArgumentNullException.ThrowIfNull(record.Flags);
+        ArgumentOutOfRangeException.ThrowIfLessThan(record.RecordVersion, 1);
         var at = clock.GetUtcNow();
         var item = new ReviewItem(EntityId.New<ReviewItemId>(clock))
         {
             TenantId = tenant,
-            RecordType = recordType,
-            RecordId = recordId,
-            RecordVersion = recordVersion,
-            RecordHash = recordHash,
-            SiteId = siteId,
-            ProducedBy = producedBy,
-            AssetId = assetId,
-            CoveredFrom = coveredFrom,
-            CoveredTo = coveredTo,
-            Flags = [.. flags],
-            Risk = flags.Count > 0 ? ReviewRisk.Flagged : ReviewRisk.None,
+            RecordType = record.RecordType,
+            RecordId = record.RecordId,
+            RecordVersion = record.RecordVersion,
+            RecordHash = record.RecordHash,
+            SiteId = record.SiteId,
+            ProducedBy = record.ProducedBy,
+            AssetId = record.AssetId,
+            CoveredFrom = record.CoveredFrom,
+            CoveredTo = record.CoveredTo,
+            Flags = [.. record.Flags],
+            Risk = record.Flags.Count > 0 ? ReviewRisk.Flagged : ReviewRisk.None,
             CreatedAt = at,
         };
-        item.Raise(new ReviewItemCreated(item.Id.Value, recordType, recordId, recordVersion, recordHash, siteId) { OccurredAt = at });
+        item.Raise(new ReviewItemCreated(item.Id.Value, record.RecordType, record.RecordId, record.RecordVersion, record.RecordHash, record.SiteId)
+        {
+            OccurredAt = at,
+        });
         return item;
     }
 
@@ -265,7 +313,7 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
         var at = clock.GetUtcNow();
         Status = ReviewStatuses.Approved;
         Raise(new ReviewItemAutoApproved(Id.Value, RecordId, RecordVersion, RecordHash, SiteId, policy.Version, policy.PublishedBy) { OccurredAt = at });
-        return Action(clock, ReviewActionKinds.AutoApprove, policy.Actor, null, null, at);
+        return Action(clock, new Decision(ReviewActionKinds.AutoApprove, policy.Actor), at);
     }
 
     /// <summary>
@@ -283,7 +331,7 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
         EscalatedAt = now;
         Risk = ReviewRisk.Overdue;
         Raise(new ReviewItemEscalated(Id.Value, RecordId, RecordVersion, SiteId, DueAt, escalateTo, PolicyVersion) { OccurredAt = now });
-        return Action(clock, ReviewActionKinds.Escalate, "sla", null, escalateTo, now);
+        return Action(clock, new Decision(ReviewActionKinds.Escalate, "sla", Comment: escalateTo), now);
     }
 
     /// <summary>The policy approves on its own, and this item is pending without a flag.</summary>
@@ -320,7 +368,7 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
         var at = clock.GetUtcNow();
         Status = ReviewStatuses.Approved;
         Raise(new ReviewItemApproved(Id.Value, RecordType, RecordId, RecordVersion, RecordHash, SiteId, actor) { OccurredAt = at });
-        return Action(clock, ReviewActionKinds.Approve, actor, null, null, at);
+        return Action(clock, new Decision(ReviewActionKinds.Approve, actor), at);
     }
 
     /// <summary>
@@ -337,24 +385,24 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
 
         var at = clock.GetUtcNow();
         Status = ReviewStatuses.Approved;
-        return Action(clock, ReviewActionKinds.Approve, actor, null, null, at) with { BatchId = batch };
+        return Action(clock, new Decision(ReviewActionKinds.Approve, actor), at) with { BatchId = batch };
     }
 
     /// <summary>
     /// Records a correction of this pending item's version (US-P2-VER-04): this item is <c>corrected</c>; the item of the
     /// new version is returned, approved by the corrector, or awaiting a second approver when the change is material.
     /// </summary>
-    public Result<(ReviewAction Action, ReviewItem Next)> Correct(
-        TimeProvider clock, string? actor, string? reason, int toVersion, string toHash, IReadOnlyList<CorrectionChange> changes, bool material)
+    public Result<(ReviewAction Action, ReviewItem Next)> Correct(TimeProvider clock, ItemCorrection correction)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(changes);
+        ArgumentNullException.ThrowIfNull(correction);
+        ArgumentNullException.ThrowIfNull(correction.Changes);
         if (Status != ReviewStatuses.Pending)
         {
             return ReviewRules.NotPending;
         }
 
-        var text = reason?.Trim() ?? string.Empty;
+        var text = correction.Reason?.Trim() ?? string.Empty;
         if (text.Length is < ReviewRules.CommentMinLength or > ReviewRules.CommentMaxLength)
         {
             return ReviewRules.CommentInvalid;
@@ -362,14 +410,33 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
 
         var at = clock.GetUtcNow();
         Status = ReviewStatuses.Corrected;
-        Raise(new ReviewItemCorrected(Id.Value, RecordId, RecordVersion, toVersion, RecordHash, toHash, changes, text, material, SiteId, actor) { OccurredAt = at });
-        var next = Submit(clock, TenantId, RecordType, RecordId, toVersion, toHash, SiteId, ProducedBy, AssetId, CoveredFrom, CoveredTo, Flags);
-        next.CorrectedBy = actor;
+        Raise(new ReviewItemCorrected(
+            Id.Value, RecordId, RecordVersion, correction.ToVersion, RecordHash, correction.ToHash, correction.Changes, text, correction.Material, SiteId, correction.Actor)
+        {
+            OccurredAt = at,
+        });
+        var next = Submit(clock, TenantId, Submitted() with { RecordVersion = correction.ToVersion, RecordHash = correction.ToHash });
+        next.CorrectedBy = correction.Actor;
         next.PolicyVersion = PolicyVersion;
         next.DueAt = DueAt;
-        next.Status = material ? ReviewStatuses.AwaitingSecond : ReviewStatuses.Approved;
-        return (Action(clock, ReviewActionKinds.Correct, actor, null, text, at), next);
+        next.Status = correction.Material ? ReviewStatuses.AwaitingSecond : ReviewStatuses.Approved;
+        return (Action(clock, new Decision(ReviewActionKinds.Correct, correction.Actor, Comment: text), at), next);
     }
+
+    /// <summary>This item's record as it was submitted.</summary>
+    private SubmittedRecord Submitted() => new()
+    {
+        RecordType = RecordType,
+        RecordId = RecordId,
+        RecordVersion = RecordVersion,
+        RecordHash = RecordHash,
+        SiteId = SiteId,
+        ProducedBy = ProducedBy,
+        AssetId = AssetId,
+        CoveredFrom = CoveredFrom,
+        CoveredTo = CoveredTo,
+        Flags = Flags,
+    };
 
     /// <summary>The second approval of a material correction (US-P2-VER-04 AC3); never by the person who corrected it.</summary>
     public Result<ReviewAction> SecondApprove(TimeProvider clock, string? actor)
@@ -388,7 +455,7 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
         var at = clock.GetUtcNow();
         Status = ReviewStatuses.Approved;
         Raise(new ReviewItemSecondApproved(Id.Value, RecordId, RecordVersion, RecordHash, SiteId, CorrectedBy, actor) { OccurredAt = at });
-        return Action(clock, ReviewActionKinds.SecondApprove, actor, null, null, at);
+        return Action(clock, new Decision(ReviewActionKinds.SecondApprove, actor), at);
     }
 
     /// <summary>Rejects a pending item with a reason code and a comment (US-P2-VER-03 AC1).</summary>
@@ -414,18 +481,21 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
         var at = clock.GetUtcNow();
         Status = ReviewStatuses.Rejected;
         Raise(new ReviewItemRejected(Id.Value, RecordType, RecordId, RecordVersion, RecordHash, SiteId, reasonCode, text, actor) { OccurredAt = at });
-        return Action(clock, ReviewActionKinds.Reject, actor, reasonCode, text, at);
+        return Action(clock, new Decision(ReviewActionKinds.Reject, actor, reasonCode, text), at);
     }
 
-    private ReviewAction Action(TimeProvider clock, string kind, string? actor, string? reasonCode, string? comment, DateTimeOffset at) => new()
+    /// <summary>What an action records: its kind, who (or <c>sla</c>), the rejection reason and the comment.</summary>
+    private readonly record struct Decision(string Kind, string? Actor, string? ReasonCode = null, string? Comment = null);
+
+    private ReviewAction Action(TimeProvider clock, Decision decision, DateTimeOffset at) => new()
     {
         Id = EntityId.New<ReviewActionId>(clock),
         TenantId = TenantId,
         ItemId = Id,
-        Kind = kind,
-        Actor = actor,
-        ReasonCode = reasonCode,
-        Comment = comment,
+        Kind = decision.Kind,
+        Actor = decision.Actor,
+        ReasonCode = decision.ReasonCode,
+        Comment = decision.Comment,
         RecordHash = RecordHash,
         At = at,
     };

@@ -75,9 +75,19 @@ internal sealed class ReviewIntake(VerificationDbContext db, ITenantContext tena
             return;
         }
 
-        var item = ReviewItem.Submit(
-            clock, company, submission.RecordType, submission.RecordId, submission.RecordVersion, submission.RecordHash, submission.SiteId,
-            submission.ProducedBy, submission.AssetId, submission.CoveredFrom, submission.CoveredTo, submission.Flags);
+        var item = ReviewItem.Submit(clock, company, new SubmittedRecord
+        {
+            RecordType = submission.RecordType,
+            RecordId = submission.RecordId,
+            RecordVersion = submission.RecordVersion,
+            RecordHash = submission.RecordHash,
+            SiteId = submission.SiteId,
+            ProducedBy = submission.ProducedBy,
+            AssetId = submission.AssetId,
+            CoveredFrom = submission.CoveredFrom,
+            CoveredTo = submission.CoveredTo,
+            Flags = submission.Flags,
+        });
 
         // The policy in force now is the item's for good (TC-P2-VER-007); it may approve the item at once (TC-P2-VER-006).
         var policy = await policies.InForceAsync(submission.RecordType, item.CreatedAt, cancellationToken).ConfigureAwait(false);

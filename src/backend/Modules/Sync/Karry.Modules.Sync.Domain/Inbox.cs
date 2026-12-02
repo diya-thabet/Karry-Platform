@@ -32,10 +32,9 @@ public sealed record SignedCommand(CommandId Id, long Sequence, string Type, Dat
 /// </summary>
 public sealed class InboxCommand : StoredCommand
 {
-    private InboxCommand(TenantId tenantId, Guid deviceId, SignedCommand command, InboxStatus status, DateTimeOffset receivedAt)
-        : base(tenantId, deviceId, command, receivedAt)
+    private InboxCommand(CommandSource from, SignedCommand command, DateTimeOffset receivedAt)
+        : base(from, command, receivedAt)
     {
-        Status = status;
     }
 
     // EF Core
@@ -48,15 +47,34 @@ public sealed class InboxCommand : StoredCommand
     public static InboxCommand Receive(TenantId tenant, Guid deviceId, SignedCommand command, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return new InboxCommand(tenant, deviceId, command, InboxStatus.Received, at);
+        return new InboxCommand(new CommandSource(tenant, deviceId), command, at) { Status = InboxStatus.Received };
     }
 
     public static InboxCommand Quarantine(TenantId tenant, Guid deviceId, SignedCommand command, DateTimeOffset at)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return new InboxCommand(tenant, deviceId, command, InboxStatus.Quarantined, at);
+        return new InboxCommand(new CommandSource(tenant, deviceId), command, at) { Status = InboxStatus.Quarantined };
     }
 }
+
+/// <summary>Who sent a command: the company and the tablet.</summary>
+public readonly record struct CommandSource(TenantId Tenant, Guid DeviceId);
+
+/// <summary>
+/// A device's inbox before an upload: its last received sequence number, the command IDs already stored, and the commands
+/// already waiting for an earlier number.
+/// </summary>
+public sealed record DeviceInbox(long LastSequence, IReadOnlySet<CommandId> Stored, IReadOnlyCollection<UploadCandidate> Waiting);
+
+/// <summary>What a handler made of a stored command: the outcome, the record it created or changed, its flags.</summary>
+public sealed record CommandOutcome(UploadOutcome Outcome, Guid? RecordId, IReadOnlyList<string> Flags)
+{
+    /// <summary>Why a kept command was rejected for good (<see cref="ProcessedCommand.Rejected"/> only).</summary>
+    public string? Code { get; internal init; }
+}
+
+/// <summary>An evidence blob as a command names it: its SHA-256 (lowercase hex), its size and its content type.</summary>
+public sealed record EvidenceContent(string Sha256, long Size, string ContentType);
 
 /// <summary>
 /// A command as the tablet signed it, stored as it came (the inbox, an unhandled type, one waiting for an earlier
@@ -64,11 +82,11 @@ public sealed class InboxCommand : StoredCommand
 /// </summary>
 public abstract class StoredCommand : ITenantOwned
 {
-    protected StoredCommand(TenantId tenantId, Guid deviceId, SignedCommand command, DateTimeOffset receivedAt)
+    protected StoredCommand(CommandSource from, SignedCommand command, DateTimeOffset receivedAt)
     {
         ArgumentNullException.ThrowIfNull(command);
-        TenantId = tenantId;
-        DeviceId = deviceId;
+        TenantId = from.Tenant;
+        DeviceId = from.DeviceId;
         Id = command.Id;
         Sequence = command.Sequence;
         Type = command.Type;
@@ -171,21 +189,20 @@ public static partial class InboxRules
     }
 
     /// <summary>
-    /// Decides each command in batch order (ADR-0031 §2, §4), given the device's last received sequence, the IDs already
-    /// stored and the commands already waiting for an earlier number. A known ID is a duplicate (or still waiting); else
+    /// Decides each command in batch order (ADR-0031 §2, §4), given the device's inbox: its last received sequence, the
+    /// IDs already stored and the commands already waiting for an earlier number. A known ID is a duplicate (or still waiting); else
     /// a valid signature is required. The next number goes to <paramref name="handle"/>; a number further on is held
     /// as waiting (at most <see cref="MaxWaiting"/> per device), and handled as soon as the numbers before it are in,
     /// in the same request. Only a stored command advances the sequence.
     /// </summary>
-    public static async Task<UploadPlan> DecideAsync(
-        long lastSequence, IReadOnlySet<CommandId> stored, IReadOnlyCollection<UploadCandidate> waiting, IEnumerable<UploadCandidate> commands,
-        Func<UploadCandidate, Task<UploadDecision>> handle)
+    public static async Task<UploadPlan> DecideAsync(DeviceInbox inbox, IEnumerable<UploadCandidate> commands, Func<UploadCandidate, Task<UploadDecision>> handle)
     {
-        ArgumentNullException.ThrowIfNull(stored);
-        ArgumentNullException.ThrowIfNull(waiting);
+        ArgumentNullException.ThrowIfNull(inbox);
+        ArgumentNullException.ThrowIfNull(inbox.Stored);
+        ArgumentNullException.ThrowIfNull(inbox.Waiting);
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(handle);
-        var decider = new UploadDecider(lastSequence, stored, waiting, handle);
+        var decider = new UploadDecider(inbox.LastSequence, inbox.Stored, inbox.Waiting, handle);
         var index = -1;
         foreach (var listed in commands)
         {
@@ -211,27 +228,23 @@ public static partial class InboxRules
 /// </summary>
 public sealed class ProcessedCommand : ITenantOwned
 {
-    public ProcessedCommand(TenantId tenantId, Guid deviceId, CommandId commandId, UploadOutcome outcome, Guid? recordId, IReadOnlyList<string> flags, DateTimeOffset handledAt)
-        : this(tenantId, deviceId, commandId, outcome, recordId, flags, handledAt, null)
+    public ProcessedCommand(CommandSource from, CommandId commandId, CommandOutcome outcome, DateTimeOffset handledAt)
     {
-    }
-
-    private ProcessedCommand(TenantId tenantId, Guid deviceId, CommandId commandId, UploadOutcome outcome, Guid? recordId, IReadOnlyList<string> flags, DateTimeOffset handledAt, string? code)
-    {
-        ArgumentNullException.ThrowIfNull(flags);
-        if (!Processed(outcome, code))
+        ArgumentNullException.ThrowIfNull(outcome);
+        ArgumentNullException.ThrowIfNull(outcome.Flags);
+        if (!Processed(outcome.Outcome, outcome.Code))
         {
-            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Only a stored command is processed.");
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome.Outcome, "Only a stored command is processed.");
         }
 
-        TenantId = tenantId;
-        DeviceId = deviceId;
+        TenantId = from.Tenant;
+        DeviceId = from.DeviceId;
         CommandId = commandId;
-        Outcome = outcome;
-        RecordId = recordId;
-        Flags = [.. flags];
+        Outcome = outcome.Outcome;
+        RecordId = outcome.RecordId;
+        Flags = [.. outcome.Flags];
         HandledAt = handledAt;
-        Code = code;
+        Code = outcome.Code;
     }
 
     /// <summary>A stored command: accepted, a conflict, or rejected by its handler with a code.</summary>
@@ -265,10 +278,10 @@ public sealed class ProcessedCommand : ITenantOwned
     public string? Code { get; private set; }
 
     /// <summary>A command rejected for good, kept with its code so the device's sequence goes on (ADR-0031 §3).</summary>
-    public static ProcessedCommand Rejected(TenantId tenantId, Guid deviceId, CommandId commandId, string code, DateTimeOffset handledAt)
+    public static ProcessedCommand Rejected(CommandSource from, CommandId commandId, string code, DateTimeOffset handledAt)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
-        return new(tenantId, deviceId, commandId, UploadOutcome.Rejected, null, [], handledAt, code);
+        return new(from, commandId, new CommandOutcome(UploadOutcome.Rejected, null, []) { Code = code }, handledAt);
     }
 
     public List<string> Flags { get; private set; } = [];
@@ -283,8 +296,8 @@ public sealed class ProcessedCommand : ITenantOwned
 /// </summary>
 public sealed class UnhandledCommand : StoredCommand
 {
-    public UnhandledCommand(TenantId tenantId, Guid deviceId, SignedCommand command, string reason, DateTimeOffset receivedAt)
-        : base(tenantId, deviceId, command, receivedAt)
+    public UnhandledCommand(CommandSource from, SignedCommand command, string reason, DateTimeOffset receivedAt)
+        : base(from, command, receivedAt)
     {
         Reason = reason;
     }
@@ -305,8 +318,8 @@ public sealed class UnhandledCommand : StoredCommand
 /// </summary>
 public sealed class WaitingCommand : StoredCommand
 {
-    public WaitingCommand(TenantId tenantId, Guid deviceId, SignedCommand command, DateTimeOffset receivedAt, int clockOffsetMs)
-        : base(tenantId, deviceId, command, receivedAt)
+    public WaitingCommand(CommandSource from, SignedCommand command, DateTimeOffset receivedAt, int clockOffsetMs)
+        : base(from, command, receivedAt)
     {
         ClockOffsetMs = clockOffsetMs;
     }
@@ -365,16 +378,17 @@ public sealed class DeviceClock : ITenantOwned
 /// </summary>
 public sealed class CommandEvidence : ITenantOwned
 {
-    public CommandEvidence(TenantId tenantId, Guid deviceId, CommandId commandId, string sha256, long size, string contentType, DateTimeOffset recordedAt)
+    public CommandEvidence(CommandSource from, CommandId commandId, EvidenceContent content, DateTimeOffset recordedAt)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sha256);
-        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
-        TenantId = tenantId;
-        DeviceId = deviceId;
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentException.ThrowIfNullOrWhiteSpace(content.Sha256);
+        ArgumentException.ThrowIfNullOrWhiteSpace(content.ContentType);
+        TenantId = from.Tenant;
+        DeviceId = from.DeviceId;
         CommandId = commandId;
-        Sha256 = sha256;
-        Size = size;
-        ContentType = contentType;
+        Sha256 = content.Sha256;
+        Size = content.Size;
+        ContentType = content.ContentType;
         RecordedAt = recordedAt;
     }
 
