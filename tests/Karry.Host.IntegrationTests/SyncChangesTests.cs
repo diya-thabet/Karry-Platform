@@ -87,10 +87,10 @@ public class SyncHost : IAsyncLifetime
         await trial.HandleAsync(new Modules.Tenancy.Contracts.TenantSummary(new SharedKernel.Tenancy.TenantId(company.Id), company.Slug, company.Slug), CancellationToken.None);
     }
 
-    /// <summary>A tablet of the company, enrolled on its North site.</summary>
-    public async Task<TestTablet> TabletAsync(Company company)
+    /// <summary>A tablet of the company, enrolled on its North site (a <c>weighbridge</c> role enrols a desk).</summary>
+    public async Task<TestTablet> TabletAsync(Company company, string role = "field")
     {
-        var created = await SendAsync(HttpMethod.Post, $"{TestTablet.Devices}/enrollments", Admin(company), new { siteId = company.North });
+        var created = await SendAsync(HttpMethod.Post, $"{TestTablet.Devices}/enrollments", Admin(company), new { siteId = company.North, role });
         var code = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
         var tablet = new TestTablet(Client, Clock.GetUtcNow);
         (await tablet.EnrollAsync(company.Slug, code)).StatusCode.Should().Be(HttpStatusCode.Created);

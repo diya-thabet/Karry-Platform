@@ -441,6 +441,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<IHaulerStore, HaulerStore>();
         services.AddScoped<HaulerOperations>();
         services.AddScoped<ITruckStore, TruckStore>();
+        services.AddScoped<Karry.BuildingBlocks.Sync.ISyncSource, TrucksSync>();
         services.AddScoped<TruckOperations>();
         services.AddScoped<IImportTarget, TruckImport>();
         services.AddScoped<INumberingStore, NumberingStore>();
