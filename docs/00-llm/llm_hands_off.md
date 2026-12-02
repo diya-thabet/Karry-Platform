@@ -351,6 +351,28 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-12-02 (afternoon) — P3.Q closed; P3.3 ticket numbering done (agent)
+
+- **P3.Q closed** (#324): every target met (average 9.71, hotspots 9.73, worst file 9.02, none below 9).
+- **P3.3** (ADR-0043):
+  - **slice 1 (#325):** the rules in `Weighbridge.Domain/Numbering.cs`, and the model-based acceptance test `NumberingModelTests`:
+    - CsCheck, not FsCheck (the library already in use); the ADR says so;
+    - 10 000 runs; two mutations caught.
+  - **slice 2 (#326):** storage and API:
+    - tables with RLS and a forward-only trigger; `DELETE`/`TRUNCATE` revoked;
+    - desk-signed `POST /weighbridge/number-blocks` (site from the device, counter `FOR UPDATE`, idempotent) and `GET /weighbridge/numbering/desk`;
+    - the policy and voids under `weighbridge.numbering.manage` (Tenant Admin, privileged; changes need a recent sign-in).
+- **Moved to P3.4:** block consumption and renumbering on sync. They belong in the ticket's transaction (card updated).
+- **Test infrastructure:**
+  - `TestTablet.Enrolled` and `PublicKey`, and `TestDevices` in the Weighbridge host, for device-signed calls without the Identity module;
+  - the isolation suite's attacker now has a recent sign-in, so step-up endpoints must refuse in their handler;
+  - a new route parameter needs a seeded tenant-A value (`blockId`).
+- **CodeScene's PR gate fails new files below 10.00.** It blocked #325 (bumpy road) and #326 (5 arguments; then primitive and string-heavy arguments in a test). See the memory note `codescene-new-code-gate`.
+- **PL/pgSQL:** a field of `NEW` is resolved even after a false `AND`. Nest per-table checks in their own `IF`.
+- **Next:**
+  - P3.4, scale tickets (server), with the numbering consumption;
+  - the `cross-spawn` bump after 2026-12-05 18:49 UTC.
+
 ### 2026-12-02 (later) — P3.Q steps 26–32: every file 9 or more (agent)
 
 - **Merged:**
