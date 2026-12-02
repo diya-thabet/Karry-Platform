@@ -57,7 +57,7 @@ public sealed class TruckImport(
 
         foreach (var (plate, details) in prepared.Registrations)
         {
-            store.Add(Truck.Register(clock, Tenant, plate, details, caller.Subject));
+            store.Add(Truck.Register(clock, Tenant, new NewTruck(plate, details), caller.Subject));
         }
 
         return await store.TrySaveAllAsync(cancellationToken).ConfigureAwait(false)

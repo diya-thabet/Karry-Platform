@@ -118,12 +118,12 @@ public sealed class HaulerOperations(IHaulerStore store, ICallerAccess caller, I
             return fields.Error;
         }
 
-        var hauler = Hauler.Create(clock, Tenant, fields.Value.Name, fields.Value.Phone, caller.Subject);
+        var hauler = Hauler.Create(clock, Tenant, fields.Value, caller.Subject);
         return await store.TrySaveAsync(hauler, cancellationToken).ConfigureAwait(false) ? hauler : NameTaken;
     }
 
     /// <summary>The name and phone checked; the name's error comes first.</summary>
-    private static Result<(string Name, string? Phone)> Fields(HaulerInput input)
+    private static Result<HaulerContact> Fields(HaulerInput input)
     {
         var name = TruckRules.HaulerName(input.Name);
         var phone = TruckRules.Phone(input.Phone);
@@ -132,7 +132,7 @@ public sealed class HaulerOperations(IHaulerStore store, ICallerAccess caller, I
             return name.Error;
         }
 
-        return phone.IsSuccess ? (name.Value, phone.Value) : phone.Error;
+        return phone.IsSuccess ? new HaulerContact(name.Value, phone.Value) : phone.Error;
     }
 
     /// <summary>Active (when none is given) or archived; null for anything else.</summary>
@@ -168,7 +168,7 @@ public sealed class HaulerOperations(IHaulerStore store, ICallerAccess caller, I
             return StatusInvalid;
         }
 
-        var changed = hauler.Value.Change(clock, fields.Value.Name, fields.Value.Phone, status, caller.Subject);
+        var changed = hauler.Value.Change(clock, fields.Value, status, caller.Subject);
         return changed && !await store.TrySaveAsync(hauler.Value, cancellationToken).ConfigureAwait(false) ? NameTaken : hauler;
     }
 
@@ -220,7 +220,7 @@ public sealed class TruckOperations(
         return await AddAsync(input.Plate, async plate =>
         {
             var details = await DetailsAsync(input, cancellationToken).ConfigureAwait(false);
-            return details.IsSuccess ? Truck.Register(clock, Tenant, plate, details.Value, caller.Subject) : details.Error;
+            return details.IsSuccess ? Truck.Register(clock, Tenant, new NewTruck(plate, details.Value), caller.Subject) : details.Error;
         }, cancellationToken).ConfigureAwait(false);
     }
 
@@ -229,7 +229,7 @@ public sealed class TruckOperations(
     {
         ArgumentNullException.ThrowIfNull(input);
         return await AddAsync(input.Plate, async plate => await UsableHaulerAsync(input.HaulerId, null, cancellationToken).ConfigureAwait(false)
-            ? Truck.CreateUnknown(clock, Tenant, plate, input.HaulerId, caller.Subject)
+            ? Truck.CreateUnknown(clock, Tenant, new SeenTruck(plate, input.HaulerId), caller.Subject)
             : HaulerUnknown, cancellationToken).ConfigureAwait(false);
     }
 
