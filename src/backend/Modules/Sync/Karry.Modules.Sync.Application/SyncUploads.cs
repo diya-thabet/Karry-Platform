@@ -184,14 +184,14 @@ public sealed partial class SyncUploads(
         session.MeasureClock(tenantId, offset, upload.Now);
         var earlier = session.Waiting.ToDictionary(w => w.Id);
         var plan = await InboxRules.DecideAsync(
-            session.LastSequence, session.Stored, [.. earlier.Values.Select(w => new UploadCandidate(w.Id, w.Sequence, SignatureValid: true))],
+            new DeviceInbox(session.LastSequence, session.Stored, [.. earlier.Values.Select(w => new UploadCandidate(w.Id, w.Sequence, SignatureValid: true))]),
             commands.Select(c => new UploadCandidate(c.Id, c.Sequence, Verify(key, c))),
             c => runner.HandleAsync(
                 upload, c.Index >= 0 ? new Arrival(commands[c.Index], uploaded[c.Index].Payload, upload.Now, offset) : Arrival.Of(earlier[c.Id]), cancellationToken))
             .ConfigureAwait(false);
         foreach (var held in plan.Held)
         {
-            session.Add(new WaitingCommand(tenantId, caller.DeviceId, commands[held.Index], upload.Now, offset));
+            session.Add(new WaitingCommand(new CommandSource(tenantId, caller.DeviceId), commands[held.Index], upload.Now, offset));
         }
 
         if (!await session.CommitAsync(cancellationToken).ConfigureAwait(false))
@@ -351,7 +351,7 @@ public sealed partial class SyncCommandRunner(
         var command = arrival.Command;
         if (upload.KeptUnhandled.Add(command.Id))
         {
-            upload.Session.Add(new UnhandledCommand(upload.Tenant, upload.Caller.DeviceId, command, InboxRules.TypeUnknown, arrival.ReceivedAt));
+            upload.Session.Add(new UnhandledCommand(new CommandSource(upload.Tenant, upload.Caller.DeviceId), command, InboxRules.TypeUnknown, arrival.ReceivedAt));
         }
 
         LogTypeUnknown(logger, upload.Caller.DeviceId, command.Type);
@@ -419,7 +419,7 @@ public sealed partial class SyncCommandRunner(
     {
         var (command, deviceId) = (arrival.Command, upload.Caller.DeviceId);
         upload.Session.Add(InboxCommand.Receive(upload.Tenant, deviceId, command, arrival.ReceivedAt));
-        upload.Session.Add(ProcessedCommand.Rejected(upload.Tenant, deviceId, command.Id, code, upload.Now));
+        upload.Session.Add(ProcessedCommand.Rejected(new CommandSource(upload.Tenant, deviceId), command.Id, code, upload.Now));
         LogKeptRejected(logger, deviceId, command.Id.Value, code);
         return UploadDecision.RejectedAndKept(command.Id, code);
     }
@@ -429,10 +429,11 @@ public sealed partial class SyncCommandRunner(
         var (upload, command) = (handling.Upload, handling.Command);
         var (tenantId, deviceId) = (upload.Tenant, upload.Caller.DeviceId);
         upload.Session.Add(InboxCommand.Receive(tenantId, deviceId, command, handling.Arrival.ReceivedAt));
-        upload.Session.Add(new ProcessedCommand(tenantId, deviceId, command.Id, stored, recordId, flags, upload.Now));
+        var from = new CommandSource(tenantId, deviceId);
+        upload.Session.Add(new ProcessedCommand(from, command.Id, new CommandOutcome(stored, recordId, flags), upload.Now));
         foreach (var blob in handling.Evidence)
         {
-            upload.Session.Add(new CommandEvidence(tenantId, deviceId, command.Id, blob.Sha256, blob.Size, blob.ContentType, upload.Now));
+            upload.Session.Add(new CommandEvidence(from, command.Id, new EvidenceContent(blob.Sha256, blob.Size, blob.ContentType), upload.Now));
         }
     }
 
