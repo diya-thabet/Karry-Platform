@@ -1460,6 +1460,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weighbridge/number-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListNumberBlocks"];
+        put?: never;
+        post: operations["ReserveNumberBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weighbridge/numbering/desk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeskNumbering"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weighbridge/numbering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetNumberingSettings"];
+        put: operations["SetNumberingPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weighbridge/number-blocks/{blockId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VoidNumberBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -2892,6 +2956,11 @@ export interface components {
             /** Format: double */
             swell: null | number | string;
         };
+        /** @description A desk's numbering: the company's policy (`online_only` or `provisional_allowed`) and the desk's open blocks. */
+        DeskNumberingResponse: {
+            policy: string;
+            blocks: components["schemas"]["NumberBlockResponse"][];
+        };
         /** @description What a tablet keeps after enrolling: who it is, for which company and site, and its PIN key (base64, once). */
         DeviceEnrolledResponse: {
             /** Format: uuid */
@@ -3519,6 +3588,38 @@ export interface components {
             /** Format: date-time */
             readAt: null | string;
         };
+        NumberBlockListResponse: {
+            items: components["schemas"]["NumberBlockResponse"][];
+        };
+        /** @description A block of ticket numbers: `First` to `Last`; `Next` is the next to issue. `Status`: open, used or voided. */
+        NumberBlockResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            /** Format: uuid */
+            deviceId: string;
+            /** Format: int64 */
+            first: number | string;
+            /** Format: int64 */
+            last: number | string;
+            /** Format: int64 */
+            next: number | string;
+            status: string;
+            /** Format: date-time */
+            reservedAt: string;
+            /** Format: date-time */
+            closedAt: null | string;
+        };
+        /** @description `online_only` or `provisional_allowed`. */
+        NumberingPolicyRequest: {
+            policy: null | string;
+        };
+        /** @description The company's numbering policy and the settings version (sent back as `If-Match`). */
+        NumberingSettingsResponse: {
+            policy: string;
+            version: string;
+        };
         /** @description Every tenant, by name, and the MRR totals by currency. */
         OperatorTenantListResponse: {
             tenants: components["schemas"]["OperatorTenantResponse"][];
@@ -3834,6 +3935,11 @@ export interface components {
         /** @description A release as the portal sends it: why the machine may run again. */
         ReleaseHold: {
             reason: null | string;
+        };
+        /** @description How many numbers the desk wants (1 to 500; default 50). */
+        ReserveBlockRequest: {
+            /** Format: int32 */
+            size: null | number | string;
         };
         /** @description A page of review items, oldest first; `nextCursor` when more follow. */
         ReviewItemListResponse: {
@@ -4442,6 +4548,22 @@ export interface components {
         VerifyDocumentRequest: {
             token: null | string;
             pdfHash: null | string;
+        };
+        /** @description Why the numbers a block has left are voided (1 to 200 characters). */
+        VoidBlockRequest: {
+            reason: null | string;
+        };
+        /** @description Numbers voided: `First` to `Last` of the block, never issued. */
+        VoidRangeResponse: {
+            /** Format: uuid */
+            blockId: string;
+            /** Format: uuid */
+            siteId: string;
+            /** Format: int64 */
+            first: number | string;
+            /** Format: int64 */
+            last: number | string;
+            reason: string;
         };
     };
     responses: never;
@@ -9931,6 +10053,218 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TruckResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListNumberBlocks: {
+        parameters: {
+            query?: {
+                siteId?: string;
+                deviceId?: string;
+                includeClosed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberBlockListResponse"];
+                };
+            };
+        };
+    };
+    ReserveNumberBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ReserveBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberBlockResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeskNumbering: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeskNumberingResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetNumberingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingSettingsResponse"];
+                };
+            };
+        };
+    };
+    SetNumberingPolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NumberingPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    VoidNumberBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                blockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidBlockRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoidRangeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */

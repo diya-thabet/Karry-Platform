@@ -13,7 +13,7 @@ using Roles = Karry.SharedKernel.Authorization.DefaultRoles;
 
 namespace Karry.Modules.Weighbridge.Application;
 
-/// <summary>Weighbridge permissions (Phase 3 sub-phases §3.4): trucks and haulers in P3.2.</summary>
+/// <summary>Weighbridge permissions (Phase 3 sub-phases §3.4): trucks and haulers in P3.2, ticket numbering in P3.3.</summary>
 public static class WeighbridgePermissions
 {
     /// <summary>See trucks and haulers (the desk searches plates).</summary>
@@ -28,8 +28,15 @@ public static class WeighbridgePermissions
     /// </summary>
     public const string TrucksVerify = "weighbridge.trucks.verify";
 
+    /// <summary>
+    /// The company's ticket numbering (ADR-0043): the policy for a desk with no number left, the blocks of the sites, and
+    /// voiding what a block has left. Privileged: the policy has legal weight, and voided numbers are never issued.
+    /// </summary>
+    public const string NumberingManage = "weighbridge.numbering.manage";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
+        new(NumberingManage, ScopeKind.Tenant, privileged: true, Roles.TenantAdmin),
         new(TrucksRead, ScopeKind.Tenant, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),
         new(TrucksManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.Commercial, Roles.Weighmaster),

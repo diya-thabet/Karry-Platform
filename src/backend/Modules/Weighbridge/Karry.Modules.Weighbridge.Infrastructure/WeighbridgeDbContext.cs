@@ -2,8 +2,10 @@ using System.Data.Common;
 using Karry.BuildingBlocks.Imports;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
+using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
+using Karry.SharedKernel.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -14,8 +16,8 @@ using Npgsql;
 namespace Karry.Modules.Weighbridge.Infrastructure;
 
 /// <summary>
-/// Schema <c>weighbridge</c> (tenant-owned, RLS): haulers and trucks (P3.2, ADR-0042); tickets follow in P3.4. Masses are
-/// whole kg in <c>numeric</c> columns named with their unit.
+/// Schema <c>weighbridge</c> (tenant-owned, RLS): haulers and trucks (P3.2, ADR-0042), ticket numbering (P3.3, ADR-0043);
+/// tickets follow in P3.4. Masses are whole kg in <c>numeric</c> columns named with their unit.
 /// </summary>
 public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> options) : ModuleDbContext(options)
 {
@@ -26,6 +28,12 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
     public DbSet<Hauler> Haulers => Set<Hauler>();
 
     public DbSet<Truck> Trucks => Set<Truck>();
+
+    public DbSet<SiteTicketCounter> Counters => Set<SiteTicketCounter>();
+
+    public DbSet<NumberBlock> Blocks => Set<NumberBlock>();
+
+    public DbSet<NumberingSettings> NumberingSettings => Set<NumberingSettings>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
@@ -70,6 +78,50 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
             truck.Ignore(t => t.Details);
             truck.Ignore(t => t.DomainEvents);
             truck.Ignore(t => t.AggregateKey);
+        });
+
+        MapNumbering(modelBuilder);
+    }
+
+    /// <summary>ADR-0043: one counter per site, blocks that never overlap (each starts where the counter was), one settings row per company.</summary>
+    private static void MapNumbering(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<SiteTicketCounter>(counter =>
+        {
+            counter.ToTable("site_ticket_counters", t => t.HasCheckConstraint("ck_site_ticket_counters_next", "next >= 1"));
+            counter.HasKey(c => new { c.TenantId, c.SiteId });
+        });
+
+        modelBuilder.Entity<NumberBlock>(block =>
+        {
+            block.ToTable("number_blocks", t =>
+            {
+                t.HasCheckConstraint("ck_number_blocks_range", "first >= 1 AND last >= first AND next >= first AND next <= last + 1");
+                t.HasCheckConstraint("ck_number_blocks_closed", "(status = 'Open') = (closed_at IS NULL)");
+            });
+            block.HasKey(b => b.Id);
+            block.Property(b => b.Id).HasConversion(id => id.Value, value => new NumberBlockId(value)).ValueGeneratedNever();
+
+            // Blocks of a site never share a first number: the counter hands each range out once.
+            block.HasIndex(b => new { b.TenantId, b.SiteId, b.First }).IsUnique();
+            block.HasIndex(b => new { b.TenantId, b.DeviceId, b.Status });
+            block.Property(b => b.Status).HasConversion<string>().HasMaxLength(12);
+            block.Property(b => b.Version).IsRecordVersion();
+            block.Ignore(b => b.Remaining);
+            block.Ignore(b => b.DomainEvents);
+            block.Ignore(b => b.AggregateKey);
+        });
+
+        modelBuilder.Entity<NumberingSettings>(settings =>
+        {
+            settings.ToTable("numbering_settings");
+            settings.HasKey(n => n.Id);
+            settings.Property(n => n.Id).HasConversion(id => id.Value, value => new NumberingSettingsId(value)).ValueGeneratedNever();
+            settings.HasIndex(n => n.TenantId).IsUnique();
+            settings.Property(n => n.Policy).HasConversion<string>().HasMaxLength(24);
+            settings.Property(n => n.Version).IsRecordVersion();
+            settings.Ignore(n => n.DomainEvents);
+            settings.Ignore(n => n.AggregateKey);
         });
     }
 }
@@ -184,9 +236,85 @@ internal sealed class TruckStore(WeighbridgeDbContext db) : ITruckStore
     }
 }
 
+internal sealed class NumberingStore(WeighbridgeDbContext db, ITenantContext tenant) : INumberingStore
+{
+    public async Task<Result<NumberBlock>> ReserveAsync(Guid siteId, Func<SiteTicketCounter, Result<NumberBlock>> reserve, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(reserve);
+        var company = tenant.Current?.Value ?? throw new InvalidOperationException("Numbering needs a tenant.");
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+
+        // The site's counter, created at 1 the first time, then locked: two desks never get the same range.
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT INTO weighbridge.site_ticket_counters (tenant_id, site_id, next) VALUES ({company}, {siteId}, 1) ON CONFLICT DO NOTHING",
+            cancellationToken).ConfigureAwait(false);
+        var counter = await db.Counters
+            .FromSqlInterpolated($"SELECT * FROM weighbridge.site_ticket_counters WHERE tenant_id = {company} AND site_id = {siteId} FOR UPDATE")
+            .SingleAsync(cancellationToken).ConfigureAwait(false);
+        var block = reserve(counter);
+        if (!block.IsSuccess)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            db.ChangeTracker.Clear();
+            return block;
+        }
+
+        db.Blocks.Add(block.Value);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false); // the counter, the block, its outbox and ledger rows
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return block;
+    }
+
+    public Task<NumberingSettings?> SettingsAsync(CancellationToken cancellationToken) => db.NumberingSettings.SingleOrDefaultAsync(cancellationToken);
+
+    public Task<NumberBlock?> FindBlockAsync(NumberBlockId id, CancellationToken cancellationToken) => db.Blocks.SingleOrDefaultAsync(b => b.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<NumberBlock>> BlocksAsync(BlockFilter filter, bool includeClosed, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var blocks = db.Blocks.AsNoTracking();
+        if (filter.SiteId is { } site)
+        {
+            blocks = blocks.Where(b => b.SiteId == site);
+        }
+
+        if (filter.DeviceId is { } device)
+        {
+            blocks = blocks.Where(b => b.DeviceId == device);
+        }
+
+        if (!includeClosed)
+        {
+            blocks = blocks.Where(b => b.Status == NumberBlockStatus.Open);
+        }
+
+        return await blocks.OrderByDescending(b => b.First).Take(200).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> TrySaveAsync(object changed, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(changed);
+        if (db.Entry(changed).State == EntityState.Detached)
+        {
+            db.Add(changed);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+}
+
 public static class WeighbridgeInfrastructure
 {
-    /// <summary>Hauler and truck storage and operations; the outbox delivers the module's events.</summary>
+    /// <summary>Hauler, truck and numbering storage and operations; the outbox delivers the module's events.</summary>
     public static IServiceCollection AddWeighbridgeInfrastructure(this IServiceCollection services, string connectionString)
     {
         services.TryAddSingleton(TimeProvider.System);
@@ -197,6 +325,8 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<ITruckStore, TruckStore>();
         services.AddScoped<TruckOperations>();
         services.AddScoped<IImportTarget, TruckImport>();
+        services.AddScoped<INumberingStore, NumberingStore>();
+        services.AddScoped<NumberingOperations>();
         return services;
     }
 }
