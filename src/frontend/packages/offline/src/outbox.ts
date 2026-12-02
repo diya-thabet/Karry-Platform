@@ -1,4 +1,4 @@
-import { liveQuery } from "dexie";
+import { liveQuery, type Table } from "dexie";
 import { canonicalize, sign, toBase64Url } from "@karry/crypto";
 import type { BlobRecord, KarryOfflineDb, OutboxRecord } from "./schema";
 
@@ -131,11 +131,51 @@ async function storeBlob(db: KarryOfflineDb, blob: BlobRecord) {
   await db.blobs.put(stored ? { ...stored, content: stored.content ?? blob.content, purgeAfter: null } : blob);
 }
 
-/** Writes the command, its blobs and the new last number in one transaction; false when another tab took the number. */
-async function writeIfNext(db: KarryOfflineDb, record: OutboxRecord, last: number, blobs: readonly BlobRecord[]): Promise<boolean> {
-  return db.transaction("rw", db.outbox, db.blobs, db.device, async () => {
+/**
+ * A write that must commit with the command, in its transaction (P3.5: a ticket's number taken and its open truck
+ * closed): `write` returns false to refuse the command, and then nothing is written.
+ */
+export interface AlongsideWrite {
+  tables: Table[];
+  write: () => Promise<boolean>;
+}
+
+/** A signed command ready to write: its blobs, the last sequence it was numbered after, and what commits with it. */
+interface PendingWrite {
+  record: OutboxRecord;
+  last: number;
+  blobs: readonly BlobRecord[];
+  alongside: AlongsideWrite | undefined;
+}
+
+/**
+ * Writes the command, its blobs, the new last number and what goes alongside in one transaction. `raced`: another tab
+ * took the number (sign again); `refused`: the alongside write said no.
+ */
+async function writeIfNext(db: KarryOfflineDb, pending: PendingWrite): Promise<"written" | "raced" | "refused"> {
+  try {
+    return await writeInTransaction(db, pending);
+  } catch (error) {
+    if (error instanceof AlongsideRefused) {
+      return "refused";
+    }
+
+    throw error;
+  }
+}
+
+/** Thrown inside the transaction when the alongside write refuses: it aborts, so what that write did is undone too. */
+class AlongsideRefused extends Error {}
+
+async function writeInTransaction(db: KarryOfflineDb, pending: PendingWrite): Promise<"written" | "raced"> {
+  const { record, last, blobs, alongside } = pending;
+  return db.transaction("rw", [db.outbox, db.blobs, db.device, ...(alongside?.tables ?? [])], async () => {
     if ((await lastSequence(db)) !== last) {
-      return false;
+      return "raced";
+    }
+
+    if (alongside && !(await alongside.write())) {
+      throw new AlongsideRefused();
     }
 
     for (const blob of blobs) {
@@ -144,7 +184,7 @@ async function writeIfNext(db: KarryOfflineDb, record: OutboxRecord, last: numbe
 
     await db.outbox.add(record);
     await db.device.update("this", { lastSequence: record.sequence });
-    return true;
+    return "written";
   });
 }
 
@@ -155,6 +195,22 @@ async function writeIfNext(db: KarryOfflineDb, record: OutboxRecord, last: numbe
  * signed anew if another tab took it meanwhile: two tabs never give one number twice (TC-P2-SYNC-014).
  */
 export async function enqueue(db: KarryOfflineDb, input: EnqueueInput, now: () => number = Date.now): Promise<OutboxRecord> {
+  const record = await enqueueWith(db, input, { now });
+  if (record === null) {
+    throw new Error("A command with nothing alongside is never refused.");
+  }
+
+  return record;
+}
+
+/**
+ * {@link enqueue}, with a write that commits in the same transaction as the command ({@link AlongsideWrite}); null when
+ * that write refused it, and nothing was written.
+ */
+export async function enqueueWith(
+  db: KarryOfflineDb, input: EnqueueInput, options: { now?: () => number; alongside?: AlongsideWrite } = {},
+): Promise<OutboxRecord | null> {
+  const now = options.now ?? Date.now;
   const device = await db.device.get("this");
   if (!device) {
     throw new Error("The tablet is not enrolled.");
@@ -167,8 +223,9 @@ export async function enqueue(db: KarryOfflineDb, input: EnqueueInput, now: () =
   for (;;) {
     const last = await lastSequence(db);
     const record = await signedCommand(device.privateKey, { commandId, sequence: last + 1, type: input.type, payload, deviceTime }, blobs);
-    if (await writeIfNext(db, record, last, blobs)) {
-      return record;
+    const written = await writeIfNext(db, { record, last, blobs, alongside: options.alongside });
+    if (written !== "raced") {
+      return written === "written" ? record : null;
     }
   }
 }

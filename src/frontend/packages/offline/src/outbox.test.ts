@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { fromBase64Url, generateDeviceKey, importPinKey, publicJwk, verify } from "@karry/crypto";
 import {
-  applyReceipts, applySubmissions, commandBody, enqueue, keepConfirmedBlobsMs, markUploaded, maxBlobBytes, nextBatch, openOfflineDb, outboxSummary,
+  applyReceipts, applySubmissions, commandBody, enqueue, enqueueWith, keepConfirmedBlobsMs, markUploaded, maxBlobBytes, nextBatch, openOfflineDb, outboxSummary,
   purgeBlobs, sha256Hex, uuidv7, type CommandReceipt, type KarryOfflineDb,
 } from "./index";
 
@@ -59,6 +59,24 @@ describe("enqueue (US-P2-OFF-01)", () => {
 
     expect(await db.outbox.count()).toBe(0);
     expect(await db.blobs.count()).toBe(0);
+  });
+
+  it("commits a write alongside the command, or nothing when that write refuses it (P3.5: a ticket and its number)", async () => {
+    const taken: string[] = [];
+    const alongside = (answer: boolean) => ({
+      tables: [db.openTrucks],
+      write: async () => { taken.push(String(answer)); await db.openTrucks.delete("o1"); return answer; },
+    });
+    await db.openTrucks.put({ id: "o1" } as never);
+
+    const refused = await enqueueWith(db, { type: "t.v1", payload: {}, evidence: [{ content: photo(3), contentType: "image/jpeg" }] }, { alongside: alongside(false) });
+    expect(refused).toBeNull();
+    expect([await db.outbox.count(), await db.blobs.count(), await db.openTrucks.count()]).toEqual([0, 0, 1]);
+
+    const written = await enqueueWith(db, { type: "t.v1", payload: {} }, { alongside: alongside(true) });
+    expect(written?.sequence).toBe(1);
+    expect([await db.outbox.count(), await db.openTrucks.count()]).toEqual([1, 0]);
+    expect(taken).toEqual(["false", "true"]);
   });
 
   it("makes lowercase, time-ordered UUIDv7 command IDs", () => {

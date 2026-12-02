@@ -3,9 +3,9 @@
 export { applyChanges, assetByLabel, lastRefresh, plateKey, searchAssets, searchTrucks, userByEmployeeId, words, type ChangeSet } from "./reference";
 export { markNoticeRead, unreadNotices, watchNotices } from "./notices";
 export {
-  applyReceipts, applySubmissions, batchLimits, blobContentTypes, commandBody, enqueue, keepConfirmedBlobsMs, markUploaded, maxBlobBytes, nextBatch,
+  applyReceipts, applySubmissions, batchLimits, blobContentTypes, commandBody, enqueue, enqueueWith, keepConfirmedBlobsMs, markUploaded, maxBlobBytes, nextBatch,
   outboxSummary, purgeBlobs, sha256Hex, uuidv7, watchOutbox,
-  type Batch, type BlobContentType, type CommandReceipt, type EnqueueInput, type EvidenceInput, type OutboxSummary, type SubmissionRow, type UploadedCommand,
+  type Batch, type BlobContentType, type CommandReceipt, type AlongsideWrite, type EnqueueInput, type EvidenceInput, type OutboxSummary, type SubmissionRow, type UploadedCommand,
 } from "./outbox";
 export {
   collections, deskCollections, openOfflineDb,

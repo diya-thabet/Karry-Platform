@@ -140,6 +140,18 @@ longer lists is dropped. The next number is the oldest block's next; with none l
 block's numbers in order and once, so the desk takes a number only in the IndexedDB transaction that keeps its ticket
 (`takeNumber`, checked again inside it), never before.
 
+### 12. Signing the ticket (as built, P3.5 slice 6b)
+
+Once the second pass is ready (a weight, its photo, no refusal), the weighmaster signs. The desk builds the record
+member for member as the server's strict `TicketRecord` reads it (optional members left out when null; the
+`tests/vectors/scale-ticket-record.json` records are built by the desk's tests and read by the server's), signs an
+envelope v1 naming both indicator photos (each once) for the weighmaster, and enqueues
+`weighbridge.ticket.issue.v1` with the photos as evidence, their capture records and the clock offset. The number is
+taken, the command written and the open truck closed in one IndexedDB transaction (`enqueueWith` in
+`@karry/offline`: a write that refuses aborts the transaction, so nothing it did stays): a number is never given
+without its ticket, and a truck's ticket is never signed twice. With no number left under `online_only`, the desk
+says so and keeps the truck open. The desk confirms the number (or the provisional one) and empties the weighing.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

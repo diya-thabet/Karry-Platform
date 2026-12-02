@@ -144,6 +144,11 @@ export interface PassTwoResult {
   ready: boolean;
 }
 
+/** A site manager's override as typed, null when neither who nor why is given. */
+export function overrideOf(input: Pick<PassTwoInput, "overrideBy" | "overrideReason">): { by: string; reason: string } | null {
+  return input.overrideBy.trim() === "" && input.overrideReason.trim() === "" ? null : { by: input.overrideBy, reason: input.overrideReason };
+}
+
 /** The result of the second pass for an open truck, recomputed on every keystroke. */
 export function passTwoResult(open: OpenTruckRecord, truck: TruckRow, customer: CustomerRow | null, input: PassTwoInput): PassTwoResult | null {
   const kg = weighedKg(input.weight);
@@ -154,7 +159,7 @@ export function passTwoResult(open: OpenTruckRecord, truck: TruckRow, customer: 
   const weighing = { direction: open.direction, first: { kg: Number(open.firstPass.kg), source: "manual" as const }, second: { kg: Number(kg), source: "manual" as const } };
   const check = checkTicket({
     ...weighing, storedTareAllowed: false, customerBlocked: customer?.blocked ?? false,
-    override: input.overrideBy.trim() === "" && input.overrideReason.trim() === "" ? null : { by: input.overrideBy, reason: input.overrideReason },
+    override: overrideOf(input),
   });
   return { check, warnings: deskWarnings(weighing, check.net, truck), ready: check.error === null && input.photo !== null };
 }
