@@ -4,7 +4,7 @@ area: adr
 tags: [adr, phase-3, p3-3, weighbridge, numbering, offline, sync, legal]
 source: "Phase 3 sub-phase plan (sub-phases.md, P3.3), US-P3-WB-01 AC4, AC6"
 status: proposed
-last_updated: 2026-11-27
+last_updated: 2026-12-02
 ---
 
 # ADR-0043: Gap-free ticket numbering, offline
@@ -39,6 +39,13 @@ sequence stays explainable with no unexplained gap.
 
 A model-based test (FsCheck state machine: several devices, reservations, issues, going offline and online, syncs in
 any order) proves the sequence is gap-free (or every gap is a signed void range) and duplicate-free over 10 000 runs.
+
+The test uses CsCheck, the property-based library the repository already uses (FieldOps, Organization,
+SharedKernel), instead of FsCheck. It is `NumberingModelTests` in the Weighbridge tests:
+- three desks of one site; random reservations, issues online and offline, going offline and online, syncs and voids;
+- 10 000 runs, under both policies;
+- every number handed out is issued exactly once or voided, and each desk's numbers rise in its issue order;
+- renumbering out of order and a counter that hands a number out twice both make it fail.
 
 ## Consequences
 
