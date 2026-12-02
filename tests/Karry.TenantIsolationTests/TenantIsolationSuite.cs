@@ -624,12 +624,16 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
     private static readonly HashSet<string> CatalogueParameters = new(StringComparer.Ordinal) { "kind", "assetType", "rule", "recordType", "noticeType", "channel" };
 
     /// <summary>The body as text; a workbook (a zip) is unpacked so the marker check sees its cells and lists.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex("\"traceId\":\"[0-9a-f-]*\"")]
+    private static partial System.Text.RegularExpressions.Regex TraceId();
+
     private static async Task<string> ReadBodyAsync(HttpResponseMessage response)
     {
         var bytes = await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
         if (bytes is not [0x50, 0x4B, ..])
         {
-            return System.Text.Encoding.UTF8.GetString(bytes);
+            // A problem's trace ID is random hex: it can contain a short numeric marker (14243) by chance; it is never data.
+            return TraceId().Replace(System.Text.Encoding.UTF8.GetString(bytes), "\"traceId\":\"\"");
         }
 
         using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes), System.IO.Compression.ZipArchiveMode.Read);
