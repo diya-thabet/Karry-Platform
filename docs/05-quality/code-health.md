@@ -4,7 +4,7 @@ area: quality
 tags: [code-health, codescene, sonarcloud, refactoring, hotspots, technical-debt, quality-gates]
 source: "Owner request 2026-11-28 (sub-phase P3.Q)"
 status: live
-last_updated: 2026-11-28
+last_updated: 2026-12-02
 ---
 
 # Code health
