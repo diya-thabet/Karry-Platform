@@ -359,11 +359,15 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   - Column default `'field'` plus check constraints; existing rows need nothing.
   - The generated OpenAPI marks init-with-default properties as optional, so the portal reads `role ?? "field"` (the `restrict-template-expressions` lint rule catches `undefined` in a translation key).
 - **Local runs:** Identity 225/226 (the known `python3` Keycloak test), Sync 59, BuildingBlocks 284 + 57, architecture 34, authorization 10, Workers 14, isolation 794, Host 67/67 (the health test failed once on a container connection and passed on rerun), portal tablets 6/6.
-- **Slice 2** (branch `feat/p3.5-desk-data`, ADR-0045 §5): Weighbridge `TrucksSync` (`trucks`, the company's) and Sales `DeskSalesSync` (`customers` who may load at the site, active `products`, the site's `prices` in force and later, `Replace`), each returning nothing for a `field` scope.
+- **Slice 2** (#339, ADR-0045 §5): Weighbridge `TrucksSync` (`trucks`, the company's) and Sales `DeskSalesSync` (`customers` who may load at the site, active `products`, the site's `prices` in force and later, `Replace`), each returning nothing for a `field` scope.
   - Customers' allowed sites are a JSON column, so the site is checked in memory after the `changed_at` query.
   - `CompanyDays.DateOf` (Sales.Application) is the company-day rule shared by the price quote and the desk's prices.
   - Each source has a test in its own module (`ProductsAndPricesApiTests`, `TrucksApiTests`): the coverage gate is per assembly, and the Host test alone may not count.
-- **Next:** slice 3, the desk shell in the field app (role routing, Dexie v9 with the desk tables, plate search). `lastRefresh` must read only the field collections, or a field tablet that never gets the desk's has no refresh time.
+- **CodeScene on slice 2:** a row record with only primitive positional values (`CustomerSyncRow(Guid, string, string, string)`) counts as primitive obsession for the file; `required` init properties pass. Private helpers taking `(Guid, DateTimeOffset?)` were packed into a `DeskPull` record struct.
+- **Mistake (line endings):** Python `open(p, 'w')` on Windows writes CRLF; `dotnet format` then fails with ENDOFLINE. Write with `newline=''` (or use Edit), and count `` with `tr -cd '' | wc -c` (Git Bash `grep $''` missed them).
+- **Mistake (git):** a background `git commit && git push` raced a branch switch (`index.lock`). Wait for a background git command before running another.
+- **Slice 3** (#340, ADR-0045 §6): `DeviceRecord.role`, `DeskHome` in `App.tsx`, `Desk.tsx` (plate search, truck card), Dexie v9, `searchTrucks`/`plateKey` in `@karry/offline`; `lastRefresh` reads the field collections only. Enter searches the current text when the list shown is for earlier keystrokes (the test caught the race).
+- **Next:** slice 4, pass 1 and open trucks (weight, indicator photo, direction, customer and product, keyboard shortcuts; `openTrucks` Dexie table).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 
@@ -377,7 +381,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   - CodeScene on new code: 5 arguments (`Verification(section, hash, uri, english, roll)`) and a method with many `??`/ternaries both fail; pack arguments in a private record struct, and move branches to helpers.
 - **GitHub outage (2026-12-02 afternoon):** Actions had a major outage, so PRs got no checks; the merge guard waited, then refused on the first failure it saw. Check githubstatus.com before suspecting the repository.
 - **Mistake:** a status message claimed PR #333 was open before it was pushed. Report a PR only after `gh pr create` returns its URL.
-- **Next:** P3.5, the weighbridge desk, per [its slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.5-desk-plan.md): slice 1 merged (#338), slice 2 on `feat/p3.5-desk-data`; the `cross-spawn` bump after 2026-12-05 18:49 UTC.
+- **Next:** P3.5, the weighbridge desk, per [its slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.5-desk-plan.md): slices 1 and 2 merged (#338, #339), slice 3 in review; the `cross-spawn` bump after 2026-12-05 18:49 UTC.
 - **Local gotcha:** `KeycloakLoginTests.The_realm_upgrade_script_finds_a_freshly_imported_realm_up_to_date` fails on this Windows machine because it starts `python3` (only `python` exists here); CI (Linux) runs it.
 
 ### 2026-12-02 (afternoon) — P3.Q closed; P3.3 ticket numbering done (agent)

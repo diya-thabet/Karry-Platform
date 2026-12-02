@@ -15,7 +15,12 @@ export interface DeviceRecord {
   clockOffsetMs: number;
   /** The last sequence number given to a command (schema v2); absent before the first command. */
   lastSequence?: number;
+  /** What the device is for, chosen at enrollment (ADR-0045 §4): absent on a device enrolled before P3.5, a field tablet. */
+  role?: DeviceRole;
 }
+
+/** `field`: shifts and checklists; `weighbridge`: the weighbridge desk (ADR-0045). */
+export type DeviceRole = "field" | "weighbridge";
 
 /** What the server says about how this tablet behaves (US-P1-OFF-04 AC2/AC3). */
 export interface SettingsRecord {
@@ -75,8 +80,26 @@ export interface NoticeReadRecord { id: string; readAt: string }
 /** An asset as stored: with the normalized words of its code, name, make, model, serial and plate (search index). */
 export type StoredAsset = AssetRow & { words: string[] };
 
+/**
+ * A truck for the weighbridge desk (P3.5, Weighbridge `trucks`, ADR-0045 §5): the company's, with its plate's search
+ * key (letters and digits, upper case), the registered tare and the legal payload in kg (decimal strings).
+ */
+export interface TruckRow { id: string; plate: string; plateKey: string; status: string; tareKg: string | null; tareOn: string | null; maxPayloadKg: string | null }
+
+/** A customer who may load at the desk's site (Sales `customers`): basis `t` or `m3-loose`; a blocked one asks for an override. */
+export interface CustomerRow { id: string; code: string; legalName: string; basis: string; blocked: boolean; blockedReason: string | null }
+
+/** An active product (Sales `products`), sold per `saleUnit` (`t` or `m3-loose`). */
+export interface ProductRow { id: string; code: string; name: string; saleUnit: string; materialId: string }
+
+/** A price list version of the desk's site (Sales `prices`): the site's (no customer) or a customer's, from `effectiveFrom`. */
+export interface PriceRow { id: string; customerId: string | null; currency: string; effectiveFrom: string; lines: { productId: string; unitPrice: string }[] }
+
+/** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
+export const deskCollections = ["trucks", "customers", "products", "prices"] as const;
+
 export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices"] as const;
-export type Collection = (typeof collections)[number];
+export type Collection = (typeof collections)[number] | (typeof deskCollections)[number];
 
 export interface SyncStateRecord {
   collection: Collection;
@@ -167,6 +190,10 @@ export type KarryOfflineDb = Dexie & {
   safetyHolds: EntityTable<SafetyHoldRow, "id">;
   reviewOutcomes: EntityTable<ReviewOutcomeRow, "id">;
   notices: EntityTable<NoticeRow, "id">;
+  trucks: EntityTable<TruckRow, "id">;
+  customers: EntityTable<CustomerRow, "id">;
+  products: EntityTable<ProductRow, "id">;
+  prices: EntityTable<PriceRow, "id">;
   noticeReads: EntityTable<NoticeReadRecord, "id">;
   drafts: EntityTable<DraftRecord, "id">;
   syncState: EntityTable<SyncStateRecord, "collection">;
@@ -176,7 +203,7 @@ export type KarryOfflineDb = Dexie & {
 };
 
 /**
- * Opens the tablet's database, schema v8 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10). Indexes serve the offline screens: machines by code, label
+ * Opens the tablet's database, schema v9 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 the weighbridge desk's data of P3.5). Indexes serve the offline screens: machines by code, label
  * code, site and words (multi-entry); users by employee ID; meters by machine; the outbox by sequence.
  */
 export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
@@ -224,6 +251,13 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
   db.version(8).stores({
     notices: "id, recipientId",
     noticeReads: "id",
+  });
+  // v9 (P3.5): the weighbridge desk's trucks (by plate key), customers, products and price versions; filled by the next pull.
+  db.version(9).stores({
+    trucks: "id, plateKey",
+    customers: "id, code",
+    products: "id, code",
+    prices: "id, customerId",
   });
   return db;
 }

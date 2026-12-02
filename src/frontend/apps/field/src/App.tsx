@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { CircleCheck, Download, Droplets, FilePen, HardDriveDownload, History as HistoryIcon, Lock, Mountain, Play, ScanLine, Square, TriangleAlert, type LucideIcon } from "lucide-react";
 import { I18nProvider, useTranslation, type I18n } from "@karry/i18n";
-import type { DeviceRecord, KarryOfflineDb, SettingsRecord } from "@karry/offline";
+import { searchTrucks, type DeviceRecord, type KarryOfflineDb, type SettingsRecord } from "@karry/offline";
 import { Button, LanguageDirection, LanguageSwitcher, ThemeProvider, ThemeSwitcher } from "@karry/ui";
+import { Desk } from "./Desk";
 import { Enroll } from "./Enroll";
 import { MachineFinder } from "./MachineFinder";
 import type { Camera, Photo } from "./camera";
@@ -254,6 +255,30 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
   );
 }
 
+/** The home of a device enrolled as a weighbridge desk (ADR-0045 §1): the desk, with the tablet's state beside it. */
+function DeskHome({ environment, device, session, autoLockMinutes, lock }: {
+  environment: FieldEnvironment; device: DeviceRecord; session: Session; autoLockMinutes: number; lock: () => void;
+}) {
+  const { t } = useTranslation();
+  useAutoLock(autoLockMinutes, lock);
+  const search = useCallback((text: string) => searchTrucks(environment.db, text), [environment.db]);
+  return (
+    <Desk
+      who={t("field.unlock.user", { name: session.name, employeeId: session.employeeId })}
+      lock={lock}
+      search={search}
+      status={(
+        <>
+          <UpdateOffer updates={environment.updates} />
+          <StorageWarning persisted={environment.persisted} />
+          <ReferenceStatus db={environment.db} device={device} pull={environment.pull} />
+          <OutboxStatus db={environment.db} />
+        </>
+      )}
+    />
+  );
+}
+
 /** Enrolment until this tablet has a device key, then the lock screen until someone unlocks it, then the home screen. */
 function Tablet({ environment }: { environment: FieldEnvironment }) {
   const [device, setDevice] = useState<DeviceRecord | null | undefined>(undefined);
@@ -288,7 +313,8 @@ function Tablet({ environment }: { environment: FieldEnvironment }) {
     return <Unlock unlock={environment.unlock} onUnlocked={(unlocked) => { void purgeDrafts(environment.db, new Date()); setSession(unlocked); }} />;
   }
 
-  return <Home environment={environment} device={device} session={session} autoLockMinutes={settings?.autoLockMinutes ?? 5} lock={lock} />;
+  const home = { environment, device, session, autoLockMinutes: settings?.autoLockMinutes ?? 5, lock };
+  return device.role === "weighbridge" ? <DeskHome {...home} /> : <Home {...home} />;
 }
 
 /** Field app: outdoor high-contrast theme by default, field density (≥ 48 px targets, ≥ 16 px text). */
