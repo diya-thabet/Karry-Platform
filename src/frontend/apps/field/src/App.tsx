@@ -263,6 +263,7 @@ function DeskHome({ environment, device, session, autoLockMinutes, lock }: {
   useAutoLock(autoLockMinutes, lock);
   const desk = useMemo(() => ({
     db: environment.db, camera: environment.camera, take: (video: HTMLVideoElement) => environment.take(video, device.deviceId), userId: session.userId,
+    appVersion: environment.appVersion,
   }), [environment, device.deviceId, session.userId]);
   return (
     <Desk

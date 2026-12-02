@@ -122,7 +122,7 @@ describe("checklists and holds (P2.6)", () => {
   });
 });
 
-describe("schema upgrade (P2.5 to P3.5: schemas v3 to v11)", () => {
+describe("schema upgrade (P2.5 to P3.5: schemas v3 to v12)", () => {
   it("opens a v2 database with its outbox and blobs intact and the new tables empty", async () => {
     const name = `upgrade-${String(++n)}`;
     const v2 = new Dexie(name);
@@ -144,10 +144,10 @@ describe("schema upgrade (P2.5 to P3.5: schemas v3 to v11)", () => {
     expect(await upgraded.reviewOutcomes.count()).toBe(0);
     expect(await upgraded.notices.count()).toBe(0);
     expect(await upgraded.noticeReads.count()).toBe(0);
-    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices, upgraded.openTrucks, upgraded.fieldAccess]) {
+    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices, upgraded.openTrucks, upgraded.fieldAccess, upgraded.numbering]) {
       expect(await table.count()).toBe(0);
     }
-    expect(upgraded.verno).toBe(11);
+    expect(upgraded.verno).toBe(12);
     await upgraded.delete();
   });
 });

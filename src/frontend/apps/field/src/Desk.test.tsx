@@ -9,7 +9,8 @@ import type { Camera, Photo } from "./camera";
 import type { Session } from "./unlock";
 import { createUpdates } from "./updates";
 
-const weighmaster: Session = { userId: "u1", name: "Sami Trabelsi", employeeId: "PB-1", checkedBy: "server" };
+const weighmasterId = "0197abcd-1234-7000-8000-0000000000e1";
+const weighmaster: Session = { userId: weighmasterId, name: "Sami Trabelsi", employeeId: "PB-1", checkedBy: "server" };
 
 const truck = (id: string, plate: string, overrides: Partial<TruckRow> = {}): TruckRow => ({
   id, plate, plateKey: plateKey(plate), status: "active", tareKg: "14250", tareOn: "2026-11-30", maxPayloadKg: "26000", ...overrides,
@@ -140,7 +141,7 @@ describe("weighbridge desk shell (P3.5 slice 3, ADR-0045 §1)", () => {
     expect(await screen.findByRole("heading", { name: "Second pass of 123 TU 4567" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Weigh: first pass" })).not.toBeInTheDocument();
     const [kept] = await env.db.openTrucks.toArray();
-    expect(kept).toMatchObject({ truckId: "t1", direction: "outbound", customerId: null, productId: "p1", weighmasterId: "u1", firstPass: { kg: "14250" } });
+    expect(kept).toMatchObject({ truckId: "t1", direction: "outbound", customerId: null, productId: "p1", weighmasterId, firstPass: { kg: "14250" } });
     const keptPhoto = kept?.firstPass.photo as Photo;
     expect([keptPhoto.capture, Array.from(keptPhoto.content)]).toEqual([photo.capture, [1, 2, 3]]);
   });
@@ -151,7 +152,7 @@ describe("weighbridge desk, second pass (P3.5 slice 5, ADR-0045 §8-§9)", () =>
     const env = await desk("weighbridge");
     await env.db.openTrucks.put({
       id: "o1", truckId: "t1", plate: "123 TU 4567", direction: "outbound", customerId, productId: "p1", driver: null,
-      firstPass: { kg: "14250", at: "2026-12-02T08:00:00.000Z", photo }, weighmasterId: "u1",
+      firstPass: { kg: "14250", at: "2026-12-02T08:00:00.000Z", photo }, weighmasterId,
     });
     await unlocked(env);
     const open = await screen.findByRole("region", { name: "Trucks on their first pass" });
@@ -213,7 +214,7 @@ describe("weighbridge desk, second pass (P3.5 slice 5, ADR-0045 §8-§9)", () =>
 describe("weighbridge desk, price preview (P3.5 slice 5c, ADR-0045 §10)", () => {
   async function priced(env: FieldEnvironment, reads: string[]) {
     await env.db.sites.put({ id: "s1", code: "S1", name: "Carrière Nord", type: "quarry", timeZone: "Africa/Tunis" });
-    await env.db.fieldAccess.put({ id: "u1", reads });
+    await env.db.fieldAccess.put({ id: weighmasterId, reads });
     await env.db.prices.bulkPut([
       { id: "v1", customerId: null, currency: "TND", effectiveFrom: "2026-01-01", lines: [{ productId: "p1", unitPrice: "30.5" }] },
       { id: "v2", customerId: "c1", currency: "TND", effectiveFrom: "2026-01-01", lines: [{ productId: "p1", unitPrice: "27.5" }] },
@@ -225,7 +226,7 @@ describe("weighbridge desk, price preview (P3.5 slice 5c, ADR-0045 §10)", () =>
     await priced(env, reads);
     await env.db.openTrucks.put({
       id: "o1", truckId: "t1", plate: "123 TU 4567", direction: "outbound", customerId, productId: "p1", driver: null,
-      firstPass: { kg: "14250", at: "2026-12-02T08:00:00.000Z", photo }, weighmasterId: "u1",
+      firstPass: { kg: "14250", at: "2026-12-02T08:00:00.000Z", photo }, weighmasterId,
     });
     await unlocked(env);
     fireEvent.click(await within(await screen.findByRole("region", { name: "Trucks on their first pass" })).findByRole("button", { name: /^123 TU 4567/ }));
@@ -258,5 +259,52 @@ describe("weighbridge desk, price preview (P3.5 slice 5c, ADR-0045 §10)", () =>
     expect(await within(pass).findByRole("status")).toHaveTextContent("Net 24,000 kg");
     expect(within(pass).queryByRole("group", { name: "Price" })).not.toBeInTheDocument();
     expect(within(pass).queryByText(/Unit price|TND/)).not.toBeInTheDocument();
+  });
+});
+
+describe("weighbridge desk, signing the ticket (P3.5 slice 6b, ADR-0045 §12)", () => {
+  async function ready(blocks: { id: string; first: number; last: number; next: number }[]) {
+    const env = await desk("weighbridge");
+    await env.db.device.update("this", { deviceId: "0197abcd-1234-7000-8000-0000000000d1" });
+    await env.db.numbering.put({ id: "this", policy: "online_only", storedTareAllowed: false, blocks, provisionalNext: 1, refreshedAt: "2026-12-03T06:00:00Z" });
+    await env.db.openTrucks.put({
+      id: "o1", truckId: "t1", plate: "123 TU 4567", direction: "outbound", customerId: null, productId: "p1", driver: null,
+      firstPass: { kg: "14250", at: "2026-12-03T07:00:00.000Z", photo }, weighmasterId,
+    });
+    await unlocked(env);
+    fireEvent.click(await within(await screen.findByRole("region", { name: "Trucks on their first pass" })).findByRole("button", { name: /^123 TU 4567/ }));
+    const pass = await screen.findByRole("region", { name: "Second pass" });
+    const sign = within(pass).getByRole("button", { name: "Sign the ticket" });
+    expect(sign).toBeDisabled();
+    fireEvent.change(within(pass).getByLabelText(/^Weight on the indicator/), { target: { value: "38250" } });
+    fireEvent.click(within(pass).getByRole("button", { name: "Photograph the indicator" }));
+    fireEvent.loadedData(await screen.findByLabelText("Camera: frame what to photograph"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Take the photo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Keep this photo/ }));
+    await within(pass).findByText("Indicator photo taken");
+    return { env, pass, sign };
+  }
+
+  it("signs once the weight and its photo are there, then says the number and closes the truck", async () => {
+    const { env, sign } = await ready([{ id: "b1", first: 101, last: 150, next: 102 }]);
+    expect(sign).toBeEnabled();
+
+    fireEvent.click(sign);
+
+    expect(await screen.findByText("Ticket 102 signed. It leaves as soon as the desk is online.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Second pass" })).not.toBeInTheDocument();
+    expect(await screen.findByText("No truck is waiting for its second pass.")).toBeInTheDocument();
+    const [command] = await env.db.outbox.toArray();
+    expect(command?.type).toBe("weighbridge.ticket.issue.v1");
+    expect(await env.db.openTrucks.count()).toBe(0);
+  });
+
+  it("says why it cannot sign with no number left, and keeps the truck open", async () => {
+    const { env, pass, sign } = await ready([]);
+
+    fireEvent.click(sign);
+
+    expect(await within(pass).findByRole("alert")).toHaveTextContent("No ticket number left: connect the desk to the network to get numbers, then sign again.");
+    expect([await env.db.outbox.count(), await env.db.openTrucks.count()]).toEqual([0, 1]);
   });
 });

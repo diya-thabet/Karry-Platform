@@ -3,9 +3,11 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import type { CustomerRow, OpenTruckRecord, TruckRow } from "@karry/offline";
 import { StatusChip, TextField } from "@karry/ui";
+import type { TicketNumber } from "./numberingRules";
 import { IndicatorPhoto, type PassOneEnvironment } from "./PassOne";
 import { PricePreview } from "./PricePreview";
 import { overrideReasonMaxLength, passTwoResult, type PassTwoInput, type PassTwoResult } from "./passTwoRules";
+import { TicketSigning } from "./TicketSigning";
 
 /** The net and what the server will say: a refusal, the warnings, the flags the ticket carries for review. */
 function Outcome({ result }: { result: PassTwoResult }) {
@@ -42,7 +44,22 @@ function Outcome({ result }: { result: PassTwoResult }) {
  * the indicator photo, and before signing the net with the server's refusals (shared vectors), the desk's warnings,
  * and a blocked customer's override (RULE-WB-07: who and why).
  */
-export function PassTwo({ environment, open, truck }: { environment: PassOneEnvironment; open: OpenTruckRecord; truck: TruckRow }) {
+/** A blocked customer's override (RULE-WB-07): the site manager who allows it, and why. */
+function OverrideFields({ input, change }: { input: PassTwoInput; change: (values: Partial<PassTwoInput>) => void }) {
+  const { t } = useTranslation();
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-xl border-[length:var(--karry-border-width)] border-border p-4">
+      <legend className="px-1 font-semibold">{t("field.desk.override")}</legend>
+      <TextField label={t("field.desk.overrideBy")} autoComplete="off" value={input.overrideBy} onChange={(e) => { change({ overrideBy: e.target.value }); }} />
+      <TextField label={t("field.desk.overrideReason")} autoComplete="off" maxLength={overrideReasonMaxLength} value={input.overrideReason}
+        onChange={(e) => { change({ overrideReason: e.target.value }); }} />
+    </fieldset>
+  );
+}
+
+export function PassTwo({ environment, open, truck, onSigned }: {
+  environment: PassOneEnvironment; open: OpenTruckRecord; truck: TruckRow; onSigned: (number: TicketNumber) => void;
+}) {
   const { t, i18n } = useTranslation();
   const [customer, setCustomer] = useState<CustomerRow | null>(null);
   useEffect(() => {
@@ -64,16 +81,10 @@ export function PassTwo({ environment, open, truck }: { environment: PassOneEnvi
         value={input.weight} className="text-2xl" onChange={(e) => { change({ weight: e.target.value }); }}
         error={input.weight.trim() !== "" && result === null ? t("field.desk.weightInvalid") : undefined} />
       <IndicatorPhoto environment={environment} photo={input.photo} onPhoto={(photo) => { change({ photo }); }} />
-      {customer?.blocked && (
-        <fieldset className="flex flex-col gap-3 rounded-xl border-[length:var(--karry-border-width)] border-border p-4">
-          <legend className="px-1 font-semibold">{t("field.desk.override")}</legend>
-          <TextField label={t("field.desk.overrideBy")} autoComplete="off" value={input.overrideBy} onChange={(e) => { change({ overrideBy: e.target.value }); }} />
-          <TextField label={t("field.desk.overrideReason")} autoComplete="off" maxLength={overrideReasonMaxLength} value={input.overrideReason}
-            onChange={(e) => { change({ overrideReason: e.target.value }); }} />
-        </fieldset>
-      )}
+      {customer?.blocked && <OverrideFields input={input} change={change} />}
       {result && <Outcome result={result} />}
       <PricePreview db={environment.db} userId={environment.userId} open={open} customer={customer} net={result?.check.net ?? null} />
+      <TicketSigning environment={environment} open={open} input={input} ready={result?.ready ?? false} onSigned={onSigned} />
     </section>
   );
 }

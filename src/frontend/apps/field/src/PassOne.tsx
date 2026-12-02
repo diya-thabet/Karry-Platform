@@ -15,6 +15,8 @@ export interface PassOneEnvironment {
   take: (video: HTMLVideoElement) => Promise<Photo>;
   /** The unlocked weighmaster. */
   userId: string;
+  /** The app's version, as a signed ticket's envelope names it. */
+  appVersion: string;
 }
 
 const noCustomer = "none";

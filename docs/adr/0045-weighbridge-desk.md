@@ -129,6 +129,29 @@ half away from zero to the currency's minor units, in integers). `tests/vectors/
 loose m³ sees the unit price only: the volume needs the density version at issue. The server prices the ticket at
 issue; the preview never travels with it.
 
+### 11. Ticket numbers at the desk (as built, P3.5 slice 6a)
+
+After each sync, a desk asks `GET /weighbridge/numbering/desk` for the company's policy, the stored-tare setting and
+its open blocks, and keeps them in a desk-only Dexie record (`numbering`, v12). When fewer than 10 numbers are left it
+reserves a block first (`POST /weighbridge/number-blocks`, with an idempotency key). A block keeps the later of the
+server's next number and the desk's own, so numbers given offline and not yet uploaded stay given; a block the server no
+longer lists is dropped. The next number is the oldest block's next; with none left, a provisional
+`P-{desk}-{sequence}` where the company allows it (`provisional_allowed`), else the desk may not sign. The server takes a
+block's numbers in order and once, so the desk takes a number only in the IndexedDB transaction that keeps its ticket
+(`takeNumber`, checked again inside it), never before.
+
+### 12. Signing the ticket (as built, P3.5 slice 6b)
+
+Once the second pass is ready (a weight, its photo, no refusal), the weighmaster signs. The desk builds the record
+member for member as the server's strict `TicketRecord` reads it (optional members left out when null; the
+`tests/vectors/scale-ticket-record.json` records are built by the desk's tests and read by the server's), signs an
+envelope v1 naming both indicator photos (each once) for the weighmaster, and enqueues
+`weighbridge.ticket.issue.v1` with the photos as evidence, their capture records and the clock offset. The number is
+taken, the command written and the open truck closed in one IndexedDB transaction (`enqueueWith` in
+`@karry/offline`: a write that refuses aborts the transaction, so nothing it did stays): a number is never given
+without its ticket, and a truck's ticket is never signed twice. With no number left under `online_only`, the desk
+says so and keeps the truck open. The desk confirms the number (or the provisional one) and empties the weighing.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

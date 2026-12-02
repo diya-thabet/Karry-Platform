@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Lock, Scale, Truck } from "lucide-react";
+import { CircleCheck, Lock, Scale, Truck } from "lucide-react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { searchTrucks, type OpenTruckRecord, type TruckRow } from "@karry/offline";
 import { Button, StatusChip, TextField } from "@karry/ui";
+import type { TicketNumber } from "./numberingRules";
 import { openTrucks } from "./passOneRules";
 import { PassOne, type PassOneEnvironment } from "./PassOne";
 import { PassTwo } from "./PassTwo";
@@ -116,9 +117,21 @@ function OpenTrucks({ open, onSelect }: { open: OpenTruckRecord[]; onSelect: (tr
   );
 }
 
+/** The ticket just signed: its number (final, or provisional until the desk is online), and that it leaves with the next sync. */
+function SignedNotice({ number }: { number: TicketNumber }) {
+  const { t } = useTranslation();
+  return (
+    <p role="status" className="flex items-center gap-2 rounded-xl bg-success-soft p-4 text-lg font-medium">
+      <CircleCheck aria-hidden className="size-6 shrink-0 text-success" />
+      {"number" in number ? t("field.desk.signed", { number: String(number.number) }) : t("field.desk.signedProvisional", { number: number.provisionalNumber })}
+    </p>
+  );
+}
+
 /** The chosen truck and what comes next: its first pass, or (open already) its second pass. */
-function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone }: {
+function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone, onSigned }: {
   environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: boolean; onWeigh: () => void; onDone: () => void;
+  onSigned: (number: TicketNumber) => void;
 }) {
   const { t } = useTranslation();
   if (weighing && !open) {
@@ -129,7 +142,7 @@ function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone }: {
     <>
       <TruckCard truck={truck} />
       {open
-        ? <PassTwo key={open.id} environment={environment} open={open} truck={truck} />
+        ? <PassTwo key={open.id} environment={environment} open={open} truck={truck} onSigned={onSigned} />
         : (
             <Button onClick={onWeigh} className="min-h-16 text-xl">
               <Scale aria-hidden className="size-7" />
@@ -158,6 +171,7 @@ export function Desk({ who, lock, environment, status }: {
   const [truck, setTruck] = useState<TruckRow | null>(null);
   const [weighing, setWeighing] = useState(false);
   const [open, setOpen] = useState<OpenTruckRecord[]>([]);
+  const [signed, setSigned] = useState<TicketNumber | null>(null);
   const refresh = useCallback(() => { void openTrucks(db).then(setOpen); }, [db]);
   useEffect(refresh, [refresh]);
   const search = useCallback((text: string) => searchTrucks(db, text), [db]);
@@ -180,10 +194,12 @@ export function Desk({ who, lock, environment, status }: {
       </header>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <main className="flex flex-col gap-5">
+          {signed && <SignedNotice number={signed} />}
           <PlateSearch search={search} onSelect={select} />
           {truck && (
             <ChosenTruck environment={environment} truck={truck} open={open.find((o) => o.truckId === truck.id)} weighing={weighing}
-              onWeigh={() => { setWeighing(true); }} onDone={() => { setWeighing(false); refresh(); }} />
+              onWeigh={() => { setWeighing(true); }} onDone={() => { setWeighing(false); refresh(); }}
+              onSigned={(number) => { setSigned(number); select(null, false); refresh(); }} />
           )}
         </main>
         <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">
