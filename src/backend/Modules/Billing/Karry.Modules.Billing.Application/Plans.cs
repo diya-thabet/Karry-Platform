@@ -53,8 +53,7 @@ public sealed class PublishPlanHandler(IPlanStore plans, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(command);
         var versions = await plans.VersionsAsync(command.Code, cancellationToken).ConfigureAwait(false);
-        var plan = Plan.Publish(clock, command.Code, versions.Count > 0 ? versions[0] : null, command.Name, command.Features, command.Limits,
-            command.Prices?.Select(p => new PlanPrice(p.Currency, PlanPriceDto.ParsePeriod(p.Period), p.PerSite, p.ExtraAsset)), actor);
+        var plan = Plan.Publish(clock, versions.Count > 0 ? versions[0] : null, new PlanDraft(command.Code, command.Name, command.Features, command.Limits, command.Prices?.Select(p => new PlanPrice(p.Currency, PlanPriceDto.ParsePeriod(p.Period), p.PerSite, p.ExtraAsset))), actor);
         if (!plan.IsSuccess)
         {
             return plan.Error;

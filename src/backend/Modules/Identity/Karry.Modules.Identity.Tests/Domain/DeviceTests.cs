@@ -83,10 +83,10 @@ public sealed class DeviceTests
         using var thief = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var point = key.ExportParameters(false).Q;
 
-        var stolen = Device.Enrol(clock, enrollment, code, point.X!, point.Y!, Proof(thief, code), "Tablette", null, null, null);
-        var otherCode = Device.Enrol(clock, enrollment, code, point.X!, point.Y!, Proof(key, "AAAA-AAAA-AAAA-AAAA"), "Tablette", null, null, null);
-        var notAPoint = Device.Enrol(clock, enrollment, code, new byte[32], new byte[32], Proof(key, code), "Tablette", null, null, null);
-        var noName = Device.Enrol(clock, enrollment, code, point.X!, point.Y!, Proof(key, code), "  ", null, null, null);
+        var stolen = Device.Enrol(clock, enrollment, new TabletKey(code, point.X!, point.Y!, Proof(thief, code)), Named("Tablette"));
+        var otherCode = Device.Enrol(clock, enrollment, new TabletKey(code, point.X!, point.Y!, Proof(key, "AAAA-AAAA-AAAA-AAAA")), Named("Tablette"));
+        var notAPoint = Device.Enrol(clock, enrollment, new TabletKey(code, new byte[32], new byte[32], Proof(key, code)), Named("Tablette"));
+        var noName = Device.Enrol(clock, enrollment, new TabletKey(code, point.X!, point.Y!, Proof(key, code)), Named("  "));
 
         new[] { stolen, otherCode, notAPoint }.Select(r => r.Error!.Code).Should().AllBe("devices.key_invalid");
         noName.Error!.Code.Should().Be("devices.name_invalid");
@@ -190,15 +190,17 @@ public sealed class DeviceTests
     private Karry.SharedKernel.Results.Result<Device> Enrol(DeviceEnrollment enrollment, string code, ECDsa key)
     {
         var point = key.ExportParameters(false).Q;
-        return Device.Enrol(clock, enrollment, code, point.X!, point.Y!, Proof(key, code), " Tablette pesage ", "Galaxy Tab A9", "Android 14", "1.0.0");
+        return Device.Enrol(clock, enrollment, new TabletKey(code, point.X!, point.Y!, Proof(key, code)), new TabletDetails(" Tablette pesage ", "Galaxy Tab A9", "Android 14", "1.0.0"));
     }
+
+    private static TabletDetails Named(string name) => new(name, null, null, null);
 
     private static byte[] Proof(ECDsa key, string code) =>
         key.SignData(Encoding.UTF8.GetBytes($"karry-enroll:{code}"), HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
 
     private UserAccount FieldUser()
     {
-        var user = UserAccount.CreateFieldUser(clock, Tenant, "Karim", "Trabelsi", "EMP-042", "804613", [new(Roles.Operator, Site)], "admin").Value;
+        var user = UserAccount.CreateFieldUser(clock, Tenant, new NewFieldUser("Karim", "Trabelsi", "EMP-042", "804613", [new(Roles.Operator, Site)], "admin")).Value;
         user.ClearDomainEvents();
         return user;
     }

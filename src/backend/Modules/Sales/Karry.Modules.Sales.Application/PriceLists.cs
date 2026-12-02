@@ -97,7 +97,7 @@ public sealed class PriceListOperations(
         }
 
         var today = await TodayAsync(cancellationToken).ConfigureAwait(false);
-        var list = PriceList.Create(clock, Tenant, today, siteId, input.CustomerId, currency.Value, effectiveFrom, lines.Value, caller.Subject);
+        var list = PriceList.Create(clock, Tenant, today, new NewPriceList(siteId, input.CustomerId, currency.Value, effectiveFrom, lines.Value, caller.Subject));
         if (!list.IsSuccess)
         {
             return list;

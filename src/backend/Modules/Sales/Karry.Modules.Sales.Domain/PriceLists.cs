@@ -38,26 +38,21 @@ public sealed record PriceListChanged(Guid PriceListId, IReadOnlyList<PriceLine>
 public sealed record PriceListWithdrawn(Guid PriceListId, string? Actor) : DomainEvent;
 
 /// <summary>
+/// A price list version to create: the site, the customer (null: every customer of the site), the currency, the first
+/// day it applies, its lines, and who creates it.
+/// </summary>
+public sealed record NewPriceList(Guid SiteId, Guid? CustomerId, string Currency, DateOnly EffectiveFrom, IReadOnlyList<PriceLine> Lines, string? Actor);
+
+/// <summary>
 /// One version of a price list (US-P3-SAL-02 AC2, ADR-0042): the prices of a site, or of one customer at a site, from a
 /// date on the company's clock until the next version. Once in force a version never changes (tickets were priced from
 /// it): a correction is a new version. Before that it can be changed or withdrawn.
 /// </summary>
 public sealed class PriceList : AggregateRoot<PriceListId>, ITenantOwned
 {
-    private PriceList(
-        PriceListId id, TenantId tenantId, Guid siteId, Guid? customerId, string currency, DateOnly effectiveFrom, IReadOnlyList<PriceLine> lines,
-        DateTimeOffset at)
+    private PriceList(PriceListId id)
         : base(id)
     {
-        TenantId = tenantId;
-        SiteId = siteId;
-        CustomerId = customerId;
-        Currency = currency;
-        EffectiveFrom = effectiveFrom;
-        Lines = lines;
-        Status = PriceListStatus.Active;
-        CreatedAt = at;
-        ChangedAt = at;
     }
 
     // EF Core
@@ -91,21 +86,35 @@ public sealed class PriceList : AggregateRoot<PriceListId>, ITenantOwned
     /// <summary>The record version (PostgreSQL <c>xmin</c>), sent back as <c>If-Match</c> (H-C1).</summary>
     public uint Version { get; private set; }
 
-    public static Result<PriceList> Create(
-        TimeProvider clock, TenantId tenant, DateOnly today, Guid siteId, Guid? customerId, string currency, DateOnly effectiveFrom,
-        IReadOnlyList<PriceLine> lines, string? actor)
+    /// <summary>A new version of a site's (or a customer's) prices, from <paramref name="today"/> (company's clock) on.</summary>
+    public static Result<PriceList> Create(TimeProvider clock, TenantId tenant, DateOnly today, NewPriceList version)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(lines);
-        if (effectiveFrom < today)
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(version.Lines);
+        if (version.EffectiveFrom < today)
         {
             // Tickets already issued were priced from the lists then in force: prices are never back-dated.
             return PriceRules.BackDated;
         }
 
         var at = clock.GetUtcNow();
-        var list = new PriceList(EntityId.New<PriceListId>(clock), tenant, siteId, customerId, currency, effectiveFrom, lines, at);
-        list.Raise(new PriceListCreated(list.Id.Value, siteId, customerId, currency, effectiveFrom, lines, actor) { OccurredAt = at });
+        var list = new PriceList(EntityId.New<PriceListId>(clock))
+        {
+            TenantId = tenant,
+            SiteId = version.SiteId,
+            CustomerId = version.CustomerId,
+            Currency = version.Currency,
+            EffectiveFrom = version.EffectiveFrom,
+            Lines = version.Lines,
+            Status = PriceListStatus.Active,
+            CreatedAt = at,
+            ChangedAt = at,
+        };
+        list.Raise(new PriceListCreated(list.Id.Value, version.SiteId, version.CustomerId, version.Currency, version.EffectiveFrom, version.Lines, version.Actor)
+        {
+            OccurredAt = at,
+        });
         return list;
     }
 

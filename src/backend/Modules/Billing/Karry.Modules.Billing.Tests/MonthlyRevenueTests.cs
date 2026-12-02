@@ -14,15 +14,12 @@ public sealed class MonthlyRevenueTests
 
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 10, 29, 8, 0, 0, TimeSpan.Zero));
 
-    private static Plan Priced { get; } = Plan.Publish(new FakeTimeProvider(), "professional", null, "Professional",
-        [Features.FieldOperations], new Dictionary<string, int>(),
-        [
+    private static Plan Priced { get; } = Plan.Publish(new FakeTimeProvider(), null, new PlanDraft("professional", "Professional", [Features.FieldOperations], new Dictionary<string, int>(), [
             new PlanPrice("EUR", BillingPeriod.Monthly, 590m, 5m), new PlanPrice("EUR", BillingPeriod.Annual, 5900m, 50m),
             new PlanPrice("TND", BillingPeriod.Monthly, 1990m, 15m),
-        ], actor: null).Value;
+        ]), null).Value;
 
-    private static Plan Quoted { get; } = Plan.Publish(new FakeTimeProvider(), "enterprise", null, "Enterprise",
-        [Features.FieldOperations], new Dictionary<string, int>(), [], actor: null).Value;
+    private static Plan Quoted { get; } = Plan.Publish(new FakeTimeProvider(), null, new PlanDraft("enterprise", "Enterprise", [Features.FieldOperations], new Dictionary<string, int>(), []), null).Value;
 
     [Fact]
     public void A_monthly_subscription_bills_its_sites_and_extra_machines_each_month()

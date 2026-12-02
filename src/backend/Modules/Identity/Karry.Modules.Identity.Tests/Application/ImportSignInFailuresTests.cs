@@ -104,7 +104,7 @@ public sealed class ImportSignInFailuresTests
 
     private sealed class Store : IIdentityStore
     {
-        private readonly UserAccount user = UserAccount.Invite(TimeProvider.System, Tenant, "K", "U", "k@example.test", null, [new(Roles.Operator, null)], null).Value.User;
+        private readonly UserAccount user = UserAccount.Invite(TimeProvider.System, Tenant, new NewOfficeUser("K", "U", "k@example.test", null, [new(Roles.Operator, null)], null)).Value.User;
 
         public HashSet<Guid> Recorded { get; } = [];
 

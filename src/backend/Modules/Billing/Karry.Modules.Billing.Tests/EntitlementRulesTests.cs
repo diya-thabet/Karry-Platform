@@ -14,9 +14,7 @@ public sealed class EntitlementRulesTests
 
     private readonly Plan professional;
 
-    public EntitlementRulesTests() => professional = Plan.Publish(clock, "professional", null, "Professional",
-        [Features.FieldOperations, Features.Maintenance],
-        new Dictionary<string, int> { [Limits.OfficeUsers] = 15, [Limits.AssetsPerSite] = 50, [Limits.EdgeAgentsPerSite] = 0 }, [], actor: null).Value;
+    public EntitlementRulesTests() => professional = Plan.Publish(clock, null, new PlanDraft("professional", "Professional", [Features.FieldOperations, Features.Maintenance], new Dictionary<string, int> { [Limits.OfficeUsers] = 15, [Limits.AssetsPerSite] = 50, [Limits.EdgeAgentsPerSite] = 0 }, []), null).Value;
 
     [Fact]
     public void The_plan_alone_gives_its_features_and_limits()

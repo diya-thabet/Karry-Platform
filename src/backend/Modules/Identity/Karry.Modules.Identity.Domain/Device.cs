@@ -113,22 +113,16 @@ public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenan
 
     public static readonly Error Expired = Error.BusinessRule("devices.enrollment_expired", "This enrollment code has expired or was already used. Create a new one.");
 
-    private DeviceEnrollment(DeviceEnrollmentId id, TenantId tenantId, Guid siteId, string codeHash, DateTimeOffset createdAt, string? createdBy)
+    private DeviceEnrollment(DeviceEnrollmentId id)
         : base(id)
     {
-        TenantId = tenantId;
-        SiteId = siteId;
-        CodeHash = codeHash;
-        CreatedAt = createdAt;
-        ExpiresAt = createdAt + Lifetime;
-        CreatedBy = createdBy;
     }
 
     public TenantId TenantId { get; private set; }
 
     public Guid SiteId { get; private set; }
 
-    public string CodeHash { get; private set; }
+    public string CodeHash { get; private set; } = null!;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -144,7 +138,16 @@ public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenan
     {
         ArgumentNullException.ThrowIfNull(clock);
         var code = EnrollmentCode.New();
-        var enrollment = new DeviceEnrollment(EntityId.New<DeviceEnrollmentId>(clock), tenant, siteId, EnrollmentCode.Hash(EnrollmentCode.Normalize(code)!), clock.GetUtcNow(), actor);
+        var now = clock.GetUtcNow();
+        var enrollment = new DeviceEnrollment(EntityId.New<DeviceEnrollmentId>(clock))
+        {
+            TenantId = tenant,
+            SiteId = siteId,
+            CodeHash = EnrollmentCode.Hash(EnrollmentCode.Normalize(code)!),
+            CreatedAt = now,
+            ExpiresAt = now + Lifetime,
+            CreatedBy = actor,
+        };
         enrollment.Raise(new DeviceEnrollmentCreated(enrollment.Id.Value, siteId, enrollment.ExpiresAt, actor) { OccurredAt = enrollment.CreatedAt });
         return (enrollment, code);
     }
@@ -166,6 +169,15 @@ public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenan
 }
 
 /// <summary>
+/// The key a tablet presents to enrol: the P-256 point (x, y) and its proof of possession, a signature over
+/// <c>karry-enroll:&lt;code as typed&gt;</c> (<paramref name="TypedCode"/>).
+/// </summary>
+public sealed record TabletKey(string TypedCode, byte[] X, byte[] Y, byte[] Proof);
+
+/// <summary>What a tablet says about itself at enrollment: the name it is given, and its model, platform and app version.</summary>
+public sealed record TabletDetails(string? Name, string? Model, string? Platform, string? AppVersion);
+
+/// <summary>
 /// An enrolled tablet (US-P1-OFF-02, ADR-0028): bound to a tenant and a site, identified by the public half of a key
 /// it cannot export. <see cref="PinKey"/> is the per-tablet key of the offline PIN verifiers (ADR-0028 §4).
 /// </summary>
@@ -180,27 +192,16 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
     /// <summary>"Last seen" is written at most this often (not on every request).</summary>
     public static readonly TimeSpan SeenGranularity = TimeSpan.FromMinutes(1);
 
-    private Device(DeviceId id, TenantId tenantId, Guid siteId, string name, string? model, string? platform, string? appVersion, byte[] publicKeyX, byte[] publicKeyY, byte[] pinKey, DateTimeOffset enrolledAt)
+    private Device(DeviceId id)
         : base(id)
     {
-        TenantId = tenantId;
-        SiteId = siteId;
-        Name = name;
-        Model = model;
-        Platform = platform;
-        AppVersion = appVersion;
-        PublicKeyX = publicKeyX;
-        PublicKeyY = publicKeyY;
-        PinKey = pinKey;
-        EnrolledAt = enrolledAt;
-        Status = DeviceStatus.Active;
     }
 
     public TenantId TenantId { get; private set; }
 
     public Guid SiteId { get; private set; }
 
-    public string Name { get; private set; }
+    public string Name { get; private set; } = null!;
 
     public string? Model { get; private set; }
 
@@ -208,11 +209,11 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
 
     public string? AppVersion { get; private set; }
 
-    public byte[] PublicKeyX { get; private set; }
+    public byte[] PublicKeyX { get; private set; } = null!;
 
-    public byte[] PublicKeyY { get; private set; }
+    public byte[] PublicKeyY { get; private set; } = null!;
 
-    public byte[] PinKey { get; private set; }
+    public byte[] PinKey { get; private set; } = null!;
 
     public DeviceStatus Status { get; private set; }
 
@@ -225,29 +226,40 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
     public string? RevokedBy { get; private set; }
 
     /// <summary>
-    /// Enrols a tablet with a valid code: the public key must be a P-256 point and <paramref name="proof"/> its
-    /// signature (IEEE P1363) over <c>karry-enroll:&lt;code as typed&gt;</c>, so the caller holds the private key.
+    /// Enrols a tablet with a valid code: the public key must be a P-256 point and its proof the signature (IEEE P1363)
+    /// over <c>karry-enroll:&lt;code as typed&gt;</c>, so the caller holds the private key.
     /// </summary>
-    public static Result<Device> Enrol(
-        TimeProvider clock, DeviceEnrollment enrollment, string typedCode, byte[] x, byte[] y, byte[] proof,
-        string? name, string? model, string? platform, string? appVersion)
+    public static Result<Device> Enrol(TimeProvider clock, DeviceEnrollment enrollment, TabletKey key, TabletDetails details)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(enrollment);
-        if (!ProvesKey(x, y, proof, $"karry-enroll:{typedCode}"))
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(details);
+        if (!ProvesKey(key.X, key.Y, key.Proof, $"karry-enroll:{key.TypedCode}"))
         {
             return Error.Validation("devices.key_invalid", "The tablet's key or its proof is not valid.");
         }
 
-        var cleanName = name?.Trim();
+        var cleanName = details.Name?.Trim();
         if (string.IsNullOrEmpty(cleanName) || cleanName.Length > NameMaxLength)
         {
             return Error.Validation("devices.name_invalid", $"Give the tablet a name of at most {NameMaxLength} characters.");
         }
 
-        var device = new Device(
-            EntityId.New<DeviceId>(clock), enrollment.TenantId, enrollment.SiteId, cleanName, Clip(model, DetailMaxLength), Clip(platform, DetailMaxLength),
-            Clip(appVersion, AppVersionMaxLength), x, y, RandomNumberGenerator.GetBytes(32), clock.GetUtcNow());
+        var device = new Device(EntityId.New<DeviceId>(clock))
+        {
+            TenantId = enrollment.TenantId,
+            SiteId = enrollment.SiteId,
+            Name = cleanName,
+            Model = Clip(details.Model, DetailMaxLength),
+            Platform = Clip(details.Platform, DetailMaxLength),
+            AppVersion = Clip(details.AppVersion, AppVersionMaxLength),
+            PublicKeyX = key.X,
+            PublicKeyY = key.Y,
+            PinKey = RandomNumberGenerator.GetBytes(32),
+            EnrolledAt = clock.GetUtcNow(),
+            Status = DeviceStatus.Active,
+        };
         var used = enrollment.Use(clock, device.Id);
         if (!used.IsSuccess)
         {

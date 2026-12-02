@@ -111,7 +111,7 @@ public sealed class MeterOperations(IMeterStore store, AssetOperations assets, I
             return valid.Error;
         }
 
-        var meter = Meter.Add(clock, Tenant, assetId, valid.Value.Kind, valid.Value.Initial, valid.Value.On, caller.Subject);
+        var meter = Meter.Add(clock, Tenant, new NewMeter(assetId, valid.Value.Kind, valid.Value.Initial, valid.Value.On, caller.Subject));
         store.Add(meter);
         return await store.TrySaveAsync(meter, cancellationToken).ConfigureAwait(false) ? meter : Changed;
     }

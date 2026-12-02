@@ -36,37 +36,26 @@ public sealed record MeterEventReport(MeterEventKind Kind, DateTimeOffset Occurr
 /// </summary>
 public sealed class MeterReading : ITenantOwned
 {
-    internal MeterReading(Guid id, TenantId tenantId, MeterId meterId, decimal value, DateTimeOffset readAt, DateTimeOffset recordedAt, string? recordedBy)
-    {
-        Id = id;
-        TenantId = tenantId;
-        MeterId = meterId;
-        Value = value;
-        ReadAt = readAt;
-        RecordedAt = recordedAt;
-        RecordedBy = recordedBy;
-    }
-
-    // EF Core
-    private MeterReading()
+    // EF Core, and the meter that records it (with an initializer)
+    internal MeterReading()
     {
     }
 
-    public Guid Id { get; private set; }
+    public Guid Id { get; internal init; }
 
-    public TenantId TenantId { get; private set; }
+    public TenantId TenantId { get; internal init; }
 
-    public MeterId MeterId { get; private set; }
+    public MeterId MeterId { get; internal init; }
 
-    public decimal Value { get; private set; }
+    public decimal Value { get; internal init; }
 
     /// <summary>When the meter showed <see cref="Value"/>.</summary>
-    public DateTimeOffset ReadAt { get; private set; }
+    public DateTimeOffset ReadAt { get; internal init; }
 
     /// <summary>When the reading reached the server.</summary>
-    public DateTimeOffset RecordedAt { get; private set; }
+    public DateTimeOffset RecordedAt { get; internal init; }
 
-    public string? RecordedBy { get; private set; }
+    public string? RecordedBy { get; internal init; }
 }
 
 [EventType("assets.meter_added.v1")]
@@ -100,55 +89,37 @@ public enum MeterEventKind
 /// </summary>
 public sealed class MeterEvent : ITenantOwned
 {
-    internal MeterEvent(
-        Guid id, TenantId tenantId, MeterId meterId, AssetId assetId, MeterEventKind kind, DateTimeOffset occurredAt, decimal? valueBefore, decimal? valueAfter,
-        string reason, IReadOnlyList<string> photos, DateTimeOffset recordedAt, string? recordedBy)
-    {
-        Id = id;
-        TenantId = tenantId;
-        MeterId = meterId;
-        AssetId = assetId;
-        Kind = kind;
-        OccurredAt = occurredAt;
-        ValueBefore = valueBefore;
-        ValueAfter = valueAfter;
-        Reason = reason;
-        Photos = photos;
-        RecordedAt = recordedAt;
-        RecordedBy = recordedBy;
-    }
-
-    // EF Core
-    private MeterEvent()
+    // EF Core, and the meter that records it (with an initializer)
+    internal MeterEvent()
     {
         Reason = string.Empty;
     }
 
-    public Guid Id { get; private set; }
+    public Guid Id { get; internal init; }
 
-    public TenantId TenantId { get; private set; }
+    public TenantId TenantId { get; internal init; }
 
-    public MeterId MeterId { get; private set; }
+    public MeterId MeterId { get; internal init; }
 
-    public AssetId AssetId { get; private set; }
+    public AssetId AssetId { get; internal init; }
 
-    public MeterEventKind Kind { get; private set; }
+    public MeterEventKind Kind { get; internal init; }
 
     /// <summary>When it happened on the machine (not when it was recorded).</summary>
-    public DateTimeOffset OccurredAt { get; private set; }
+    public DateTimeOffset OccurredAt { get; internal init; }
 
-    public decimal? ValueBefore { get; private set; }
+    public decimal? ValueBefore { get; internal init; }
 
-    public decimal? ValueAfter { get; private set; }
+    public decimal? ValueAfter { get; internal init; }
 
-    public string Reason { get; private set; }
+    public string Reason { get; internal init; }
 
     /// <summary>The photos that show it, as <c>sha256:</c> references (evidence).</summary>
-    public IReadOnlyList<string> Photos { get; private set; } = [];
+    public IReadOnlyList<string> Photos { get; internal init; } = [];
 
-    public DateTimeOffset RecordedAt { get; private set; }
+    public DateTimeOffset RecordedAt { get; internal init; }
 
-    public string? RecordedBy { get; private set; }
+    public string? RecordedBy { get; internal init; }
 }
 
 [EventType("assets.meter_event_recorded.v1")]
@@ -161,6 +132,9 @@ public sealed record MeterEventRecorded(
 [AuditSubject("asset", nameof(AssetId))]
 public sealed record MeterStatusChanged(Guid MeterId, Guid AssetId, string From, string To, string? Actor) : DomainEvent;
 
+/// <summary>A meter to add to an asset: its kind, the value it shows when installed, the installation day, and who adds it.</summary>
+public sealed record NewMeter(AssetId Asset, MeterKind Kind, decimal InitialReading, DateOnly InstalledOn, string? Actor);
+
 /// <summary>
 /// An hour or kilometre meter of an asset (US-P1-AST-03). Its readings are kept apart (append-only, many per meter):
 /// the meter holds the last one, so a new reading is checked without loading the history.
@@ -170,17 +144,9 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
     private readonly List<MeterReading> pending = [];
     private readonly List<MeterEvent> pendingEvents = [];
 
-    private Meter(MeterId id, TenantId tenantId, AssetId assetId, MeterKind kind, decimal initialReading, DateOnly installedOn, DateTimeOffset at)
+    private Meter(MeterId id)
         : base(id)
     {
-        TenantId = tenantId;
-        AssetId = assetId;
-        Kind = kind;
-        InitialReading = initialReading;
-        InstalledOn = installedOn;
-        Status = MeterStatus.Ok;
-        CreatedAt = at;
-        ChangedAt = at;
     }
 
     // EF Core
@@ -227,13 +193,27 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
     }
 
     /// <summary>A new meter with its initial reading as the first of its history, read at the start of the installation day (UTC).</summary>
-    public static Meter Add(TimeProvider clock, TenantId tenant, AssetId asset, MeterKind kind, decimal initialReading, DateOnly installedOn, string? actor)
+    public static Meter Add(TimeProvider clock, TenantId tenant, NewMeter added)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(added);
         var at = clock.GetUtcNow();
-        var meter = new Meter(EntityId.New<MeterId>(clock), tenant, asset, kind, initialReading, installedOn, at);
-        meter.Raise(new MeterAdded(meter.Id.Value, asset.Value, AssetRules.MeterKindCode(kind), initialReading, installedOn, actor) { OccurredAt = at });
-        meter.Append(clock, initialReading, new DateTimeOffset(installedOn, TimeOnly.MinValue, TimeSpan.Zero), actor);
+        var meter = new Meter(EntityId.New<MeterId>(clock))
+        {
+            TenantId = tenant,
+            AssetId = added.Asset,
+            Kind = added.Kind,
+            InitialReading = added.InitialReading,
+            InstalledOn = added.InstalledOn,
+            Status = MeterStatus.Ok,
+            CreatedAt = at,
+            ChangedAt = at,
+        };
+        meter.Raise(new MeterAdded(meter.Id.Value, added.Asset.Value, AssetRules.MeterKindCode(added.Kind), added.InitialReading, added.InstalledOn, added.Actor)
+        {
+            OccurredAt = at,
+        });
+        meter.Append(clock, added.InitialReading, new DateTimeOffset(added.InstalledOn, TimeOnly.MinValue, TimeSpan.Zero), added.Actor);
         return meter;
     }
 
@@ -412,9 +392,21 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
     /// <summary>The event as recorded (the values it keeps), pending for the store, and raised.</summary>
     private MeterEvent Recorded(TimeProvider clock, MeterEventReport input, string? actor)
     {
-        var recorded = new MeterEvent(
-            EntityId.New<MeterId>(clock).Value, TenantId, Id, AssetId, input.Kind, input.OccurredAt, input.Before, input.After, input.Reason!.Trim(),
-            [.. input.Photos!], clock.GetUtcNow(), actor);
+        var recorded = new MeterEvent
+        {
+            Id = EntityId.New<MeterId>(clock).Value,
+            TenantId = TenantId,
+            MeterId = Id,
+            AssetId = AssetId,
+            Kind = input.Kind,
+            OccurredAt = input.OccurredAt,
+            ValueBefore = input.Before,
+            ValueAfter = input.After,
+            Reason = input.Reason!.Trim(),
+            Photos = [.. input.Photos!],
+            RecordedAt = clock.GetUtcNow(),
+            RecordedBy = actor,
+        };
         pendingEvents.Add(recorded);
         ChangedAt = recorded.RecordedAt;
         Raise(new MeterEventRecorded(
@@ -434,7 +426,16 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
 
     private MeterReading Append(TimeProvider clock, decimal value, DateTimeOffset readAt, string? actor)
     {
-        var reading = new MeterReading(EntityId.New<MeterId>(clock).Value, TenantId, Id, value, readAt, clock.GetUtcNow(), actor);
+        var reading = new MeterReading
+        {
+            Id = EntityId.New<MeterId>(clock).Value,
+            TenantId = TenantId,
+            MeterId = Id,
+            Value = value,
+            ReadAt = readAt,
+            RecordedAt = clock.GetUtcNow(),
+            RecordedBy = actor,
+        };
         pending.Add(reading);
         LastValue = value;
         LastReadAt = readAt;

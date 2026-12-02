@@ -80,7 +80,7 @@ public sealed class CustomRoleTests
 
         access.Permissions.Should().BeEmpty();
         CallerAccess.From(Catalog, [access]).FieldAccessFor(ProbeModule.UnitPrice, null).Should().Be(FieldAccess.Hidden);
-        UserAccount.CreateFieldUser(clock, Tenant, "A", "B", "E-1", "730194", [new(Roles.Operator, null)], "admin").Value
+        UserAccount.CreateFieldUser(clock, Tenant, new NewFieldUser("A", "B", "E-1", "730194", [new(Roles.Operator, null)], "admin")).Value
             .RequiresMfa(roles.Lookup).Should().BeFalse();
         roles.Lookup(gone.Role).Should().BeNull();
     }

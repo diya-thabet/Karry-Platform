@@ -276,11 +276,11 @@ public sealed class UserImport(
     {
         if (read.Key.Kind == UserKind.Office)
         {
-            var invited = UserAccount.Invite(clock, Tenant, row["firstName"], row["lastName"], row["email"], row["phone"], [read.Assignment], caller.Subject, roles.Lookup);
+            var invited = UserAccount.Invite(clock, Tenant, new NewOfficeUser(row["firstName"], row["lastName"], row["email"], row["phone"], [read.Assignment], caller.Subject), roles.Lookup);
             return invited.IsSuccess ? (invited.Value.User, invited.Value.Invitation) : invited.Error!;
         }
 
-        var created = UserAccount.CreateFieldUserWithoutPin(clock, Tenant, row["firstName"], row["lastName"], row["employeeId"], [read.Assignment], caller.Subject, roles.Lookup);
+        var created = UserAccount.CreateFieldUserWithoutPin(clock, Tenant, new NewFieldUser(row["firstName"], row["lastName"], row["employeeId"], null, [read.Assignment], caller.Subject), roles.Lookup);
         return created.IsSuccess ? (created.Value, (Invitation?)null) : created.Error!;
     }
 

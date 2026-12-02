@@ -33,6 +33,12 @@ public sealed record PlanPrice(string Currency, BillingPeriod Period, decimal Pe
 public sealed record PlanPublished(Guid PlanId, string Code, int Version, string? Actor) : DomainEvent;
 
 /// <summary>
+/// A plan version to publish, as an operator wrote it: the plan's code, its name, the features, the limits (a code left
+/// out is unlimited) and the prices (none for a plan quoted by sales).
+/// </summary>
+public sealed record PlanDraft(string? Code, string? Name, IEnumerable<string>? Features, IReadOnlyDictionary<string, int>? Limits, IEnumerable<PlanPrice>? Prices);
+
+/// <summary>
 /// One <b>version</b> of a plan (ADR-0023, US-P1-BIL-01). A published version never changes: new packaging or prices
 /// are version n + 1, and subscriptions stay on the version they signed until an operator moves them (AC2). Features
 /// and limits name codes declared in <see cref="SharedKernel.Entitlements.Features"/> and <see cref="SharedKernel.Entitlements.Limits"/>; a limit left out is unlimited.
@@ -42,44 +48,37 @@ public sealed partial class Plan : AggregateRoot<PlanId>
 {
     public const int NameMaxLength = 60;
 
-    private Plan(PlanId id, string code, int version, string name, IReadOnlyList<string> features, IReadOnlyDictionary<string, int> limits,
-        IReadOnlyList<PlanPrice> prices, DateTimeOffset publishedAt)
+    private Plan(PlanId id)
         : base(id)
     {
-        Code = code;
-        Version = version;
-        Name = name;
-        Features = features;
-        Limits = limits;
-        Prices = prices;
-        PublishedAt = publishedAt;
     }
 
     /// <summary>Stable code across versions, e.g. <c>professional</c>.</summary>
-    public string Code { get; private set; }
+    public string Code { get; private set; } = null!;
 
     /// <summary>1, 2, … per code.</summary>
     public int Version { get; private set; }
 
-    public string Name { get; private set; }
+    public string Name { get; private set; } = null!;
 
     /// <summary>Feature codes, sorted.</summary>
-    public IReadOnlyList<string> Features { get; private set; }
+    public IReadOnlyList<string> Features { get; private set; } = [];
 
     /// <summary>Limit code → value; a code not present is unlimited.</summary>
-    public IReadOnlyDictionary<string, int> Limits { get; private set; }
+    public IReadOnlyDictionary<string, int> Limits { get; private set; } = new Dictionary<string, int>();
 
-    public IReadOnlyList<PlanPrice> Prices { get; private set; }
+    public IReadOnlyList<PlanPrice> Prices { get; private set; } = [];
 
     public DateTimeOffset PublishedAt { get; private set; }
 
     public bool Includes(string feature) => Features.Contains(feature, StringComparer.Ordinal);
 
-    /// <summary>The next version of <paramref name="code"/> (<paramref name="latest"/> is the current one, null for a new plan).</summary>
-    public static Result<Plan> Publish(TimeProvider clock, string? code, Plan? latest, string? name, IEnumerable<string>? features,
-        IReadOnlyDictionary<string, int>? limits, IEnumerable<PlanPrice>? prices, string? actor)
+    /// <summary>The next version of the draft's plan (<paramref name="latest"/> is the current one, null for a new plan).</summary>
+    public static Result<Plan> Publish(TimeProvider clock, Plan? latest, PlanDraft draft, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(draft);
+        var (code, name, features, limits, prices) = draft;
         if (code is null || !CodePattern().IsMatch(code))
         {
             return Error.Validation("billing.plan_code_invalid", "A plan code is 2–40 lowercase letters, digits or hyphens, starting with a letter.");
@@ -104,10 +103,16 @@ public sealed partial class Plan : AggregateRoot<PlanId>
         }
 
         var now = clock.GetUtcNow();
-        var plan = new Plan(EntityId.New<PlanId>(clock), code, (latest?.Version ?? 0) + 1, trimmed,
-            [.. featureList.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-            limitMap.OrderBy(l => l.Key, StringComparer.Ordinal).ToDictionary(l => l.Key, l => l.Value, StringComparer.Ordinal),
-            [.. priceList.OrderBy(p => p.Currency, StringComparer.Ordinal).ThenBy(p => p.Period)], now);
+        var plan = new Plan(EntityId.New<PlanId>(clock))
+        {
+            Code = code,
+            Version = (latest?.Version ?? 0) + 1,
+            Name = trimmed,
+            Features = [.. featureList.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+            Limits = limitMap.OrderBy(l => l.Key, StringComparer.Ordinal).ToDictionary(l => l.Key, l => l.Value, StringComparer.Ordinal),
+            Prices = [.. priceList.OrderBy(p => p.Currency, StringComparer.Ordinal).ThenBy(p => p.Period)],
+            PublishedAt = now,
+        };
         plan.Raise(new PlanPublished(plan.Id.Value, plan.Code, plan.Version, actor) { OccurredAt = now });
         return plan;
     }

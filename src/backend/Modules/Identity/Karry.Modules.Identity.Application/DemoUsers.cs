@@ -35,7 +35,7 @@ public sealed class DemoUsersSeeder(IIdentityStore store, IIdentityProvider prov
             if (role.Office)
             {
                 var email = demoEmail;
-                var (user, invitation, _) = UserAccount.Invite(clock, tenant, "Demo", label, email, null, roles, actor: "seed-demo").Value;
+                var (user, invitation, _) = UserAccount.Invite(clock, tenant, new NewOfficeUser("Demo", label, email, null, roles, "seed-demo")).Value;
                 var account = await provider.CreateAccountAsync(new NewAccount(tenant, email, email, user.FirstName, user.LastName, user.RequiresMfa(Roles.Find)), cancellationToken)
                     .ConfigureAwait(false);
                 if (!account.IsSuccess)
@@ -56,7 +56,7 @@ public sealed class DemoUsersSeeder(IIdentityStore store, IIdentityProvider prov
             }
             else
             {
-                var user = UserAccount.CreateFieldUser(clock, tenant, "Demo", label, demoEmployee, DemoPin, roles, actor: "seed-demo").Value;
+                var user = UserAccount.CreateFieldUser(clock, tenant, new NewFieldUser("Demo", label, demoEmployee, DemoPin, roles, "seed-demo")).Value;
                 _ = (await store.AddAsync(user, null, cancellationToken).ConfigureAwait(false)).Value;
             }
 

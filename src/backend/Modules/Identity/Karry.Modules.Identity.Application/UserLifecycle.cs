@@ -78,8 +78,7 @@ public sealed class CreateFieldUserHandler(
         }
 
         var current = tenant.Current ?? throw new InvalidOperationException("Creating a user needs a tenant.");
-        var user = UserAccount.CreateFieldUser(
-            clock, current, command.FirstName, command.LastName, command.EmployeeId, command.Pin, command.Roles, administration.Subject, roles.Lookup);
+        var user = UserAccount.CreateFieldUser(clock, current, new NewFieldUser(command.FirstName, command.LastName, command.EmployeeId, command.Pin, command.Roles, administration.Subject), roles.Lookup);
         if (!user.IsSuccess)
         {
             return user.Error;
