@@ -206,17 +206,16 @@ public sealed class StartShiftEntry(
     private async Task FindingsAsync(ShiftEntryVersion entry, SignedCall call, CancellationToken cancellationToken)
     {
         var (signed, command, transaction) = (call.Evidence, call.Command, call.Transaction);
-        var (rootId, siteId) = (entry.RootId, entry.SiteId);
-        await IntegrityFindings.SyncContinuityAsync(store, meterEvents, integrity, transaction, entry.MeterId, entry.MeterKind, siteId, cancellationToken).ConfigureAwait(false);
-        await IntegrityFindings.SyncPhotoAsync(store, integrity, transaction, command.Payload, signed.EnvelopeId, rootId, "start", entry.StartPhoto, null, siteId, cancellationToken)
-            .ConfigureAwait(false);
-        await IntegrityFindings.SyncClockAsync(integrity, transaction, signed, ClockOffset(command), command.ReceivedAt, rootId, "start", siteId, cancellationToken)
-            .ConfigureAwait(false);
-        await IntegrityFindings.SyncGeofenceAsync(geofence, integrity, transaction, signed, rootId, "start", siteId, cancellationToken).ConfigureAwait(false);
-        await IntegrityFindings.SyncSignerAsync(signers, integrity, transaction, signed, rootId, "start", siteId, cancellationToken).ConfigureAwait(false);
+        var target = new FindingsTarget(store, integrity, transaction);
+        var part = new SignedPart(signed, entry.RootId, "start", entry.SiteId);
+        await IntegrityFindings.SyncContinuityAsync(target, meterEvents, new MeterAt(entry.MeterId, entry.MeterKind, entry.SiteId), cancellationToken).ConfigureAwait(false);
+        await IntegrityFindings.SyncPhotoAsync(target, part, new PartPhoto(command.Payload, entry.StartPhoto, null), cancellationToken).ConfigureAwait(false);
+        await IntegrityFindings.SyncClockAsync(target, part, new ClockReading(ClockOffset(command), command.ReceivedAt), cancellationToken).ConfigureAwait(false);
+        await IntegrityFindings.SyncGeofenceAsync(geofence, target, part, cancellationToken).ConfigureAwait(false);
+        await IntegrityFindings.SyncSignerAsync(signers, target, part, cancellationToken).ConfigureAwait(false);
         if (await assets.FindAsync(entry.AssetId, cancellationToken).ConfigureAwait(false) is { } asset)
         {
-            await IntegrityFindings.SyncChecklistAsync(store, integrity, transaction, entry, asset.Type, cancellationToken).ConfigureAwait(false);
+            await IntegrityFindings.SyncChecklistAsync(target, entry, asset.Type, cancellationToken).ConfigureAwait(false);
         }
     }
 

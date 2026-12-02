@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Globalization;
 using System.Text.Json;
 using Karry.BuildingBlocks.Sync;
@@ -15,6 +14,21 @@ namespace Karry.Modules.FieldOps.Application;
 /// (RULE-FO-01, subject the meter) and the Δ of an entry (RULE-FO-02, subject the entry). The entry's own flags
 /// (ADR-0034 §6) are kept as they are; these are the flags that open and close over time.
 /// </summary>
+/// <summary>Where findings go: the entries (photo, checklist and continuity rules read them), the flags port, the upload's transaction.</summary>
+public sealed record FindingsTarget(IShiftEntryStore Store, IIntegrityFlags Integrity, ISyncTransaction Transaction);
+
+/// <summary>One signed start or end: its signed fact, the entry (root), which part (<c>start</c> or <c>end</c>), the site.</summary>
+public sealed record SignedPart(SignedRecord Fact, Guid RootId, string Part, Guid SiteId);
+
+/// <summary>The tablet's clock when a command came: its offset against the server's, and when the command came.</summary>
+public readonly record struct ClockReading(long OffsetMs, DateTimeOffset ReceivedAt);
+
+/// <summary>A signed part's photo: the command's payload (its capture records), the photo, and the start photo when this is the end.</summary>
+public sealed record PartPhoto(JsonElement Payload, string Photo, string? StartPhoto);
+
+/// <summary>A meter whose continuity is evaluated again: its ID, its kind, and the site of the entry that changed it (null: an event).</summary>
+public readonly record struct MeterAt(Guid MeterId, string MeterKind, Guid? SiteId);
+
 public static class IntegrityFindings
 {
     public const string ShiftEntry = "shift_entry";
@@ -28,10 +42,13 @@ public static class IntegrityFindings
     /// RULE-FO-03 on one signed start or end (<see cref="ClockSkew"/>): the subject is the signed fact, linked to the
     /// entry; the tolerance is the rule's <c>maxSkewMinutes</c>.
     /// </summary>
-    public static async Task SyncClockAsync(
-        IIntegrityFlags integrity, ISyncTransaction transaction, SignedRecord fact, long offsetMs, DateTimeOffset receivedAt, Guid rootId, string part, Guid siteId,
-        CancellationToken cancellationToken)
+    public static async Task SyncClockAsync(FindingsTarget target, SignedPart signedPart, ClockReading clock, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(signedPart);
+        var (_, integrity, transaction) = target;
+        var (fact, rootId, part, siteId) = signedPart;
+        var (offsetMs, receivedAt) = clock;
         ArgumentNullException.ThrowIfNull(integrity);
         ArgumentNullException.ThrowIfNull(transaction);
         ArgumentNullException.ThrowIfNull(fact);
@@ -59,11 +76,13 @@ public static class IntegrityFindings
     /// rule's <c>marginMetres</c> outside the site's drawn boundary. Nothing is judged without a position (location
     /// refused) or without a boundary; the subject is the signed fact, linked to the entry.
     /// </summary>
-    public static async Task SyncGeofenceAsync(
-        ISiteGeofence geofence, IIntegrityFlags integrity, ISyncTransaction transaction, SignedRecord fact, Guid rootId, string part, Guid siteId,
-        CancellationToken cancellationToken)
+    public static async Task SyncGeofenceAsync(ISiteGeofence geofence, FindingsTarget target, SignedPart signedPart, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(geofence);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(signedPart);
+        var (_, integrity, transaction) = target;
+        var (fact, rootId, part, siteId) = signedPart;
         ArgumentNullException.ThrowIfNull(integrity);
         ArgumentNullException.ThrowIfNull(transaction);
         ArgumentNullException.ThrowIfNull(fact);
@@ -94,11 +113,13 @@ public static class IntegrityFindings
     /// fact is kept; the flag carries why, and when the person was deactivated so a controller can tell a fact signed
     /// before it from one signed after.
     /// </summary>
-    public static async Task SyncSignerAsync(
-        IFieldSigners signers, IIntegrityFlags integrity, ISyncTransaction transaction, SignedRecord fact, Guid rootId, string part, Guid siteId,
-        CancellationToken cancellationToken)
+    public static async Task SyncSignerAsync(IFieldSigners signers, FindingsTarget target, SignedPart signedPart, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(signers);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(signedPart);
+        var (_, integrity, transaction) = target;
+        var (fact, rootId, part, siteId) = signedPart;
         ArgumentNullException.ThrowIfNull(integrity);
         ArgumentNullException.ThrowIfNull(transaction);
         ArgumentNullException.ThrowIfNull(fact);
@@ -130,9 +151,10 @@ public static class IntegrityFindings
     /// The subject is the start's signed fact; a checklist that arrives after its start closes the flag
     /// (<see cref="SubmitChecklist"/> weighs the starts it covers again).
     /// </summary>
-    public static async Task SyncChecklistAsync(
-        IShiftEntryStore store, IIntegrityFlags integrity, ISyncTransaction transaction, ShiftEntryVersion start, string assetType, CancellationToken cancellationToken)
+    public static async Task SyncChecklistAsync(FindingsTarget target, ShiftEntryVersion start, string assetType, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        var (store, integrity, transaction) = target;
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(integrity);
         ArgumentNullException.ThrowIfNull(transaction);
@@ -161,10 +183,14 @@ public static class IntegrityFindings
     /// on another entry, or is both the start and the end photo of this one. The subject is the signed fact, linked to
     /// the entry.
     /// </summary>
-    public static async Task SyncPhotoAsync(
-        IShiftEntryStore store, IIntegrityFlags integrity, ISyncTransaction transaction, JsonElement payload, Guid envelopeId, Guid rootId, string part, string photo,
-        string? startPhoto, Guid siteId, CancellationToken cancellationToken)
+    public static async Task SyncPhotoAsync(FindingsTarget target, SignedPart signedPart, PartPhoto shown, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(signedPart);
+        ArgumentNullException.ThrowIfNull(shown);
+        var (store, integrity, transaction) = target;
+        var (envelopeId, rootId, part, siteId) = (signedPart.Fact.EnvelopeId, signedPart.RootId, signedPart.Part, signedPart.SiteId);
+        var (payload, photo, startPhoto) = shown;
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(integrity);
         ArgumentNullException.ThrowIfNull(transaction);
@@ -230,10 +256,11 @@ public static class IntegrityFindings
     /// entry opens the gaps with its real neighbours and closes the one it explains (TC-P2-FO-008); a meter event closes
     /// the gap it explains (TC-P2-FO-009). Each finding is on its later entry's site.
     /// </summary>
-    public static async Task SyncContinuityAsync(
-        IShiftEntryStore store, IMeterEvents events, IIntegrityFlags integrity, ISyncTransaction transaction, Guid meterId, string meterKind, Guid? siteId,
-        CancellationToken cancellationToken)
+    public static async Task SyncContinuityAsync(FindingsTarget target, IMeterEvents events, MeterAt meter, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        var (store, integrity, transaction) = target;
+        var (meterId, meterKind, siteId) = meter;
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(integrity);
@@ -267,26 +294,6 @@ public static class IntegrityFindings
                 ["difference"] = Text(gap.Difference),
             })
         { SiteId = gap.After.SiteId };
-    }
-
-    /// <summary>
-    /// Re-evaluates a meter after one of its events was recorded (ADR-0036 §4), in the Assets dispatcher's transaction:
-    /// the gap the event explains closes, one it contradicts opens. Idempotent (a redelivery syncs the same findings).
-    /// </summary>
-    public static async Task SyncContinuityAfterEventAsync(
-        IShiftEntryStore store, IMeterEvents events, IMeterDirectory meters, IIntegrityFlags integrity, MeterEventSummary meterEvent, DbConnection connection,
-        DbTransaction transaction, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(meters);
-        ArgumentNullException.ThrowIfNull(meterEvent);
-        var joined = new Joined(connection, transaction);
-        await store.JoinAsync(joined, cancellationToken).ConfigureAwait(false);
-        if (await meters.FindAsync(meterEvent.MeterId, cancellationToken).ConfigureAwait(false) is not { } meter)
-        {
-            return;
-        }
-
-        await SyncContinuityAsync(store, events, integrity, joined, meter.MeterId, meter.Kind, null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -324,8 +331,6 @@ public static class IntegrityFindings
                 }),
         ];
     }
-
-    private sealed record Joined(DbConnection Connection, DbTransaction Transaction) : ISyncTransaction;
 
     private static string Text(decimal value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 }

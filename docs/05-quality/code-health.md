@@ -95,17 +95,17 @@ A file scored `0` is not scored (index files, configurations, interface-only fil
 | 26 | #317 | Domain methods: Assets `Meters.RecordEvent` (cc 23, a `MeterEventReport` and one step per kind), Billing `Plan.Publish`, Identity `Device` (code reading, key size) and `UserAccount` (contact, unlock), Assets `AssetRules.Details`, Sales price lines and resolution; Sync `StoredCommand` base of the three stored commands (same EF model: `dotnet ef migrations has-pending-model-changes`) |
 | 27 | #318 | Arguments as records: Identity `TabletKey`/`TabletDetails` (`Device.Enrol`), `NewOfficeUser`/`NewFieldUser` (`UserAccount` factories); Billing `PlanDraft`; Sales `NewPriceList`; Assets `AssetDescription`, `NewAsset`, `NewMeter`; constructors take the ID only (EF binds it) and meter readings and events are built with initializers; every EF model unchanged |
 | 28 | #319 | Verification `SubmittedRecord`, `ItemCorrection` (required init properties), the action's `Decision`; Sync `CommandSource`, `CommandOutcome`, `EvidenceContent`, `DeviceInbox` for the stored commands, processed commands, evidence and upload decisions; EF models unchanged |
-| 29 | this | Weighbridge `HaulerContact`, `NewTruck`, `SeenTruck`; Organization `ShiftSite`, `PatternVersion`, `DayOff`, `ComputedShift` (required init properties); ID-only constructors; EF models unchanged |
+| 29 | #320 | Weighbridge `HaulerContact`, `NewTruck`, `SeenTruck`; Organization `ShiftSite`, `PatternVersion`, `DayOff`, `ComputedShift` (required init properties); ID-only constructors; EF models unchanged |
+| 30 | this | Billing `SubscriptionTerms` (required init properties in the stored order, pinned by `SubscriptionTermsJsonTests`) and `SubscriptionOptions`; FieldOps `FindingsTarget`, `SignedPart`, `ClockReading`, `PartPhoto`, `MeterAt` for the integrity sync helpers (at most four arguments each) |
 
 KPIs of 2 Dec (job 8695209, before step 23): average 9.63, hotspot health 9.73, worst file 8.14.
 
-Left below 9 after step 29: the long argument lists of `SubscriptionTerms` (a record carried by ledger events: its shape
-is their JSON) and `ShiftDefinition` (stored as JSON in each pattern version), and the argument lists of
-the `IntegrityFindings` sync helpers and of the `AssetsModule.cs` endpoints and `SiteInput` (each one changes a contract or
-the OpenAPI document, so they need their own step). Domain constructors are the next design step: EF Core and the events
-use them: a constructor taking the ID only (EF binds it) with the rest set in an initializer, and a record for what a
-factory receives (`NewAsset`, `PlanDraft`), keep the EF model as it was. A record of more than five values uses required init properties (a long positional
-record is itself a long constructor). A base class shared by entities that are not one entity (`StoredCommand`) leaves the EF model as it was;
+Left below 9 after step 30: the argument list of `ShiftDefinition` (stored as JSON in each pattern version), and those of
+the `AssetsModule.cs` endpoints and `SiteInput` (they shape the OpenAPI document: the generated client must stay the
+same). How the domain constructors were done (steps 27–30): a constructor taking the ID only (EF binds it) with the rest
+set in an initializer, and a record for what a factory receives (`NewAsset`, `PlanDraft`), keep the EF model as it was. A record of more than five values uses required init properties (a long positional
+record is itself a long constructor). A type stored as JSON keeps its shape when its properties keep their names and order; pin the
+JSON in a test before changing the type (`SubscriptionTermsJsonTests`). A base class shared by entities that are not one entity (`StoredCommand`) leaves the EF model as it was;
 check it with `dotnet ef migrations has-pending-model-changes --project <Infrastructure> --context <Module>DbContext`.
 
 A script that only runs against the full stack is checked by running the old and the new version against a scripted
