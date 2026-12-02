@@ -114,6 +114,21 @@ blocked customer shows why it is blocked and a site manager's override (who, and
 without both the server's refusal stays. `passTwoResult` says when the ticket may be signed: a weight, its photo and no
 refusal. The price preview waits for slice 5c: the desk must first know whether the person at it may see prices.
 
+### 10. Price preview and who may see it (as built, P3.5 slice 5c)
+
+A unit price is the sensitive field `sales.prices.unit-price`: the server shows it per role and site, and the desk must
+not show more. A desk device pulls `fieldAccess` (Identity): per field user who may unlock it, the sensitive fields
+their roles read on its site (custom roles and the company's field levels included). It is sent whole at every pull,
+because a role's field level may change without the user changing, and a level withdrawn must not linger on the desk.
+
+The person unlocked at the desk sees the preview only when their row reads the unit price. The desk resolves the price
+from its `prices` as `PriceRules.Resolve` does (the customer's latest version in force, else the site's; the day on the
+site's clock) and the amount as `TicketRules.Amounts` does for a load sold per tonne (unit price × net tonnes, rounded
+half away from zero to the currency's minor units, in integers). `tests/vectors/price-preview.json` is read by Sales
+`PriceVectorsTests`, Weighbridge `PriceAmountVectorsTests` and the desk's `priceRules.test.ts`. A customer invoiced in
+loose m³ sees the unit price only: the volume needs the density version at issue. The server prices the ticket at
+issue; the preview never travels with it.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.
