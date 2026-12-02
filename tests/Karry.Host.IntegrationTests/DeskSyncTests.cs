@@ -93,7 +93,7 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
     private async Task<Seeded> SeedAsync(Company company)
     {
         var admin = host.Admin(company);
-                var truck = await CreatedAsync("/api/v1/weighbridge/trucks", admin, new
+        var truck = await CreatedAsync("/api/v1/weighbridge/trucks", admin, new
         {
             plate = "TN 123 A 4567",
             tare = new { kg = 14_250m, on = Day(-1), method = "weighed" },
@@ -118,7 +118,11 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
         // Another site's list never reaches North's desk.
         await CreatedAsync("/api/v1/sales/price-lists", admin, new
         {
-            siteId = company.South, customerId = (Guid?)null, currency = "tnd", effectiveFrom = Day(0), lines = new[] { new { productId = product, unitPrice = 99m } },
+            siteId = company.South,
+            customerId = (Guid?)null,
+            currency = "tnd",
+            effectiveFrom = Day(0),
+            lines = new[] { new { productId = product, unitPrice = 99m } },
         });
         return new Seeded(truck, customer, south, product);
     }
