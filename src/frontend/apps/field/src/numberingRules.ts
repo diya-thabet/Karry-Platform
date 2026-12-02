@@ -75,8 +75,12 @@ function afterTaking(numbering: DeskNumberingRecord, taken: TicketNumber): DeskN
  */
 export async function takeNumber(db: KarryOfflineDb, deviceId: string, expected: TicketNumber): Promise<boolean> {
   const numbering = await db.numbering.get("this");
+  if (!numbering) {
+    return false;
+  }
+
   const next = nextNumber(numbering, deviceId);
-  if (!numbering || next === null || !sameNumber(next, expected)) {
+  if (next === null || !sameNumber(next, expected)) {
     return false;
   }
 
