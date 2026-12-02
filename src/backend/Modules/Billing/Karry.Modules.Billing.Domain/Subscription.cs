@@ -27,28 +27,66 @@ public enum SubscriptionStatus
 }
 
 /// <summary>
+/// What a tenant buys on top of a plan version: sites (1 by default), extra assets, add-ons, extra features and limit
+/// overrides (a limit set here replaces the plan's).
+/// </summary>
+public sealed record SubscriptionOptions
+{
+    public int Sites { get; init; } = 1;
+
+    public int ExtraAssets { get; init; }
+
+    public IReadOnlyDictionary<string, int>? AddOns { get; init; }
+
+    public IEnumerable<string>? ExtraFeatures { get; init; }
+
+    public IReadOnlyDictionary<string, int>? LimitOverrides { get; init; }
+}
+
+/// <summary>
 /// What the tenant bought: a plan version, the period, the quantities, add-ons and what sales granted on top
 /// (<c>ExtraFeatures</c>, <c>LimitOverrides</c>: a limit set here replaces the plan's). Written to the ledger as is.
 /// </summary>
-public sealed record SubscriptionTerms(
-    Guid PlanId,
-    string PlanCode,
-    int PlanVersion,
-    BillingPeriod Period,
-    int Sites,
-    int ExtraAssets,
-    IReadOnlyDictionary<string, int> AddOns,
-    IReadOnlyList<string> ExtraFeatures,
-    IReadOnlyDictionary<string, int> LimitOverrides)
+public sealed record SubscriptionTerms
 {
     public const int MaxSites = 10_000;
 
-    public static SubscriptionTerms Of(Plan plan, BillingPeriod period, int sites = 1, int extraAssets = 0, IReadOnlyDictionary<string, int>? addOns = null,
-        IEnumerable<string>? extraFeatures = null, IReadOnlyDictionary<string, int>? limitOverrides = null)
+    // The order of the properties is the order of the stored JSON (SubscriptionTermsJsonTests).
+    public required Guid PlanId { get; init; }
+
+    public required string PlanCode { get; init; }
+
+    public required int PlanVersion { get; init; }
+
+    public required BillingPeriod Period { get; init; }
+
+    public required int Sites { get; init; }
+
+    public required int ExtraAssets { get; init; }
+
+    public required IReadOnlyDictionary<string, int> AddOns { get; init; }
+
+    public required IReadOnlyList<string> ExtraFeatures { get; init; }
+
+    public required IReadOnlyDictionary<string, int> LimitOverrides { get; init; }
+
+    /// <summary>The terms of <paramref name="plan"/> for <paramref name="period"/>, with what the tenant bought on top (default: one site, nothing more).</summary>
+    public static SubscriptionTerms Of(Plan plan, BillingPeriod period, SubscriptionOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return new(plan.Id.Value, plan.Code, plan.Version, period, sites, extraAssets,
-            Sorted(addOns), [.. (extraFeatures ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)], Sorted(limitOverrides));
+        var bought = options ?? new SubscriptionOptions();
+        return new SubscriptionTerms
+        {
+            PlanId = plan.Id.Value,
+            PlanCode = plan.Code,
+            PlanVersion = plan.Version,
+            Period = period,
+            Sites = bought.Sites,
+            ExtraAssets = bought.ExtraAssets,
+            AddOns = Sorted(bought.AddOns),
+            ExtraFeatures = [.. (bought.ExtraFeatures ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+            LimitOverrides = Sorted(bought.LimitOverrides),
+        };
     }
 
     /// <summary>The shape rules; plan, add-on, feature and limit codes must be known.</summary>

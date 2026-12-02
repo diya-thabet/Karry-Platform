@@ -80,7 +80,7 @@ public sealed class SubscriptionOperations(ISubscriptionStore store, IPlanStore 
         }
 
         var period = PlanPriceDto.ParsePeriod(command.Period);
-        var terms = SubscriptionTerms.Of(plan, period, command.Sites, command.ExtraAssets, command.AddOns, command.ExtraFeatures, command.LimitOverrides);
+        var terms = SubscriptionTerms.Of(plan, period, new SubscriptionOptions { Sites = command.Sites, ExtraAssets = command.ExtraAssets, AddOns = command.AddOns, ExtraFeatures = command.ExtraFeatures, LimitOverrides = command.LimitOverrides });
         var changed = subscription.ChangeTerms(clock, terms, actor);
         return changed.IsSuccess ? await SavedAsync(subscription, cancellationToken).ConfigureAwait(false) : changed.Error;
     }

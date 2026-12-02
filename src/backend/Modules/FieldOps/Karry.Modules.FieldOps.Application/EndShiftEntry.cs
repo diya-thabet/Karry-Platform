@@ -164,13 +164,14 @@ public sealed class EndShiftEntry(
         var (start, end, call) = accepted;
         var (signed, command, transaction) = (call.Evidence, call.Command, call.Transaction);
         var (rootId, siteId) = (ended.RootId, start.SiteId);
-        await IntegrityFindings.SyncContinuityAsync(store, meterEvents, integrity, transaction, start.MeterId, start.MeterKind, siteId, cancellationToken).ConfigureAwait(false);
-        await IntegrityFindings.SyncPhotoAsync(store, integrity, transaction, command.Payload, signed.EnvelopeId, rootId, "end", end.Photo, start.StartPhoto, siteId, cancellationToken)
+        var target = new FindingsTarget(store, integrity, transaction);
+        var part = new SignedPart(signed, rootId, "end", siteId);
+        await IntegrityFindings.SyncContinuityAsync(target, meterEvents, new MeterAt(start.MeterId, start.MeterKind, siteId), cancellationToken).ConfigureAwait(false);
+        await IntegrityFindings.SyncPhotoAsync(target, part, new PartPhoto(command.Payload, end.Photo, start.StartPhoto), cancellationToken).ConfigureAwait(false);
+        await IntegrityFindings.SyncClockAsync(target, part, new ClockReading(StartShiftEntry.ClockOffset(command), command.ReceivedAt), cancellationToken)
             .ConfigureAwait(false);
-        await IntegrityFindings.SyncClockAsync(integrity, transaction, signed, StartShiftEntry.ClockOffset(command), command.ReceivedAt, rootId, "end", siteId, cancellationToken)
-            .ConfigureAwait(false);
-        await IntegrityFindings.SyncGeofenceAsync(geofence, integrity, transaction, signed, rootId, "end", siteId, cancellationToken).ConfigureAwait(false);
-        await IntegrityFindings.SyncSignerAsync(signers, integrity, transaction, signed, rootId, "end", siteId, cancellationToken).ConfigureAwait(false);
+        await IntegrityFindings.SyncGeofenceAsync(geofence, target, part, cancellationToken).ConfigureAwait(false);
+        await IntegrityFindings.SyncSignerAsync(signers, target, part, cancellationToken).ConfigureAwait(false);
         var subject = new FlagSubject(IntegrityFindings.ShiftEntry, rootId);
         var tolerance = (await integrity.SettingsAsync(IntegrityRules.Delta, cancellationToken).ConfigureAwait(false)).Thresholds["toleranceHours"];
         await integrity.SyncAsync(transaction.Connection, transaction.Transaction, subject, IntegrityRules.Delta, siteId, IntegrityFindings.Delta(ended, tolerance), cancellationToken)

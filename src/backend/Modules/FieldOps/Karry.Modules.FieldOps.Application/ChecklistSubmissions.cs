@@ -161,7 +161,7 @@ public sealed class SubmitChecklist(
         foreach (var start in await entries.StartsAsync(record.AssetId, signed.Signer, record.SubmittedAt, record.SubmittedAt.AddMinutes(ChecklistRules.ValidMinutes), cancellationToken)
             .ConfigureAwait(false))
         {
-            await IntegrityFindings.SyncChecklistAsync(entries, integrity, transaction, start, asset.Type, cancellationToken).ConfigureAwait(false);
+            await IntegrityFindings.SyncChecklistAsync(new FindingsTarget(entries, integrity, transaction), start, asset.Type, cancellationToken).ConfigureAwait(false);
         }
 
         return critical.Count == 0 ? new HandlerOutcome.Accepted(record.RootId) : new HandlerOutcome.Conflict(record.RootId, [ShiftEntryFlags.AssetUnsafe]);
