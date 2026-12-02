@@ -72,6 +72,44 @@ public sealed class ProductsAndPricesApiTests(SalesHost host) : IClassFixture<Sa
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-01")]
+    public async Task A_weighbridge_desk_downloads_the_customers_the_products_and_its_site_s_prices_and_a_field_tablet_none()
+    {
+        var (tenant, token) = await TenantAsync();
+        var site = await SiteAsync(token, "NORD");
+        var gravel = await ProductAsync(token, "G-8/16", await MaterialAsync(token, "MAT-816", "product"));
+        var customer = await CustomerAsync(token);
+        foreach (var (starts, price) in new[] { (0, 30m), (2, 31m) })
+        {
+            (await SendAsync(HttpMethod.Post, "/api/v1/sales/price-lists", token, PriceList(site, null, starts, (gravel, price)))).StatusCode.Should().Be(HttpStatusCode.Created);
+        }
+
+        var desk = await DeskChangesAsync(tenant, new BuildingBlocks.Sync.SyncScope(Guid.NewGuid(), site) { Role = "weighbridge" }, null);
+        var field = await DeskChangesAsync(tenant, new BuildingBlocks.Sync.SyncScope(Guid.NewGuid(), site), null);
+        (await SendAsync(HttpMethod.Post, $"/api/v1/sales/products/{gravel}/archive", token)).IsSuccessStatusCode.Should().BeTrue();
+        var delta = await DeskChangesAsync(tenant, new BuildingBlocks.Sync.SyncScope(Guid.NewGuid(), site) { Role = "weighbridge" }, DateTimeOffset.UtcNow.AddMinutes(-5));
+
+        desk.Select(d => d.Name).Should().Equal("customers", "products", "prices");
+        desk[0].Upserts.Cast<Infrastructure.CustomerSyncRow>().Single().Id.Should().Be(customer, "a customer of every site loads here");
+        desk[1].Upserts.Cast<Infrastructure.ProductSyncRow>().Single().SaleUnit.Should().Be("t");
+        var prices = desk[2].Upserts.Cast<Infrastructure.PriceSyncRow>().ToList();
+        prices.Select(p => p.EffectiveFrom).Should().Equal(Today, Today.AddDays(2));
+        prices[0].Lines.Single().UnitPrice.Should().Be(30m);
+        desk[2].Replace.Should().BeTrue();
+        field.Should().BeEmpty("a field tablet gets none of the desk's collections");
+        delta[1].Removes.Should().Equal(gravel);
+        delta[1].Upserts.Should().BeEmpty();
+    }
+
+    private async Task<IReadOnlyList<BuildingBlocks.Sync.SyncDelta>> DeskChangesAsync(Guid tenant, BuildingBlocks.Sync.SyncScope scope, DateTimeOffset? since)
+    {
+        await using var services = host.Services.CreateAsyncScope();
+        services.ServiceProvider.GetRequiredService<BuildingBlocks.Tenancy.ITenantContext>().Set(new SharedKernel.Tenancy.TenantId(tenant));
+        var source = services.ServiceProvider.GetServices<BuildingBlocks.Sync.ISyncSource>().Single(s => s.GetType().Name == "DeskSalesSync");
+        return await source.ChangesAsync(scope, since, Ct);
+    }
+
+    [Fact]
     public async Task A_version_changes_or_is_withdrawn_only_before_it_comes_into_force()
     {
         var (_, token) = await TenantAsync();
