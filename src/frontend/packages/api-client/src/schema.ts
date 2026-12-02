@@ -4553,12 +4553,10 @@ export interface components {
         VoidBlockRequest: {
             reason: null | string;
         };
-        /** @description Numbers voided: `First` to `Last` of the block, never issued. */
+        /** @description Numbers voided: `First` to `Last` of the block (its site is the block's), never issued. */
         VoidRangeResponse: {
             /** Format: uuid */
             blockId: string;
-            /** Format: uuid */
-            siteId: string;
             /** Format: int64 */
             first: number | string;
             /** Format: int64 */

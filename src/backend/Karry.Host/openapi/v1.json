@@ -7040,8 +7040,7 @@
             "name": "includeClosed",
             "in": "query",
             "schema": {
-              "type": "boolean",
-              "default": false
+              "type": "boolean"
             }
           }
         ],
@@ -19633,7 +19632,6 @@
       "VoidRangeResponse": {
         "required": [
           "blockId",
-          "siteId",
           "first",
           "last",
           "reason"
@@ -19641,10 +19639,6 @@
         "type": "object",
         "properties": {
           "blockId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "siteId": {
             "type": "string",
             "format": "uuid"
           },
@@ -19668,7 +19662,7 @@
             "type": "string"
           }
         },
-        "description": "Numbers voided: `First` to `Last` of the block, never issued."
+        "description": "Numbers voided: `First` to `Last` of the block (its site is the block's), never issued."
       }
     }
   },

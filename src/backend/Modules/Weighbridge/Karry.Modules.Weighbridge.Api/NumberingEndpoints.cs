@@ -85,8 +85,7 @@ internal static class NumberingEndpoints
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the form was filled from; a newer setting is a 409 (H-C1).</summary>
     private static async Task<Results<Ok<NumberingSettingsResponse>, ProblemHttpResult>> SetPolicyAsync(
-        NumberingPolicyRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] NumberingOperations numbering, CancellationToken cancellationToken)
+        NumberingPolicyRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] NumberingCall call)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         if (!expected.IsSuccess)
@@ -94,21 +93,21 @@ internal static class NumberingEndpoints
             return expected.Error.ToProblem();
         }
 
-        var result = await numbering.SetPolicyAsync(request.Policy, expected.Value, cancellationToken).ConfigureAwait(false);
+        var result = await call.Numbering.SetPolicyAsync(request.Policy, expected.Value, call.CancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
-        response.SetETag(result.Value.Version);
+        call.Response.SetETag(result.Value.Version);
         return TypedResults.Ok(NumberingSettingsResponse.From(result.Value));
     }
 
     /// <summary><c>siteId</c>, <c>deviceId</c>: one site or desk; <c>includeClosed</c>: used and voided blocks too. Newest first, at most 200.</summary>
     private static async Task<Ok<NumberBlockListResponse>> ListBlocksAsync(
-        [FromServices] NumberingOperations numbering, CancellationToken cancellationToken, Guid? siteId = null, Guid? deviceId = null, bool includeClosed = false)
+        [FromServices] NumberingOperations numbering, [AsParameters] BlockListQuery query, CancellationToken cancellationToken)
     {
-        var blocks = await numbering.BlocksAsync(new BlockFilter(siteId, deviceId), includeClosed, cancellationToken).ConfigureAwait(false);
+        var blocks = await numbering.BlocksAsync(new BlockFilter(query.SiteId, query.DeviceId), query.IncludeClosed ?? false, cancellationToken).ConfigureAwait(false);
         return TypedResults.Ok(new NumberBlockListResponse([.. blocks.Select(NumberBlockResponse.From)]));
     }
 
@@ -156,12 +155,21 @@ public sealed record NumberingSettingsResponse(string Policy, string Version)
     }
 }
 
-/// <summary>Numbers voided: <c>First</c> to <c>Last</c> of the block, never issued.</summary>
-public sealed record VoidRangeResponse(Guid BlockId, Guid SiteId, long First, long Last, string Reason)
+/// <summary>Numbers voided: <c>First</c> to <c>Last</c> of the block (its site is the block's), never issued.</summary>
+public sealed record VoidRangeResponse(Guid BlockId, long First, long Last, string Reason)
 {
     public static VoidRangeResponse From(VoidRange range)
     {
         ArgumentNullException.ThrowIfNull(range);
-        return new(range.Block.Value, range.SiteId, range.First, range.Last, range.Reason);
+        return new(range.Block.Value, range.First, range.Last, range.Reason);
     }
 }
+
+/// <summary>What the host gives a settings handler: the numbering operations, the response (its <c>ETag</c>), the cancellation.</summary>
+internal readonly record struct NumberingCall([property: FromServices] NumberingOperations Numbering, HttpResponse Response, CancellationToken CancellationToken);
+
+/// <summary>Which blocks, as the query string names it: one site, one desk, and used or voided ones too (all optional).</summary>
+internal readonly record struct BlockListQuery(
+    [property: FromQuery(Name = "siteId")] Guid? SiteId,
+    [property: FromQuery(Name = "deviceId")] Guid? DeviceId,
+    [property: FromQuery(Name = "includeClosed")] bool? IncludeClosed);

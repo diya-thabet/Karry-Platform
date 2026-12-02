@@ -88,17 +88,17 @@ public sealed class NumberingApiTests(WeighbridgeHost host) : IClassFixture<Weig
         (await Json(settings)).GetProperty("policy").GetString().Should().Be("online_only");
         var version = settings.Headers.ETag!.Tag;
 
-        var noStepUp = await SendAsync(HttpMethod.Put, Settings, token, new { policy = "provisional_allowed" }, version);
+        var noStepUp = await PutPolicyAsync(token, "provisional_allowed", version);
         noStepUp.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await Json(noStepUp)).GetProperty("code").GetString().Should().Be(PermissionMiddleware.StepUpCode);
         var recent = Recent(tenant);
-        (await Json(await SendAsync(HttpMethod.Put, Settings, recent, new { policy = "sometimes" }, version))).GetProperty("code").GetString()
+        (await Json(await PutPolicyAsync(recent, "sometimes", version))).GetProperty("code").GetString()
             .Should().Be("weighbridge.numbering_policy_invalid");
 
-        var changed = await SendAsync(HttpMethod.Put, Settings, recent, new { policy = "provisional_allowed" }, version);
+        var changed = await PutPolicyAsync(recent, "provisional_allowed", version);
         changed.StatusCode.Should().Be(HttpStatusCode.OK);
         (await Json(changed)).GetProperty("policy").GetString().Should().Be("provisional_allowed");
-        (await SendAsync(HttpMethod.Put, Settings, recent, new { policy = "online_only" }, version)).StatusCode.Should().Be(HttpStatusCode.Conflict,
+        (await PutPolicyAsync(recent, "online_only", version)).StatusCode.Should().Be(HttpStatusCode.Conflict,
             "the form was filled from the version before");
         (await Json(await desk.SendAsync(HttpMethod.Get, $"{Settings}/desk"))).GetProperty("policy").GetString().Should().Be("provisional_allowed");
         (await LedgerAsync(tenant)).Should().Be("weighbridge.numbering_policy_changed.v1");
@@ -205,14 +205,23 @@ public sealed class NumberingApiTests(WeighbridgeHost host) : IClassFixture<Weig
         await command.ExecuteNonQueryAsync(Ct);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token, object? body = null, string? ifMatch = null)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token, object? body = null)
     {
-        using var request = new HttpRequestMessage(method, path);
-        if (ifMatch is not null)
-        {
-            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
-        }
+        using var request = Request(method, path, token, body);
+        return await host.Client.SendAsync(request, Ct);
+    }
 
+    /// <summary>A policy change from the form filled at <paramref name="version"/> (<c>If-Match</c>).</summary>
+    private async Task<HttpResponseMessage> PutPolicyAsync(string token, string policy, string version)
+    {
+        using var request = Request(HttpMethod.Put, Settings, token, new { policy });
+        request.Headers.TryAddWithoutValidation("If-Match", version);
+        return await host.Client.SendAsync(request, Ct);
+    }
+
+    private static HttpRequestMessage Request(HttpMethod method, string path, string token, object? body)
+    {
+        var request = new HttpRequestMessage(method, path);
         if (body is not null)
         {
             request.Content = JsonContent.Create(body);
@@ -224,7 +233,7 @@ public sealed class NumberingApiTests(WeighbridgeHost host) : IClassFixture<Weig
         }
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return await host.Client.SendAsync(request, Ct);
+        return request;
     }
 
     private static async Task<JsonElement> Json(HttpResponseMessage response) =>
