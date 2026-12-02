@@ -91,32 +91,60 @@ public sealed class CustomerImport(ICustomerStore store, ISiteDirectory sites, I
         var siteByCode = (await sites.ListAsync(cancellationToken).ConfigureAwait(false))
             .Where(s => !s.Archived).ToDictionary(s => s.Code, s => s.Id, StringComparer.OrdinalIgnoreCase);
         var planner = new ImportPlanner(rows, "code", CodeOf);
-        var creates = new List<(string, CustomerDetails)>();
+        var lookup = new CustomerLookup(existing, siteByCode);
+        var creates = new List<(string Code, CustomerDetails Details)>();
         foreach (var row in rows)
         {
-            var reader = new RowReader(row);
-            reader.Required(Columns);
-            var code = reader.Text("code", CustomerRules.Code);
-            var terms = reader.WholeNumber("paymentTermsDays");
-            var siteIds = AllowedSites(reader, siteByCode);
-            var customer = code is null ? null : existing.GetValueOrDefault(code);
-            var details = reader.Issues.Count == 0 ? Details(reader, customer, terms, siteIds) : null;
-            if (!planner.Accept(reader) || code is null || details is null)
+            if (PlanRow(planner, row, lookup) is { } created)
             {
-                continue;
+                creates.Add(created);
             }
-
-            if (customer is null)
-            {
-                creates.Add((code, details));
-                planner.Plan(row, code, ImportAction.Create);
-                continue;
-            }
-
-            planner.Plan(row, code, customer.Change(clock, details, caller.Subject));
         }
 
         return (planner.Validation, creates);
+    }
+
+    /// <summary>What rows are checked against: the customers the file names, by code, and the company's active sites by code.</summary>
+    private sealed record CustomerLookup(Dictionary<string, Customer> Existing, Dictionary<string, Guid> SiteByCode);
+
+    /// <summary>A row read without issue: its code, the known customer (if any) and the checked details.</summary>
+    private sealed record CustomerRow(string Code, Customer? Customer, CustomerDetails Details);
+
+    /// <summary>One row: refused with its issues, an update of a known customer, or the customer to create.</summary>
+    private (string Code, CustomerDetails Details)? PlanRow(ImportPlanner planner, ImportRow row, CustomerLookup lookup)
+    {
+        var reader = new RowReader(row);
+        var read = Read(reader, lookup);
+        if (!planner.Accept(reader) || read is null)
+        {
+            return null;
+        }
+
+        if (read.Customer is not { } customer)
+        {
+            planner.Plan(row, read.Code, ImportAction.Create);
+            return (read.Code, read.Details);
+        }
+
+        planner.Plan(row, read.Code, customer.Change(clock, read.Details, caller.Subject));
+        return null;
+    }
+
+    /// <summary>Every cell of the row read and checked (the reader collects the issues); null when the code or details are missing.</summary>
+    private CustomerRow? Read(RowReader reader, CustomerLookup lookup)
+    {
+        reader.Required(Columns);
+        var code = reader.Text("code", CustomerRules.Code);
+        var terms = reader.WholeNumber("paymentTermsDays");
+        var siteIds = AllowedSites(reader, lookup.SiteByCode);
+        var customer = code is null ? null : lookup.Existing.GetValueOrDefault(code);
+        var details = reader.Issues.Count == 0 ? Details(reader, customer, terms, siteIds) : null;
+        if (code is null || details is null)
+        {
+            return null;
+        }
+
+        return new CustomerRow(code, customer, details);
     }
 
     /// <summary>The sites the row allows, by code (comma or semicolon separated); the first unknown one is an error.</summary>
@@ -148,15 +176,8 @@ public sealed class CustomerImport(ICustomerStore store, ISiteDirectory sites, I
     /// </summary>
     private static CustomerDetails? Details(RowReader reader, Customer? customer, int? terms, List<Guid>? siteIds)
     {
-        IReadOnlyList<CustomerAddress> addresses = AnyGiven(reader, "address", "city", "country")
-            ? [new CustomerAddress("billing", reader["address"]!, null, reader["city"]!, null, null, reader["country"]!)]
-            : customer?.Addresses ?? [];
-        IReadOnlyList<CustomerContact> contacts = AnyGiven(reader, "contactName", "contactPhone", "contactEmail")
-            ? [new CustomerContact(reader["contactName"]!, null, reader["contactPhone"], reader["contactEmail"])]
-            : customer?.Contacts ?? [];
-        var basis = reader["basis"]?.Trim().ToLowerInvariant() ?? (customer is null ? null : CustomerRules.BasisCode(customer.Basis));
-        var details = CustomerRules.Details(reader["legalName"], reader["taxId"], addresses, contacts, terms ?? customer?.PaymentTermsDays, basis,
-            siteIds ?? customer?.AllowedSiteIds);
+        var details = CustomerRules.Details(reader["legalName"], reader["taxId"], AddressesOf(reader, customer), ContactsOf(reader, customer),
+            terms ?? customer?.PaymentTermsDays, BasisOf(reader, customer), siteIds ?? customer?.AllowedSiteIds);
         if (details.IsSuccess)
         {
             return details.Value;
@@ -165,6 +186,22 @@ public sealed class CustomerImport(ICustomerStore store, ISiteDirectory sites, I
         reader.Add(ColumnOfError.GetValueOrDefault(details.Error!.Code, "code"), details.Error!);
         return null;
     }
+
+    /// <summary>The row's billing address when it gives any part of one, else the known customer's addresses.</summary>
+    private static IReadOnlyList<CustomerAddress> AddressesOf(RowReader reader, Customer? customer) =>
+        AnyGiven(reader, "address", "city", "country")
+            ? [new CustomerAddress("billing", reader["address"]!, null, reader["city"]!, null, null, reader["country"]!)]
+            : customer?.Addresses ?? [];
+
+    /// <summary>The row's contact when it gives any part of one, else the known customer's contacts.</summary>
+    private static IReadOnlyList<CustomerContact> ContactsOf(RowReader reader, Customer? customer) =>
+        AnyGiven(reader, "contactName", "contactPhone", "contactEmail")
+            ? [new CustomerContact(reader["contactName"]!, null, reader["contactPhone"], reader["contactEmail"])]
+            : customer?.Contacts ?? [];
+
+    /// <summary>The row's pricing basis, else the known customer's.</summary>
+    private static string? BasisOf(RowReader reader, Customer? customer) =>
+        reader["basis"]?.Trim().ToLowerInvariant() ?? (customer is null ? null : CustomerRules.BasisCode(customer.Basis));
 
     private static bool AnyGiven(RowReader reader, params string[] columns) => columns.Any(column => reader[column] is not null);
 

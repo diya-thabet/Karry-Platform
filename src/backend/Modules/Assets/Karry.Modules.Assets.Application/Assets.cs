@@ -143,29 +143,46 @@ public sealed class AssetOperations(
             return LimitInvalid;
         }
 
-        if (search.Type is not null && AssetTypes.Find(search.Type) is null)
+        if (UnknownType(search.Type))
         {
             return AssetRules.TypeInvalid;
         }
 
-        var status = search.Status is null ? Result.Success<AssetStatus?>(null) : AssetRules.Status(search.Status).Map(s => (AssetStatus?)s);
+        var status = StatusOf(search.Status);
         if (!status.IsSuccess)
         {
             return status.Error;
         }
 
+        var found = await store.SearchAsync(QueryOf(search, status.Value, take), cancellationToken).ConfigureAwait(false);
+        return found.Count > take ? new AssetPage([.. found.Take(take)], found[take - 1].Code) : new AssetPage(found, null);
+    }
+
+    private static bool UnknownType(string? type) => type is not null && AssetTypes.Find(type) is null;
+
+    /// <summary>Any status when none is asked; otherwise the one named.</summary>
+    private static Result<AssetStatus?> StatusOf(string? status) =>
+        status is null ? Result.Success<AssetStatus?>(null) : AssetRules.Status(status).Map(s => (AssetStatus?)s);
+
+    /// <summary>The checked search within the caller's sites, one asset more than the page to know whether more follow.</summary>
+    private AssetQuery QueryOf(AssetSearch search, AssetStatus? status, int take)
+    {
         var scope = caller.Current.ScopeOf(AssetsPermissions.RegistryRead);
-        var text = search.Q?.Trim();
-        var query = new AssetQuery(scope.TenantWide ? null : scope.Sites, take + 1)
+        return new AssetQuery(scope.TenantWide ? null : scope.Sites, take + 1)
         {
-            Text = string.IsNullOrEmpty(text) ? null : text.ToLowerInvariant(),
+            Text = SearchText(search.Q),
             SiteId = search.SiteId,
             Type = search.Type,
-            Status = status.Value,
+            Status = status,
             After = search.Cursor,
         };
-        var found = await store.SearchAsync(query, cancellationToken).ConfigureAwait(false);
-        return found.Count > take ? new AssetPage([.. found.Take(take)], found[take - 1].Code) : new AssetPage(found, null);
+    }
+
+    /// <summary>The words searched for, trimmed and lower case; none when blank.</summary>
+    private static string? SearchText(string? q)
+    {
+        var text = q?.Trim();
+        return string.IsNullOrEmpty(text) ? null : text.ToLowerInvariant();
     }
 
     /// <summary>An asset the caller may see; outside their sites it does not exist for them (404).</summary>
@@ -198,7 +215,7 @@ public sealed class AssetOperations(
             return details.Error;
         }
 
-        if (input.SiteId is not { } siteId || !await ManagedActiveSiteAsync(siteId, cancellationToken).ConfigureAwait(false))
+        if (await PlacementAsync(input.SiteId, cancellationToken).ConfigureAwait(false) is not { } siteId)
         {
             return SiteInvalid;
         }
@@ -215,12 +232,27 @@ public sealed class AssetOperations(
         }
 
         var asset = Asset.Register(company.Clock, company.Tenant, code.Value, details.Value, siteId, caller.Subject);
-        foreach (var (kind, initial, on) in newMeters.Value)
+        AddMeters(asset, newMeters.Value);
+        return await store.TrySaveAsync(asset, cancellationToken).ConfigureAwait(false) ? asset : CodeTaken;
+    }
+
+    /// <summary>The site a new asset goes on: one given, active and managed by the caller; null otherwise.</summary>
+    private async Task<Guid?> PlacementAsync(Guid? siteId, CancellationToken cancellationToken)
+    {
+        if (siteId is not { } site)
+        {
+            return null;
+        }
+
+        return await ManagedActiveSiteAsync(site, cancellationToken).ConfigureAwait(false) ? site : null;
+    }
+
+    private void AddMeters(Asset asset, List<(MeterKind Kind, decimal Initial, DateOnly On)> newMeters)
+    {
+        foreach (var (kind, initial, on) in newMeters)
         {
             meters.Add(Meter.Add(company.Clock, company.Tenant, asset.Id, kind, initial, on, caller.Subject));
         }
-
-        return await store.TrySaveAsync(asset, cancellationToken).ConfigureAwait(false) ? asset : CodeTaken;
     }
 
     /// <summary>
@@ -453,22 +485,33 @@ public sealed partial class AssetPhotoOperations(
 
         var old = asset.Value.Photo;
         var changed = asset.Value.SetPhoto(company.Clock, photo.Value, caller.Subject);
-        if (!changed.IsSuccess || !changed.Value)
+        if (!changed.IsSuccess)
         {
-            return changed.IsSuccess ? asset : changed.Error;
+            return changed.Error;
         }
 
-        var key = PhotoKey(asset.Value, photo.Value);
-        await files.PutAsync(key, content.ToArray(), photo.Value.ContentType, cancellationToken).ConfigureAwait(false);
-        if (!await store.TrySaveAsync(asset.Value, cancellationToken).ConfigureAwait(false))
+        return changed.Value
+            ? await StoredAsync(asset.Value, new PhotoUpload(photo.Value, content, old), cancellationToken).ConfigureAwait(false)
+            : asset;
+    }
+
+    /// <summary>The new photo, its bytes, and the photo it replaces.</summary>
+    private sealed record PhotoUpload(AssetPhoto Photo, ReadOnlyMemory<byte> Content, AssetPhoto? Replaced);
+
+    /// <summary>The new object first, then the asset; the replaced object last, or the new one discarded when the save is refused.</summary>
+    private async Task<Result<Asset>> StoredAsync(Asset asset, PhotoUpload upload, CancellationToken cancellationToken)
+    {
+        var key = PhotoKey(asset, upload.Photo);
+        await files.PutAsync(key, upload.Content.ToArray(), upload.Photo.ContentType, cancellationToken).ConfigureAwait(false);
+        if (!await store.TrySaveAsync(asset, cancellationToken).ConfigureAwait(false))
         {
-            await DiscardUnsavedPhotoAsync(asset.Value, key, cancellationToken).ConfigureAwait(false);
+            await DiscardUnsavedPhotoAsync(asset, key, cancellationToken).ConfigureAwait(false);
             return RecordVersions.Conflict;
         }
 
-        if (old is not null)
+        if (upload.Replaced is { } old)
         {
-            await RemoveReplacedAsync(PhotoKey(asset.Value, old), cancellationToken).ConfigureAwait(false);
+            await RemoveReplacedAsync(PhotoKey(asset, old), cancellationToken).ConfigureAwait(false);
         }
 
         return asset;

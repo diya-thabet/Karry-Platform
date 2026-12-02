@@ -370,7 +370,14 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   - Keep behaviour exactly: for example, publish a key version before remembering it (countersigning), and keep each tenant guard's order (tenant resolution).
   - Local runs on this machine time out under load (FieldOps, Trust anchoring, `DatabaseOutageTests`); rerun the failed class alone before believing a failure.
 - **Nightly:** the `stability` runs now exclude `Category=Timing` (#308). The `cross-spawn` bump waits for the 7-day rule (from 2026-12-05 18:49 UTC).
-- **Next:** domain aggregates with long constructors (a design step: EF Core and events use them), then the remaining application files in code-health.md §4.
+- **Merged since:**
+  - #313 (step 22);
+  - #314 (step 23: nine backend files, `JsonCanonicalizer` byte-identical on the RFC 8785 vectors);
+  - #315 (step 24).
+
+  Step 25 adds Assets/imports and the stack scripts, checked against scripted fakes (old and new identical in every state).
+- **KPIs (2 Dec, before step 23):** 9.63 / 9.73 / 8.14.
+- **Next:** domain aggregates with long constructors, and the contract argument lists (`AssetsModule` endpoints, `SiteInput`, `IntegrityFindings` sync helpers). Each is a design step: EF Core, the events and the OpenAPI document depend on them.
 
 ### 2026-12-01 (night) — P3.Q step 16 (tooling) and a CI health pass (agent)
 

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Entitlements;
 using Karry.BuildingBlocks.Imports;
@@ -99,42 +100,67 @@ public sealed class UserImport(
         ArgumentNullException.ThrowIfNull(rows);
         var context = await ContextAsync(rows, cancellationToken).ConfigureAwait(false);
         var planner = new ImportPlanner(KeyIssues(rows, context.Keys));
-        var creates = new List<(UserAccount, Invitation?)>();
+        var creates = new List<(UserAccount User, Invitation? Invitation)>();
         foreach (var row in rows)
         {
-            var reader = new RowReader(row);
-            var read = Read(reader, context);
-            if (!planner.Accept(reader) || read is null)
+            if (PlanRow(planner, row, context) is { } created)
             {
-                continue;
-            }
-
-            if (read.User is { } user)
-            {
-                var changed = !user.Roles.Contains(read.Assignment) && user.ChangeRoles(clock, [.. user.Roles, read.Assignment], context.Roles.Lookup, caller.Subject).Value;
-                planner.Plan(row, read.Key.Key, changed);
-                continue;
-            }
-
-            var created = Created(row, read, context.Roles);
-            if (created.IsSuccess)
-            {
-                creates.Add(created.Value);
-                planner.Plan(row, read.Key.Key, ImportAction.Create);
-            }
-            else
-            {
-                planner.Refuse(row, ColumnOfError.GetValueOrDefault(created.Error!.Code, "firstName"), created.Error!);
+                creates.Add(created);
             }
         }
 
-        var offices = creates.Count(c => c.Item1.Kind == UserKind.Office);
-        if (offices > 0 && await limits.CheckCreateAsync(Metrics.OfficeUsers, offices, cancellationToken).ConfigureAwait(false) is { } full)
+        if (await OfficeLimitAsync(creates, cancellationToken).ConfigureAwait(false) is { } full)
         {
             planner.FileIssue(full);
         }
 
         return (planner.Validation, creates);
+    }
+
+    /// <summary>
+    /// One row: refused when it has an issue; a known user gets the row's role (an update, or nothing when held already);
+    /// otherwise the new user (and invitation) to create, or the reason it cannot be.
+    /// </summary>
+    private (UserAccount User, Invitation? Invitation)? PlanRow(ImportPlanner planner, ImportRow row, UserContext context)
+    {
+        var reader = new RowReader(row);
+        var read = Read(reader, context);
+        if (!planner.Accept(reader) || read is null)
+        {
+            return null;
+        }
+
+        if (read.User is { } user)
+        {
+            planner.Plan(row, read.Key.Key, AddsRole(user, read.Assignment, context.Roles));
+            return null;
+        }
+
+        var created = Created(row, read, context.Roles);
+        if (!created.IsSuccess)
+        {
+            planner.Refuse(row, ColumnOfError.GetValueOrDefault(created.Error!.Code, "firstName"), created.Error!);
+            return null;
+        }
+
+        planner.Plan(row, read.Key.Key, ImportAction.Create);
+        return created.Value;
+    }
+
+    /// <summary>Adds the role to a known user who does not hold it yet; true when the user changed.</summary>
+    private bool AddsRole(UserAccount user, RoleAssignment assignment, TenantRoles roles) =>
+        !user.Roles.Contains(assignment) && user.ChangeRoles(clock, [.. user.Roles, assignment], roles.Lookup, caller.Subject).Value;
+
+    /// <summary>The plan's office users over the subscription's limit: an issue of the whole file.</summary>
+    private async Task<Error?> OfficeLimitAsync(List<(UserAccount User, Invitation? Invitation)> creates, CancellationToken cancellationToken)
+    {
+        var offices = creates.Count(c => c.User.Kind == UserKind.Office);
+        if (offices == 0)
+        {
+            return null;
+        }
+
+        return await limits.CheckCreateAsync(Metrics.OfficeUsers, offices, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A row's key: the e-mail (lower-cased), the phone or the employee ID as stored, its column and the user kind.</summary>
@@ -305,27 +331,17 @@ public sealed partial class ImportedUserAccounts(
         ArgumentNullException.ThrowIfNull(domainEvent);
         ArgumentNullException.ThrowIfNull(context);
         var user = await store.FindUserAsync(new UserId(domainEvent.UserId), cancellationToken).ConfigureAwait(false);
-        if (user is null || user.Subject is not null || user.Status != UserStatus.Invited)
+        if (!AwaitsAccount(user))
         {
             return;
         }
 
-        var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
-        var username = user.Email ?? user.Phone!.TrimStart('+');
-        var account = await provider.CreateAccountAsync(
-            new NewAccount(user.TenantId, username, user.Email, user.FirstName, user.LastName, user.RequiresMfa(roles.Lookup)), cancellationToken).ConfigureAwait(false);
-        if (!account.IsSuccess)
+        if (await CreateAccountAsync(user, cancellationToken).ConfigureAwait(false) is not { } subject)
         {
-            if (account.Error!.Code == "identity.account_exists")
-            {
-                LogAccountTaken(logger, user.Id.Value);
-                return;
-            }
-
-            throw new InvalidOperationException($"Keycloak account of imported user {user.Id} not created: {account.Error.Code}.");
+            return;
         }
 
-        user.LinkAccount(account.Value);
+        user.LinkAccount(subject);
         var previous = await store.FindOpenInvitationAsync(user.Id, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"Imported user {user.Id} has no open invitation.");
         var (invitation, token) = user.Reinvite(clock, previous, domainEvent.Actor).Value;
@@ -339,6 +355,41 @@ public sealed partial class ImportedUserAccounts(
         var company = await tenants.FindAsync(user.TenantId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"Tenant {user.TenantId} is not in the catalog.");
         await sender.SendAsync(InviteUserHandler.MessageFor(options.Value, company, user, invitation, token), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>An invited user the import saved without a Keycloak account.</summary>
+    private static bool AwaitsAccount([NotNullWhen(true)] UserAccount? user)
+    {
+        if (user is null || user.Subject is not null)
+        {
+            return false;
+        }
+
+        return user.Status == UserStatus.Invited;
+    }
+
+    /// <summary>
+    /// The new Keycloak account's subject; null when the username already belongs to another account (logged: retrying
+    /// cannot fix it). Any other failure throws, so the outbox retries.
+    /// </summary>
+    private async Task<string?> CreateAccountAsync(UserAccount user, CancellationToken cancellationToken)
+    {
+        var roles = await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
+        var username = user.Email ?? user.Phone!.TrimStart('+');
+        var account = await provider.CreateAccountAsync(
+            new NewAccount(user.TenantId, username, user.Email, user.FirstName, user.LastName, user.RequiresMfa(roles.Lookup)), cancellationToken).ConfigureAwait(false);
+        if (account.IsSuccess)
+        {
+            return account.Value;
+        }
+
+        if (account.Error!.Code != "identity.account_exists")
+        {
+            throw new InvalidOperationException($"Keycloak account of imported user {user.Id} not created: {account.Error.Code}.");
+        }
+
+        LogAccountTaken(logger, user.Id.Value);
+        return null;
     }
 
     [LoggerMessage(EventId = 2110, Level = LogLevel.Warning,
