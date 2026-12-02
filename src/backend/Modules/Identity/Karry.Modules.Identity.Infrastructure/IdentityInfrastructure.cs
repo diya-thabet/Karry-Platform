@@ -44,6 +44,7 @@ public static class IdentityInfrastructure
     {
         services.AddScoped<IIdentityStore, IdentityStore>();
         services.AddScoped<BuildingBlocks.Sync.ISyncSource, IdentitySync>();
+        services.AddScoped<BuildingBlocks.Sync.ISyncSource, FieldAccessSync>();
         services.AddScoped<BuildingBlocks.Entitlements.IUsageSource, OfficeSeats>();
         services.AddMemoryCache();
         services.AddScoped<RevocationCache>();

@@ -209,3 +209,54 @@ describe("weighbridge desk, second pass (P3.5 slice 5, ADR-0045 §8-§9)", () =>
     expect(within(pass).getByText("Blocked customer served")).toBeInTheDocument();
   });
 });
+
+describe("weighbridge desk, price preview (P3.5 slice 5c, ADR-0045 §10)", () => {
+  async function priced(env: FieldEnvironment, reads: string[]) {
+    await env.db.sites.put({ id: "s1", code: "S1", name: "Carrière Nord", type: "quarry", timeZone: "Africa/Tunis" });
+    await env.db.fieldAccess.put({ id: "u1", reads });
+    await env.db.prices.bulkPut([
+      { id: "v1", customerId: null, currency: "TND", effectiveFrom: "2026-01-01", lines: [{ productId: "p1", unitPrice: "30.5" }] },
+      { id: "v2", customerId: "c1", currency: "TND", effectiveFrom: "2026-01-01", lines: [{ productId: "p1", unitPrice: "27.5" }] },
+    ]);
+  }
+
+  async function onSecondPass(customerId: string | null, reads: string[]) {
+    const env = await desk("weighbridge");
+    await priced(env, reads);
+    await env.db.openTrucks.put({
+      id: "o1", truckId: "t1", plate: "123 TU 4567", direction: "outbound", customerId, productId: "p1", driver: null,
+      firstPass: { kg: "14250", at: "2026-12-02T08:00:00.000Z", photo }, weighmasterId: "u1",
+    });
+    await unlocked(env);
+    fireEvent.click(await within(await screen.findByRole("region", { name: "Trucks on their first pass" })).findByRole("button", { name: /^123 TU 4567/ }));
+    const pass = await screen.findByRole("region", { name: "Second pass" });
+    return { pass, type: (value: string) => { fireEvent.change(within(pass).getByLabelText(/^Weight on the indicator/), { target: { value } }); } };
+  }
+
+  it("shows the site's price and the amount for the net to a person who reads unit prices", async () => {
+    const { pass, type } = await onSecondPass(null, ["sales.prices.unit-price"]);
+    const price = await within(pass).findByRole("group", { name: "Price" });
+    expect(price).toHaveTextContent("Unit price 30.5 TND/t, from the site's price list");
+
+    type("38250");
+    expect(within(price).getByText("Amount 732.000 TND")).toBeInTheDocument();
+  });
+
+  it("prices from the customer's own list when it has one", async () => {
+    const { pass, type } = await onSecondPass("c1", ["sales.prices.unit-price"]);
+    type("37750");
+
+    const price = await within(pass).findByRole("group", { name: "Price" });
+    expect(price).toHaveTextContent("Unit price 27.5 TND/t, from the customer's price list");
+    expect(within(price).getByText("Amount 646.250 TND")).toBeInTheDocument();
+  });
+
+  it("shows no price to a person whose roles do not read unit prices", async () => {
+    const { pass, type } = await onSecondPass(null, []);
+    type("38250");
+
+    expect(await within(pass).findByRole("status")).toHaveTextContent("Net 24,000 kg");
+    expect(within(pass).queryByRole("group", { name: "Price" })).not.toBeInTheDocument();
+    expect(within(pass).queryByText(/Unit price|TND/)).not.toBeInTheDocument();
+  });
+});

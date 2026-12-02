@@ -7,15 +7,15 @@ namespace Karry.Host.IntegrationTests;
 
 /// <summary>
 /// What a weighbridge desk downloads to issue tickets offline (P3.5 slice 2, ADR-0045 §4): the company's trucks, the
-/// customers who may load at its site, the active products and the site's price versions in force and coming. A
-/// field tablet gets none of them, and no desk gets another company's.
+/// customers who may load at its site, the active products, the site's price versions in force and coming, and what its
+/// field users may read there (slice 5c). A field tablet gets none of them, and no desk gets another company's.
 /// </summary>
 [Trait("Story", "US-P3-WB-01")]
 public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
 {
     private const string Changes = "/api/v1/sync/changes";
 
-    private static readonly string[] DeskCollections = ["trucks", "customers", "products", "prices"];
+    private static readonly string[] DeskCollections = ["trucks", "customers", "products", "prices", "fieldAccess"];
 
     private static string Day(int days) => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -45,6 +45,8 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
         changes.Prices.Replace.Should().BeTrue();
         changes.Prices.Rows.Select(p => p.GetProperty("effectiveFrom").GetString()).Should().Equal(Day(0), Day(3));
         Number(changes.Prices.Rows[0].GetProperty("lines")[0].GetProperty("unitPrice")).Should().Be(30.5m);
+        changes.FieldAccess.Replace.Should().BeTrue("who may read a price is sent whole at every pull");
+        changes.FieldAccess.Rows.Should().AllSatisfy(r => r.GetProperty("reads").ValueKind.Should().Be(JsonValueKind.Array));
         foreach (var id in new[] { other.Truck, other.Customer, other.Product, seeded.SouthCustomer })
         {
             changes.Raw.Should().NotContain(id.ToString());
@@ -183,6 +185,8 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
         public DeskCollection Products => new(changes.GetProperty("products"));
 
         public DeskCollection Prices => new(changes.GetProperty("prices"));
+
+        public DeskCollection FieldAccess => new(changes.GetProperty("fieldAccess"));
     }
 
     /// <summary>One collection of a pull: its rows, their IDs, the IDs to drop, and whether it is whole.</summary>

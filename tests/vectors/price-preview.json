@@ -1,0 +1,29 @@
+{
+  "description": "The price a weighbridge desk previews at the second pass (P3.5 slice 5c, ADR-0045 §10; ADR-0042 §2, ADR-0044). `resolution` is read by Sales PriceVectorsTests (PriceRules.Resolve) and the desk's priceRules.test.ts: from a site's active versions, the customer's latest version in force on the date wins; when that version has no line for the product, or there is no customer, the site's latest version in force prices; none in force, or no line: no price (null). `amounts` is read by Weighbridge PriceAmountVectorsTests (TicketRules.Amounts, a customer invoiced per tonne) and the desk: unit price × net tonnes, rounded half away from zero to the currency's minor units. Customers and products are names the tests map to IDs; dates are the company's day. Hand-curated: add a case here when a rule changes, never in one suite only.",
+  "resolution": {
+    "versions": [
+      { "name": "site from the 1st", "customer": null, "effectiveFrom": "2026-12-01", "lines": { "gravel": "30", "sand": "18" } },
+      { "name": "site from the 10th", "customer": null, "effectiveFrom": "2026-12-10", "lines": { "gravel": "32" } },
+      { "name": "own from the 3rd", "customer": "builder", "effectiveFrom": "2026-12-03", "lines": { "gravel": "27.5" } }
+    ],
+    "cases": [
+      { "name": "no customer: the site's price", "customer": null, "product": "gravel", "date": "2026-12-01", "expect": { "version": "site from the 1st", "unitPrice": "30", "source": "site" } },
+      { "name": "the customer's version not in force yet: the site's price", "customer": "builder", "product": "gravel", "date": "2026-12-02", "expect": { "version": "site from the 1st", "unitPrice": "30", "source": "site" } },
+      { "name": "the customer's version in force beats the site's", "customer": "builder", "product": "gravel", "date": "2026-12-03", "expect": { "version": "own from the 3rd", "unitPrice": "27.5", "source": "customer" } },
+      { "name": "a product the customer's version lacks: the site's price", "customer": "builder", "product": "sand", "date": "2026-12-03", "expect": { "version": "site from the 1st", "unitPrice": "18", "source": "site" } },
+      { "name": "a customer with no version of their own: the site's price", "customer": "walker", "product": "gravel", "date": "2026-12-03", "expect": { "version": "site from the 1st", "unitPrice": "30", "source": "site" } },
+      { "name": "the site's next version starts that day", "customer": null, "product": "gravel", "date": "2026-12-10", "expect": { "version": "site from the 10th", "unitPrice": "32", "source": "site" } },
+      { "name": "the site's latest version in force lacks the product: no price", "customer": null, "product": "sand", "date": "2026-12-10", "expect": null },
+      { "name": "nothing in force yet: no price", "customer": null, "product": "gravel", "date": "2026-11-30", "expect": null }
+    ]
+  },
+  "amounts": [
+    { "name": "a sale in dinars", "unitPrice": "30.5", "netKg": 24000, "currency": "TND", "amount": "732.000" },
+    { "name": "a customer's price on an odd mass", "unitPrice": "27.5", "netKg": 23510, "currency": "TND", "amount": "646.525" },
+    { "name": "four decimals rounded to the millime", "unitPrice": "18.3333", "netKg": 1001, "currency": "TND", "amount": "18.352" },
+    { "name": "a half cent rounds away from zero", "unitPrice": "5", "netKg": 1, "currency": "EUR", "amount": "0.01" },
+    { "name": "below a half cent rounds down", "unitPrice": "4.99", "netKg": 1, "currency": "EUR", "amount": "0.00" },
+    { "name": "a currency without minor units", "unitPrice": "1001", "netKg": 500, "currency": "XOF", "amount": "501" },
+    { "name": "a net of zero costs nothing", "unitPrice": "30.5", "netKg": 0, "currency": "TND", "amount": "0.000" }
+  ]
+}

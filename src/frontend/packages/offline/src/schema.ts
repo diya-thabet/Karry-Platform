@@ -93,7 +93,17 @@ export interface CustomerRow { id: string; code: string; legalName: string; basi
 export interface ProductRow { id: string; code: string; name: string; saleUnit: string; materialId: string }
 
 /** A price list version of the desk's site (Sales `prices`): the site's (no customer) or a customer's, from `effectiveFrom`. */
-export interface PriceRow { id: string; customerId: string | null; currency: string; effectiveFrom: string; lines: { productId: string; unitPrice: string }[] }
+export interface PriceRow {
+  id: string;
+  customerId: string | null;
+  currency: string;
+  effectiveFrom: string;
+  /** The unit price as the server's decimal came: a JSON number (at most 4 decimals), or text. */
+  lines: { productId: string; unitPrice: string | number }[];
+}
+
+/** What a field user may read on the desk's site (Identity `fieldAccess`): sensitive fields such as `sales.prices.unit-price`. */
+export interface FieldAccessRow { id: string; reads: string[] }
 
 /**
  * A truck on the scale between its two passes (P3.5, ADR-0045 §6): its first pass, kept on the desk only until the
@@ -116,7 +126,7 @@ export interface OpenTruckRecord {
 }
 
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
-export const deskCollections = ["trucks", "customers", "products", "prices"] as const;
+export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess"] as const;
 
 export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices"] as const;
 export type Collection = (typeof collections)[number] | (typeof deskCollections)[number];
@@ -214,6 +224,7 @@ export type KarryOfflineDb = Dexie & {
   customers: EntityTable<CustomerRow, "id">;
   products: EntityTable<ProductRow, "id">;
   prices: EntityTable<PriceRow, "id">;
+  fieldAccess: EntityTable<FieldAccessRow, "id">;
   openTrucks: EntityTable<OpenTruckRecord, "id">;
   noticeReads: EntityTable<NoticeReadRecord, "id">;
   drafts: EntityTable<DraftRecord, "id">;
@@ -283,6 +294,10 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
   // v10 (P3.5): trucks between their two passes, by truck.
   db.version(10).stores({
     openTrucks: "id, truckId",
+  });
+  // v11 (P3.5): what each field user may read on the desk's site; filled by the next pull.
+  db.version(11).stores({
+    fieldAccess: "id",
   });
   return db;
 }
