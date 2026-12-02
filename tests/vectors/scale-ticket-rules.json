@@ -1,0 +1,140 @@
+{
+  "description": "Shared rules of a scale ticket at the second pass (ADR-0044 §1-§2, ADR-0045 §8; US-P3-WB-01). Read by the server (Weighbridge TicketRuleVectorsTests: net, error, flags) and the weighbridge desk (passTwoRules.test.ts: the same, plus the desk's warnings), so the desk never blocks what the server accepts unflagged, nor signs what it refuses. Weights are whole kg. A manual pass has its indicator photo; `stored_tare` uses the truck's registered tare. `error` is the server's code, null when the ticket is accepted. `desk` holds what only the desk shows before signing: the truck's registered tare and legal payload, and the warnings (`over_payload`: net above the legal payload; `tare_deviation`: the empty weighing more than 3 % from the registered tare, RULE-WB-01's default). Hand-curated: add a case here when a rule changes, never in one suite only.",
+  "cases": [
+    {
+      "name": "a sale: empty in, loaded out",
+      "direction": "outbound",
+      "first": { "kg": 14250, "source": "manual" },
+      "second": { "kg": 38250, "source": "manual" },
+      "expect": { "net": 24000, "error": null, "flags": [] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "a supply: loaded in, empty out",
+      "direction": "inbound",
+      "first": { "kg": 40100, "source": "manual" },
+      "second": { "kg": 15100, "source": "manual" },
+      "expect": { "net": 25000, "error": null, "flags": [] },
+      "desk": { "tareKg": 15000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "a sale weighed the wrong way round makes a negative net",
+      "direction": "outbound",
+      "first": { "kg": 38250, "source": "manual" },
+      "second": { "kg": 14250, "source": "manual" },
+      "expect": { "net": null, "error": "weighbridge.net_negative", "flags": [] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "the same weight twice is a net of zero, accepted",
+      "direction": "outbound",
+      "first": { "kg": 14250, "source": "manual" },
+      "second": { "kg": 14250, "source": "manual" },
+      "expect": { "net": 0, "error": null, "flags": [] },
+      "desk": { "tareKg": 14250, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "a load above the legal payload is warned, not refused",
+      "direction": "outbound",
+      "first": { "kg": 14000, "source": "manual" },
+      "second": { "kg": 41000, "source": "manual" },
+      "expect": { "net": 27000, "error": null, "flags": [] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": ["over_payload"] }
+    },
+    {
+      "name": "a load at the legal payload exactly is not warned",
+      "direction": "outbound",
+      "first": { "kg": 14000, "source": "manual" },
+      "second": { "kg": 40000, "source": "manual" },
+      "expect": { "net": 26000, "error": null, "flags": [] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "an empty weighing 3.5 % above the registered tare is warned",
+      "direction": "outbound",
+      "first": { "kg": 14490, "source": "manual" },
+      "second": { "kg": 38000, "source": "manual" },
+      "expect": { "net": 23510, "error": null, "flags": [] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": ["tare_deviation"] }
+    },
+    {
+      "name": "an empty weighing 3 % from the registered tare exactly is not warned",
+      "direction": "inbound",
+      "first": { "kg": 40000, "source": "manual" },
+      "second": { "kg": 13580, "source": "manual" },
+      "expect": { "net": 26420, "error": null, "flags": [] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 27000, "warnings": [] }
+    },
+    {
+      "name": "without a registered tare nor a legal payload nothing is warned",
+      "direction": "outbound",
+      "first": { "kg": 9000, "source": "manual" },
+      "second": { "kg": 60000, "source": "manual" },
+      "expect": { "net": 51000, "error": null, "flags": [] },
+      "desk": { "tareKg": null, "maxPayloadKg": null, "warnings": [] }
+    },
+    {
+      "name": "a weight above 100,000 kg is refused",
+      "direction": "outbound",
+      "first": { "kg": 14000, "source": "manual" },
+      "second": { "kg": 100001, "source": "manual" },
+      "expect": { "net": null, "error": "weighbridge.weight_invalid", "flags": [] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "a sale on the registered tare where the company allows it is flagged",
+      "direction": "outbound",
+      "storedTareAllowed": true,
+      "first": { "kg": 14000, "source": "stored_tare" },
+      "second": { "kg": 38000, "source": "manual" },
+      "expect": { "net": 24000, "error": null, "flags": ["STORED_TARE"] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "a sale on the registered tare where the company does not allow it is refused",
+      "direction": "outbound",
+      "first": { "kg": 14000, "source": "stored_tare" },
+      "second": { "kg": 38000, "source": "manual" },
+      "expect": { "net": null, "error": "weighbridge.stored_tare_not_allowed", "flags": ["STORED_TARE"] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "the registered tare in place of the loaded weighing is refused",
+      "direction": "outbound",
+      "storedTareAllowed": true,
+      "first": { "kg": 14000, "source": "manual" },
+      "second": { "kg": 14000, "source": "stored_tare" },
+      "expect": { "net": null, "error": "weighbridge.stored_tare_position", "flags": [] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "a blocked customer without an override is refused",
+      "direction": "outbound",
+      "customerBlocked": true,
+      "first": { "kg": 14000, "source": "manual" },
+      "second": { "kg": 38000, "source": "manual" },
+      "expect": { "net": 24000, "error": "weighbridge.customer_blocked", "flags": ["RULE-WB-07"] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "a blocked customer with a site manager's override and reason is served, flagged",
+      "direction": "outbound",
+      "customerBlocked": true,
+      "override": { "by": "Leila Mansour", "reason": "Paiement reçu ce matin" },
+      "first": { "kg": 14000, "source": "manual" },
+      "second": { "kg": 38000, "source": "manual" },
+      "expect": { "net": 24000, "error": null, "flags": ["RULE-WB-07"] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    },
+    {
+      "name": "an override without a reason is not one",
+      "direction": "outbound",
+      "customerBlocked": true,
+      "override": { "by": "Leila Mansour", "reason": "  " },
+      "first": { "kg": 14000, "source": "manual" },
+      "second": { "kg": 38000, "source": "manual" },
+      "expect": { "net": 24000, "error": "weighbridge.customer_blocked", "flags": ["RULE-WB-07"] },
+      "desk": { "tareKg": 14000, "maxPayloadKg": 26000, "warnings": [] }
+    }
+  ]
+}

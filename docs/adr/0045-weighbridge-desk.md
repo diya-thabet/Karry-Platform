@@ -92,6 +92,18 @@ materials collection when the desk's price preview needs it (slice 5).
   open trucks, oldest first, beside the weighing; a chosen open truck shows its first pass and waits for the second
   (slice 5).
 
+### 8. Second-pass rules shared with the server (as built, P3.5 slice 5a)
+
+`tests/vectors/scale-ticket-rules.json` holds the cases: direction, both passes (manual or the registered tare), the
+company's stored-tare setting, a blocked customer and an override, with the expected net, refusal and flags. The
+server's `TicketRuleVectorsTests` and the desk's `passTwoRules.test.ts` read the same file, so the desk refuses exactly
+what the server refuses (weights, a negative net, the stored tare where not allowed or in the wrong place, a blocked
+customer without an override) and shows the flags the ticket will carry.
+
+The desk adds warnings that never stop a ticket: `over_payload` (net above the truck's legal payload) and
+`tare_deviation` (the empty weighing more than 3 % from the registered tare, RULE-WB-01's default until the company
+setting of P3.7; 3 % exactly is not warned). Refused weights get their refusal, not warnings.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

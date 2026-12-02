@@ -1,0 +1,121 @@
+import type { OpenTruckRecord } from "@karry/offline";
+import { maxWeighKg } from "./passOneRules";
+
+/**
+ * The second pass at the desk (ADR-0044 §1-§2, ADR-0045 §8): the same net, refusals and flags as the server's
+ * `TicketRules`, and the desk's own warnings before signing. Both sides read `tests/vectors/scale-ticket-rules.json`
+ * in their tests, so the desk never blocks what the server accepts unflagged, nor signs what it refuses.
+ */
+
+/** How a weight was read: typed from the indicator (with its photo), or the truck's registered tare. */
+export type WeightSource = "manual" | "stored_tare";
+
+export interface PassWeight {
+  /** Whole kg. */
+  kg: number;
+  source: WeightSource;
+}
+
+/** What the server will check at issue, as the desk knows it offline. */
+export interface TicketCheckInput {
+  direction: OpenTruckRecord["direction"];
+  first: PassWeight;
+  second: PassWeight;
+  storedTareAllowed: boolean;
+  customerBlocked: boolean;
+  /** A site manager's override of a blocked customer (RULE-WB-07): who and why. */
+  override: { by: string; reason: string } | null;
+}
+
+/** The server's refusals the desk checks before signing (its error codes). */
+export type TicketError =
+  | "weighbridge.weight_invalid" | "weighbridge.net_negative" | "weighbridge.stored_tare_not_allowed" | "weighbridge.stored_tare_position"
+  | "weighbridge.customer_blocked";
+
+export interface TicketCheck {
+  /** Net in kg, null when the weights are refused. */
+  net: number | null;
+  error: TicketError | null;
+  /** `STORED_TARE`, `RULE-WB-07`: what the ticket will carry for review. */
+  flags: string[];
+}
+
+/** An override's reason is 1 to 200 characters, as the server's `TicketRules.ReasonMaxLength`. */
+export const overrideReasonMaxLength = 200;
+
+/** How far the empty weighing may stray from the registered tare before the desk warns, in % (RULE-WB-01's default). */
+export const tareDeviationPercent = 3;
+
+/** What the desk warns about before signing; a warning never stops the ticket. */
+export type DeskWarning = "over_payload" | "tare_deviation";
+
+const isWeight = (kg: number) => Number.isInteger(kg) && kg > 0 && kg <= maxWeighKg;
+
+/** The empty weighing: the first pass when the truck leaves (a sale), the second when it comes in (a supply). */
+function tareOf(input: Pick<TicketCheckInput, "direction" | "first" | "second">): { tare: PassWeight; loaded: PassWeight } {
+  return input.direction === "outbound" ? { tare: input.first, loaded: input.second } : { tare: input.second, loaded: input.first };
+}
+
+function weightError(input: TicketCheckInput): TicketError | null {
+  if (!isWeight(input.first.kg) || !isWeight(input.second.kg)) {
+    return "weighbridge.weight_invalid";
+  }
+
+  const { tare, loaded } = tareOf(input);
+  if (loaded.source === "stored_tare") {
+    return "weighbridge.stored_tare_position";
+  }
+
+  return tare.source === "stored_tare" && !input.storedTareAllowed ? "weighbridge.stored_tare_not_allowed" : null;
+}
+
+function overrideGiven(override: TicketCheckInput["override"]): boolean {
+  const reason = override?.reason.trim() ?? "";
+  return override !== null && override.by.trim() !== "" && reason.length > 0 && reason.length <= overrideReasonMaxLength;
+}
+
+/** The net, the server's refusal if any, and the flags, as the server's `TicketRules` gives them. */
+export function checkTicket(input: TicketCheckInput): TicketCheck {
+  const flags = [
+    ...(tareOf(input).tare.source === "stored_tare" ? ["STORED_TARE"] : []),
+    ...(input.customerBlocked ? ["RULE-WB-07"] : []),
+  ];
+  const refused = weightError(input);
+  if (refused) {
+    return { net: null, error: refused, flags };
+  }
+
+  const net = input.direction === "outbound" ? input.second.kg - input.first.kg : input.first.kg - input.second.kg;
+  if (net < 0) {
+    return { net: null, error: "weighbridge.net_negative", flags };
+  }
+
+  return { net, error: input.customerBlocked && !overrideGiven(input.override) ? "weighbridge.customer_blocked" : null, flags };
+}
+
+/**
+ * What the desk warns about before signing (never a refusal): a net above the truck's legal payload, and an empty
+ * weighing more than 3 % from its registered tare (a different trailer, or a wrong reading). None for refused weights.
+ */
+export function deskWarnings(input: Pick<TicketCheckInput, "direction" | "first" | "second">, net: number | null, truck: { tareKg: string | null; maxPayloadKg: string | null }): DeskWarning[] {
+  // Weights the server refuses get their refusal, not warnings about them.
+  if (net === null) {
+    return [];
+  }
+
+  const warnings: DeskWarning[] = [];
+  if (truck.maxPayloadKg !== null && net > Number(truck.maxPayloadKg)) {
+    warnings.push("over_payload");
+  }
+
+  const { tare } = tareOf(input);
+  if (tare.source === "manual" && truck.tareKg !== null) {
+    const registered = Number(truck.tareKg);
+    // In whole kg, no fraction: |weighed − registered| × 100 > registered × 3, so 3 % exactly is not warned.
+    if (Math.abs(tare.kg - registered) * 100 > registered * tareDeviationPercent) {
+      warnings.push("tare_deviation");
+    }
+  }
+
+  return warnings;
+}
