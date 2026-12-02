@@ -122,6 +122,22 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
 
     [Fact]
     [Trait("Story", "US-P3-WB-01")]
+    public async Task A_ticket_signed_by_someone_who_may_not_sign_on_the_site_is_kept_flagged_for_review()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        host.Signers.TurnAway(quarry.Weighmaster);
+        var record = Record(quarry, TicketNumber.Final(block.First));
+
+        var outcome = await HandleAsync(quarry, Signed(quarry, record));
+
+        var ticket = record["ticketId"]!.GetValue<string>();
+        outcome.Should().BeEquivalentTo(new HandlerOutcome.Conflict(Guid.Parse(ticket), [TicketFlags.SignerNotAllowed]), "an offline desk could not know: kept, not lost");
+        (await ScalarAsync($"SELECT flags::text FROM verification.review_items WHERE record_id = '{ticket}'")).Should().Contain(TicketFlags.SignerNotAllowed);
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-WB-01")]
     public async Task An_issued_ticket_is_put_up_for_review_once_with_its_signed_hash_weighmaster_passes_and_flags()
     {
         var quarry = await QuarryAsync(Basis.Tonnes);

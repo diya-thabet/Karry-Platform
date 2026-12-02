@@ -1,5 +1,6 @@
 using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Trust.Contracts;
 using Karry.Modules.Verification.Contracts;
 using Karry.Modules.Weighbridge.Domain;
@@ -10,8 +11,12 @@ namespace Karry.Modules.Weighbridge.Application;
 /// What a signed ticket leaves beside itself in the upload's transaction (ADR-0044 §3, §6): its envelope, checked and
 /// stored by Trust, and once the ticket is issued, its review item, so the ticket, its envelope and its review commit together.
 /// </summary>
-public sealed class TicketEvidence(IEnvelopeRecorder envelopes, IReviewIntake reviews, ITenantContext tenant)
+public sealed class TicketEvidence(IEnvelopeRecorder envelopes, IReviewIntake reviews, IFieldSigners signers, ITenantContext tenant)
 {
+    /// <summary>Whether the envelope's signer may not sign on the desk's site now (Identity: a field user with a role there).</summary>
+    public async Task<bool> SignerRefusedAsync(Guid signer, Guid siteId, CancellationToken cancellationToken) =>
+        await signers.RefusalAsync(signer, siteId, cancellationToken).ConfigureAwait(false) is not null;
+
     /// <summary>The envelope with the device's signature; a final rejection when Trust refuses it.</summary>
     public async Task<HandlerOutcome.Rejected?> RecordAsync(VerifiedCommand command, ISyncTransaction transaction, SignedPayload payload, CancellationToken cancellationToken)
     {
