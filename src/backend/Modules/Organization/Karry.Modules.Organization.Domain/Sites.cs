@@ -381,7 +381,7 @@ public static partial class SiteRules
     public static Result<Polygon> Polygon(IReadOnlyList<IReadOnlyList<IReadOnlyList<double>>> rings)
     {
         ArgumentNullException.ThrowIfNull(rings);
-        if (rings.Count != 1 || rings[0] is not { Count: >= 4 and <= MaxBoundaryPoints } ring || !ring.All(IsPoint))
+        if (SingleRing(rings) is not { } ring)
         {
             return Error.Validation("organization.boundary_invalid", $"A boundary is one ring of 4–{MaxBoundaryPoints} [longitude, latitude] points.");
         }
@@ -393,7 +393,7 @@ public static partial class SiteRules
         }
 
         var polygon = Geometries.CreatePolygon(coordinates);
-        if (!polygon.IsValid || !polygon.Shell.IsSimple || polygon.Area == 0)
+        if (!IsSimpleArea(polygon))
         {
             return Error.Validation("organization.boundary_self_intersecting", "A boundary must not cross itself.");
         }
@@ -401,6 +401,28 @@ public static partial class SiteRules
         return AreaKm2(polygon) > MaxBoundaryAreaKm2
             ? Error.Validation("organization.boundary_too_large", $"A boundary covers at most {MaxBoundaryAreaKm2} km²; check the coordinates.")
             : polygon;
+    }
+
+    /// <summary>The one ring of 4 to <see cref="MaxBoundaryPoints"/> points in range; null otherwise.</summary>
+    private static IReadOnlyList<IReadOnlyList<double>>? SingleRing(IReadOnlyList<IReadOnlyList<IReadOnlyList<double>>> rings)
+    {
+        if (rings.Count != 1 || rings[0] is not { Count: >= 4 and <= MaxBoundaryPoints } ring)
+        {
+            return null;
+        }
+
+        return ring.All(IsPoint) ? ring : null;
+    }
+
+    /// <summary>Valid, its ring simple (no self-intersection), and with an area.</summary>
+    private static bool IsSimpleArea(Polygon polygon)
+    {
+        if (!polygon.IsValid || !polygon.Shell.IsSimple)
+        {
+            return false;
+        }
+
+        return polygon.Area != 0;
     }
 
     /// <summary>A [longitude, latitude] point in range.</summary>

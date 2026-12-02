@@ -89,9 +89,12 @@ A file scored `0` is not scored (index files, configurations, interface-only fil
 | 20 | #311 | `ShiftEntryReviewFacts.cs` 8.41 → 10 (corrections take a `CorrectionRequest`), `ReviewDecisions.cs` 8.26 → 9.69 |
 | 21 | #312 | `Pin.cs`, `VerifyLedger.cs` → 10, `LedgerSubjectBackfill.cs` → 9.84, `Checklists.cs` → 9.69, `MaterialConversion.cs`, `Rules.cs`, `Products.cs`, `CallerAccess.cs` → 9.39 |
 | 22 | #313 | `TenantResolutionMiddleware.cs`, `Countersigning.cs`, `UserRoles.cs` |
-| 23 | this | `JsonCanonicalizer.cs` (same bytes: RFC 8785 vectors), Identity `Devices.cs`, `KeycloakIdentityProvider.cs`, Integrity `Flags.cs` (one `SavedOrConflict`), `ReviewReading.cs`, `Subscriptions.cs`, Organization `Shifts.cs` (one `RemoveAsync`), Sync `Inbox.cs`, `IntegrityFindings.cs` |
+| 23 | #314 | `JsonCanonicalizer.cs` (same bytes: RFC 8785 vectors), Identity `Devices.cs`, `KeycloakIdentityProvider.cs`, Integrity `Flags.cs` (one `SavedOrConflict`), `ReviewReading.cs`, `Subscriptions.cs`, Organization `Shifts.cs` (one `RemoveAsync`), Sync `Inbox.cs`, `IntegrityFindings.cs` |
+| 24 | this | `coverage_gate.py` (same output on 5 report sets), Organization domain `Sites.cs` (`Polygon`), `Shifts.cs` (`ValidateDay`, `FirstOverlap`), Billing `Subscription.cs` (`Due`, terms `Validate`), Verification `ReviewItems.cs` (`Pin`, `Escalate`), `RoleAdministration.cs` (`CreateAsync`, `ChangeAsync`) |
 
-Left below 9 after step 23: domain aggregates with long constructors (`UserAccount`, `Device`, `Plan`, `PriceLists`,
+KPIs of 2 Dec (job 8695209, before step 23): average 9.63, hotspot health 9.73, worst file 8.14.
+
+Left below 9 after step 24: domain aggregates with long constructors (`UserAccount`, `Device`, `Plan`, `PriceLists`,
 `Assets.Domain`, `Meters.Domain`, `ReviewItems`, `Subscription`, `Inbox`), the argument lists of the `IntegrityFindings`
 sync helpers and of the `AssetsModule.cs` endpoints and `SiteInput` (each one changes a contract or the OpenAPI document,
 so they need their own step), `Assets.cs`, the imports (`CustomerImports`, `UserImports`), and the stack-only scripts

@@ -46,19 +46,23 @@ class AssemblyCoverage:
 def merge(reports: list[str], pattern: re.Pattern[str], exclude: re.Pattern[str] | None = None) -> list[AssemblyCoverage]:
     # (assembly, file, line) -> covered by at least one report
     lines: dict[str, dict[tuple[str, int], bool]] = defaultdict(dict)
-    for report in reports:
-        # Reports are produced by our own test run in the same CI job (trusted input), and Python's expat parser
-        # does not resolve external entities; a defusedxml dependency is not worth it here.
-        root = ET.parse(report).getroot()  # nosemgrep: python.lang.security.use-defused-xml-parse.use-defused-xml-parse
-        for package in root.iter("package"):
-            name = package.get("name", "")
-            if pattern.search(name):
-                for key, hit in package_lines(package, exclude):
-                    lines[name][key] = lines[name].get(key, False) or hit
+    for package in gated_packages(reports, pattern):
+        name = package.get("name", "")
+        for key, hit in package_lines(package, exclude):
+            lines[name][key] = lines[name].get(key, False) or hit
     return [
         AssemblyCoverage(name, sum(1 for hit in hits.values() if hit), len(hits))
         for name, hits in sorted(lines.items())
     ]
+
+
+def gated_packages(reports: list[str], pattern: re.Pattern[str]):
+    """The packages of every report whose assembly name matches the gated pattern, in report order."""
+    for report in reports:
+        # Reports are produced by our own test run in the same CI job (trusted input), and Python's expat parser
+        # does not resolve external entities; a defusedxml dependency is not worth it here.
+        root = ET.parse(report).getroot()  # nosemgrep: python.lang.security.use-defused-xml-parse.use-defused-xml-parse
+        yield from (package for package in root.iter("package") if pattern.search(package.get("name", "")))
 
 
 def package_lines(package: ET.Element, exclude: re.Pattern[str] | None):
@@ -119,16 +123,25 @@ def unexercised(r: AssemblyCoverage, args: argparse.Namespace) -> bool:
 
 def table(results: list[AssemblyCoverage], failing: list[AssemblyCoverage], total: AssemblyCoverage, args: argparse.Namespace) -> str:
     rows = ["| Assembly | Lines covered | Coverage | Gate |", "|---|---|---|---|"]
-    for r in results:
-        verdict = "❌" if r in failing else "✅"
-        lines = "not exercised by any test" if unexercised(r, args) else f"{r.covered}/{r.total}"
-        rows.append(f"| {r.name} | {lines} | {r.percent:.1f} % | {verdict} ≥ {args.threshold:g} % |")
-    if not results:
-        rows.append(f"| (no assembly matches `{args.pattern}` yet) | | | ✅ |")
-    elif args.total_threshold is not None:
-        verdict = "❌" if total.percent < args.total_threshold else "✅"
-        rows.append(f"| **{total.name}** | {total.covered}/{total.total} | **{total.percent:.1f} %** | {verdict} ≥ {args.total_threshold:g} % |")
+    rows += [assembly_row(r, failing, args) for r in results]
+    rows += last_rows(results, total, args)
     return "\n".join(["### Coverage gate", "", *rows, ""])
+
+
+def assembly_row(r: AssemblyCoverage, failing: list[AssemblyCoverage], args: argparse.Namespace) -> str:
+    verdict = "❌" if r in failing else "✅"
+    lines = "not exercised by any test" if unexercised(r, args) else f"{r.covered}/{r.total}"
+    return f"| {r.name} | {lines} | {r.percent:.1f} % | {verdict} ≥ {args.threshold:g} % |"
+
+
+def last_rows(results: list[AssemblyCoverage], total: AssemblyCoverage, args: argparse.Namespace) -> list[str]:
+    """No assembly yet, or the total of all gated assemblies when a total threshold is set."""
+    if not results:
+        return [f"| (no assembly matches `{args.pattern}` yet) | | | ✅ |"]
+    if args.total_threshold is None:
+        return []
+    verdict = "❌" if total.percent < args.total_threshold else "✅"
+    return [f"| **{total.name}** | {total.covered}/{total.total} | **{total.percent:.1f} %** | {verdict} ≥ {args.total_threshold:g} % |"]
 
 
 def main(argv: list[str]) -> int:
@@ -138,18 +151,21 @@ def main(argv: list[str]) -> int:
     total = AssemblyCoverage("all gated assemblies", sum(r.covered for r in results), sum(r.total for r in results))
     total_fails = args.total_threshold is not None and total.percent < args.total_threshold
 
-    text = table(results, failing, total, args)
-    print(text)
-    if args.summary:
-        with open(args.summary, "a", encoding="utf-8") as fh:
-            fh.write(text + "\n")
-
+    publish(table(results, failing, total, args), args.summary)
     if failing:
         names = ", ".join(f"{r.name} ({r.percent:.1f} %)" for r in failing)
         print(f"Coverage gate FAILED: {names} below {args.threshold:g} %", file=sys.stderr)
     if total_fails:
         print(f"Coverage gate FAILED: all gated assemblies together {total.percent:.1f} % below {args.total_threshold:g} %", file=sys.stderr)
     return 1 if failing or total_fails else 0
+
+
+def publish(text: str, summary: str | None) -> None:
+    """The table on the console, and appended to the job summary when one is given."""
+    print(text)
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(text + "\n")
 
 
 if __name__ == "__main__":

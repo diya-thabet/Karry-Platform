@@ -59,12 +59,29 @@ public sealed record SubscriptionTerms(
             return Error.Validation("billing.period_invalid", "The billing period is monthly or annual.");
         }
 
-        if (Sites is < 1 or > MaxSites || ExtraAssets < 0)
+        if (!QuantitiesFit())
         {
             return Error.Validation("billing.quantity_invalid", $"A subscription has 1–{MaxSites} sites and zero or more extra assets.");
         }
 
-        if (AddOns.FirstOrDefault(a => !SharedKernel.Entitlements.AddOns.IsKnown(a.Key) || a.Value < 1) is { Key: not null } addOn)
+        return CodesProblem();
+    }
+
+    /// <summary>1 to <see cref="MaxSites"/> sites, and zero or more extra assets.</summary>
+    private bool QuantitiesFit()
+    {
+        if (Sites is < 1 or > MaxSites)
+        {
+            return false;
+        }
+
+        return ExtraAssets >= 0;
+    }
+
+    /// <summary>The first unknown add-on (or a quantity below 1), feature, or limit (or a value below zero).</summary>
+    private Error? CodesProblem()
+    {
+        if (AddOns.FirstOrDefault(a => !IsAddOn(a)) is { Key: not null } addOn)
         {
             return Error.Validation("billing.add_on_invalid", $"Unknown add-on '{addOn.Key}' or a quantity below 1.");
         }
@@ -74,10 +91,14 @@ public sealed record SubscriptionTerms(
             return Error.Validation("billing.feature_unknown", $"Unknown feature '{feature}'.");
         }
 
-        return LimitOverrides.FirstOrDefault(l => !Limits.IsKnown(l.Key) || l.Value < 0) is { Key: not null } limit
+        return LimitOverrides.FirstOrDefault(l => !IsLimit(l)) is { Key: not null } limit
             ? Error.Validation("billing.limit_unknown", $"Unknown limit '{limit.Key}' or a value below zero.")
             : null;
     }
+
+    private static bool IsAddOn(KeyValuePair<string, int> addOn) => SharedKernel.Entitlements.AddOns.IsKnown(addOn.Key) && addOn.Value >= 1;
+
+    private static bool IsLimit(KeyValuePair<string, int> limit) => Limits.IsKnown(limit.Key) && limit.Value >= 0;
 
     private static Dictionary<string, int> Sorted(IReadOnlyDictionary<string, int>? values) =>
         (values ?? new Dictionary<string, int>()).OrderBy(v => v.Key, StringComparer.Ordinal).ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);
@@ -290,20 +311,27 @@ public sealed class Subscription : AggregateRoot<SubscriptionId>, ITenantOwned
         return true;
     }
 
-    private (SubscriptionStatus To, string Reason, DateTimeOffset At)? Due(DateTimeOffset now)
+    /// <summary>The time rule's next move, once its instant has come.</summary>
+    private (SubscriptionStatus To, string Reason, DateTimeOffset At)? Due(DateTimeOffset now) =>
+        Next() is { } due && now >= due.At ? due : null;
+
+    /// <summary>The move the time rules make next from the current status, and when; none for a status they leave alone.</summary>
+    private (SubscriptionStatus To, string Reason, DateTimeOffset At)? Next() => Status switch
     {
-        (SubscriptionStatus To, string Reason, DateTimeOffset At)? next = Status switch
-        {
-            SubscriptionStatus.Trial when TrialEndsAt is { } end => (SubscriptionStatus.Expired, "trial_ended", end),
-            SubscriptionStatus.PastDue => (SubscriptionStatus.Restricted, $"unpaid_{RestrictedAfterUnpaidDays}_days", Unpaid(RestrictedAfterUnpaidDays)),
-            SubscriptionStatus.Restricted => (SubscriptionStatus.Suspended, $"unpaid_{SuspendedAfterUnpaidDays}_days", Unpaid(SuspendedAfterUnpaidDays)),
-            SubscriptionStatus.Suspended => (SubscriptionStatus.Cancelled, $"unpaid_{CancelledAfterUnpaidDays}_days", Unpaid(CancelledAfterUnpaidDays)),
-            SubscriptionStatus.Expired => (SubscriptionStatus.Deleted, $"expired_{DeletedAfterExpiredDays}_days", StatusSince.AddDays(DeletedAfterExpiredDays)),
-            SubscriptionStatus.Cancelled => (SubscriptionStatus.Deleted, $"cancelled_{DeletedAfterCancelledDays}_days", StatusSince.AddDays(DeletedAfterCancelledDays)),
-            _ => null,
-        };
-        return next is { } due && now >= due.At ? due : null;
-    }
+        SubscriptionStatus.Trial when TrialEndsAt is { } end => (SubscriptionStatus.Expired, "trial_ended", end),
+        SubscriptionStatus.PastDue => UnpaidFor(SubscriptionStatus.Restricted, RestrictedAfterUnpaidDays),
+        SubscriptionStatus.Restricted => UnpaidFor(SubscriptionStatus.Suspended, SuspendedAfterUnpaidDays),
+        SubscriptionStatus.Suspended => UnpaidFor(SubscriptionStatus.Cancelled, CancelledAfterUnpaidDays),
+        SubscriptionStatus.Expired => DeletedAfter("expired", DeletedAfterExpiredDays),
+        SubscriptionStatus.Cancelled => DeletedAfter("cancelled", DeletedAfterCancelledDays),
+        _ => null,
+    };
+
+    private (SubscriptionStatus To, string Reason, DateTimeOffset At) UnpaidFor(SubscriptionStatus to, int days) =>
+        (to, $"unpaid_{days}_days", Unpaid(days));
+
+    private (SubscriptionStatus To, string Reason, DateTimeOffset At) DeletedAfter(string status, int days) =>
+        (SubscriptionStatus.Deleted, $"{status}_{days}_days", StatusSince.AddDays(days));
 
     private DateTimeOffset Unpaid(int days) => (UnpaidSince ?? StatusSince).AddDays(days);
 
