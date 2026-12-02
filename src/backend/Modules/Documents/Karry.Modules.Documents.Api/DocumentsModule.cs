@@ -48,6 +48,8 @@ public sealed class DocumentsModule : IModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("IssueShiftReport");
 
+        ScaleTicketEndpoints.Map(endpoints);
+
         // Public (ADR-0040 §4): the QR's page posts the token from its fragment. Anonymous callers are limited per address
         // (RateLimits:AnonymousPerAddressPerMinute); the ID is a plain segment so a malformed one is just another miss.
         endpoints.MapPost("/verify/{envelopeId}", VerifyAsync)

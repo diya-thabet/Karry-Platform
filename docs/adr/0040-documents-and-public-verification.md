@@ -4,7 +4,7 @@ area: adr
 tags: [adr, phase-2, p2-11, documents, pdf, verification, qr, signatures]
 source: "P2.11 planning (sub-phases.md §P2.11, decision table), US-P2-SIG-05, US-P2-SIG-06, ADR-0007, ADR-0033, P1.9 masking"
 status: accepted
-last_updated: 2026-11-26
+last_updated: 2026-12-02
 ---
 
 # ADR-0040: Documents and public verification
@@ -160,6 +160,15 @@ policy for `/verify` alone is part of the slice 6 review.
 As built (slice 5b, the report in the portal): `ShiftReportButton` issues and downloads the report of one site, date
 and shift in the reader's language; it sits on each shift card of the board and in the review drawer of a shift
 entry, shown only with `documents.shift-reports.read`. Each click issues a new envelope (slice 3b).
+
+As built (P3.4 slice 3a, a second document type): an envelope is a shift report (`shift_code`) or a scale ticket's
+PDF (type `scale_ticket`, `subject_id` the ticket, `reference` the number it printed); a check constraint keeps each
+type's subject. `ScaleTicketContents` reads the ticket through Weighbridge's `ITicketFacts`, the customer and product
+through Sales' `ISalesDirectory`, the site and company, prints times in the site's time zone, and masks the price lines
+with `SensitiveExport` (`sales.prices.unit-price`). `GET /api/v1/documents/scale-tickets/{ticketId}?format=a5|80mm&language`
+(`documents.scale-tickets.read`) issues it like a shift report: a new envelope and token each print, ledgered
+`documents.scale_ticket_issued.v1` with both hashes and the ticket, signed later by the same Workers job. The public
+answer's `shiftCode` is null for a ticket, and `reference` gives its number; the page shows the day and the number.
 
 ## Security review (P2.11 close-out, 2026-11-26)
 

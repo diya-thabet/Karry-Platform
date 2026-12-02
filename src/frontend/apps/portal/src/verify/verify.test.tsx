@@ -27,7 +27,7 @@ const document: VerifiedDocument = {
 interface Call { url: string; body: { token?: string | null; pdfHash?: string | null }; authorization: string | null }
 
 /** The API as the public page sees it: one genuine envelope and token; everything else is the same "not found". */
-function server(options: { status?: number; signed?: boolean } = {}) {
+function server(options: { status?: number; signed?: boolean; document?: Partial<VerifiedDocument> } = {}) {
   const calls: Call[] = [];
   const fetch = async (input: Request) => {
     const body = (await input.json()) as Call["body"];
@@ -44,6 +44,7 @@ function server(options: { status?: number; signed?: boolean } = {}) {
     const pdfHash = await sha256Of(new Blob([issuedPdf]));
     return json(200, {
       ...document,
+      ...options.document,
       pdfHash,
       signature: options.signed ? { keyId: "karry-server-v1", value: "c2ln", signedAt: "2026-11-26T14:06:00Z" } : null,
       pdfMatches: body.pdfHash ? body.pdfHash === pdfHash : null,
@@ -87,6 +88,15 @@ describe("public verification page (ADR-0040 §4, US-P2-SIG-06)", () => {
     await open(server({ signed: true }), `#${token}`, "en");
 
     expect(await screen.findByText("Signed (key karry-server-v1)")).toBeInTheDocument();
+  });
+
+  it("names a weighbridge ticket by its number and day, without a shift", async () => {
+    await open(server({ document: { type: "scale_ticket", shiftCode: null, reference: "4207 (P-0192F0A1-3)" } }));
+
+    expect(await screen.findByText("Ticket de pesée")).toBeInTheDocument();
+    expect(screen.getByText("4207 (P-0192F0A1-3)")).toBeInTheDocument();
+    expect(screen.getByText("Date")).toBeInTheDocument();
+    expect(screen.queryByText("Poste")).not.toBeInTheDocument();
   });
 
   it("says not found for a wrong token, with nothing about the document", async () => {

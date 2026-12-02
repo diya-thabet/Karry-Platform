@@ -11697,6 +11697,64 @@
         }
       }
     },
+    "/api/v1/documents/scale-tickets/{ticketId}": {
+      "get": {
+        "tags": [
+          "ScaleTicketEndpoints"
+        ],
+        "operationId": "IssueScaleTicketPdf",
+        "parameters": [
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/verify/{envelopeId}": {
       "post": {
         "tags": [
@@ -19830,7 +19888,10 @@
             "format": "date"
           },
           "shiftCode": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "issuedAt": {
             "type": "string",
@@ -19857,9 +19918,16 @@
               "null",
               "boolean"
             ]
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reference the document prints (a scale ticket's number); null for a shift report."
           }
         },
-        "description": "What the public page shows of a genuine document (ADR-0040 §4, US-P2-SIG-06): what and whose it is, its hashes and\nits signature, no person's name. `PdfMatches` answers a PDF hash the visitor sent (TC-P2-DOC-002), null if none."
+        "description": "What the public page shows of a genuine document (ADR-0040 §4, US-P2-SIG-06): what and whose it is, its hashes and\nits signature, no person's name. `PdfMatches` answers a PDF hash the visitor sent (TC-P2-DOC-002), null if none.\n`ShiftDate` is the document's day; `ShiftCode` is a shift report's, `Reference` a ticket's number."
       },
       "VerifyDocumentRequest": {
         "required": [
@@ -20001,6 +20069,9 @@
     },
     {
       "name": "DocumentsModule"
+    },
+    {
+      "name": "ScaleTicketEndpoints"
     }
   ]
 }

@@ -113,7 +113,9 @@ function Verified({ document }: { document: VerifiedDocument }) {
     [t("verify.field.type"), t(`verify.type.${document.type}`, { defaultValue: document.type }), false],
     [t("verify.field.company"), document.company, true],
     [t("verify.field.site"), `${document.siteCode} · ${document.siteName}`, true],
-    [t("verify.field.shift"), `${date} · ${document.shiftCode}`, false],
+    // A shift report names its shift; another document (a weighbridge ticket) its day and the reference it prints.
+    document.shiftCode ? [t("verify.field.shift"), `${date} · ${document.shiftCode}`, false] : [t("verify.field.date"), date, false],
+    ...(document.reference ? [[t("verify.field.ticket"), document.reference, true] as [string, string, boolean]] : []),
     [t("verify.field.issued"), issued, false],
     [t("verify.field.contentHash"), document.contentHash, true],
     [t("verify.field.pdfHash"), document.pdfHash, true],

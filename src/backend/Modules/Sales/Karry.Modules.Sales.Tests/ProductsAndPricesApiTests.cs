@@ -204,7 +204,7 @@ public sealed class ProductsAndPricesApiTests(SalesHost host) : IClassFixture<Sa
         scope.ServiceProvider.GetRequiredService<Karry.BuildingBlocks.Tenancy.ITenantContext>().Set(new Karry.SharedKernel.Tenancy.TenantId(tenant));
         var directory = scope.ServiceProvider.GetRequiredService<Contracts.ISalesDirectory>();
 
-        (await directory.CustomerAsync(customer, Ct)).Should().Be(new Contracts.CustomerSummary(customer, "CLI-1", Blocked: false, "t"));
+        (await directory.CustomerAsync(customer, Ct)).Should().Be(new Contracts.CustomerSummary(customer, "CLI-1", Blocked: false, "t") { LegalName = "Bâtisseurs du Cap" }, "a ticket prints its name");
         (await directory.ProductAsync(product, Ct)).Should().Be(new Contracts.ProductSummary(product, "Produit G-8/16", fraction, "t"));
         (await directory.CustomerAsync(Guid.CreateVersion7(), Ct)).Should().BeNull();
         (await directory.ProductAsync(Guid.CreateVersion7(), Ct)).Should().BeNull();

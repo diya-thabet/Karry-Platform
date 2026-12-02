@@ -18,6 +18,50 @@ public readonly record struct DocumentEnvelopeId(Guid Value) : IEntityId<Documen
 public sealed record ShiftReportIssued(
     Guid EnvelopeId, Guid SiteId, DateOnly ShiftDate, string ShiftCode, string ContentHash, string PdfHash, string? IssuedBy) : DomainEvent;
 
+/// <summary>A scale ticket's PDF was issued (ADR-0044, ADR-0040 §3): its hashes are in the ledger from then on.</summary>
+[EventType("documents.scale_ticket_issued.v1")]
+[AuditSubject("document", nameof(EnvelopeId), Site = nameof(SiteId))]
+public sealed record ScaleTicketDocumentIssued : DomainEvent
+{
+    public required Guid EnvelopeId { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required Guid TicketId { get; init; }
+
+    public required string Reference { get; init; }
+
+    public required string ContentHash { get; init; }
+
+    public required string PdfHash { get; init; }
+
+    public string? IssuedBy { get; init; }
+}
+
+/// <summary>A scale ticket's document as issued: which ticket, its printed reference and day, the hashes and the token.</summary>
+public sealed record TicketDocument
+{
+    public required DocumentEnvelopeId Id { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required Guid TicketId { get; init; }
+
+    /// <summary>The ticket's number as printed (its provisional number after it, when it had one).</summary>
+    public required string Reference { get; init; }
+
+    /// <summary>The company's day of the ticket.</summary>
+    public required DateOnly Day { get; init; }
+
+    public required string ContentHash { get; init; }
+
+    public required string PdfHash { get; init; }
+
+    public required string Token { get; init; }
+
+    public string? IssuedBy { get; init; }
+}
+
 /// <summary>The server signed an issued document's envelope (ADR-0040 §3): ledgered with the key version.</summary>
 [EventType("documents.envelope_signed.v1")]
 [AuditSubject("document", nameof(EnvelopeId), Site = nameof(SiteId))]
@@ -31,6 +75,8 @@ public sealed record EnvelopeSigned(Guid EnvelopeId, Guid SiteId, string KeyId, 
 public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenantOwned
 {
     public const string ShiftReport = "shift_report";
+
+    public const string ScaleTicket = "scale_ticket";
 
     private DocumentEnvelope(DocumentEnvelopeId id)
         : base(id)
@@ -49,9 +95,17 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
 
     public Guid SiteId { get; private set; }
 
+    /// <summary>The document's day: the shift's date, or the company's day of a ticket.</summary>
     public DateOnly ShiftDate { get; private set; }
 
-    public string ShiftCode { get; private set; } = null!;
+    /// <summary>The shift's code (a shift report); null for another document.</summary>
+    public string? ShiftCode { get; private set; }
+
+    /// <summary>What the document is about, by ID (a scale ticket); null for a shift report.</summary>
+    public Guid? SubjectId { get; private set; }
+
+    /// <summary>The reference the document prints (a ticket's number); null for a shift report.</summary>
+    public string? Reference { get; private set; }
 
     public string ContentHash { get; private set; } = null!;
 
@@ -119,6 +173,40 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
             IssuedAt = clock.GetUtcNow(),
         };
         envelope.Raise(new ShiftReportIssued(id.Value, siteId, shiftDate, shiftCode, contentHash, pdfHash, issuedBy) { OccurredAt = envelope.IssuedAt });
+        return envelope;
+    }
+
+    /// <summary>A scale ticket's PDF (ADR-0044): a new envelope for each issue, ledgered with both hashes and the ticket.</summary>
+    public static DocumentEnvelope IssueScaleTicket(TimeProvider clock, TenantId tenant, TicketDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(document.Token);
+        var envelope = new DocumentEnvelope(document.Id)
+        {
+            TenantId = tenant,
+            Type = ScaleTicket,
+            SiteId = document.SiteId,
+            ShiftDate = document.Day,
+            SubjectId = document.TicketId,
+            Reference = document.Reference,
+            ContentHash = document.ContentHash,
+            PdfHash = document.PdfHash,
+            TokenHash = HashOf(document.Token),
+            IssuedBy = document.IssuedBy,
+            IssuedAt = clock.GetUtcNow(),
+        };
+        envelope.Raise(new ScaleTicketDocumentIssued
+        {
+            EnvelopeId = document.Id.Value,
+            SiteId = document.SiteId,
+            TicketId = document.TicketId,
+            Reference = document.Reference,
+            ContentHash = document.ContentHash,
+            PdfHash = document.PdfHash,
+            IssuedBy = document.IssuedBy,
+            OccurredAt = envelope.IssuedAt,
+        });
         return envelope;
     }
 }

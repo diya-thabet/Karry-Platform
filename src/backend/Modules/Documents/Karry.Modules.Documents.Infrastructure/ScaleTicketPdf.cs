@@ -1,0 +1,113 @@
+using Karry.Modules.Documents.Application;
+using Karry.Modules.Documents.Domain;
+using MigraDoc.DocumentObjectModel;
+using MigraDoc.Rendering;
+
+namespace Karry.Modules.Documents.Infrastructure;
+
+/// <summary>
+/// A scale ticket as a PDF (ADR-0044, US-P3-WB-01 AC5): on an A5 sheet or an 80 mm receipt roll, the company, site and
+/// ticket number, the reader's lines (an absent line stays absent), then the content hash, the verification address and
+/// a QR code to the public page. Labels in French or English; Arabic and N'Ko fall back to French, as for the shift report.
+/// </summary>
+public static class ScaleTicketPdf
+{
+    private static readonly Dictionary<string, (string Fr, string En)> Labels = new(StringComparer.Ordinal)
+    {
+        ["issued_at"] = ("Émis le", "Issued"),
+        ["direction"] = ("Sens", "Direction"),
+        ["truck"] = ("Camion", "Truck"),
+        ["driver"] = ("Chauffeur", "Driver"),
+        ["customer"] = ("Client", "Customer"),
+        ["product"] = ("Produit", "Product"),
+        ["first_pass"] = ("1re pesée", "First weighing"),
+        ["second_pass"] = ("2e pesée", "Second weighing"),
+        ["net"] = ("Net", "Net"),
+        ["tonnes"] = ("Tonnage", "Tonnes"),
+        ["volume"] = ("Volume foisonné", "Loose volume"),
+        ["unit_price"] = ("Prix unitaire", "Unit price"),
+        ["amount"] = ("Montant", "Amount"),
+        ["flags"] = ("Alertes", "Flags"),
+    };
+
+    /// <summary>The PDF's bytes.</summary>
+    public static byte[] Render(ScaleTicketContent content, Uri verification, TicketPrint print)
+    {
+        var renderer = new PdfDocumentRenderer { Document = Build(content, verification, print) };
+        renderer.RenderDocument();
+        using var output = new MemoryStream();
+        renderer.PdfDocument.Save(output, closeStream: false);
+        return output.ToArray();
+    }
+
+    /// <summary>The document before rendering: what it says can be checked without reading a PDF.</summary>
+    public static Document Build(ScaleTicketContent content, Uri verification, TicketPrint print)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(verification);
+        ArgumentNullException.ThrowIfNull(print);
+        NotoFonts.Register();
+        var english = print.Language.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+        var roll = print.Layout == TicketLayout.Roll80;
+        var document = new Document();
+        document.Info.Title = english ? "Weighbridge ticket" : "Ticket de pesée";
+        document.Styles[StyleNames.Normal]!.Font.Name = NotoFonts.Family;
+        document.Styles[StyleNames.Normal]!.Font.Size = roll ? 8 : 9;
+        var section = document.AddSection();
+        Page(section.PageSetup, roll);
+
+        var title = section.AddParagraph($"{document.Info.Title} N° {content.Reference}");
+        title.Format.Font.Size = roll ? 11 : 14;
+        title.Format.Font.Bold = true;
+        section.AddParagraph(content.Company).Format.Font.Bold = true;
+        section.AddParagraph($"{content.Site.Code} · {content.Site.Name}").Format.SpaceAfter = Unit.FromPoint(6);
+        Lines(section, content, english, roll);
+        Verification(section, content.Hash(), verification, english, roll);
+        return document;
+    }
+
+    /// <summary>A5 portrait, or a strip 80 mm wide and long enough for a ticket.</summary>
+    private static void Page(PageSetup page, bool roll)
+    {
+        page.PageFormat = PageFormat.A5;
+        page.Orientation = Orientation.Portrait;
+        var margin = Unit.FromMillimeter(roll ? 4 : 12);
+        if (roll)
+        {
+            page.PageWidth = Unit.FromMillimeter(80);
+            page.PageHeight = Unit.FromMillimeter(240);
+        }
+
+        (page.LeftMargin, page.RightMargin, page.TopMargin, page.BottomMargin) = (margin, margin, margin, margin);
+    }
+
+    private static void Lines(Section section, ScaleTicketContent content, bool english, bool roll)
+    {
+        var table = section.AddTable();
+        table.AddColumn(Unit.FromMillimeter(roll ? 26 : 40));
+        table.AddColumn(Unit.FromMillimeter(roll ? 46 : 84));
+        foreach (var line in content.Lines)
+        {
+            var row = table.AddRow();
+            var label = Labels.TryGetValue(line.Code, out var named) ? (english ? named.En : named.Fr) : line.Code;
+            row.Cells[0].AddParagraph(label).Format.Font.Bold = true;
+            row.Cells[1].AddParagraph(line.Value);
+            row.BottomPadding = Unit.FromPoint(2);
+        }
+    }
+
+    private static void Verification(Section section, string hash, Uri verification, bool english, bool roll)
+    {
+        var qr = section.AddParagraph();
+        qr.Format.SpaceBefore = Unit.FromPoint(8);
+        qr.Format.Alignment = ParagraphAlignment.Center;
+        var image = qr.AddImage("base64:" + Convert.ToBase64String(ShiftReportPdf.Qr(verification)));
+        image.Width = Unit.FromMillimeter(roll ? 30 : 32);
+        image.LockAspectRatio = true;
+        var text = section.AddParagraph();
+        text.Format.Font.Size = roll ? 6 : 7;
+        text.AddText($"{(english ? "Content hash" : "Empreinte du contenu")} : {hash}");
+        text.AddLineBreak();
+        text.AddText($"{(english ? "Check this ticket" : "Vérifier ce ticket")} : {verification.GetLeftPart(UriPartial.Path)}");
+    }
+}

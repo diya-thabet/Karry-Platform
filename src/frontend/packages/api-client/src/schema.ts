@@ -2500,6 +2500,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/scale-tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["IssueScaleTicketPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/verify/{envelopeId}": {
         parameters: {
             query?: never;
@@ -4618,6 +4634,7 @@ export interface components {
         /**
          * @description What the public page shows of a genuine document (ADR-0040 §4, US-P2-SIG-06): what and whose it is, its hashes and
          *     its signature, no person's name. `PdfMatches` answers a PDF hash the visitor sent (TC-P2-DOC-002), null if none.
+         *     `ShiftDate` is the document's day; `ShiftCode` is a shift report's, `Reference` a ticket's number.
          */
         VerifiedDocument: {
             /** Format: uuid */
@@ -4628,13 +4645,15 @@ export interface components {
             siteName: string;
             /** Format: date */
             shiftDate: string;
-            shiftCode: string;
+            shiftCode: null | string;
             /** Format: date-time */
             issuedAt: string;
             contentHash: string;
             pdfHash: string;
             signature: null | components["schemas"]["DocumentSignature"];
             pdfMatches: null | boolean;
+            /** @description The reference the document prints (a scale ticket's number); null for a shift report. */
+            reference?: null | string;
         };
         /** @description The token from the QR's fragment and, optionally, the SHA-256 of a PDF the visitor dropped on the page. */
         VerifyDocumentRequest: {
@@ -13587,6 +13606,47 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    IssueScaleTicketPdf: {
+        parameters: {
+            query?: {
+                format?: string;
+                language?: string;
+            };
+            header?: never;
+            path: {
+                ticketId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
