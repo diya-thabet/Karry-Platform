@@ -366,7 +366,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **CodeScene on slice 2:** a row record with only primitive positional values (`CustomerSyncRow(Guid, string, string, string)`) counts as primitive obsession for the file; `required` init properties pass. Private helpers taking `(Guid, DateTimeOffset?)` were packed into a `DeskPull` record struct.
 - **Mistake (line endings):** Python `open(p, 'w')` on Windows writes CRLF; `dotnet format` then fails with ENDOFLINE. Write with `newline=''` (or use Edit), and count `` with `tr -cd '' | wc -c` (Git Bash `grep $''` missed them).
 - **Mistake (git):** a background `git commit && git push` raced a branch switch (`index.lock`). Wait for a background git command before running another.
-- **Slice 3** (branch `feat/p3.5-desk-shell`, ADR-0045 §6): `DeviceRecord.role`, `DeskHome` in `App.tsx`, `Desk.tsx` (plate search, truck card), Dexie v9, `searchTrucks`/`plateKey` in `@karry/offline`; `lastRefresh` reads the field collections only. Enter searches the current text when the list shown is for earlier keystrokes (the test caught the race).
+- **Slice 3** (#340, ADR-0045 §6): `DeviceRecord.role`, `DeskHome` in `App.tsx`, `Desk.tsx` (plate search, truck card), Dexie v9, `searchTrucks`/`plateKey` in `@karry/offline`; `lastRefresh` reads the field collections only. Enter searches the current text when the list shown is for earlier keystrokes (the test caught the race).
 - **Next:** slice 4, pass 1 and open trucks (weight, indicator photo, direction, customer and product, keyboard shortcuts; `openTrucks` Dexie table).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
