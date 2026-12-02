@@ -45,7 +45,7 @@ public sealed class ScaleTicketIssuingTests(DocumentsHost host) : IClassFixture<
         var verified = await VerifyAsync(envelope, address.Fragment.TrimStart('#'), pdfHash);
         (verified.GetProperty("type").GetString(), verified.GetProperty("reference").GetString(), verified.GetProperty("pdfMatches").GetBoolean())
             .Should().Be(("scale_ticket", "4201", true));
-        verified.GetProperty("shiftCode").ValueKind.Should().Be(JsonValueKind.Null);
+        verified.GetProperty("shiftCode").GetString().Should().BeEmpty("a ticket names no shift");
     }
 
     [Fact]
