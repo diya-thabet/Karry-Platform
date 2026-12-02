@@ -197,30 +197,16 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
     }
 
     /// <summary>Removes a version not yet in effect.</summary>
-    public async Task<Result<bool>> RemovePatternAsync(SiteId siteId, DateOnly effectiveFrom, CancellationToken cancellationToken)
-    {
-        var site = await ManagedSiteAsync(siteId, cancellationToken).ConfigureAwait(false);
-        if (!site.IsSuccess)
-        {
-            return site.Error;
-        }
-
-        var pattern = (await store.PatternsAsync(siteId, cancellationToken).ConfigureAwait(false)).SingleOrDefault(p => p.EffectiveFrom == effectiveFrom);
-        if (pattern is null)
-        {
-            return PatternNotFound;
-        }
-
-        var today = ShiftCalendar.Today(site.Value.TimeZone, clock.GetUtcNow());
-        if (effectiveFrom <= today)
-        {
-            return DateInPast(today);
-        }
-
-        pattern.Remove(clock, caller.Subject);
-        store.Remove(pattern);
-        return await ReconcileAndSaveAsync(site.Value, cancellationToken).ConfigureAwait(false) ? true : RecordVersions.Conflict;
-    }
+    public Task<Result<bool>> RemovePatternAsync(SiteId siteId, DateOnly effectiveFrom, CancellationToken cancellationToken) =>
+        RemoveAsync(siteId, new Removal<ShiftPattern>(
+            async token => (await store.PatternsAsync(siteId, token).ConfigureAwait(false)).SingleOrDefault(p => p.EffectiveFrom == effectiveFrom),
+            PatternNotFound,
+            today => effectiveFrom <= today,
+            pattern =>
+            {
+                pattern.Remove(clock, caller.Subject);
+                store.Remove(pattern);
+            }), cancellationToken);
 
     /// <summary>The non-working days of a range (by default the year from the site's today).</summary>
     public async Task<Result<IReadOnlyList<NonWorkingDay>>> NonWorkingDaysAsync(SiteId siteId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
@@ -274,7 +260,27 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
         return await ReconcileAndSaveAsync(site.Value, cancellationToken).ConfigureAwait(false) ? day : RecordVersions.Conflict;
     }
 
-    public async Task<Result<bool>> RemoveNonWorkingDayAsync(SiteId siteId, DateOnly date, CancellationToken cancellationToken)
+    public Task<Result<bool>> RemoveNonWorkingDayAsync(SiteId siteId, DateOnly date, CancellationToken cancellationToken) =>
+        RemoveAsync(siteId, new Removal<NonWorkingDay>(
+            async token => (await store.NonWorkingDaysAsync(siteId, date, date, token).ConfigureAwait(false)).SingleOrDefault(),
+            DayNotFound,
+            today => date < today,
+            day =>
+            {
+                day.Remove(clock, caller.Subject);
+                store.Remove(day);
+            }), cancellationToken);
+
+    /// <summary>
+    /// What a removal differs in: how the record is found, its 404, which dates are past for it, and how it is removed
+    /// (in the ledger, then from the store).
+    /// </summary>
+    private sealed record Removal<T>(Func<CancellationToken, Task<T?>> Find, Error NotFound, Func<DateOnly, bool> InPast, Action<T> Remove)
+        where T : class;
+
+    /// <summary>A record of a managed site removed, if found and not past; the stored instances follow in the same save.</summary>
+    private async Task<Result<bool>> RemoveAsync<T>(SiteId siteId, Removal<T> removal, CancellationToken cancellationToken)
+        where T : class
     {
         var site = await ManagedSiteAsync(siteId, cancellationToken).ConfigureAwait(false);
         if (!site.IsSuccess)
@@ -282,20 +288,18 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
             return site.Error;
         }
 
-        var day = (await store.NonWorkingDaysAsync(siteId, date, date, cancellationToken).ConfigureAwait(false)).SingleOrDefault();
-        if (day is null)
+        if (await removal.Find(cancellationToken).ConfigureAwait(false) is not { } found)
         {
-            return DayNotFound;
+            return removal.NotFound;
         }
 
         var today = ShiftCalendar.Today(site.Value.TimeZone, clock.GetUtcNow());
-        if (date < today)
+        if (removal.InPast(today))
         {
             return DateInPast(today);
         }
 
-        day.Remove(clock, caller.Subject);
-        store.Remove(day);
+        removal.Remove(found);
         return await ReconcileAndSaveAsync(site.Value, cancellationToken).ConfigureAwait(false) ? true : RecordVersions.Conflict;
     }
 

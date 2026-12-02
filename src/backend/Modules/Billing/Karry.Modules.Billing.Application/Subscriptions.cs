@@ -93,16 +93,19 @@ public sealed class SubscriptionOperations(ISubscriptionStore store, IPlanStore 
             return NotFound;
         }
 
-        var moved = command.Action switch
-        {
-            "activate" => subscription.Activate(clock, actor),
-            "missed-payment" => subscription.RecordMissedPayment(clock, actor),
-            "payment" => subscription.RecordPayment(clock, actor),
-            "cancel" => subscription.Cancel(clock, actor),
-            _ => Error.Validation("billing.action_unknown", "The action is activate, missed-payment, payment or cancel."),
-        };
+        var moved = Move(subscription, command.Action, actor);
         return moved.IsSuccess ? await SavedAsync(subscription, cancellationToken).ConfigureAwait(false) : moved.Error;
     }
+
+    /// <summary>The operator's action on the subscription: activate, missed-payment, payment or cancel.</summary>
+    private Result<bool> Move(Subscription subscription, string? action, string? actor) => action switch
+    {
+        "activate" => subscription.Activate(clock, actor),
+        "missed-payment" => subscription.RecordMissedPayment(clock, actor),
+        "payment" => subscription.RecordPayment(clock, actor),
+        "cancel" => subscription.Cancel(clock, actor),
+        _ => Error.Validation("billing.action_unknown", "The action is activate, missed-payment, payment or cancel."),
+    };
 
     public async Task<Result<Invoice>> RecordInvoiceAsync(RecordInvoice command, string? actor, CancellationToken cancellationToken)
     {
@@ -221,13 +224,7 @@ public sealed partial class AdvanceSubscriptions(IServiceScopeFactory scopes, Ti
         {
             try
             {
-                await using var scope = scopes.CreateAsyncScope();
-                scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
-                var store = scope.ServiceProvider.GetRequiredService<ISubscriptionStore>();
-                // An operator change saved after this run loaded the subscription wins: the run never overwrites it, and
-                // the next run decides again from the new state.
-                if (await store.FindAsync(cancellationToken).ConfigureAwait(false) is { } subscription && subscription.Advance(clock)
-                    && await store.TrySaveAsync(cancellationToken).ConfigureAwait(false))
+                if (await AdvancedAsync(tenant, cancellationToken).ConfigureAwait(false))
                 {
                     entitlements.Forget(tenant); // the state is enforced from the cached entitlements
                     changed++;
@@ -241,6 +238,23 @@ public sealed partial class AdvanceSubscriptions(IServiceScopeFactory scopes, Ti
         }
 
         return new LifecycleRun(tenants.Count, changed, failed);
+    }
+
+    /// <summary>
+    /// One tenant's subscription moved by time and saved. An operator change saved after this run loaded the subscription
+    /// wins: the run never overwrites it, and the next run decides again from the new state.
+    /// </summary>
+    private async Task<bool> AdvancedAsync(SharedKernel.Tenancy.TenantId tenant, CancellationToken cancellationToken)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
+        var store = scope.ServiceProvider.GetRequiredService<ISubscriptionStore>();
+        if (await store.FindAsync(cancellationToken).ConfigureAwait(false) is not { } subscription || !subscription.Advance(clock))
+        {
+            return false;
+        }
+
+        return await store.TrySaveAsync(cancellationToken).ConfigureAwait(false);
     }
 
     [LoggerMessage(EventId = 5001, Level = LogLevel.Error, Message = "Subscription lifecycle failed for tenant {Tenant}; the next run retries")]

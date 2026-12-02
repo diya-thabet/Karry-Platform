@@ -51,31 +51,70 @@ internal sealed class FlagWriter(IntegrityDbContext db, ITenantContext tenant, T
             return; // switched off: nothing new is raised, open flags stay open until resolved (ADR-0036 §3)
         }
 
-        var open = await db.Flags
-            .Where(f => f.SubjectType == subject.Type && f.SubjectId == subject.Id && f.Rule == rule && f.ClosedAt == null)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
-        // A key a person settled is never raised again, though the gap still holds (ADR-0037 §7).
-        var settled = await db.Flags
-            .Where(f => f.SubjectType == subject.Type && f.SubjectId == subject.Id && f.Rule == rule && f.CloseReason != null && f.CloseReason.StartsWith(SettlementReasons.ClosePrefix))
-            .Select(f => f.Key).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var found = findings.Where(f => !settled.Contains(f.Key, StringComparer.Ordinal))
-            .GroupBy(f => f.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var open = await OfSubject(subject, rule).Where(f => f.ClosedAt == null).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var found = Unsettled(findings, await SettledKeysAsync(subject, rule, cancellationToken).ConfigureAwait(false));
         foreach (var flag in open.Where(f => !found.ContainsKey(f.Key)))
         {
             flag.Close(clock, IntegrityFlag.Reevaluated, actor: null);
         }
 
+        var raising = new Raising(company, definition, subject, siteId);
         foreach (var finding in found.Values.Where(f => !open.Any(o => o.Key == f.Key)))
         {
-            db.Flags.Add(IntegrityFlag.Open(
-                clock, company, rule, definition.Severity, new SubjectRef(subject.Type, subject.Id), finding.Key, finding.SiteId ?? siteId,
-                [.. finding.Related.Select(r => new SubjectRef(r.Type, r.Id))], finding.Evidence, finding.Details));
+            db.Flags.Add(raising.Open(clock, finding));
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The flags of one rule on one subject.</summary>
+    private IQueryable<IntegrityFlag> OfSubject(FlagSubject subject, string rule) =>
+        db.Flags.Where(f => f.SubjectType == subject.Type).Where(f => f.SubjectId == subject.Id).Where(f => f.Rule == rule);
+
+    /// <summary>A key a person settled is never raised again, though the gap still holds (ADR-0037 §7).</summary>
+    private async Task<List<string>> SettledKeysAsync(FlagSubject subject, string rule, CancellationToken cancellationToken) =>
+        await OfSubject(subject, rule)
+            .Where(f => f.CloseReason != null).Where(f => f.CloseReason!.StartsWith(SettlementReasons.ClosePrefix))
+            .Select(f => f.Key).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    /// <summary>The findings by key, the first of each, without the settled keys.</summary>
+    private static Dictionary<string, Finding> Unsettled(IReadOnlyList<Finding> findings, List<string> settled) =>
+        findings.Where(f => !settled.Contains(f.Key, StringComparer.Ordinal))
+            .GroupBy(f => f.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+    /// <summary>What every flag raised by one sync shares: the company, the rule, the subject and its site.</summary>
+    private sealed record Raising(TenantId Company, RuleDefinition Rule, FlagSubject Subject, Guid? SiteId)
+    {
+        public IntegrityFlag Open(TimeProvider clock, Finding finding) => IntegrityFlag.Open(
+            clock, Company, Rule.Code, Rule.Severity, new SubjectRef(Subject.Type, Subject.Id), finding.Key, finding.SiteId ?? SiteId,
+            [.. finding.Related.Select(r => new SubjectRef(r.Type, r.Id))], finding.Evidence, finding.Details);
+    }
+
     private sealed record Joined(DbConnection Connection, DbTransaction Transaction) : ISyncTransaction;
+}
+
+/// <summary>
+/// A save that lost a race (a concurrent version, or the same unique key written first) clears the tracked changes and
+/// answers false; the caller answers a conflict.
+/// </summary>
+internal static class SavedOrConflict
+{
+    public static async Task<bool> TrySaveAsync(DbContext db, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateException ex) when (IsConflict(ex))
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+
+    private static bool IsConflict(DbUpdateException ex) =>
+        ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
 }
 
 internal sealed class RuleSettingStore(IntegrityDbContext db) : IRuleSettingStore
@@ -93,16 +132,7 @@ internal sealed class RuleSettingStore(IntegrityDbContext db) : IRuleSettingStor
             db.RuleSettings.Add(setting);
         }
 
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return true;
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            db.ChangeTracker.Clear();
-            return false;
-        }
+        return await SavedOrConflict.TrySaveAsync(db, cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -120,16 +150,7 @@ internal sealed class FlagStore(IntegrityDbContext db) : IFlagStore
 
     public async Task<bool> TrySaveAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return true;
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            db.ChangeTracker.Clear();
-            return false;
-        }
+        return await SavedOrConflict.TrySaveAsync(db, cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -138,38 +159,7 @@ internal sealed class FlagReader(IntegrityDbContext db) : IFlagReader
     public async Task<IReadOnlyList<IntegrityFlag>> SearchAsync(FlagQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var flags = db.Flags.AsNoTracking();
-        if (query.Sites is { } sites)
-        {
-            var allowed = sites.ToList();
-            flags = flags.Where(f => f.SiteId != null && allowed.Contains(f.SiteId.Value));
-        }
-
-        if (query.SiteId is { } site)
-        {
-            flags = flags.Where(f => f.SiteId == site);
-        }
-
-        if (query.Rule is { } rule)
-        {
-            flags = flags.Where(f => f.Rule == rule);
-        }
-
-        if (query.Open is { } open)
-        {
-            flags = open ? flags.Where(f => f.ClosedAt == null) : flags.Where(f => f.ClosedAt != null);
-        }
-
-        if (query.SubjectType is { } type)
-        {
-            flags = flags.Where(f => f.SubjectType == type);
-        }
-
-        if (query.SubjectId is { } subject)
-        {
-            flags = flags.Where(f => f.SubjectId == subject);
-        }
-
+        var flags = OfSubject(Matching(InSites(db.Flags.AsNoTracking(), query), query), query);
         if (query.After is { } after)
         {
             var cursor = new IntegrityFlagId(after);
@@ -177,6 +167,45 @@ internal sealed class FlagReader(IntegrityDbContext db) : IFlagReader
         }
 
         return await flags.OrderByDescending(f => f.Id).Take(query.Take).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The caller's sites (null: every site), then the one site asked for.</summary>
+    private static IQueryable<IntegrityFlag> InSites(IQueryable<IntegrityFlag> flags, FlagQuery query)
+    {
+        if (query.Sites is { } sites)
+        {
+            var allowed = sites.ToList();
+            flags = flags.Where(f => f.SiteId != null && allowed.Contains(f.SiteId.Value));
+        }
+
+        return query.SiteId is { } site ? flags.Where(f => f.SiteId == site) : flags;
+    }
+
+    /// <summary>The rule, and open or closed.</summary>
+    private static IQueryable<IntegrityFlag> Matching(IQueryable<IntegrityFlag> flags, FlagQuery query)
+    {
+        if (query.Rule is { } rule)
+        {
+            flags = flags.Where(f => f.Rule == rule);
+        }
+
+        if (query.Open is not { } open)
+        {
+            return flags;
+        }
+
+        return open ? flags.Where(f => f.ClosedAt == null) : flags.Where(f => f.ClosedAt != null);
+    }
+
+    /// <summary>The subject type and subject.</summary>
+    private static IQueryable<IntegrityFlag> OfSubject(IQueryable<IntegrityFlag> flags, FlagQuery query)
+    {
+        if (query.SubjectType is { } type)
+        {
+            flags = flags.Where(f => f.SubjectType == type);
+        }
+
+        return query.SubjectId is { } subject ? flags.Where(f => f.SubjectId == subject) : flags;
     }
 }
 

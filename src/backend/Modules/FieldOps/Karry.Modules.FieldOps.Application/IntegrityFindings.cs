@@ -194,15 +194,35 @@ public static class IntegrityFindings
     /// <summary>Whether the command's capture records name the photo (<c>sha256:</c> reference against the records' bare hex).</summary>
     public static bool HasCapture(JsonElement payload, string photo)
     {
-        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty(SignedRecord.CapturesMember, out var captures) || captures.ValueKind != JsonValueKind.Array
-            || !photo.StartsWith("sha256:", StringComparison.Ordinal))
+        if (CapturesOf(payload) is not { } captures || !photo.StartsWith("sha256:", StringComparison.Ordinal))
         {
             return false;
         }
 
         var hex = photo["sha256:".Length..];
-        return captures.EnumerateArray().Any(c => c.ValueKind == JsonValueKind.Object && c.TryGetProperty("sha256", out var sha)
-            && sha.ValueKind == JsonValueKind.String && string.Equals(sha.GetString(), hex, StringComparison.Ordinal));
+        return captures.EnumerateArray().Any(c => NamesHash(c, hex));
+    }
+
+    /// <summary>The payload's capture records, when it has an array of them.</summary>
+    private static JsonElement? CapturesOf(JsonElement payload)
+    {
+        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty(SignedRecord.CapturesMember, out var captures))
+        {
+            return null;
+        }
+
+        return captures.ValueKind == JsonValueKind.Array ? captures : null;
+    }
+
+    /// <summary>A capture record whose <c>sha256</c> is this bare hex.</summary>
+    private static bool NamesHash(JsonElement capture, string hex)
+    {
+        if (capture.ValueKind != JsonValueKind.Object || !capture.TryGetProperty("sha256", out var sha))
+        {
+            return false;
+        }
+
+        return sha.ValueKind == JsonValueKind.String && string.Equals(sha.GetString(), hex, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -277,8 +297,12 @@ public static class IntegrityFindings
     {
         ArgumentNullException.ThrowIfNull(entry);
         var tolerance = TimeSpan.FromTicks((long)(toleranceHours * TimeSpan.TicksPerHour));
-        if (entry.EndValue is not { } end || entry.EndedAt is not { } endedAt
-            || !ShiftEntryRules.DeltaOutOfRange(entry.MeterKind, entry.StartedAt, entry.StartValue, endedAt, end, tolerance))
+        if (entry.EndValue is not { } end || entry.EndedAt is not { } endedAt)
+        {
+            return [];
+        }
+
+        if (!ShiftEntryRules.DeltaOutOfRange(entry.MeterKind, entry.StartedAt, entry.StartValue, endedAt, end, tolerance))
         {
             return [];
         }
