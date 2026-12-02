@@ -1,7 +1,13 @@
 namespace Karry.BuildingBlocks.Sync;
 
-/// <summary>Whose reference data is asked for: an enrolled tablet, bound to one site (ADR-0028 §5).</summary>
-public sealed record SyncScope(Guid DeviceId, Guid SiteId);
+/// <summary>
+/// Whose reference data is asked for: an enrolled tablet, bound to one site (ADR-0028 §5), and its role (a desk's
+/// collections go to a <c>weighbridge</c> device only, ADR-0045).
+/// </summary>
+public sealed record SyncScope(Guid DeviceId, Guid SiteId)
+{
+    public string Role { get; init; } = Karry.SharedKernel.Identity.DeviceRoles.Field;
+}
 
 /// <summary>
 /// One collection of a pull (<see cref="Name"/>): rows to keep (the tablet's row shape, serialized as is) and IDs to drop. With

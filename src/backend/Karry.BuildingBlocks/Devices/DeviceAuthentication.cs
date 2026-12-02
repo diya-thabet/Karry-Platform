@@ -7,6 +7,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Karry.BuildingBlocks.Api;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Tenancy;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -16,8 +17,14 @@ using Microsoft.Extensions.Options;
 
 namespace Karry.BuildingBlocks.Devices;
 
-/// <summary>What the API knows of an enrolled device: its site, its public key (P-256 point) and whether it is revoked.</summary>
-public sealed record DeviceKey(Guid DeviceId, Guid SiteId, byte[] X, byte[] Y, bool Revoked);
+/// <summary>
+/// What the API knows of an enrolled device: its site, its public key (P-256 point), whether it is revoked, and its
+/// role (<see cref="DeviceRoles"/>).
+/// </summary>
+public sealed record DeviceKey(Guid DeviceId, Guid SiteId, byte[] X, byte[] Y, bool Revoked)
+{
+    public string Role { get; init; } = DeviceRoles.Field;
+}
 
 /// <summary>
 /// The enrolled devices of a tenant (implemented by the Identity module). Called under the tenant named by the
@@ -49,6 +56,8 @@ public sealed class DeviceAuthenticationHandler(
     public const string SiteIdClaim = "site_id";
 
     public const string StatusClaim = "device_status";
+
+    public const string RoleClaim = "device_role";
 
     /// <summary>When the tablet signed this request, by its clock (unix seconds): the server measures the tablet's clock offset from it.</summary>
     public const string IssuedAtClaim = "device_iat";
@@ -199,6 +208,7 @@ public sealed class DeviceAuthenticationHandler(
             new Claim(DeviceIdClaim, assertion.DeviceId.ToString("D")),
             new Claim(SiteIdClaim, device.SiteId.ToString("D")),
             new Claim(StatusClaim, device.Revoked ? "revoked" : "active"),
+            new Claim(RoleClaim, device.Role),
             new Claim(IssuedAtClaim, assertion.Claims.Iat.ToString(CultureInfo.InvariantCulture)),
         ], SchemeName, "sub", null));
 
@@ -250,9 +260,14 @@ public sealed class DeviceAuthenticationHandler(
 /// <summary>Endpoint metadata: the caller is an enrolled device; <see cref="AllowRevoked"/> lets a revoked one in (uploads to quarantine).</summary>
 public sealed record DeviceEndpoint(bool AllowRevoked);
 
-/// <summary>Who called a device endpoint; <see cref="IssuedAt"/> is when the tablet signed the request, by its own clock.</summary>
+/// <summary>
+/// Who called a device endpoint; <see cref="IssuedAt"/> is when the tablet signed the request, by its own clock, and
+/// <see cref="Role"/> what it is for.
+/// </summary>
 public readonly record struct DeviceCaller(Guid DeviceId, Guid SiteId, bool Revoked, DateTimeOffset? IssuedAt = null)
 {
+    public string Role { get; init; } = DeviceRoles.Field;
+
     public static DeviceCaller? From(ClaimsPrincipal user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -262,6 +277,9 @@ public readonly record struct DeviceCaller(Guid DeviceId, Guid SiteId, bool Revo
         return Guid.TryParse(user.FindFirst(DeviceAuthenticationHandler.DeviceIdClaim)?.Value, CultureInfo.InvariantCulture, out var device)
             && Guid.TryParse(user.FindFirst(DeviceAuthenticationHandler.SiteIdClaim)?.Value, CultureInfo.InvariantCulture, out var site)
                 ? new DeviceCaller(device, site, user.FindFirst(DeviceAuthenticationHandler.StatusClaim)?.Value != "active", issuedAt)
+                {
+                    Role = user.FindFirst(DeviceAuthenticationHandler.RoleClaim)?.Value ?? DeviceRoles.Field,
+                }
                 : null;
     }
 }

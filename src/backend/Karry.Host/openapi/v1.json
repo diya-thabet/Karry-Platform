@@ -13201,8 +13201,15 @@
           "siteId": {
             "type": "string",
             "format": "uuid"
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
-        }
+        },
+        "description": "An enrollment code for a site; `Role`: `field` (default) or `weighbridge` (a desk, ADR-0045)."
       },
       "CreateFieldUser": {
         "required": [
@@ -13776,6 +13783,9 @@
           "serverTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "role": {
+            "type": "string"
           }
         },
         "description": "What a tablet keeps after enrolling: who it is, for which company and site, and its PIN key (base64, once)."
@@ -13880,6 +13890,10 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "role": {
+            "type": "string",
+            "description": "What the device is for: `field` or `weighbridge` (a desk)."
           }
         }
       },
@@ -13910,6 +13924,9 @@
           "serverTime": {
             "type": "string",
             "format": "date-time"
+          },
+          "role": {
+            "type": "string"
           }
         },
         "description": "The calling tablet as the API sees it (status, site, settings, server time for its clock)."
@@ -14056,6 +14073,9 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "role": {
+            "type": "string"
           }
         },
         "description": "The code (only ever shown here) and the address a tablet opens to enrol with it."

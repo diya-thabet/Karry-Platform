@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Karry.Modules.Identity.Domain;
+using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
 using Microsoft.Extensions.Time.Testing;
@@ -20,7 +21,7 @@ public sealed class DeviceTests
     [Fact]
     public void A_code_is_sixteen_crockford_characters_in_four_groups_and_only_its_hash_is_kept()
     {
-        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, Site, "admin");
+        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, new EnrollmentTarget(Site, DeviceRoles.Field), "admin").Value;
 
         code.Should().MatchRegex("^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$");
         enrollment.CodeHash.Should().Be(EnrollmentCode.Hash(code.Replace("-", string.Empty, StringComparison.Ordinal))).And.NotContain(code);
@@ -47,9 +48,23 @@ public sealed class DeviceTests
         EnrollmentCode.Normalize(typed).Should().BeNull();
 
     [Fact]
+    public void A_desk_s_code_enrols_a_desk_and_a_role_that_is_not_known_makes_no_code()
+    {
+        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, new EnrollmentTarget(Site, DeviceRoles.Weighbridge), "admin").Value;
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        var device = Enrol(enrollment, code, key).Value;
+
+        (enrollment.Role, device.Role).Should().Be((DeviceRoles.Weighbridge, DeviceRoles.Weighbridge));
+        enrollment.DomainEvents.OfType<DeviceEnrollmentCreated>().Single().Role.Should().Be(DeviceRoles.Weighbridge);
+        device.DomainEvents.OfType<DeviceEnrolled>().Single().Role.Should().Be(DeviceRoles.Weighbridge);
+        DeviceEnrollment.Create(clock, Tenant, new EnrollmentTarget(Site, "printer"), "admin").Error.Should().Be(DeviceEnrollment.RoleInvalid);
+    }
+
+    [Fact]
     public void A_tablet_enrols_once_with_a_proof_of_its_key_within_fifteen_minutes()
     {
-        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, Site, "admin");
+        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, new EnrollmentTarget(Site, DeviceRoles.Field), "admin").Value;
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         clock.Advance(TimeSpan.FromMinutes(14));
 
@@ -68,7 +83,7 @@ public sealed class DeviceTests
     [Fact]
     public void A_code_expires_after_fifteen_minutes()
     {
-        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, Site, "admin");
+        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, new EnrollmentTarget(Site, DeviceRoles.Field), "admin").Value;
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         clock.Advance(TimeSpan.FromMinutes(15));
 
@@ -78,7 +93,7 @@ public sealed class DeviceTests
     [Fact]
     public void A_wrong_proof_or_a_bad_name_does_not_use_the_code()
     {
-        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, Site, "admin");
+        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, new EnrollmentTarget(Site, DeviceRoles.Field), "admin").Value;
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var thief = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var point = key.ExportParameters(false).Q;
@@ -97,7 +112,7 @@ public sealed class DeviceTests
     [Fact]
     public void A_revoked_tablet_stays_revoked_and_last_seen_is_written_once_a_minute()
     {
-        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, Site, "admin");
+        var (enrollment, code) = DeviceEnrollment.Create(clock, Tenant, new EnrollmentTarget(Site, DeviceRoles.Field), "admin").Value;
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var device = Enrol(enrollment, code, key).Value;
 

@@ -2887,9 +2887,11 @@ export interface components {
             corrected: components["schemas"]["ReviewItemResponse"];
             next: components["schemas"]["ReviewItemResponse"];
         };
+        /** @description An enrollment code for a site; `Role`: `field` (default) or `weighbridge` (a desk, ADR-0045). */
         CreateEnrollment: {
             /** Format: uuid */
             siteId: string;
+            role?: null | string;
         };
         CreateFieldUser: {
             firstName: null | string;
@@ -3021,6 +3023,7 @@ export interface components {
             settings: components["schemas"]["DeviceSettings"];
             /** Format: date-time */
             serverTime: string;
+            role?: string;
         };
         /** @description The public half of the tablet's P-256 key, as a JWK (`kty` EC, `crv` P-256, base64url points). */
         DevicePublicKey: {
@@ -3045,6 +3048,8 @@ export interface components {
             lastSeenAt: null | string;
             /** Format: date-time */
             revokedAt: null | string;
+            /** @description What the device is for: `field` or `weighbridge` (a desk). */
+            role?: string;
         };
         /** @description The calling tablet as the API sees it (status, site, settings, server time for its clock). */
         DeviceSelf: {
@@ -3056,6 +3061,7 @@ export interface components {
             settings: components["schemas"]["DeviceSettings"];
             /** Format: date-time */
             serverTime: string;
+            role?: string;
         };
         /** @description How tablets behave (US-P1-OFF-04 AC2/AC3), sent to each tablet with its settings. */
         DeviceSettings: {
@@ -3092,6 +3098,7 @@ export interface components {
             url: string;
             /** Format: date-time */
             expiresAt: string;
+            role?: string;
         };
         /**
          * @description What the company may use now: plan, state, feature codes and limits (tenant-wide totals; a limit not listed is

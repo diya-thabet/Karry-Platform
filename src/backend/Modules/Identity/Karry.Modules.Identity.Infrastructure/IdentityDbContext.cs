@@ -2,6 +2,7 @@ using System.Text.Json;
 using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.Identity.Domain;
 using Karry.SharedKernel.Authorization;
+using Karry.SharedKernel.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -167,7 +168,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
         modelBuilder.Entity<DeviceEnrollment>(enrollment =>
         {
-            enrollment.ToTable("device_enrollments");
+            enrollment.ToTable("device_enrollments", t => t.HasCheckConstraint("ck_device_enrollments_role", "role IN ('field', 'weighbridge')"));
+            enrollment.Property(e => e.Role).HasMaxLength(20).HasDefaultValue(DeviceRoles.Field);
             enrollment.HasKey(e => e.Id);
             enrollment.Property(e => e.Id).HasConversion(id => id.Value, value => new DeviceEnrollmentId(value)).ValueGeneratedNever();
             enrollment.Property(e => e.CodeHash).HasMaxLength(64).IsFixedLength();
@@ -181,7 +183,8 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
         modelBuilder.Entity<Device>(device =>
         {
-            device.ToTable("devices");
+            device.ToTable("devices", t => t.HasCheckConstraint("ck_devices_role", "role IN ('field', 'weighbridge')"));
+            device.Property(d => d.Role).HasMaxLength(20).HasDefaultValue(DeviceRoles.Field);
             device.HasKey(d => d.Id);
             device.Property(d => d.Id).HasConversion(id => id.Value, value => new DeviceId(value)).ValueGeneratedNever();
             device.Property(d => d.Name).HasMaxLength(Device.NameMaxLength);

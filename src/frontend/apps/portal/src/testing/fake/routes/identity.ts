@@ -167,13 +167,16 @@ function supportRoutes(s: FakeState): Route[] {
 function deviceRoutes(s: FakeState): Route[] {
   const { devices, sites } = s;
   const enroll = on("POST", id("/devices/enrollments"), ({ body }) => {
-    const siteId = (body as { siteId: string }).siteId;
+    const { siteId, role = "field" } = body as { siteId: string; role?: string };
     if (!sites.some((site) => site.id === siteId)) {
       return problem(400, "devices.site_invalid");
     }
+    if (role !== "field" && role !== "weighbridge") {
+      return problem(400, "devices.role_invalid");
+    }
 
     return json(201, {
-      enrollmentId: "0192f0c1-0000-7000-8000-00000000e001", siteId, code: "7KQ2-M9XD-4RTA-0PZB",
+      enrollmentId: "0192f0c1-0000-7000-8000-00000000e001", siteId, role, code: "7KQ2-M9XD-4RTA-0PZB",
       url: `https://${s.tenant.slug}.field.karry.test/enroll#7KQ2-M9XD-4RTA-0PZB`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
     });
   });

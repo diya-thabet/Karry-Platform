@@ -26,12 +26,22 @@ public enum DeviceStatus
 /// <summary>An enrollment code was created for a site (US-P1-OFF-02 AC1). The code itself is never recorded.</summary>
 [EventType("identity.device_enrollment_created.v1")]
 [AuditSubject("device_enrollment", nameof(EnrollmentId))]
-public sealed record DeviceEnrollmentCreated(Guid EnrollmentId, Guid SiteId, DateTimeOffset ExpiresAt, string? Actor) : DomainEvent;
+public sealed record DeviceEnrollmentCreated(Guid EnrollmentId, Guid SiteId, DateTimeOffset ExpiresAt, string? Actor) : DomainEvent
+{
+    /// <summary>What the device will be (<see cref="DeviceRoles"/>); events written before roles existed read as <c>field</c>.</summary>
+    public string Role { get; init; } = DeviceRoles.Field;
+}
+
+/// <summary>Where an enrolled device will work and what for (ADR-0045 §1).</summary>
+public sealed record EnrollmentTarget(Guid SiteId, string Role);
 
 /// <summary>A tablet enrolled with a code: bound to the tenant and the code's site.</summary>
 [EventType("identity.device_enrolled.v1")]
 [AuditSubject("device", nameof(DeviceId))]
-public sealed record DeviceEnrolled(Guid DeviceId, Guid SiteId, Guid EnrollmentId, string Name, string? Model, string? Platform, string? AppVersion) : DomainEvent;
+public sealed record DeviceEnrolled(Guid DeviceId, Guid SiteId, Guid EnrollmentId, string Name, string? Model, string? Platform, string? AppVersion) : DomainEvent
+{
+    public string Role { get; init; } = DeviceRoles.Field;
+}
 
 /// <summary>A tablet was revoked (US-P1-OFF-02 AC2): it can no longer call the API; what it uploads later is quarantined.</summary>
 [EventType("identity.device_revoked.v1")]
@@ -122,6 +132,9 @@ public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenan
 
     public Guid SiteId { get; private set; }
 
+    /// <summary>What the device enrolled with this code will be (<see cref="DeviceRoles"/>).</summary>
+    public string Role { get; private set; } = DeviceRoles.Field;
+
     public string CodeHash { get; private set; } = null!;
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -134,9 +147,18 @@ public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenan
 
     public DeviceId? DeviceId { get; private set; }
 
-    public static (DeviceEnrollment Enrollment, string Code) Create(TimeProvider clock, TenantId tenant, Guid siteId, string? actor)
+    public static readonly Error RoleInvalid = Error.Validation("devices.role_invalid", "A device is a field tablet (field) or a weighbridge desk (weighbridge).");
+
+    public static Result<(DeviceEnrollment Enrollment, string Code)> Create(TimeProvider clock, TenantId tenant, EnrollmentTarget target, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(target);
+        if (!DeviceRoles.All.Contains(target.Role))
+        {
+            return RoleInvalid;
+        }
+
+        var siteId = target.SiteId;
         var code = EnrollmentCode.New();
         var now = clock.GetUtcNow();
         var enrollment = new DeviceEnrollment(EntityId.New<DeviceEnrollmentId>(clock))
@@ -147,8 +169,9 @@ public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenan
             CreatedAt = now,
             ExpiresAt = now + Lifetime,
             CreatedBy = actor,
+            Role = target.Role,
         };
-        enrollment.Raise(new DeviceEnrollmentCreated(enrollment.Id.Value, siteId, enrollment.ExpiresAt, actor) { OccurredAt = enrollment.CreatedAt });
+        enrollment.Raise(new DeviceEnrollmentCreated(enrollment.Id.Value, siteId, enrollment.ExpiresAt, actor) { OccurredAt = enrollment.CreatedAt, Role = target.Role });
         return (enrollment, code);
     }
 
@@ -201,6 +224,9 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
 
     public Guid SiteId { get; private set; }
 
+    /// <summary>What the device is for (<see cref="DeviceRoles"/>), from its enrollment code; never changed (enrol again).</summary>
+    public string Role { get; private set; } = DeviceRoles.Field;
+
     public string Name { get; private set; } = null!;
 
     public string? Model { get; private set; }
@@ -250,6 +276,7 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
         {
             TenantId = enrollment.TenantId,
             SiteId = enrollment.SiteId,
+            Role = enrollment.Role,
             Name = cleanName,
             Model = Clip(details.Model, DetailMaxLength),
             Platform = Clip(details.Platform, DetailMaxLength),
@@ -267,7 +294,11 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
         }
 
         device.LastSeenAt = device.EnrolledAt;
-        device.Raise(new DeviceEnrolled(device.Id.Value, device.SiteId, enrollment.Id.Value, device.Name, device.Model, device.Platform, device.AppVersion) { OccurredAt = device.EnrolledAt });
+        device.Raise(new DeviceEnrolled(device.Id.Value, device.SiteId, enrollment.Id.Value, device.Name, device.Model, device.Platform, device.AppVersion)
+        {
+            OccurredAt = device.EnrolledAt,
+            Role = device.Role,
+        });
         return device;
     }
 

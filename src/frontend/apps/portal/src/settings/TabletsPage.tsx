@@ -13,6 +13,10 @@ type Enrollment = components["schemas"]["EnrollmentCreated"];
 
 const devicesKey = ["identity", "devices"] as const;
 
+/** What a device is for (ADR-0045 §1): the field screens, or the weighbridge desk. */
+const deviceRoles = ["field", "weighbridge"] as const;
+type DeviceRole = (typeof deviceRoles)[number];
+
 /**
  * Site tablets (US-P1-OFF-02, ADR-0028): the tablets of the sites the person manages, a 15-minute enrollment code
  * (QR code and typed code) for one site, and revocation of a lost tablet.
@@ -64,6 +68,7 @@ export function TabletsPage() {
               ),
             },
             { key: "site", header: t("portal.tablets.site"), cell: (d) => siteLabel(d.siteId) },
+            { key: "role", header: t("portal.tablets.role"), cell: (d) => t(`portal.tablets.role.${d.role ?? "field"}`) },
             { key: "version", header: t("portal.tablets.appVersion"), cell: (d) => d.appVersion ?? "—" },
             { key: "enrolled", header: t("portal.tablets.enrolledAt"), cell: (d) => dateTime(d.enrolledAt) },
             { key: "seen", header: t("portal.tablets.lastSeen"), cell: (d) => dateTime(d.lastSeenAt) },
@@ -100,11 +105,13 @@ function EnrollDialog({ onClose }: { onClose: () => void }) {
   const sites = useSites(false);
   const active = (sites.data ?? []).filter((s) => s.status === "active");
   const [siteId, setSiteId] = useState<string | undefined>();
+  const [role, setRole] = useState<DeviceRole>("field");
   const [expired, setExpired] = useState(false);
   const chosen = siteId ?? (active.length === 1 ? active[0]?.id : undefined);
 
   const create = useMutation({
-    mutationFn: async (site: string) => (await api.POST("/api/v1/identity/devices/enrollments", { body: { siteId: site } })).data,
+    mutationFn: async (target: { site: string; role: DeviceRole }) =>
+      (await api.POST("/api/v1/identity/devices/enrollments", { body: { siteId: target.site, role: target.role } })).data,
     onSuccess: () => { setExpired(false); },
   });
   const enrollment: Enrollment | undefined = create.data;
@@ -138,25 +145,34 @@ function EnrollDialog({ onClose }: { onClose: () => void }) {
       footer={enrollment
         ? (
             <>
-              {expired && <Button variant="secondary" loading={create.isPending} onClick={() => { create.mutate(enrollment.siteId); }}>{t("portal.tablets.newCode")}</Button>}
+              {expired && <Button variant="secondary" loading={create.isPending} onClick={() => { create.mutate({ site: enrollment.siteId, role: (enrollment.role ?? "field") as DeviceRole }); }}>{t("portal.tablets.newCode")}</Button>}
               <Button onClick={close}>{t("portal.tablets.done")}</Button>
             </>
           )
         : (
             <>
               <Button variant="secondary" onClick={close}>{t("portal.tablets.cancel")}</Button>
-              <Button disabled={!chosen} loading={create.isPending} onClick={() => { if (chosen) { create.mutate(chosen); } }}>{t("portal.tablets.createCode")}</Button>
+              <Button disabled={!chosen} loading={create.isPending} onClick={() => { if (chosen) { create.mutate({ site: chosen, role }); } }}>{t("portal.tablets.createCode")}</Button>
             </>
           )}
     >
       {!enrollment && (
-        <SelectField
-          label={t("portal.tablets.site")}
-          options={active.map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))}
-          value={chosen}
-          onValueChange={setSiteId}
-          placeholder={t("portal.tablets.pickSite")}
-        />
+        <>
+          <SelectField
+            label={t("portal.tablets.site")}
+            options={active.map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))}
+            value={chosen}
+            onValueChange={setSiteId}
+            placeholder={t("portal.tablets.pickSite")}
+          />
+          <SelectField
+            label={t("portal.tablets.role")}
+            description={t("portal.tablets.roleHint")}
+            options={deviceRoles.map((r) => ({ value: r, label: t(`portal.tablets.role.${r}`) }))}
+            value={role}
+            onValueChange={(value) => { setRole(value as DeviceRole); }}
+          />
+        </>
       )}
       {enrollment && !expired && (
         <div className="flex flex-col items-center gap-4">

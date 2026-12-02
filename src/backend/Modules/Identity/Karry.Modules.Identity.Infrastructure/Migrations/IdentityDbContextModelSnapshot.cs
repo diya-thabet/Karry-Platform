@@ -292,6 +292,14 @@ namespace Karry.Modules.Identity.Infrastructure.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("revoked_by");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("field")
+                        .HasColumnName("role");
+
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
@@ -321,7 +329,10 @@ namespace Karry.Modules.Identity.Infrastructure.Migrations
                     b.HasIndex("TenantId", "SiteId")
                         .HasDatabaseName("ix_devices_tenant_id_site_id");
 
-                    b.ToTable("devices", "identity");
+                    b.ToTable("devices", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_devices_role", "role IN ('field', 'weighbridge')");
+                        });
                 });
 
             modelBuilder.Entity("Karry.Modules.Identity.Domain.DeviceEnrollment", b =>
@@ -354,6 +365,14 @@ namespace Karry.Modules.Identity.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("field")
+                        .HasColumnName("role");
+
                     b.Property<Guid>("SiteId")
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
@@ -382,7 +401,10 @@ namespace Karry.Modules.Identity.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_device_enrollments_tenant_id_code_hash");
 
-                    b.ToTable("device_enrollments", "identity");
+                    b.ToTable("device_enrollments", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_device_enrollments_role", "role IN ('field', 'weighbridge')");
+                        });
                 });
 
             modelBuilder.Entity("Karry.Modules.Identity.Domain.Invitation", b =>
