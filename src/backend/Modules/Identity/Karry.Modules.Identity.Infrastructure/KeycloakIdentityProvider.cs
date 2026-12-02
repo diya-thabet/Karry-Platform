@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -236,7 +237,7 @@ internal sealed class KeycloakIdentityProvider(
         {
             using var found = await SendAsync(HttpMethod.Get, $"users?username={Uri.EscapeDataString(email)}&exact=true", null, cancellationToken).ConfigureAwait(false);
             var user = (await Ensure(found, "find operator").Content.ReadFromJsonAsync<JsonArray>(cancellationToken).ConfigureAwait(false))?.SingleOrDefault();
-            if (user is null || !Contains(user["attributes"]?[PlatformRoleAttribute], "operator") || user["attributes"]?[TenantAttribute] is not null)
+            if (!IsOperatorAccount(user))
             {
                 throw new InvalidOperationException($"{email} exists in Keycloak but is not a Karry operator: it is left as it is.");
             }
@@ -252,15 +253,34 @@ internal sealed class KeycloakIdentityProvider(
         return subject;
     }
 
+    /// <summary>A Karry operator: the platform role, and no tenant.</summary>
+    private static bool IsOperatorAccount([NotNullWhen(true)] JsonNode? user)
+    {
+        if (user is null || !Contains(user["attributes"]?[PlatformRoleAttribute], "operator"))
+        {
+            return false;
+        }
+
+        return user["attributes"]?[TenantAttribute] is null;
+    }
+
     /// <summary>A disabled account of the same tenant with this username, left by an invitation that failed after creating it.</summary>
     private async Task<string?> FindAdoptableAsync(NewAccount account, CancellationToken cancellationToken)
     {
         using var found = await SendAsync(HttpMethod.Get, $"users?username={Uri.EscapeDataString(account.Username)}&exact=true", null, cancellationToken).ConfigureAwait(false);
         var users = await Ensure(found, "find user").Content.ReadFromJsonAsync<JsonArray>(cancellationToken).ConfigureAwait(false);
         var user = users?.SingleOrDefault();
-        return user is not null && user["enabled"]?.GetValue<bool>() == false && Contains(user["attributes"]?[TenantAttribute], account.Tenant.ToString())
-            ? user["id"]!.GetValue<string>()
-            : null;
+        return IsDisabledOf(user, account) ? user["id"]!.GetValue<string>() : null;
+    }
+
+    private static bool IsDisabledOf([NotNullWhen(true)] JsonNode? user, NewAccount account)
+    {
+        if (user is null || user["enabled"]?.GetValue<bool>() != false)
+        {
+            return false;
+        }
+
+        return Contains(user["attributes"]?[TenantAttribute], account.Tenant.ToString());
     }
 
     private async Task AllowOriginAsync(string clientId, Uri address, CancellationToken cancellationToken)
@@ -292,9 +312,7 @@ internal sealed class KeycloakIdentityProvider(
         var redirect = $"{origin}/*";
         for (var attempt = 1; ; attempt++)
         {
-            using var found = await SendAsync(HttpMethod.Get, $"clients?clientId={Uri.EscapeDataString(clientId)}", null, cancellationToken).ConfigureAwait(false);
-            var client = (await Ensure(found, "find client").Content.ReadFromJsonAsync<JsonArray>(cancellationToken).ConfigureAwait(false))?.SingleOrDefault()?.AsObject()
-                ?? throw new InvalidOperationException($"Keycloak client {clientId} does not exist.");
+            var client = await FindClientAsync(clientId, cancellationToken).ConfigureAwait(false);
             if (Contains(client["redirectUris"], redirect) && Contains(client["webOrigins"], origin))
             {
                 return;
@@ -307,17 +325,29 @@ internal sealed class KeycloakIdentityProvider(
 
             Append(client, "redirectUris", redirect);
             Append(client, "webOrigins", origin);
-            var attributes = client["attributes"] as JsonObject ?? [];
-            var logout = attributes["post.logout.redirect.uris"]?.GetValue<string>();
-            if (logout is null || !logout.Split("##").Contains(redirect))
-            {
-                attributes["post.logout.redirect.uris"] = string.IsNullOrEmpty(logout) ? redirect : $"{logout}##{redirect}";
-            }
-
-            client["attributes"] = attributes;
+            client["attributes"] = WithLogoutRedirect(client["attributes"] as JsonObject ?? [], redirect);
             using var updated = await SendAsync(HttpMethod.Put, $"clients/{client["id"]!.GetValue<string>()}", client, cancellationToken).ConfigureAwait(false);
             Ensure(updated, "update client");
         }
+    }
+
+    private async Task<JsonObject> FindClientAsync(string clientId, CancellationToken cancellationToken)
+    {
+        using var found = await SendAsync(HttpMethod.Get, $"clients?clientId={Uri.EscapeDataString(clientId)}", null, cancellationToken).ConfigureAwait(false);
+        var clients = await Ensure(found, "find client").Content.ReadFromJsonAsync<JsonArray>(cancellationToken).ConfigureAwait(false);
+        return clients?.SingleOrDefault()?.AsObject() ?? throw new InvalidOperationException($"Keycloak client {clientId} does not exist.");
+    }
+
+    /// <summary>The redirect after sign-out, added to the '##'-separated list when missing.</summary>
+    private static JsonObject WithLogoutRedirect(JsonObject attributes, string redirect)
+    {
+        var logout = attributes["post.logout.redirect.uris"]?.GetValue<string>();
+        if (logout is null || !logout.Split("##").Contains(redirect))
+        {
+            attributes["post.logout.redirect.uris"] = string.IsNullOrEmpty(logout) ? redirect : $"{logout}##{redirect}";
+        }
+
+        return attributes;
     }
 
     private static void Append(JsonObject client, string property, string value)

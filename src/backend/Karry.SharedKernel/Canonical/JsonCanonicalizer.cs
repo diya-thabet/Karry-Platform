@@ -67,20 +67,7 @@ public static class JsonCanonicalizer
                 WriteObject(output, element, strict);
                 break;
             case JsonValueKind.Array:
-                output.Append('[');
-                var first = true;
-                foreach (var item in element.EnumerateArray())
-                {
-                    if (!first)
-                    {
-                        output.Append(',');
-                    }
-
-                    first = false;
-                    Write(output, item, strict);
-                }
-
-                output.Append(']');
+                WriteArray(output, element, strict);
                 break;
             case JsonValueKind.String:
                 WriteString(output, element.GetString()!);
@@ -88,18 +75,36 @@ public static class JsonCanonicalizer
             case JsonValueKind.Number:
                 output.Append(SerializeNumber(element.GetRawText(), strict));
                 break;
-            case JsonValueKind.True:
-                output.Append("true");
-                break;
-            case JsonValueKind.False:
-                output.Append("false");
-                break;
-            case JsonValueKind.Null:
-                output.Append("null");
-                break;
             default:
-                throw new FormatException($"Unexpected JSON value kind {element.ValueKind}.");
+                output.Append(Literal(element.ValueKind));
+                break;
         }
+    }
+
+    private static string Literal(JsonValueKind kind) => kind switch
+    {
+        JsonValueKind.True => "true",
+        JsonValueKind.False => "false",
+        JsonValueKind.Null => "null",
+        _ => throw new FormatException($"Unexpected JSON value kind {kind}."),
+    };
+
+    private static void WriteArray(StringBuilder output, JsonElement element, bool strict)
+    {
+        output.Append('[');
+        var first = true;
+        foreach (var item in element.EnumerateArray())
+        {
+            if (!first)
+            {
+                output.Append(',');
+            }
+
+            first = false;
+            Write(output, item, strict);
+        }
+
+        output.Append(']');
     }
 
     private static void WriteObject(StringBuilder output, JsonElement element, bool strict)
@@ -134,7 +139,7 @@ public static class JsonCanonicalizer
         for (var i = 0; i < value.Length; i++)
         {
             var c = value[i];
-            if (char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+            if (IsSurrogatePair(value, i))
             {
                 output.Append(c).Append(value[++i]);
                 continue;
@@ -145,30 +150,50 @@ public static class JsonCanonicalizer
                 throw new FormatException("Lone surrogate in a string (I-JSON requires valid Unicode).");
             }
 
-            switch (c)
-            {
-                case '"': output.Append("\\\""); break;
-                case '\\': output.Append("\\\\"); break;
-                case '\b': output.Append("\\b"); break;
-                case '\f': output.Append("\\f"); break;
-                case '\n': output.Append("\\n"); break;
-                case '\r': output.Append("\\r"); break;
-                case '\t': output.Append("\\t"); break;
-                default:
-                    if (c < 0x20)
-                    {
-                        output.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
-                    }
-                    else
-                    {
-                        output.Append(c);
-                    }
-
-                    break;
-            }
+            AppendEscaped(output, c);
         }
 
         output.Append('"');
+    }
+
+    /// <summary>A high surrogate followed by a low one: one code point, written as it is.</summary>
+    private static bool IsSurrogatePair(string value, int i)
+    {
+        if (!char.IsHighSurrogate(value[i]) || i + 1 >= value.Length)
+        {
+            return false;
+        }
+
+        return char.IsLowSurrogate(value[i + 1]);
+    }
+
+    /// <summary>RFC 8785 §3.2.2.2: the two-character escapes, <c>\u00xx</c> for the other controls, everything else as it is.</summary>
+    private static void AppendEscaped(StringBuilder output, char c)
+    {
+        switch (c)
+        {
+            case '"': output.Append("\\\""); break;
+            case '\\': output.Append("\\\\"); break;
+            case '\b': output.Append("\\b"); break;
+            case '\f': output.Append("\\f"); break;
+            case '\n': output.Append("\\n"); break;
+            case '\r': output.Append("\\r"); break;
+            case '\t': output.Append("\\t"); break;
+            default:
+                AppendPlain(output, c);
+                break;
+        }
+    }
+
+    private static void AppendPlain(StringBuilder output, char c)
+    {
+        if (c < 0x20)
+        {
+            output.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+            return;
+        }
+
+        output.Append(c);
     }
 
     /// <summary>ECMAScript Number::toString (ECMA-262 §6.1.6.1.20) of the double nearest to <paramref name="raw"/>.</summary>
@@ -193,15 +218,28 @@ public static class JsonCanonicalizer
             RejectInexact(raw, value);
         }
 
+        var text = Format(digits, n);
+        return negative ? "-" + text : text;
+    }
+
+    /// <summary>The digits d1…dk placed for 10^(n-k), as ECMA-262 §6.1.6.1.20 steps 6-10 write them.</summary>
+    private static string Format(string digits, int n)
+    {
         var k = digits.Length;
-        var text = n switch
+        return n switch
         {
             _ when k <= n && n <= 21 => digits + new string('0', n - k),
             _ when 0 < n && n <= 21 => digits[..n] + "." + digits[n..],
             _ when -6 < n && n <= 0 => "0." + new string('0', -n) + digits,
-            _ => digits[..1] + (k > 1 ? "." + digits[1..] : string.Empty) + "e" + (n - 1 >= 0 ? "+" : "-") + Math.Abs(n - 1).ToString(CultureInfo.InvariantCulture),
+            _ => Exponential(digits, n),
         };
-        return negative ? "-" + text : text;
+    }
+
+    private static string Exponential(string digits, int n)
+    {
+        var fraction = digits.Length > 1 ? "." + digits[1..] : string.Empty;
+        var sign = n - 1 >= 0 ? "+" : "-";
+        return digits[..1] + fraction + "e" + sign + Math.Abs(n - 1).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>"4.5E-05" → ("45", -4): value = 0.45 × 10^-4, i.e. n is the position of the decimal point.</summary>

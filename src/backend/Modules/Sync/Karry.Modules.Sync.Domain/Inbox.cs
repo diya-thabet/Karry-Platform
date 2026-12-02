@@ -201,7 +201,7 @@ public sealed class ProcessedCommand : ITenantOwned
     private ProcessedCommand(TenantId tenantId, Guid deviceId, CommandId commandId, UploadOutcome outcome, Guid? recordId, IReadOnlyList<string> flags, DateTimeOffset handledAt, string? code)
     {
         ArgumentNullException.ThrowIfNull(flags);
-        if (outcome is not (UploadOutcome.Accepted or UploadOutcome.Conflict) && !(outcome == UploadOutcome.Rejected && code is not null))
+        if (!Processed(outcome, code))
         {
             throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Only a stored command is processed.");
         }
@@ -214,6 +214,17 @@ public sealed class ProcessedCommand : ITenantOwned
         Flags = [.. flags];
         HandledAt = handledAt;
         Code = code;
+    }
+
+    /// <summary>A stored command: accepted, a conflict, or rejected by its handler with a code.</summary>
+    private static bool Processed(UploadOutcome outcome, string? code)
+    {
+        if (outcome is UploadOutcome.Accepted or UploadOutcome.Conflict)
+        {
+            return true;
+        }
+
+        return outcome == UploadOutcome.Rejected && code is not null;
     }
 
     // EF Core

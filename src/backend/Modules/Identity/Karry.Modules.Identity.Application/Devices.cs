@@ -161,9 +161,7 @@ public sealed class EnrollDeviceHandler(IDeviceStore store, ITenantSlugLookup sl
     {
         ArgumentNullException.ThrowIfNull(command);
         var normalized = EnrollmentCode.Normalize(command.Code);
-        var resolution = string.IsNullOrWhiteSpace(command.Tenant)
-            ? SlugResolution.NotATenantAddress
-            : await slugs.ResolveAsync(command.Tenant.Trim().ToLowerInvariant(), cancellationToken).ConfigureAwait(false);
+        var resolution = await ResolveAsync(command.Tenant, cancellationToken).ConfigureAwait(false);
         if (normalized is null || resolution.Tenant is not { } owner)
         {
             return Unknown;
@@ -176,12 +174,12 @@ public sealed class EnrollDeviceHandler(IDeviceStore store, ITenantSlugLookup sl
             return Unknown;
         }
 
-        if (command.PublicKey is not { Kty: "EC", Crv: "P-256" } key || Decode(key.X) is not { } x || Decode(key.Y) is not { } y || Decode(command.Proof) is not { } proof)
+        if (KeyOf(command) is not { } key)
         {
             return Error.Validation("devices.key_invalid", "The tablet's key or its proof is not valid.");
         }
 
-        var device = Device.Enrol(clock, enrollment, command.Code!, x, y, proof, command.Name, command.Model, command.Platform, command.AppVersion);
+        var device = Device.Enrol(clock, enrollment, command.Code!, key.X, key.Y, key.Proof, command.Name, command.Model, command.Platform, command.AppVersion);
         if (!device.IsSuccess)
         {
             return device.Error;
@@ -196,6 +194,30 @@ public sealed class EnrollDeviceHandler(IDeviceStore store, ITenantSlugLookup sl
 
         return new DeviceEnrolledResponse(
             device.Value.Id.Value, owner.Value, device.Value.SiteId, Convert.ToBase64String(device.Value.PinKey), options.Value.DeviceSettings, clock.GetUtcNow());
+    }
+
+    /// <summary>The company named by the slug of the tablet's address; none without one.</summary>
+    private Task<SlugResolution> ResolveAsync(string? label, CancellationToken cancellationToken) =>
+        string.IsNullOrWhiteSpace(label)
+            ? Task.FromResult(SlugResolution.NotATenantAddress)
+            : slugs.ResolveAsync(label.Trim().ToLowerInvariant(), cancellationToken);
+
+    /// <summary>The tablet's P-256 public key (x, y) and its proof of possession, decoded; null when any is missing or malformed.</summary>
+    private sealed record DeviceKey(byte[] X, byte[] Y, byte[] Proof);
+
+    private static DeviceKey? KeyOf(EnrollDevice command)
+    {
+        if (command.PublicKey is not { Kty: "EC", Crv: "P-256" } key)
+        {
+            return null;
+        }
+
+        if (Decode(key.X) is not { } x || Decode(key.Y) is not { } y)
+        {
+            return null;
+        }
+
+        return Decode(command.Proof) is { } proof ? new DeviceKey(x, y, proof) : null;
     }
 
     private static byte[]? Decode(string? base64Url)
@@ -246,7 +268,7 @@ public sealed class TabletSession(IDeviceStore store, IOptions<IdentityOptions> 
         var user = await store.FindByEmployeeIdAsync(command.EmployeeId?.Trim() ?? string.Empty, cancellationToken).ConfigureAwait(false);
 
         // Only users who work on this tablet's site (or company-wide) unlock it.
-        if (user is null || !user.Roles.Any(r => r.SiteId is null || r.SiteId == caller.SiteId))
+        if (user is null || !WorksOn(user, caller))
         {
             return Refused;
         }
@@ -260,4 +282,9 @@ public sealed class TabletSession(IDeviceStore store, IOptions<IdentityOptions> 
 
         return saved.IsSuccess ? new TabletUnlocked(user.Id.Value, user.DisplayName, clock.GetUtcNow()) : saved.Error;
     }
+
+    /// <summary>The user has a role on the tablet's site, or company-wide.</summary>
+    private static bool WorksOn(UserAccount user, DeviceCaller caller) => user.Roles.Any(role => Covers(role, caller));
+
+    private static bool Covers(RoleAssignment role, DeviceCaller caller) => role.SiteId is null || role.SiteId == caller.SiteId;
 }

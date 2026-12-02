@@ -88,12 +88,13 @@ A file scored `0` is not scored (index files, configurations, interface-only fil
 | 19 | #310 | `Materials.cs` 8.03 → 9.10, Weighbridge `Trucks.cs` 8.27 → 9.69 and 8.03 → 8.82, `Meters.cs` 8.16 → 9.39, `RoleAdministration.cs` 8.05 → 8.60 |
 | 20 | #311 | `ShiftEntryReviewFacts.cs` 8.41 → 10 (corrections take a `CorrectionRequest`), `ReviewDecisions.cs` 8.26 → 9.69 |
 | 21 | #312 | `Pin.cs`, `VerifyLedger.cs` → 10, `LedgerSubjectBackfill.cs` → 9.84, `Checklists.cs` → 9.69, `MaterialConversion.cs`, `Rules.cs`, `Products.cs`, `CallerAccess.cs` → 9.39 |
-| 22 | this | `TenantResolutionMiddleware.cs`, `Countersigning.cs`, `UserRoles.cs` |
+| 22 | #313 | `TenantResolutionMiddleware.cs`, `Countersigning.cs`, `UserRoles.cs` |
+| 23 | this | `JsonCanonicalizer.cs` (same bytes: RFC 8785 vectors), Identity `Devices.cs`, `KeycloakIdentityProvider.cs`, Integrity `Flags.cs` (one `SavedOrConflict`), `ReviewReading.cs`, `Subscriptions.cs`, Organization `Shifts.cs` (one `RemoveAsync`), Sync `Inbox.cs`, `IntegrityFindings.cs` |
 
-Left below 9 (1 Dec): domain aggregates with long constructors (`UserAccount`, `Device`, `Plan`, `PriceLists`,
-`Assets.Domain`, `Meters.Domain`, `ReviewItems`, `Subscription`, `Inbox`), `JsonCanonicalizer`, `IntegrityFindings`,
-`Devices.cs`, Integrity `Flags.cs`, `KeycloakIdentityProvider.cs`, `AssetsModule.cs`, `Assets.cs`, `ReviewReading.cs`,
-the imports (`CustomerImports`, `UserImports`), `Subscriptions.cs`, `Sites.cs`, `Shifts.cs`, and the stack-only scripts
+Left below 9 after step 23: domain aggregates with long constructors (`UserAccount`, `Device`, `Plan`, `PriceLists`,
+`Assets.Domain`, `Meters.Domain`, `ReviewItems`, `Subscription`, `Inbox`), the argument lists of the `IntegrityFindings`
+sync helpers and of the `AssetsModule.cs` endpoints and `SiteInput` (each one changes a contract or the OpenAPI document,
+so they need their own step), `Assets.cs`, the imports (`CustomerImports`, `UserImports`), and the stack-only scripts
 `upgrade_realm.py`, `verify_stack.py`. Domain constructors are the next design step: EF Core and the events use them.
 
 Done in P3.Q: the portal's fake API (2.84 → 10.0, #291), `ShiftEntries` (7.60, #292), `IdentityModule` (8.34, #293),
