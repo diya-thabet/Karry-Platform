@@ -30,6 +30,23 @@ public sealed class TestTablet(HttpClient client, Func<DateTimeOffset> now) : ID
     /// <summary>The per-tablet PIN key the server sent at enrollment (base64).</summary>
     public string PinKey { get; private set; } = string.Empty;
 
+    /// <summary>The tablet's public key (P-256 point), as a fake device directory gives it to the API.</summary>
+    public (byte[] X, byte[] Y) PublicKey
+    {
+        get
+        {
+            var point = key.ExportParameters(false).Q;
+            return (point.X!, point.Y!);
+        }
+    }
+
+    /// <summary>
+    /// A tablet already enrolled in <paramref name="tenant"/> on <paramref name="site"/>, for a host without the Identity
+    /// module: register its <see cref="PublicKey"/> in the host's device directory.
+    /// </summary>
+    public static TestTablet Enrolled(HttpClient client, Func<DateTimeOffset> now, Guid tenant, Guid site) =>
+        new(client, now) { Id = Guid.CreateVersion7(), Tenant = tenant, Site = site };
+
     public async Task<HttpResponseMessage> EnrollAsync(string slug, string code, ECDsa? proofKey = null)
     {
         var point = key.ExportParameters(false).Q;

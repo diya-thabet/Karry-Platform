@@ -13,6 +13,13 @@ public readonly record struct NumberBlockId(Guid Value) : IEntityId<NumberBlockI
     public override string ToString() => Value.ToString("D");
 }
 
+public readonly record struct NumberingSettingsId(Guid Value) : IEntityId<NumberingSettingsId>
+{
+    public static NumberingSettingsId From(Guid value) => new(value);
+
+    public override string ToString() => Value.ToString("D");
+}
+
 /// <summary>
 /// What a desk may do when it has no ticket number left (ADR-0043 §2), chosen by the company. <see cref="OnlineOnly"/> is
 /// the default until the legal memo on provisional numbers (WP-P0-06).
@@ -59,6 +66,59 @@ public sealed record NumberBlockReserved(Guid BlockId, Guid SiteId, Guid DeviceI
 [EventType("weighbridge.number_range_voided.v1")]
 [AuditSubject("number_block", nameof(BlockId))]
 public sealed record NumberRangeVoided(Guid BlockId, Guid SiteId, long First, long Last, string Reason, string? Actor) : DomainEvent;
+
+[EventType("weighbridge.numbering_policy_changed.v1")]
+[AuditSubject("numbering", nameof(TenantId))]
+public sealed record NumberingPolicyChanged(Guid TenantId, string From, string To, string? Actor) : DomainEvent;
+
+/// <summary>
+/// The company's numbering settings (ADR-0043 §2): the policy for a desk with no number left. A company without a row has
+/// the default, <see cref="NumberingPolicy.OnlineOnly"/>.
+/// </summary>
+public sealed class NumberingSettings : AggregateRoot<NumberingSettingsId>, ITenantOwned
+{
+    private NumberingSettings(NumberingSettingsId id)
+        : base(id)
+    {
+    }
+
+    // EF Core
+    private NumberingSettings()
+        : base(default)
+    {
+    }
+
+    /// <summary>One row per company (unique).</summary>
+    public TenantId TenantId { get; private set; }
+
+    public NumberingPolicy Policy { get; private set; } = NumberingPolicy.OnlineOnly;
+
+    public DateTimeOffset ChangedAt { get; private set; }
+
+    public uint Version { get; private set; }
+
+    public static NumberingSettings Default(TimeProvider clock, TenantId tenant)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        return new(EntityId.New<NumberingSettingsId>(clock)) { TenantId = tenant, ChangedAt = clock.GetUtcNow() };
+    }
+
+    /// <summary>A new policy; false when it is the one in force (no ledger entry).</summary>
+    public bool Change(TimeProvider clock, NumberingPolicy policy, string? actor)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (policy == Policy)
+        {
+            return false;
+        }
+
+        var before = Policy;
+        Policy = policy;
+        ChangedAt = clock.GetUtcNow();
+        Raise(new NumberingPolicyChanged(TenantId.Value, NumberingRules.PolicyCode(before), NumberingRules.PolicyCode(policy), actor) { OccurredAt = ChangedAt });
+        return true;
+    }
+}
 
 /// <summary>The numbers of a block never issued, and why (a desk retired, the day closed with numbers left).</summary>
 public sealed record VoidRange(NumberBlockId Block, Guid SiteId, long First, long Last, string Reason);
@@ -238,6 +298,20 @@ public static class NumberingRules
 
     public static readonly Error NoNumber = Error.Conflict(
         "weighbridge.no_ticket_number", "This desk has no ticket number left. Reconnect to get a new block of numbers.");
+
+    public static readonly Error PolicyInvalid = Error.Validation(
+        "weighbridge.numbering_policy_invalid", "The numbering policy is online_only or provisional_allowed.");
+
+    public static string PolicyCode(NumberingPolicy policy) => policy == NumberingPolicy.ProvisionalAllowed ? "provisional_allowed" : "online_only";
+
+    public static Result<NumberingPolicy> Policy(string? code) => code switch
+    {
+        "online_only" => NumberingPolicy.OnlineOnly,
+        "provisional_allowed" => NumberingPolicy.ProvisionalAllowed,
+        _ => PolicyInvalid,
+    };
+
+    public static string StatusCode(NumberBlockStatus status) => status.ToString().ToLowerInvariant();
 
     public static Error OutOfOrder(long next) =>
         Error.Conflict("weighbridge.number_out_of_order", "Ticket numbers of a block are issued in order, each once.")

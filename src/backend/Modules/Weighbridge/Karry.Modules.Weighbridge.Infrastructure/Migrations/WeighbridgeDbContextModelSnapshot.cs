@@ -176,6 +176,139 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                     b.ToTable("haulers", "weighbridge");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.NumberBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<long>("First")
+                        .HasColumnType("bigint")
+                        .HasColumnName("first");
+
+                    b.Property<long>("Last")
+                        .HasColumnType("bigint")
+                        .HasColumnName("last");
+
+                    b.Property<long>("Next")
+                        .HasColumnType("bigint")
+                        .HasColumnName("next");
+
+                    b.Property<DateTimeOffset>("ReservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reserved_at");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_number_blocks");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_number_blocks_tenant_id");
+
+                    b.HasIndex("TenantId", "DeviceId", "Status")
+                        .HasDatabaseName("ix_number_blocks_tenant_id_device_id_status");
+
+                    b.HasIndex("TenantId", "SiteId", "First")
+                        .IsUnique()
+                        .HasDatabaseName("ix_number_blocks_tenant_id_site_id_first");
+
+                    b.ToTable("number_blocks", "weighbridge", t =>
+                        {
+                            t.HasCheckConstraint("ck_number_blocks_closed", "(status = 'Open') = (closed_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_number_blocks_range", "first >= 1 AND last >= first AND next >= first AND next <= last + 1");
+                        });
+                });
+
+            modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.NumberingSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("Policy")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("policy");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_numbering_settings");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_numbering_settings_tenant_id");
+
+                    b.ToTable("numbering_settings", "weighbridge");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.SiteTicketCounter", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<long>("Next")
+                        .HasColumnType("bigint")
+                        .HasColumnName("next");
+
+                    b.HasKey("TenantId", "SiteId")
+                        .HasName("pk_site_ticket_counters");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_site_ticket_counters_tenant_id");
+
+                    b.ToTable("site_ticket_counters", "weighbridge", t =>
+                        {
+                            t.HasCheckConstraint("ck_site_ticket_counters_next", "next >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.Truck", b =>
                 {
                     b.Property<Guid>("Id")

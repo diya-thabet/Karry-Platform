@@ -108,6 +108,9 @@ public sealed class WeighbridgeModule : IModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("RestoreTruck");
+
+        // Ticket numbering (P3.3, ADR-0043).
+        NumberingEndpoints.Map(endpoints);
     }
 
     private static async Task<Ok<HaulerListResponse>> ListHaulersAsync(

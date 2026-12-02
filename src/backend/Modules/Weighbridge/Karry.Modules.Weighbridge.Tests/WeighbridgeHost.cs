@@ -37,6 +37,17 @@ public sealed class WeighbridgeHost : IAsyncLifetime
     /// <summary>The imported files (trucks).</summary>
     public InMemoryObjectStore Files { get; } = new();
 
+    /// <summary>The enrolled desks (no Identity module here): a desk's signed requests are checked against its key.</summary>
+    public TestDevices Devices { get; } = new();
+
+    /// <summary>A desk enrolled in <paramref name="tenant"/> on <paramref name="site"/>, signing its requests with the server's clock.</summary>
+    public TestTablet Desk(Guid tenant, Guid site)
+    {
+        var desk = TestTablet.Enrolled(Client, () => DateTimeOffset.UtcNow, tenant, site);
+        Devices.Add(desk);
+        return desk;
+    }
+
     /// <summary>Runs the queued import steps (validation, commit), as the worker does.</summary>
     public Task RunImportsAsync() =>
         app!.Services.GetRequiredService<Karry.BuildingBlocks.Outbox.OutboxDispatcher<Imports.Infrastructure.ImportsDbContext>>()
@@ -61,6 +72,7 @@ public sealed class WeighbridgeHost : IAsyncLifetime
         builder.Services.AddSingleton<IReviewers, NoReviewers>();
         builder.Services.AddSingleton<IFlagParticipants, NoParticipants>();
         builder.Services.AddSingleton<Notifications.Contracts.INotices, NoNotices>();
+        builder.Services.AddSingleton<Karry.BuildingBlocks.Devices.IDeviceDirectory>(Devices);
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, new Dictionary<string, string>
         {
             [Weighmaster] = DefaultRoles.Weighmaster,
@@ -90,6 +102,26 @@ public sealed class WeighbridgeHost : IAsyncLifetime
             await server.DisposeAsync();
         }
     }
+}
+
+/// <summary>The desks the tests enrolled, each with its public key; every assertion ID is accepted once.</summary>
+public sealed class TestDevices : Karry.BuildingBlocks.Devices.IDeviceDirectory
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, Karry.BuildingBlocks.Devices.DeviceKey> keys = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> seen = new();
+
+    public void Add(TestTablet desk)
+    {
+        ArgumentNullException.ThrowIfNull(desk);
+        var (x, y) = desk.PublicKey;
+        keys[desk.Id] = new Karry.BuildingBlocks.Devices.DeviceKey(desk.Id, desk.Site, x, y, Revoked: false);
+    }
+
+    public Task<Karry.BuildingBlocks.Devices.DeviceKey?> FindAsync(Guid deviceId, CancellationToken cancellationToken) =>
+        Task.FromResult(keys.GetValueOrDefault(deviceId));
+
+    public Task<bool> RememberAssertionAsync(Guid deviceId, string assertionId, DateTimeOffset expiresAt, CancellationToken cancellationToken) =>
+        Task.FromResult(seen.TryAdd($"{deviceId:N}:{assertionId}", true));
 }
 
 internal sealed class NoReviewers : IReviewers

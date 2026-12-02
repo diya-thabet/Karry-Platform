@@ -6959,6 +6959,283 @@
         }
       }
     },
+    "/api/v1/weighbridge/number-blocks": {
+      "post": {
+        "tags": [
+          "NumberingEndpoints"
+        ],
+        "operationId": "ReserveNumberBlock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReserveBlockRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberBlockResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "NumberingEndpoints"
+        ],
+        "operationId": "ListNumberBlocks",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "deviceId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "includeClosed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberBlockListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/weighbridge/numbering/desk": {
+      "get": {
+        "tags": [
+          "NumberingEndpoints"
+        ],
+        "operationId": "GetDeskNumbering",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskNumberingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/weighbridge/numbering": {
+      "get": {
+        "tags": [
+          "NumberingEndpoints"
+        ],
+        "operationId": "GetNumberingSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberingSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "NumberingEndpoints"
+        ],
+        "operationId": "SetNumberingPolicy",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberingPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberingSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/weighbridge/number-blocks/{blockId}/void": {
+      "post": {
+        "tags": [
+          "NumberingEndpoints"
+        ],
+        "operationId": "VoidNumberBlock",
+        "parameters": [
+          {
+            "name": "blockId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidBlockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoidRangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -13319,6 +13596,25 @@
         },
         "description": "Densities in t/m³ from `EffectiveFrom`; `Swell` = bank / loose − 1 when both are known."
       },
+      "DeskNumberingResponse": {
+        "required": [
+          "policy",
+          "blocks"
+        ],
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NumberBlockResponse"
+            }
+          }
+        },
+        "description": "A desk's numbering: the company's policy (`online_only` or `provisional_allowed`) and the desk's open blocks."
+      },
       "DeviceEnrolledResponse": {
         "required": [
           "deviceId",
@@ -15627,6 +15923,118 @@
         },
         "description": "A notification (ADR-0039 §1): its type and the values its words name (the apps write the sentence in the reader's\nlanguage), where it opens, its site, when it came and when it was read."
       },
+      "NumberBlockListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NumberBlockResponse"
+            }
+          }
+        }
+      },
+      "NumberBlockResponse": {
+        "required": [
+          "id",
+          "siteId",
+          "deviceId",
+          "first",
+          "last",
+          "next",
+          "status",
+          "reservedAt",
+          "closedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "first": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "last": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "next": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reservedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "A block of ticket numbers: `First` to `Last`; `Next` is the next to issue. `Status`: open, used or voided."
+      },
+      "NumberingPolicyRequest": {
+        "required": [
+          "policy"
+        ],
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "`online_only` or `provisional_allowed`."
+      },
+      "NumberingSettingsResponse": {
+        "required": [
+          "policy",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "The company's numbering policy and the settings version (sent back as `If-Match`)."
+      },
       "OperatorTenantListResponse": {
         "required": [
           "tenants",
@@ -16833,6 +17241,24 @@
           }
         },
         "description": "A release as the portal sends it: why the machine may run again."
+      },
+      "ReserveBlockRequest": {
+        "required": [
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "How many numbers the desk wants (1 to 500; default 50)."
       },
       "ReviewItemListResponse": {
         "required": [
@@ -19187,6 +19613,56 @@
           }
         },
         "description": "The token from the QR's fragment and, optionally, the SHA-256 of a PDF the visitor dropped on the page."
+      },
+      "VoidBlockRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Why the numbers a block has left are voided (1 to 200 characters)."
+      },
+      "VoidRangeResponse": {
+        "required": [
+          "blockId",
+          "first",
+          "last",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "blockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "first": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "last": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "description": "Numbers voided: `First` to `Last` of the block (its site is the block's), never issued."
       }
     }
   },
@@ -19226,6 +19702,9 @@
     },
     {
       "name": "WeighbridgeModule"
+    },
+    {
+      "name": "NumberingEndpoints"
     },
     {
       "name": "AssetsModule"
