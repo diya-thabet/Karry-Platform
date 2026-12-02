@@ -4,7 +4,7 @@ area: adr
 tags: [adr, phase-3, p3-4, weighbridge, ticket, signatures, units, immutability]
 source: "Phase 3 sub-phase plan (sub-phases.md, P3.4), US-P3-WB-01 AC1–AC5, US-P3-WB-04"
 status: proposed
-last_updated: 2026-11-27
+last_updated: 2026-12-02
 ---
 
 # ADR-0044: Scale ticket
@@ -37,6 +37,25 @@ the tenant allows it, flagged `STORED_TARE`. A manual weight needs an in-app ind
 
 The weighmaster's signature envelope covers weights, photo hashes, parties, product and price. The table is
 append-only (trigger, revoked `UPDATE`/`DELETE`); corrections only by reversal (ADR-0042's sibling flow, P3.6).
+
+### 4. The desk's command (as built in P3.4)
+
+A desk sends a ticket as the sync command `weighbridge.ticket.issue.v1`: `{record, envelope, deviceSignature}`, read
+strictly like FieldOps' signed records (Trust's `SignedPayloads`, ADR-0034 §5). The record (type
+`weighbridge.scale_ticket`, version 1) is the ticket ID the desk gives, its number (`number`, or `provisionalNumber`
+offline), `direction`, `truckId`, `driver`, `customerId`, `productId`, `firstPass` and `secondPass` (`kg`, `at`,
+`source` `manual` or `stored_tare`, `photo` as `sha256:…`) and an `override` (`by`, `reason`). The price is not in the
+record: the server freezes the price list's at the second pass (ADR-0042); the desk's preview is only a preview.
+
+- The weighmaster is the envelope's signer; the ticket keeps its envelope and command IDs.
+- The same signed record sent again stores nothing new (accepted, same ticket); another record with the same ticket
+  ID is refused.
+- Unlike a field fact (ADR-0031 §3), a ticket breaking a rule at issue is refused for good: a blocked customer without
+  an override, a number the desk does not hold or out of order, a missing price, an unknown truck, customer or product.
+  A stored tare or an override is stored and flagged (outcome `conflict`).
+- A provisional ticket gets the site's next number in the transaction that stores it (ADR-0043 §2): commands come in
+  the desk's order, so its provisional tickets are numbered in it. A stored ticket therefore never changes: `UPDATE`
+  is refused by the trigger and revoked, like `DELETE` and `TRUNCATE`.
 
 ## Consequences
 

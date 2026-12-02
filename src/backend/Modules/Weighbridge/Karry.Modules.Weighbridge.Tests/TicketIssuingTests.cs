@@ -1,11 +1,14 @@
+using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Karry.BuildingBlocks.Devices;
+using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Trust.Contracts;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
 using Karry.SharedKernel.Tenancy;
@@ -18,7 +21,8 @@ namespace Karry.Modules.Weighbridge.Tests;
 /// <summary>
 /// Issuing a scale ticket (US-P3-WB-01, ADR-0044) on PostgreSQL with Sales, Materials and the numbering: the truck's
 /// tare, the customer's basis and status, the price at the second pass frozen, the density in force, the desk's number
-/// consumed with the ticket; the ticket then never changes, and the portal reads it on the caller's sites.
+/// consumed with the ticket; the ticket then never changes, and the portal reads it on the caller's sites. Every ticket
+/// comes as the desk sends it: a signed record in a sync command (<c>weighbridge.ticket.issue.v1</c>).
 /// </summary>
 [Trait("Story", "US-P3-WB-01")]
 public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<WeighbridgeHost>
@@ -29,22 +33,23 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
 
     [Fact]
     [Trait("TestCase", "TC-P3-WB-001")]
-    public async Task A_ticket_takes_the_desks_next_number_its_price_and_is_read_on_the_portal()
+    public async Task A_signed_ticket_takes_the_desks_next_number_its_price_and_is_read_on_the_portal()
     {
         var quarry = await QuarryAsync(Basis.Tonnes);
         var block = await quarry.ReserveAsync(host);
+        var record = Record(quarry, TicketNumber.Final(block.First));
 
-        var ticket = await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First)));
+        var outcome = await HandleAsync(quarry, Signed(quarry, record));
 
-        ticket.IsSuccess.Should().BeTrue(ticket.IsSuccess ? null : ticket.Error.Code);
-        (ticket.Value.Number, ticket.Value.Amounts.NetKg, ticket.Value.Amounts.Amount).Should().Be((block.First, 26_480m, 794.4m), "26.48 t × 30 TND");
-        var read = await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/tickets/{ticket.Value.Id}", quarry.Office));
-        (read.GetProperty("number").GetInt64(), read.GetProperty("unitPrice").GetDecimal(), read.GetProperty("currency").GetString()).Should().Be((block.First, 30m, "TND"));
+        var id = Guid.Parse(record["ticketId"]!.GetValue<string>());
+        outcome.Should().Be(new HandlerOutcome.Accepted(id));
+        var read = await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/tickets/{id}", quarry.Office));
+        (read.GetProperty("number").GetInt64(), read.GetProperty("netKg").GetDecimal(), read.GetProperty("amount").GetDecimal()).Should().Be((block.First, 26_480m, 794.4m), "26.48 t × 30 TND");
+        (read.GetProperty("unitPrice").GetDecimal(), read.GetProperty("currency").GetString()).Should().Be((30m, "TND"));
         (await Json(await SendAsync(HttpMethod.Get, "/api/v1/weighbridge/tickets", quarry.Office))).GetProperty("items").GetArrayLength().Should().Be(1);
-        var again = await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First)));
-        again.Error!.Code.Should().Be("weighbridge.number_out_of_order", "the block's number was consumed with the first ticket");
-        (await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First + 1)))).IsSuccess.Should().BeTrue();
-        (await LedgerAsync(quarry.Tenant)).Should().Contain("weighbridge.ticket_issued.v1");
+        (await HandleAsync(quarry, Signed(quarry, Record(quarry, TicketNumber.Final(block.First))))).Should().Be(new HandlerOutcome.Rejected("weighbridge.number_out_of_order", false));
+        (await HandleAsync(quarry, Signed(quarry, Record(quarry, TicketNumber.Final(block.First + 1))))).Should().BeOfType<HandlerOutcome.Accepted>();
+        (await LedgerAsync(quarry.Tenant)).Should().Be("weighbridge.ticket_issued.v1,weighbridge.ticket_issued.v1");
     }
 
     [Fact]
@@ -54,7 +59,7 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
         var quarry = await QuarryAsync(Basis.LooseCubicMetres);
         var block = await quarry.ReserveAsync(host);
 
-        var ticket = (await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First)))).Value;
+        var ticket = await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(block.First)));
 
         ticket.Sale.Basis.Should().Be(TicketBasis.CubicMetresLoose);
         ticket.Sale.Density.Should().Be(new DensityVersion(quarry.Material, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-30), 1.50m, 0.02m));
@@ -68,7 +73,7 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
     {
         var quarry = await QuarryAsync(Basis.Tonnes);
         var block = await quarry.ReserveAsync(host);
-        var ticket = (await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First)))).Value;
+        var ticket = await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(block.First)));
 
         var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         (await SendAsync(HttpMethod.Post, "/api/v1/sales/price-lists", quarry.Office, PriceList(quarry, 45m, tomorrow))).StatusCode.Should().Be(HttpStatusCode.Created);
@@ -79,18 +84,21 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
 
     [Fact]
     [Trait("TestCase", "TC-P3-WB-015")]
-    public async Task A_blocked_customer_gets_a_ticket_only_on_an_override_which_the_ticket_carries()
+    public async Task A_blocked_customer_gets_a_ticket_only_on_an_override_which_the_ticket_carries_flagged()
     {
         var quarry = await QuarryAsync(Basis.Tonnes);
         var block = await quarry.ReserveAsync(host);
         (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{quarry.Customer}/block", quarry.Office, new { reason = "Factures impayées" }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
-        (await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First)))).Error.Should().Be(TicketRules.CustomerBlocked);
-        var served = await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First)) with { Override = new CustomerOverride("site-manager-1", "Paid in cash") });
+        (await HandleAsync(quarry, Signed(quarry, Record(quarry, TicketNumber.Final(block.First)))))
+            .Should().Be(new HandlerOutcome.Rejected(TicketRules.CustomerBlocked.Code, false));
+        var overridden = Record(quarry, TicketNumber.Final(block.First));
+        overridden["override"] = new JsonObject { ["by"] = "site-manager-1", ["reason"] = "Paid in cash" };
+        var outcome = await HandleAsync(quarry, Signed(quarry, overridden));
 
-        served.Value.Flags.Should().Equal(TicketFlags.BlockedCustomerOverride);
-        served.Value.Number.Should().Be(block.First, "a refused ticket consumed no number");
+        outcome.Should().BeEquivalentTo(new HandlerOutcome.Conflict(Guid.Parse(overridden["ticketId"]!.GetValue<string>()), [TicketFlags.BlockedCustomerOverride]));
+        (await TicketAsync(quarry, overridden)).Number.Should().Be(block.First, "a refused ticket consumed no number");
     }
 
     [Fact]
@@ -100,60 +108,176 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
         var quarry = await QuarryAsync(Basis.Tonnes);
         var block = await quarry.ReserveAsync(host);
 
-        (await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.Last + 1)))).Error.Should().Be(TicketIssuing.NumberNotHeld);
-        (await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First + 1)))).Error!.Code.Should().Be("weighbridge.number_out_of_order");
-        var provisional = Draft(quarry, new TicketNumber(null, NumberingRules.Provisional(quarry.Desk.Id, 1)));
-        (await IssueAsync(quarry, provisional)).Error.Should().Be(NumberingRules.NoNumber);
-
-        await ExecuteAsync($"INSERT INTO weighbridge.numbering_settings (id, tenant_id, policy, changed_at) VALUES (gen_random_uuid(), '{quarry.Tenant}', 'ProvisionalAllowed', now())");
-        var offline = (await IssueAsync(quarry, provisional)).Value;
-        (offline.Number, offline.ProvisionalNumber).Should().Be((null, provisional.Number.Provisional));
+        (await HandleAsync(quarry, Signed(quarry, Record(quarry, TicketNumber.Final(block.Last + 1)))))
+            .Should().Be(new HandlerOutcome.Rejected(TicketIssuing.NumberNotHeld.Code, false));
+        (await HandleAsync(quarry, Signed(quarry, Record(quarry, TicketNumber.Final(block.First + 1)))))
+            .Should().Be(new HandlerOutcome.Rejected("weighbridge.number_out_of_order", false));
+        (await HandleAsync(quarry, Signed(quarry, Record(quarry, new TicketNumber(null, NumberingRules.Provisional(quarry.Desk.Id, 1))))))
+            .Should().Be(new HandlerOutcome.Rejected(NumberingRules.NoNumber.Code, false));
     }
 
     [Fact]
-    public async Task In_the_database_a_ticket_never_changes_or_goes_and_only_a_provisional_one_gets_its_number()
+    [Trait("TestCase", "TC-P3-WB-018")]
+    public async Task Offline_provisional_tickets_get_the_sites_next_numbers_in_the_desks_order_and_keep_their_provisional_number()
     {
         var quarry = await QuarryAsync(Basis.Tonnes);
         var block = await quarry.ReserveAsync(host);
-        var numbered = (await IssueAsync(quarry, Draft(quarry, TicketNumber.Final(block.First)))).Value;
         await ExecuteAsync($"INSERT INTO weighbridge.numbering_settings (id, tenant_id, policy, changed_at) VALUES (gen_random_uuid(), '{quarry.Tenant}', 'ProvisionalAllowed', now())");
-        var provisional = (await IssueAsync(quarry, Draft(quarry, new TicketNumber(null, NumberingRules.Provisional(quarry.Desk.Id, 9))))).Value;
+        var first = Record(quarry, new TicketNumber(null, NumberingRules.Provisional(quarry.Desk.Id, 1)));
+        var second = Record(quarry, new TicketNumber(null, NumberingRules.Provisional(quarry.Desk.Id, 2)));
+
+        await HandleAsync(quarry, Signed(quarry, first));
+        await HandleAsync(quarry, Signed(quarry, second));
+
+        var (one, two) = (await TicketAsync(quarry, first), await TicketAsync(quarry, second));
+        (one.Number, one.ProvisionalNumber).Should().Be((block.Last + 1, first["provisionalNumber"]!.GetValue<string>()), "the site's next number after the desk's block");
+        two.Number.Should().Be(block.Last + 2);
+    }
+
+    [Fact]
+    public async Task A_command_sent_again_stores_nothing_new_and_another_record_with_the_same_ticket_is_refused()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        var record = Record(quarry, TicketNumber.Final(block.First));
+        var payload = Signed(quarry, record);
+        var id = Guid.Parse(record["ticketId"]!.GetValue<string>());
+
+        (await HandleAsync(quarry, payload)).Should().Be(new HandlerOutcome.Accepted(id));
+        (await HandleAsync(quarry, payload)).Should().Be(new HandlerOutcome.Accepted(id), "the same signed record, sent again");
+        (await HandleAsync(quarry, Signed(quarry, record))).Should().Be(IssueTicket.TicketExists, "the same ticket under another envelope");
+
+        (await LedgerAsync(quarry.Tenant)).Should().Be("weighbridge.ticket_issued.v1");
+    }
+
+    [Fact]
+    public async Task A_record_changed_after_signing_or_of_another_shape_is_refused_and_nothing_is_written()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        var changed = Signed(quarry, Record(quarry, TicketNumber.Final(block.First)));
+        changed["record"]!["secondPass"]!["kg"] = 50_000;
+        var extra = Record(quarry, TicketNumber.Final(block.First));
+        extra["unitPrice"] = 1;
+        var bothNumbers = Record(quarry, TicketNumber.Final(block.First));
+        bothNumbers["provisionalNumber"] = NumberingRules.Provisional(quarry.Desk.Id, 1);
+
+        (await HandleAsync(quarry, changed)).Should().Be(IssueTicket.EnvelopeMismatch);
+        (await HandleAsync(quarry, Signed(quarry, extra))).Should().Be(IssueTicket.Invalid);
+        (await HandleAsync(quarry, Signed(quarry, bothNumbers))).Should().Be(IssueTicket.Invalid);
+
+        (await LedgerAsync(quarry.Tenant)).Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-WB-004")]
+    public async Task In_the_database_a_ticket_never_changes_or_goes()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        var ticket = await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(block.First)));
 
         foreach (var sql in new[]
         {
-            $"UPDATE weighbridge.scale_tickets SET net_kg = 1 WHERE id = '{numbered.Id}'",
-            $"UPDATE weighbridge.scale_tickets SET number = 99 WHERE id = '{numbered.Id}'",
-            $"UPDATE weighbridge.scale_tickets SET number = 99, amount = 0 WHERE id = '{provisional.Id}'",
-            $"DELETE FROM weighbridge.scale_tickets WHERE id = '{numbered.Id}'",
+            $"UPDATE weighbridge.scale_tickets SET net_kg = 1 WHERE id = '{ticket.Id}'",
+            $"UPDATE weighbridge.scale_tickets SET number = 99 WHERE id = '{ticket.Id}'",
+            $"DELETE FROM weighbridge.scale_tickets WHERE id = '{ticket.Id}'",
         })
         {
             var refused = async () => await ExecuteAsync(sql);
             await refused.Should().ThrowAsync<PostgresException>(sql);
         }
-
-        await ExecuteAsync($"UPDATE weighbridge.scale_tickets SET number = 99 WHERE id = '{provisional.Id}'");
     }
 
-    private async Task<Karry.SharedKernel.Results.Result<ScaleTicket>> IssueAsync(Quarry quarry, TicketDraft draft)
+    /// <summary>The ticket of an accepted record, as stored.</summary>
+    private async Task<ScaleTicket> IssuedAsync(Quarry quarry, JsonObject record)
+    {
+        (await HandleAsync(quarry, Signed(quarry, record))).Should().BeOfType<HandlerOutcome.Accepted>();
+        return await TicketAsync(quarry, record);
+    }
+
+    private async Task<ScaleTicket> TicketAsync(Quarry quarry, JsonObject record)
     {
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(quarry.Tenant));
-        return await scope.ServiceProvider.GetRequiredService<TicketIssuing>()
-            .IssueAsync(new DeviceCaller(quarry.Desk.Id, quarry.Site, Revoked: false), draft, Ct);
+        var id = new ScaleTicketId(Guid.Parse(record["ticketId"]!.GetValue<string>()));
+        return (await scope.ServiceProvider.GetRequiredService<ITicketStore>().FindAsync(id, Ct))!;
     }
 
-    /// <summary>A truck of the quarry, empty at 14 250 kg then full at 40 730 kg, signed by one weighmaster.</summary>
-    private static TicketDraft Draft(Quarry quarry, TicketNumber number)
+    private static long sequence;
+
+    /// <summary>Runs the handler as the Sync module does: in the tenant, joined to the upload's transaction, rolled back when rejected.</summary>
+    private async Task<HandlerOutcome> HandleAsync(Quarry quarry, JsonObject payload)
+    {
+        using var document = JsonDocument.Parse(payload.ToJsonString());
+        await using var connection = new NpgsqlConnection(host.Database.App);
+        await connection.OpenAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(quarry.Tenant));
+        var handler = (ISyncCommandHandler)scope.ServiceProvider.GetRequiredService(scope.ServiceProvider.GetRequiredService<SyncCommandTypes>().HandlerOf(IssueTicket.Name)!);
+        var now = DateTimeOffset.UtcNow;
+        var command = new VerifiedCommand(
+            Guid.CreateVersion7(), quarry.Desk.Id, quarry.Site, Interlocked.Increment(ref sequence), IssueTicket.Name, document.RootElement.Clone(), now, now, 0, payload.ToJsonString());
+
+        var outcome = await handler.HandleAsync(command, new Joined(connection, transaction), Ct);
+        await (outcome is HandlerOutcome.Rejected ? transaction.RollbackAsync(Ct) : transaction.CommitAsync(Ct));
+        return outcome;
+    }
+
+    private sealed record Joined(DbConnection Connection, DbTransaction Transaction) : ISyncTransaction;
+
+    /// <summary>A truck of the quarry, empty at 14 250 kg then full at 40 730 kg, as the weighmaster signs it.</summary>
+    private static JsonObject Record(Quarry quarry, TicketNumber number)
     {
         var at = DateTimeOffset.UtcNow.AddMinutes(-30);
-        var photo = "sha256:" + new string('a', 64);
-        return new TicketDraft
+        var record = new JsonObject
         {
-            Number = number,
-            Weighmaster = Guid.CreateVersion7(),
-            Parties = new TicketParties { TruckId = quarry.Truck, Driver = "Karim", CustomerId = quarry.Customer, ProductId = quarry.Product },
-            Weighing = new TicketWeighing(TicketDirection.Outbound, new Pass(14_250m, at, WeightSource.Manual, photo), new Pass(40_730m, at.AddMinutes(20), WeightSource.Manual, photo)),
+            ["ticketId"] = Guid.CreateVersion7().ToString(),
+            ["direction"] = "outbound",
+            ["truckId"] = quarry.Truck.ToString(),
+            ["driver"] = "Karim",
+            ["customerId"] = quarry.Customer.ToString(),
+            ["productId"] = quarry.Product.ToString(),
+            ["firstPass"] = Pass(14_250, at),
+            ["secondPass"] = Pass(40_730, at.AddMinutes(20)),
         };
+        if (number.Number is { } final)
+        {
+            record["number"] = final;
+        }
+        else
+        {
+            record["provisionalNumber"] = number.Provisional;
+        }
+
+        return record;
+    }
+
+    private static JsonObject Pass(long kg, DateTimeOffset at) => new()
+    {
+        ["kg"] = kg,
+        ["at"] = at.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
+        ["source"] = "manual",
+        ["photo"] = "sha256:" + new string('a', 64),
+    };
+
+    /// <summary>The record with its envelope v1, signed with the desk's key, as the desk sends it.</summary>
+    private static JsonObject Signed(Quarry quarry, JsonObject record)
+    {
+        using var recordDocument = JsonDocument.Parse(record.ToJsonString());
+        var envelope = new JsonObject
+        {
+            ["v"] = 1,
+            ["envelopeId"] = Guid.CreateVersion7().ToString(),
+            ["recordType"] = TicketRecord.Type,
+            ["recordId"] = record["ticketId"]!.GetValue<string>(),
+            ["recordVersion"] = 1,
+            ["payloadHash"] = SignatureEnvelopes.PayloadHash(recordDocument.RootElement),
+            ["signer"] = new JsonObject { ["userId"] = quarry.Weighmaster.ToString(), ["role"] = "weighmaster", ["deviceId"] = quarry.Desk.Id.ToString() },
+            ["context"] = new JsonObject { ["deviceTime"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture), ["appVersion"] = "1.0.0" },
+        };
+        return new JsonObject { ["record"] = record.DeepClone(), ["envelope"] = envelope, ["deviceSignature"] = quarry.Desk.SignEnvelope(envelope) };
     }
 
     private enum Basis
@@ -172,6 +296,8 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
         public Guid Customer { get; init; }
 
         public Guid Truck { get; init; }
+
+        public Guid Weighmaster { get; } = Guid.CreateVersion7();
 
         public async Task<(long First, long Last)> ReserveAsync(WeighbridgeHost on)
         {
@@ -242,7 +368,7 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
         await using var connection = new NpgsqlConnection(host.Database.Admin);
         await connection.OpenAsync(Ct);
         await using var command = new NpgsqlCommand(
-            $"SELECT string_agg(event_type, ',' ORDER BY seq) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type LIKE 'weighbridge.%'", connection);
+            $"SELECT string_agg(event_type, ',' ORDER BY seq) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type LIKE 'weighbridge.ticket%'", connection);
         return await command.ExecuteScalarAsync(Ct) as string;
     }
 

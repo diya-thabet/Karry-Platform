@@ -1,0 +1,119 @@
+using System.Text.Json;
+
+namespace Karry.Modules.Trust.Contracts;
+
+/// <summary>What a signed command's envelope must name: the record's type, ID and version.</summary>
+public readonly record struct SignedRecordKey(string Type, Guid Id, int Version);
+
+/// <summary>A signed record as a command carries it: the record, its envelope v1 and the device's signature.</summary>
+public sealed record SignedPayload(JsonElement Record, JsonElement Envelope, string DeviceSignature);
+
+/// <summary>Why a signed command's payload was not read: its shape, or an envelope naming another record.</summary>
+public enum SignedPayloadProblem
+{
+    None,
+    Shape,
+    EnvelopeMismatch,
+}
+
+/// <summary>
+/// Reading a signed command's payload strictly (ADR-0034 §5), for every module whose tablets sign records:
+/// <c>{record, envelope, deviceSignature}</c>, plus the evidence list the Sync module checks (ADR-0032 §7), the capture
+/// records and the clock (ADR-0031 §6). Anything else is refused, so nothing unread travels in a signed command. The
+/// envelope must name the record and hold the hash of its RFC 8785 form; Trust checks the rest when it records it.
+/// </summary>
+public static class SignedPayloads
+{
+    /// <summary>The photos' capture records the tablet signs with the command (ADR-0032 §5); kept with the command as received.</summary>
+    public const string CapturesMember = "captures";
+
+    /// <summary>The tablet's clock as it knew it when signing, <c>{"offsetMs": server − tablet}</c> (ADR-0031 §6); optional.</summary>
+    public const string ClockMember = "clock";
+
+    /// <summary>The largest offset a command may report: beyond a year it is not a clock, it is a broken value.</summary>
+    public const long MaxClockOffsetMs = 366L * 24 * 60 * 60 * 1000;
+
+    private static readonly HashSet<string> Members =
+        new(["record", "envelope", "deviceSignature", "evidence", CapturesMember, ClockMember], StringComparer.Ordinal);
+
+    /// <summary>The signed record, or why not: the payload's shape, or an envelope bound to another record.</summary>
+    public static (SignedPayload? Signed, SignedPayloadProblem Problem) Read(JsonElement payload, SignedRecordKey key)
+    {
+        if (Parts(payload) is not { } signed)
+        {
+            return (null, SignedPayloadProblem.Shape);
+        }
+
+        return BindsTo(signed, key) ? (signed, SignedPayloadProblem.None) : (null, SignedPayloadProblem.EnvelopeMismatch);
+    }
+
+    /// <summary>The clock offset (0 without a clock member); false when the member is not exactly <c>{"offsetMs": whole number}</c> within range.</summary>
+    public static bool TryClockOffset(JsonElement payload, out long offsetMs)
+    {
+        offsetMs = 0;
+        if (!IsObject(payload) || !payload.TryGetProperty(ClockMember, out var clock))
+        {
+            return true;
+        }
+
+        if (!OnlyOffset(clock) || IntegerMember(clock, "offsetMs") is not { } offset)
+        {
+            return false;
+        }
+
+        offsetMs = offset;
+        return Math.Abs(offset) <= MaxClockOffsetMs;
+    }
+
+    /// <summary>The payload's record, envelope and signature when it has exactly the allowed members, well formed.</summary>
+    private static SignedPayload? Parts(JsonElement payload)
+    {
+        if (!OnlyKnownMembers(payload) || !payload.TryGetProperty("record", out var record))
+        {
+            return null;
+        }
+
+        if (ObjectMember(payload, "envelope") is not { } envelope || StringMember(payload, "deviceSignature") is not { } signature)
+        {
+            return null;
+        }
+
+        return CapturesListed(payload) && TryClockOffset(payload, out _) ? new SignedPayload(record, envelope, signature) : null;
+    }
+
+    /// <summary>The envelope names this record (type, ID and version) and holds the hash of the record's RFC 8785 form.</summary>
+    private static bool BindsTo(SignedPayload signed, SignedRecordKey key)
+    {
+        var envelope = signed.Envelope;
+        var type = StringMember(envelope, "recordType") == key.Type;
+        var id = StringMember(envelope, "recordId") == key.Id.ToString();
+        var version = IntegerMember(envelope, "recordVersion") == key.Version;
+        var hash = StringMember(envelope, "payloadHash") == SignatureEnvelopes.PayloadHash(signed.Record);
+        return new[] { type, id, version, hash }.All(holds => holds);
+    }
+
+    private static bool IsObject(JsonElement element) => element.ValueKind == JsonValueKind.Object;
+
+    private static bool OnlyOffset(JsonElement clock) => IsObject(clock) && clock.EnumerateObject().Count() == 1;
+
+    private static bool OnlyKnownMembers(JsonElement payload) => IsObject(payload) && payload.EnumerateObject().All(m => Members.Contains(m.Name));
+
+    private static bool CapturesListed(JsonElement payload) =>
+        !payload.TryGetProperty(CapturesMember, out var captures) || captures.ValueKind == JsonValueKind.Array;
+
+    private static JsonElement? ObjectMember(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && IsObject(value) ? value : null;
+
+    private static string? StringMember(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static long? IntegerMember(JsonElement element, string name)
+    {
+        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number)
+        {
+            return null;
+        }
+
+        return value.TryGetInt64(out var number) ? number : null;
+    }
+}

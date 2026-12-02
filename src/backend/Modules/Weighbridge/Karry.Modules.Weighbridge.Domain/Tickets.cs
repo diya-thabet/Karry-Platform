@@ -306,9 +306,17 @@ public sealed record TicketParties
     public Guid? OrderId { get; init; }
 }
 
+/// <summary>
+/// Where a ticket comes from: the ID the desk gave it (the record the weighmaster signed), the signature envelope, and the
+/// sync command that brought it. A command sent again names the same ticket, so it is stored once.
+/// </summary>
+public sealed record TicketOrigin(ScaleTicketId TicketId, Guid EnvelopeId, Guid CommandId);
+
 /// <summary>Everything a desk issues a ticket with (ADR-0044): where, its number, who signs, the parties, the weighing and the sale.</summary>
 public sealed record IssueRequest
 {
+    public required TicketOrigin Origin { get; init; }
+
     public required Guid SiteId { get; init; }
 
     public required Guid DeviceId { get; init; }
@@ -394,6 +402,12 @@ public sealed class ScaleTicket : AggregateRoot<ScaleTicketId>, ITenantOwned
 
     public CustomerOverride? Override { get; private set; }
 
+    /// <summary>The weighmaster's signature envelope (Trust) over the ticket's record.</summary>
+    public Guid EnvelopeId { get; private set; }
+
+    /// <summary>The desk's sync command that brought the ticket.</summary>
+    public Guid CommandId { get; private set; }
+
     public DateTimeOffset IssuedAt { get; private set; }
 
     /// <summary>A ticket from a desk's request: the customer, then the weighing, then the amounts, each refused as soon as it fails.</summary>
@@ -418,7 +432,7 @@ public sealed class ScaleTicket : AggregateRoot<ScaleTicketId>, ITenantOwned
 
     private static ScaleTicket Issued(TimeProvider clock, TenantId tenant, IssueRequest request, TicketAmounts amounts)
     {
-        var ticket = new ScaleTicket(EntityId.New<ScaleTicketId>(clock))
+        var ticket = new ScaleTicket(request.Origin.TicketId)
         {
             TenantId = tenant,
             SiteId = request.SiteId,
@@ -434,6 +448,8 @@ public sealed class ScaleTicket : AggregateRoot<ScaleTicketId>, ITenantOwned
             Sale = request.Sale,
             Flags = TicketRules.Flags(request.Weighing, request.Context),
             Override = request.Context.CustomerBlocked ? request.Context.Override : null,
+            EnvelopeId = request.Origin.EnvelopeId,
+            CommandId = request.Origin.CommandId,
             IssuedAt = clock.GetUtcNow(),
         };
         ticket.Raise(new TicketIssued

@@ -1,4 +1,5 @@
 using Karry.BuildingBlocks.Devices;
+using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Materials.Contracts;
 using Karry.Modules.Sales.Contracts;
@@ -12,6 +13,12 @@ namespace Karry.Modules.Weighbridge.Application;
 /// <summary>The company's scale tickets (RLS: the current company only); a ticket is only ever added.</summary>
 public interface ITicketStore
 {
+    /// <summary>
+    /// Works in a sync upload's transaction (ADR-0031 §2): the tickets, trucks and numbering of this module then commit
+    /// or roll back with the upload.
+    /// </summary>
+    Task JoinAsync(ISyncTransaction transaction, CancellationToken cancellationToken);
+
     Task<ScaleTicket?> FindAsync(ScaleTicketId id, CancellationToken cancellationToken);
 
     /// <summary>Tickets of a site (or every site), newest first.</summary>
@@ -56,6 +63,11 @@ public sealed class TicketReading(ITicketStore store, Karry.BuildingBlocks.Autho
 /// <summary>What a desk issues (from the weighmaster's signed record): the number, the signer, the parties, the weighing, an override.</summary>
 public sealed record TicketDraft
 {
+    public required TicketOrigin Origin { get; init; }
+
+    /// <summary>The command's place in the desk's sequence: the issue order its provisional tickets are renumbered in.</summary>
+    public long CommandSequence { get; init; }
+
     public required TicketNumber Number { get; init; }
 
     public required Guid Weighmaster { get; init; }
@@ -121,17 +133,18 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
         }
 
         var context = await ContextAsync(draft, sale.Value.Blocked, cancellationToken).ConfigureAwait(false);
-        var numbered = await NumberAsync(desk, draft.Number, context.Policy, cancellationToken).ConfigureAwait(false);
-        if (numbered is { } refused)
+        var numbered = await NumberAsync(desk, draft, context.Policy, cancellationToken).ConfigureAwait(false);
+        if (!numbered.IsSuccess)
         {
-            return refused;
+            return numbered.Error;
         }
 
         var issued = ScaleTicket.Issue(clock, Tenant, new IssueRequest
         {
+            Origin = draft.Origin,
             SiteId = desk.SiteId,
             DeviceId = desk.DeviceId,
-            Number = draft.Number,
+            Number = numbered.Value,
             Weighmaster = draft.Weighmaster,
             Parties = draft.Parties,
             Weighing = weighing.Value,
@@ -236,14 +249,15 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
     }
 
     /// <summary>
-    /// A final number is consumed from the desk's own block, in order (ADR-0043); a provisional one only where the company
-    /// allows it. The block is saved with the ticket.
+    /// A final number is consumed from the desk's own block, in order (ADR-0043); the block is saved with the ticket. A
+    /// provisional one, only where the company allows it, gets the site's next number now (renumbered on sync), and keeps
+    /// its provisional number. Commands are handled in the desk's order, so its provisional tickets are numbered in it.
     /// </summary>
-    private async Task<Error?> NumberAsync(DeviceCaller desk, TicketNumber number, NumberingPolicy policy, CancellationToken cancellationToken)
+    private async Task<Result<TicketNumber>> NumberAsync(DeviceCaller desk, TicketDraft draft, NumberingPolicy policy, CancellationToken cancellationToken)
     {
-        if (number.Number is not { } final)
+        if (draft.Number.Number is not { } final)
         {
-            return policy == NumberingPolicy.ProvisionalAllowed ? null : NumberingRules.NoNumber;
+            return policy == NumberingPolicy.ProvisionalAllowed ? await RenumberedAsync(desk, draft, cancellationToken).ConfigureAwait(false) : NumberingRules.NoNumber;
         }
 
         if (await stores.Tickets.BlockOfAsync(desk.DeviceId, final, cancellationToken).ConfigureAwait(false) is not { } block)
@@ -252,6 +266,23 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
         }
 
         var consumed = block.Consume(clock, desk.DeviceId, final);
-        return consumed.IsSuccess ? null : consumed.Error;
+        return consumed.IsSuccess ? draft.Number : consumed.Error;
+    }
+
+    /// <summary>The provisional ticket's final number: a block of one on the site's counter, consumed at once.</summary>
+    private async Task<Result<TicketNumber>> RenumberedAsync(DeviceCaller desk, TicketDraft draft, CancellationToken cancellationToken)
+    {
+        var provisional = draft.Number.Provisional ?? throw new InvalidOperationException("A ticket without a number has a provisional one.");
+        var ticket = new ProvisionalTicket(desk.DeviceId, draft.CommandSequence, provisional);
+        long number = 0;
+        var reserved = await stores.Numbering.ReserveAsync(desk.SiteId, counter => Renumber(counter, ticket, out number), cancellationToken).ConfigureAwait(false);
+        return reserved.IsSuccess ? new TicketNumber(number, provisional) : reserved.Error;
+    }
+
+    private Result<NumberBlock> Renumber(SiteTicketCounter counter, ProvisionalTicket ticket, out long number)
+    {
+        var renumbered = NumberingRules.Renumber(clock, counter, [ticket]);
+        number = renumbered.IsSuccess ? renumbered.Value.Numbers[0].Number : 0;
+        return renumbered.IsSuccess ? renumbered.Value.Block : renumbered.Error;
     }
 }

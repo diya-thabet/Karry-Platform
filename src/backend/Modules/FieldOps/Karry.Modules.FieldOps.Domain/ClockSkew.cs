@@ -20,7 +20,10 @@ public static class ClockSkew
 
     public const string Ahead = "ahead";
 
-    /// <summary>The largest offset a command may report: beyond a year it is not a clock, it is a broken value.</summary>
+    /// <summary>
+    /// The largest offset a command may report: beyond a year it is not a clock, it is a broken value. The same as Trust's
+    /// <c>SignedPayloads.MaxClockOffsetMs</c>, which reads the offset (a test pins them equal).
+    /// </summary>
     public const long MaxOffsetMs = 366L * 24 * 60 * 60 * 1000;
 
     public static SkewFound? Judge(DateTimeOffset deviceTime, long offsetMs, DateTimeOffset receivedAt, TimeSpan tolerance)
