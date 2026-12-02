@@ -256,7 +256,7 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
     {
         ArgumentNullException.ThrowIfNull(clock);
         var now = clock.GetUtcNow();
-        if (Kind != UserKind.Field || Status != UserStatus.Active || PinHash is null)
+        if (!UnlocksTablets())
         {
             return Error.Unauthorized("identity.unlock_refused", "This person cannot unlock a tablet. Check the employee ID or ask for a PIN.");
         }
@@ -497,27 +497,43 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
         return roles.Distinct().ToList();
     }
 
+    /// <summary>An active field user with a PIN.</summary>
+    private bool UnlocksTablets()
+    {
+        if (Kind != UserKind.Field || Status != UserStatus.Active)
+        {
+            return false;
+        }
+
+        return PinHash is not null;
+    }
+
     private static Result<(string? Email, string? Phone)> Contact(string? email, string? phone)
     {
         var mail = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
         var number = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+        return ContactProblem(mail, number) is { } problem ? problem : (mail, number);
+    }
+
+    /// <summary>Exactly one of an e-mail address and a phone number, in its format.</summary>
+    private static Error? ContactProblem(string? mail, string? number)
+    {
         if ((mail is null) == (number is null))
         {
             return Error.Validation("identity.contact_required", "Invite by e-mail or by phone number (exactly one).");
         }
 
-        if (mail is not null && (mail.Length > 254 || !EmailPattern().IsMatch(mail)))
+        if (mail is not null && !IsEmail(mail))
         {
             return Error.Validation("identity.email_invalid", "The e-mail address is not valid.");
         }
 
-        if (number is not null && !PhonePattern().IsMatch(number))
-        {
-            return Error.Validation("identity.phone_invalid", "The phone number must be in international format, e.g. +21612345678.");
-        }
-
-        return (mail, number);
+        return number is not null && !PhonePattern().IsMatch(number)
+            ? Error.Validation("identity.phone_invalid", "The phone number must be in international format, e.g. +21612345678.")
+            : null;
     }
+
+    private static bool IsEmail(string mail) => mail.Length <= 254 && EmailPattern().IsMatch(mail);
 
     private static string? Normalize(string? name)
     {

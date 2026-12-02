@@ -30,24 +30,56 @@ public sealed record SignedCommand(CommandId Id, long Sequence, string Type, Dat
 /// One command a tablet uploaded (ADR-0028 §6), in schema <c>sync</c>. Immutable once stored: Phase 2 handlers add
 /// their outcome next to it, the command itself never changes.
 /// </summary>
-public sealed class InboxCommand : ITenantOwned
+public sealed class InboxCommand : StoredCommand
 {
     private InboxCommand(TenantId tenantId, Guid deviceId, SignedCommand command, InboxStatus status, DateTimeOffset receivedAt)
+        : base(tenantId, deviceId, command, receivedAt)
     {
-        Id = command.Id;
+        Status = status;
+    }
+
+    // EF Core
+    private InboxCommand()
+    {
+    }
+
+    public InboxStatus Status { get; private set; }
+
+    public static InboxCommand Receive(TenantId tenant, Guid deviceId, SignedCommand command, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return new InboxCommand(tenant, deviceId, command, InboxStatus.Received, at);
+    }
+
+    public static InboxCommand Quarantine(TenantId tenant, Guid deviceId, SignedCommand command, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return new InboxCommand(tenant, deviceId, command, InboxStatus.Quarantined, at);
+    }
+}
+
+/// <summary>
+/// A command as the tablet signed it, stored as it came (the inbox, an unhandled type, one waiting for an earlier
+/// number): who sent it, its fields and signature, and when it came. Not an entity of its own: each kind has its table.
+/// </summary>
+public abstract class StoredCommand : ITenantOwned
+{
+    protected StoredCommand(TenantId tenantId, Guid deviceId, SignedCommand command, DateTimeOffset receivedAt)
+    {
+        ArgumentNullException.ThrowIfNull(command);
         TenantId = tenantId;
         DeviceId = deviceId;
+        Id = command.Id;
         Sequence = command.Sequence;
         Type = command.Type;
         DeviceTime = command.DeviceTime;
         Body = command.Body;
         Signature = command.Signature;
-        Status = status;
         ReceivedAt = receivedAt;
     }
 
     // EF Core
-    private InboxCommand()
+    protected StoredCommand()
     {
     }
 
@@ -70,21 +102,7 @@ public sealed class InboxCommand : ITenantOwned
     /// <summary>ES256 over <see cref="Body"/>, IEEE P1363, base64url.</summary>
     public string Signature { get; private set; } = null!;
 
-    public InboxStatus Status { get; private set; }
-
     public DateTimeOffset ReceivedAt { get; private set; }
-
-    public static InboxCommand Receive(TenantId tenant, Guid deviceId, SignedCommand command, DateTimeOffset at)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-        return new InboxCommand(tenant, deviceId, command, InboxStatus.Received, at);
-    }
-
-    public static InboxCommand Quarantine(TenantId tenant, Guid deviceId, SignedCommand command, DateTimeOffset at)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-        return new InboxCommand(tenant, deviceId, command, InboxStatus.Quarantined, at);
-    }
 }
 
 /// <summary>The rules of an upload (ADR-0028 §6): command shape, duplicates and the gap-free sequence of a device.</summary>
@@ -263,21 +281,12 @@ public sealed class ProcessedCommand : ITenantOwned
 /// the tablet signed it, outside the device's sequence, so nothing is lost; the tablet sends it again after the
 /// update, and then it is handled. Append-only.
 /// </summary>
-public sealed class UnhandledCommand : ITenantOwned
+public sealed class UnhandledCommand : StoredCommand
 {
     public UnhandledCommand(TenantId tenantId, Guid deviceId, SignedCommand command, string reason, DateTimeOffset receivedAt)
+        : base(tenantId, deviceId, command, receivedAt)
     {
-        ArgumentNullException.ThrowIfNull(command);
-        TenantId = tenantId;
-        DeviceId = deviceId;
-        Id = command.Id;
-        Sequence = command.Sequence;
-        Type = command.Type;
-        DeviceTime = command.DeviceTime;
-        Body = command.Body;
-        Signature = command.Signature;
         Reason = reason;
-        ReceivedAt = receivedAt;
     }
 
     // EF Core
@@ -285,26 +294,8 @@ public sealed class UnhandledCommand : ITenantOwned
     {
     }
 
-    public CommandId Id { get; private set; }
-
-    public TenantId TenantId { get; private set; }
-
-    public Guid DeviceId { get; private set; }
-
-    public long Sequence { get; private set; }
-
-    public string Type { get; private set; } = null!;
-
-    public DateTimeOffset DeviceTime { get; private set; }
-
-    public string Body { get; private set; } = null!;
-
-    public string Signature { get; private set; } = null!;
-
     /// <summary>Why it was not handled, e.g. <see cref="InboxRules.TypeUnknown"/>.</summary>
     public string Reason { get; private set; } = null!;
-
-    public DateTimeOffset ReceivedAt { get; private set; }
 }
 
 /// <summary>
@@ -312,45 +303,18 @@ public sealed class UnhandledCommand : ITenantOwned
 /// sequence, and handled as soon as the numbers before it are in. A row whose command is in the inbox has been handled.
 /// Append-only.
 /// </summary>
-public sealed class WaitingCommand : ITenantOwned
+public sealed class WaitingCommand : StoredCommand
 {
     public WaitingCommand(TenantId tenantId, Guid deviceId, SignedCommand command, DateTimeOffset receivedAt, int clockOffsetMs)
+        : base(tenantId, deviceId, command, receivedAt)
     {
-        ArgumentNullException.ThrowIfNull(command);
         ClockOffsetMs = clockOffsetMs;
-        TenantId = tenantId;
-        DeviceId = deviceId;
-        Id = command.Id;
-        Sequence = command.Sequence;
-        Type = command.Type;
-        DeviceTime = command.DeviceTime;
-        Body = command.Body;
-        Signature = command.Signature;
-        ReceivedAt = receivedAt;
     }
 
     // EF Core
     private WaitingCommand()
     {
     }
-
-    public CommandId Id { get; private set; }
-
-    public TenantId TenantId { get; private set; }
-
-    public Guid DeviceId { get; private set; }
-
-    public long Sequence { get; private set; }
-
-    public string Type { get; private set; } = null!;
-
-    public DateTimeOffset DeviceTime { get; private set; }
-
-    public string Body { get; private set; } = null!;
-
-    public string Signature { get; private set; } = null!;
-
-    public DateTimeOffset ReceivedAt { get; private set; }
 
     /// <summary>The tablet's clock offset measured when the command came (ADR-0031 §6): its handler, later, gets this one.</summary>
     public int ClockOffsetMs { get; private set; }

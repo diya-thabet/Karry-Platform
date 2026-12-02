@@ -214,7 +214,7 @@ public static class PriceRules
     /// <summary>Checked lines, ordered by product so that equal lists compare equal.</summary>
     public static Result<IReadOnlyList<PriceLine>> Lines(IReadOnlyList<PriceLine?>? lines)
     {
-        if (lines is not { Count: > 0 and <= MaxLines } || lines.Any(l => l is null || l.ProductId == Guid.Empty || l.UnitPrice <= 0m || l.UnitPrice.Scale > MaxDecimals))
+        if (lines is not { Count: > 0 and <= MaxLines } || !lines.All(IsLine))
         {
             return LinesInvalid;
         }
@@ -233,16 +233,25 @@ public static class PriceRules
     {
         ArgumentNullException.ThrowIfNull(siteVersions);
         var inForce = siteVersions.Where(v => v.Status == PriceListStatus.Active && v.InForceBy(date)).ToList();
+        var own = customerId is { } customer ? PriceIn(Latest(inForce.Where(v => v.CustomerId == customer)), productId) : null;
+        return own ?? PriceIn(Latest(inForce.Where(v => v.CustomerId is null)), productId);
+    }
 
-        static PriceList? Latest(IEnumerable<PriceList> versions) => versions.OrderByDescending(v => v.EffectiveFrom).FirstOrDefault();
-
-        if (customerId is { } customer && Latest(inForce.Where(v => v.CustomerId == customer)) is { } own && own.LineOf(productId) is { } ownLine)
+    /// <summary>A line with a product and a positive unit price of at most <see cref="MaxDecimals"/> decimals.</summary>
+    private static bool IsLine(PriceLine? line)
+    {
+        if (line is null || line.ProductId == Guid.Empty)
         {
-            return new ResolvedPrice(own, ownLine);
+            return false;
         }
 
-        return Latest(inForce.Where(v => v.CustomerId is null)) is { } site && site.LineOf(productId) is { } siteLine
-            ? new ResolvedPrice(site, siteLine)
-            : null;
+        return line.UnitPrice > 0m && line.UnitPrice.Scale <= MaxDecimals;
     }
+
+    /// <summary>The version starting last.</summary>
+    private static PriceList? Latest(IEnumerable<PriceList> versions) => versions.OrderByDescending(v => v.EffectiveFrom).FirstOrDefault();
+
+    /// <summary>The product's price in a version, when the version has a line for it.</summary>
+    private static ResolvedPrice? PriceIn(PriceList? version, Guid productId) =>
+        version is not null && version.LineOf(productId) is { } line ? new ResolvedPrice(version, line) : null;
 }

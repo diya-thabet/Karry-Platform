@@ -76,21 +76,9 @@ public static class EnrollmentCode
         }
 
         var code = new StringBuilder(Length);
-        foreach (var c in typed.ToUpperInvariant())
+        foreach (var read in typed.ToUpperInvariant().Select(AsTyped).Where(c => c != Separator))
         {
-            var read = c switch
-            {
-                'O' => '0',
-                'I' or 'L' => '1',
-                '-' or ' ' => '\0',
-                _ => c,
-            };
-            if (read == '\0')
-            {
-                continue;
-            }
-
-            if (!Alphabet.Contains(read, StringComparison.Ordinal) || code.Length == Length)
+            if (!Fits(code, read))
             {
                 return null;
             }
@@ -100,6 +88,20 @@ public static class EnrollmentCode
 
         return code.Length == Length ? code.ToString() : null;
     }
+
+    private const char Separator = '\0';
+
+    /// <summary>A typed character as the code reads it: O is 0, I and L are 1, hyphens and spaces separate.</summary>
+    private static char AsTyped(char c) => c switch
+    {
+        'O' => '0',
+        'I' or 'L' => '1',
+        '-' or ' ' => Separator,
+        _ => c,
+    };
+
+    /// <summary>A character of the alphabet, while the code is not full.</summary>
+    private static bool Fits(StringBuilder code, char read) => Alphabet.Contains(read, StringComparison.Ordinal) && code.Length < Length;
 
     public static string Hash(string normalized) => Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(normalized)));
 }
@@ -286,9 +288,12 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
         return true;
     }
 
+    /// <summary>Two 32-byte coordinates (P-256).</summary>
+    private static bool IsPoint(byte[] x, byte[] y) => x is { Length: 32 } && y is { Length: 32 };
+
     private static bool ProvesKey(byte[] x, byte[] y, byte[] proof, string text)
     {
-        if (x is not { Length: 32 } || y is not { Length: 32 } || proof is not { Length: 64 })
+        if (!IsPoint(x, y) || proof is not { Length: 64 })
         {
             return false;
         }

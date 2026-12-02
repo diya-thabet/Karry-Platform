@@ -90,33 +90,17 @@ public sealed partial class Plan : AggregateRoot<PlanId>
             throw new ArgumentException("The latest version belongs to another plan.", nameof(latest));
         }
 
-        var trimmed = name?.Trim() ?? string.Empty;
-        if (trimmed.Length is < 2 or > NameMaxLength || trimmed.Any(char.IsControl))
+        if (NameOf(name) is not { } trimmed)
         {
             return Error.Validation("billing.plan_name_invalid", $"A plan name is 2–{NameMaxLength} characters.");
         }
 
         var featureList = (features ?? []).ToList();
-        if (featureList.FirstOrDefault(f => !SharedKernel.Entitlements.Features.IsKnown(f)) is { } unknownFeature)
-        {
-            return Error.Validation("billing.feature_unknown", $"Unknown feature '{unknownFeature}'.");
-        }
-
         var limitMap = limits ?? new Dictionary<string, int>();
-        if (limitMap.Keys.FirstOrDefault(l => !SharedKernel.Entitlements.Limits.IsKnown(l)) is { } unknownLimit)
-        {
-            return Error.Validation("billing.limit_unknown", $"Unknown limit '{unknownLimit}'.");
-        }
-
-        if (limitMap.Values.Any(v => v < 0))
-        {
-            return Error.Validation("billing.limit_invalid", "A limit is zero or more (leave it out for unlimited).");
-        }
-
         var priceList = (prices ?? []).ToList();
-        if (ValidatePrices(priceList) is { } priceError)
+        if ((FeatureProblem(featureList) ?? LimitProblem(limitMap) ?? ValidatePrices(priceList)) is { } problem)
         {
-            return priceError;
+            return problem;
         }
 
         var now = clock.GetUtcNow();
@@ -126,6 +110,36 @@ public sealed partial class Plan : AggregateRoot<PlanId>
             [.. priceList.OrderBy(p => p.Currency, StringComparer.Ordinal).ThenBy(p => p.Period)], now);
         plan.Raise(new PlanPublished(plan.Id.Value, plan.Code, plan.Version, actor) { OccurredAt = now });
         return plan;
+    }
+
+    /// <summary>The name trimmed: 2 to <see cref="NameMaxLength"/> characters, no control character; null otherwise.</summary>
+    private static string? NameOf(string? name)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length is < 2 or > NameMaxLength)
+        {
+            return null;
+        }
+
+        return trimmed.Any(char.IsControl) ? null : trimmed;
+    }
+
+    private static Error? FeatureProblem(List<string> features) =>
+        features.FirstOrDefault(f => !SharedKernel.Entitlements.Features.IsKnown(f)) is { } unknown
+            ? Error.Validation("billing.feature_unknown", $"Unknown feature '{unknown}'.")
+            : null;
+
+    /// <summary>Every limit known, and zero or more.</summary>
+    private static Error? LimitProblem(IReadOnlyDictionary<string, int> limits)
+    {
+        if (limits.Keys.FirstOrDefault(l => !SharedKernel.Entitlements.Limits.IsKnown(l)) is { } unknown)
+        {
+            return Error.Validation("billing.limit_unknown", $"Unknown limit '{unknown}'.");
+        }
+
+        return limits.Values.Any(v => v < 0)
+            ? Error.Validation("billing.limit_invalid", "A limit is zero or more (leave it out for unlimited).")
+            : null;
     }
 
     private static Error? ValidatePrices(List<PlanPrice> prices)
@@ -143,7 +157,7 @@ public sealed partial class Plan : AggregateRoot<PlanId>
             }
 
             var minor = Currency.Of(price.Currency).MinorUnits;
-            if (!IsAmount(price.PerSite, minor) || (price.ExtraAsset is { } extra && !IsAmount(extra, minor)))
+            if (!AmountsFit(price, minor))
             {
                 return Error.Validation("billing.price_invalid",
                     string.Create(CultureInfo.InvariantCulture, $"Prices in {price.Currency} are zero or more with at most {minor} decimals."));
@@ -153,6 +167,17 @@ public sealed partial class Plan : AggregateRoot<PlanId>
         return prices.GroupBy(p => (p.Currency, p.Period)).Any(g => g.Count() > 1)
             ? Error.Validation("billing.price_duplicate", "One price per currency and period.")
             : null;
+    }
+
+    /// <summary>The price per site and the extra asset price (when set) are amounts of the currency.</summary>
+    private static bool AmountsFit(PlanPrice price, int minorUnits)
+    {
+        if (!IsAmount(price.PerSite, minorUnits))
+        {
+            return false;
+        }
+
+        return price.ExtraAsset is not { } extra || IsAmount(extra, minorUnits);
     }
 
     private static bool IsAmount(decimal amount, int minorUnits) => amount >= 0 && decimal.Round(amount, minorUnits) == amount;

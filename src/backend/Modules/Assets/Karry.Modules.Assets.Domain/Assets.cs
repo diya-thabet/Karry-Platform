@@ -331,26 +331,35 @@ public static partial class AssetRules
             return TypeInvalid;
         }
 
-        foreach (var (field, value, max) in new[] { ("make", make, MakeMaxLength), ("model", model, MakeMaxLength), ("serialNumber", serialNumber, SerialMaxLength), ("plate", plate, PlateMaxLength) })
+        if ((TextProblem(make, model, serialNumber, plate) ?? DateProblem(year, acquiredOn, today)) is { } problem)
         {
-            if (Optional(value)?.Length > max)
-            {
-                return TextTooLong(field, max);
-            }
-        }
-
-        if (year is { } y && (y < FirstYear || y > today.Year + 1))
-        {
-            return YearInvalid(today.Year + 1);
-        }
-
-        if (acquiredOn is { } on && (on.Year < FirstYear || on > today))
-        {
-            return AcquiredOnInvalid(today);
+            return problem;
         }
 
         return new AssetDetails(trimmedName, type!, Optional(make), Optional(model), Optional(serialNumber)?.ToUpperInvariant(), Optional(plate)?.ToUpperInvariant(), year, acquiredOn);
     }
+
+    /// <summary>The first of make, model, serial number and plate longer than allowed.</summary>
+    private static Error? TextProblem(string? make, string? model, string? serialNumber, string? plate)
+    {
+        var texts = new[] { ("make", make, MakeMaxLength), ("model", model, MakeMaxLength), ("serialNumber", serialNumber, SerialMaxLength), ("plate", plate, PlateMaxLength) };
+        return texts.FirstOrDefault(t => Optional(t.Item2)?.Length > t.Item3) is { Item1: { } field, Item3: var max } ? TextTooLong(field, max) : null;
+    }
+
+    /// <summary>The year up to next year, the acquisition date up to today; neither before <see cref="FirstYear"/>.</summary>
+    private static Error? DateProblem(int? year, DateOnly? acquiredOn, DateOnly today)
+    {
+        if (year is { } y && !YearFits(y, today))
+        {
+            return YearInvalid(today.Year + 1);
+        }
+
+        return acquiredOn is { } on && !AcquiredFits(on, today) ? AcquiredOnInvalid(today) : null;
+    }
+
+    private static bool YearFits(int year, DateOnly today) => year >= FirstYear && year <= today.Year + 1;
+
+    private static bool AcquiredFits(DateOnly on, DateOnly today) => on.Year >= FirstYear && on <= today;
 
     public static Result<AssetStatus> Status(string? status) => status switch
     {

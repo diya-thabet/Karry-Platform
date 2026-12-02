@@ -91,15 +91,17 @@ A file scored `0` is not scored (index files, configurations, interface-only fil
 | 22 | #313 | `TenantResolutionMiddleware.cs`, `Countersigning.cs`, `UserRoles.cs` |
 | 23 | #314 | `JsonCanonicalizer.cs` (same bytes: RFC 8785 vectors), Identity `Devices.cs`, `KeycloakIdentityProvider.cs`, Integrity `Flags.cs` (one `SavedOrConflict`), `ReviewReading.cs`, `Subscriptions.cs`, Organization `Shifts.cs` (one `RemoveAsync`), Sync `Inbox.cs`, `IntegrityFindings.cs` |
 | 24 | #315 | `coverage_gate.py` (same output on 5 report sets), Organization domain `Sites.cs` (`Polygon`), `Shifts.cs` (`ValidateDay`, `FirstOverlap`), Billing `Subscription.cs` (`Due`, terms `Validate`), Verification `ReviewItems.cs` (`Pin`, `Escalate`), `RoleAdministration.cs` (`CreateAsync`, `ChangeAsync`) |
-| 25 | this | Assets `Assets.cs` (search, register, photo upload), `UserImports.cs`, `CustomerImports.cs` (one row at a time), `upgrade_realm.py` (same admin calls and output in 6912 states of a fake Keycloak), `verify_stack.py` (same requests and output in 1152 states of a fake Grafana) |
+| 25 | #316 | Assets `Assets.cs` (search, register, photo upload), `UserImports.cs`, `CustomerImports.cs` (one row at a time), `upgrade_realm.py` (same admin calls and output in 6912 states of a fake Keycloak), `verify_stack.py` (same requests and output in 1152 states of a fake Grafana) |
+| 26 | this | Domain methods: Assets `Meters.RecordEvent` (cc 23, a `MeterEventReport` and one step per kind), Billing `Plan.Publish`, Identity `Device` (code reading, key size) and `UserAccount` (contact, unlock), Assets `AssetRules.Details`, Sales price lines and resolution; Sync `StoredCommand` base of the three stored commands (same EF model: `dotnet ef migrations has-pending-model-changes`) |
 
 KPIs of 2 Dec (job 8695209, before step 23): average 9.63, hotspot health 9.73, worst file 8.14.
 
-Left below 9 after step 25: domain aggregates with long constructors (`UserAccount`, `Device`, `Plan`, `PriceLists`,
+Left below 9 after step 26: domain aggregates with long constructors (`UserAccount`, `Device`, `Plan`, `PriceLists`,
 `Assets.Domain`, `Meters.Domain`, `ReviewItems`, `Subscription`, `Inbox`, Weighbridge `Trucks`), and the argument lists of
 the `IntegrityFindings` sync helpers and of the `AssetsModule.cs` endpoints and `SiteInput` (each one changes a contract or
 the OpenAPI document, so they need their own step). Domain constructors are the next design step: EF Core and the events
-use them.
+use them. A base class shared by entities that are not one entity (`StoredCommand`) leaves the EF model as it was;
+check it with `dotnet ef migrations has-pending-model-changes --project <Infrastructure> --context <Module>DbContext`.
 
 A script that only runs against the full stack is checked by running the old and the new version against a scripted
 fake of the service in every combination of states and comparing every call and every printed line (P3.Q step 25).
