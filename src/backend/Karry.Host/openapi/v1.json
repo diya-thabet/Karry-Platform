@@ -7165,6 +7165,65 @@
         }
       }
     },
+    "/api/v1/weighbridge/numbering/stored-tare": {
+      "put": {
+        "tags": [
+          "NumberingEndpoints"
+        ],
+        "operationId": "SetStoredTarePolicy",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoredTareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberingSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/weighbridge/number-blocks/{blockId}/void": {
       "post": {
         "tags": [
@@ -13728,7 +13787,8 @@
       "DeskNumberingResponse": {
         "required": [
           "policy",
-          "blocks"
+          "blocks",
+          "storedTareAllowed"
         ],
         "type": "object",
         "properties": {
@@ -13740,9 +13800,12 @@
             "items": {
               "$ref": "#/components/schemas/NumberBlockResponse"
             }
+          },
+          "storedTareAllowed": {
+            "type": "boolean"
           }
         },
-        "description": "A desk's numbering: the company's policy (`online_only` or `provisional_allowed`) and the desk's open blocks."
+        "description": "A desk's numbering: the company's policy (`online_only` or `provisional_allowed`), the desk's open blocks, and\nwhether a single pass on the stored tare is allowed."
       },
       "DeviceEnrolledResponse": {
         "required": [
@@ -16151,6 +16214,7 @@
       "NumberingSettingsResponse": {
         "required": [
           "policy",
+          "storedTareAllowed",
           "version"
         ],
         "type": "object",
@@ -16158,11 +16222,14 @@
           "policy": {
             "type": "string"
           },
+          "storedTareAllowed": {
+            "type": "boolean"
+          },
           "version": {
             "type": "string"
           }
         },
-        "description": "The company's numbering policy and the settings version (sent back as `If-Match`)."
+        "description": "The company's numbering policy, whether a single pass on the stored tare is allowed, and the settings version (sent\nback as `If-Match`)."
       },
       "OperatorTenantListResponse": {
         "required": [
@@ -18672,6 +18739,21 @@
           }
         },
         "description": "A stoppage during the segment."
+      },
+      "StoredTareRequest": {
+        "required": [
+          "allowed"
+        ],
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "description": "Whether a desk may issue a ticket on a single pass with the truck's registered tare (flagged `STORED_TARE`)."
       },
       "SubscriptionAction": {
         "required": [

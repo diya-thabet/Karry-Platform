@@ -31,8 +31,11 @@ public interface INumberingStore
 /// <summary>Which blocks: of one site, of one desk (either may be null for any).</summary>
 public sealed record BlockFilter(Guid? SiteId, Guid? DeviceId);
 
-/// <summary>What a desk learns about its numbering: the company's policy and its own open blocks.</summary>
-public sealed record DeskNumbering(NumberingPolicy Policy, IReadOnlyList<NumberBlock> Blocks);
+/// <summary>
+/// What a desk learns about its numbering: the company's policy, its own open blocks, and whether a single pass on the
+/// stored tare is allowed.
+/// </summary>
+public sealed record DeskNumbering(NumberingPolicy Policy, IReadOnlyList<NumberBlock> Blocks, bool StoredTareAllowed);
 
 /// <summary>
 /// Ticket numbering (ADR-0043): desks reserve blocks of their site's numbers while online; the company chooses what a
@@ -57,9 +60,9 @@ public sealed class NumberingOperations(INumberingStore store, ICallerAccess cal
 
     public async Task<DeskNumbering> DeskAsync(DeviceCaller desk, CancellationToken cancellationToken)
     {
-        var policy = await PolicyAsync(cancellationToken).ConfigureAwait(false);
+        var settings = await SettingsAsync(cancellationToken).ConfigureAwait(false);
         var blocks = await store.BlocksAsync(new BlockFilter(desk.SiteId, desk.DeviceId), includeClosed: false, cancellationToken).ConfigureAwait(false);
-        return new DeskNumbering(policy, blocks);
+        return new DeskNumbering(settings.Policy, blocks, settings.StoredTareAllowed);
     }
 
     public async Task<NumberingSettings> SettingsAsync(CancellationToken cancellationToken) =>
@@ -74,18 +77,21 @@ public sealed class NumberingOperations(INumberingStore store, ICallerAccess cal
             return wanted.Error;
         }
 
-        var settings = await SettingsAsync(cancellationToken).ConfigureAwait(false);
-        if (!RecordVersions.Matches(settings.Version, expectedVersion))
+        return await ChangeAsync(expectedVersion, settings => settings.Change(clock, wanted.Value, caller.Subject), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Allows a ticket on a single pass with the truck's registered tare, or stops it (US-P3-WB-01 AC2, ADR-0044 §2);
+    /// <paramref name="expectedVersion"/>: the settings version the form was filled from (H-C1).
+    /// </summary>
+    public async Task<Result<NumberingSettings>> SetStoredTareAsync(bool? allowed, uint? expectedVersion, CancellationToken cancellationToken)
+    {
+        if (allowed is not { } wanted)
         {
-            return RecordVersions.Conflict;
+            return NumberingRules.StoredTareInvalid;
         }
 
-        if (!settings.Change(clock, wanted.Value, caller.Subject))
-        {
-            return settings;
-        }
-
-        return await store.TrySaveAsync(settings, cancellationToken).ConfigureAwait(false) ? settings : RecordVersions.Conflict;
+        return await ChangeAsync(expectedVersion, settings => settings.AllowStoredTare(clock, wanted, caller.Subject), cancellationToken).ConfigureAwait(false);
     }
 
     public Task<IReadOnlyList<NumberBlock>> BlocksAsync(BlockFilter filter, bool includeClosed, CancellationToken cancellationToken) =>
@@ -108,8 +114,22 @@ public sealed class NumberingOperations(INumberingStore store, ICallerAccess cal
         return await store.TrySaveAsync(block, cancellationToken).ConfigureAwait(false) ? voided : RecordVersions.Conflict;
     }
 
-    private async Task<NumberingPolicy> PolicyAsync(CancellationToken cancellationToken) =>
-        (await store.SettingsAsync(cancellationToken).ConfigureAwait(false))?.Policy ?? NumberingPolicy.OnlineOnly;
+    /// <summary>One change of the settings, from the version the form was filled from; nothing is saved when it changes nothing.</summary>
+    private async Task<Result<NumberingSettings>> ChangeAsync(uint? expectedVersion, Func<NumberingSettings, bool> change, CancellationToken cancellationToken)
+    {
+        var settings = await SettingsAsync(cancellationToken).ConfigureAwait(false);
+        if (!RecordVersions.Matches(settings.Version, expectedVersion))
+        {
+            return RecordVersions.Conflict;
+        }
+
+        if (!change(settings))
+        {
+            return settings;
+        }
+
+        return await store.TrySaveAsync(settings, cancellationToken).ConfigureAwait(false) ? settings : RecordVersions.Conflict;
+    }
 
     /// <summary>A desk acting on its own (no person signed in): the ledger names the device.</summary>
     private static string DeskActor(DeviceCaller desk) => $"device:{desk.DeviceId:D}";

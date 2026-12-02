@@ -351,6 +351,19 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
+
+- **Merged:** slice 1 (#328, the ticket in the domain), 2a (#329, Sales directory and Materials density book), 2b (#330, storage, issuing, portal reads), 2c (#331, the signed command `weighbridge.ticket.issue.v1`; Trust holds the strict `SignedPayloads` reader).
+- **Open, stacked:** 3a (#332, the ticket's PDF with a verifiable QR), 3b (#333, tickets in review: each issued ticket is submitted to Verification in its transaction; a correction is refused, a ticket is reversed), 3c (#334, the company's stored-tare setting, `PUT /weighbridge/numbering/stored-tare`). Merge them in order, merging `origin/main` into the next branch after each squash.
+- **CI lessons from #332:**
+  - `openapi-diff` fails when a response property becomes nullable (`response-property-became-nullable`). The ignore file is only for a contract that described the wire wrongly. The fix kept `shiftCode` a required string, empty for a document of no shift.
+  - The coverage gate is per assembly (90 %). A reader used only by another module's tests (with a fake) is uncovered in its own: test `TicketFactsReader` in the Weighbridge tests.
+  - A new project reference changes the `packages.lock.json` of every project above it (Host, Workers, test projects). Commit them in the same PR, or `--locked-mode` restore fails.
+  - CodeScene on new code: 5 arguments (`Verification(section, hash, uri, english, roll)`) and a method with many `??`/ternaries both fail; pack arguments in a private record struct, and move branches to helpers.
+- **GitHub outage (2026-12-02 afternoon):** Actions had a major outage, so PRs got no checks; the merge guard waited, then refused on the first failure it saw. Check githubstatus.com before suspecting the repository.
+- **Mistake:** a status message claimed PR #333 was open before it was pushed. Report a PR only after `gh pr create` returns its URL.
+- **Next:** merge #332, #333, #334; mark P3.4 done; P3.5 (the weighbridge desk); the `cross-spawn` bump after 2026-12-05 18:49 UTC.
+
 ### 2026-12-02 (afternoon) — P3.Q closed; P3.3 ticket numbering done (agent)
 
 - **P3.Q closed** (#324): every target met (average 9.71, hotspots 9.73, worst file 9.02, none below 9).

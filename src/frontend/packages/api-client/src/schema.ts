@@ -1508,6 +1508,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weighbridge/numbering/stored-tare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetStoredTarePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/weighbridge/number-blocks/{blockId}/void": {
         parameters: {
             query?: never;
@@ -3004,10 +3020,14 @@ export interface components {
             /** Format: double */
             swell: null | number | string;
         };
-        /** @description A desk's numbering: the company's policy (`online_only` or `provisional_allowed`) and the desk's open blocks. */
+        /**
+         * @description A desk's numbering: the company's policy (`online_only` or `provisional_allowed`), the desk's open blocks, and
+         *     whether a single pass on the stored tare is allowed.
+         */
         DeskNumberingResponse: {
             policy: string;
             blocks: components["schemas"]["NumberBlockResponse"][];
+            storedTareAllowed: boolean;
         };
         /** @description What a tablet keeps after enrolling: who it is, for which company and site, and its PIN key (base64, once). */
         DeviceEnrolledResponse: {
@@ -3663,9 +3683,13 @@ export interface components {
         NumberingPolicyRequest: {
             policy: null | string;
         };
-        /** @description The company's numbering policy and the settings version (sent back as `If-Match`). */
+        /**
+         * @description The company's numbering policy, whether a single pass on the stored tare is allowed, and the settings version (sent
+         *     back as `If-Match`).
+         */
         NumberingSettingsResponse: {
             policy: string;
+            storedTareAllowed: boolean;
             version: string;
         };
         /** @description Every tenant, by name, and the MRR totals by currency. */
@@ -4312,6 +4336,10 @@ export interface components {
             reason: string;
             /** Format: int32 */
             minutes: number | string;
+        };
+        /** @description Whether a desk may issue a ticket on a single pass with the truck's registered tare (flagged `STORED_TARE`). */
+        StoredTareRequest: {
+            allowed: null | boolean;
         };
         /** @description An operator action on the state: `activate`, `missed-payment`, `payment` or `cancel`. */
         SubscriptionAction: {
@@ -10312,6 +10340,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NumberingPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingSettingsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetStoredTarePolicy: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoredTareRequest"];
             };
         };
         responses: {

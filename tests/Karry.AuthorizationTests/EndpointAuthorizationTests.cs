@@ -49,7 +49,7 @@ public sealed class EndpointAuthorizationTests
         ["UploadSyncBatch"] = "Commands signed by the tablet's own key, stored in its own sequence; a revoked tablet's are only quarantined.",
         ["PresignSyncBlob"] = "A pre-signed upload for the tablet's own content-addressed key (its tenant and device from the signed request, never the body), only for that checksum and type, for 15 minutes.",
         ["ReserveNumberBlock"] = "The next block of ticket numbers of the desk's own site (site and device from the signed request, never the body), under a row lock; idempotent (ADR-0043).",
-        ["GetDeskNumbering"] = "The company's numbering policy and the calling desk's own open blocks.",
+        ["GetDeskNumbering"] = "The company's numbering policy and stored-tare setting, and the calling desk's own open blocks.",
     };
 
     /// <summary>Endpoints without a tenant: anonymous or for platform operators only.</summary>

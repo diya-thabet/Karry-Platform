@@ -33,6 +33,12 @@ derived through the units engine with the **density version id** in force at the
 Blocked customer → refused unless the site manager's override (RULE-WB-07, audited). Stored-tare single pass only when
 the tenant allows it, flagged `STORED_TARE`. A manual weight needs an in-app indicator photo (RULE-WB-05).
 
+As built (P3.4): the company's setting sits beside its numbering policy (off by default).
+`PUT /api/v1/weighbridge/numbering/stored-tare` changes it with `weighbridge.numbering.manage`, a recent sign-in and
+`If-Match`, and is ledgered as `weighbridge.stored_tare_policy_changed.v1`. `GET /numbering` and the desk's
+`GET /numbering/desk` return it as `storedTareAllowed`, so a desk offers a single pass only where it is allowed. The
+server still checks it at issue.
+
 ### 3. Immutable
 
 The weighmaster's signature envelope covers weights, photo hashes, parties, product and price. The table is

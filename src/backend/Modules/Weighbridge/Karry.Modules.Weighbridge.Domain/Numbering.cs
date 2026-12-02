@@ -71,6 +71,11 @@ public sealed record NumberRangeVoided(Guid BlockId, Guid SiteId, long First, lo
 [AuditSubject("numbering", nameof(TenantId))]
 public sealed record NumberingPolicyChanged(Guid TenantId, string From, string To, string? Actor) : DomainEvent;
 
+/// <summary>The company allowed, or no longer allows, a ticket on a single pass with the truck's registered tare (ADR-0044 §2).</summary>
+[EventType("weighbridge.stored_tare_policy_changed.v1")]
+[AuditSubject("numbering", nameof(TenantId))]
+public sealed record StoredTarePolicyChanged(Guid TenantId, bool Allowed, string? Actor) : DomainEvent;
+
 /// <summary>
 /// The company's numbering settings (ADR-0043 §2): the policy for a desk with no number left. A company without a row has
 /// the default, <see cref="NumberingPolicy.OnlineOnly"/>.
@@ -122,6 +127,21 @@ public sealed class NumberingSettings : AggregateRoot<NumberingSettingsId>, ITen
         Policy = policy;
         ChangedAt = clock.GetUtcNow();
         Raise(new NumberingPolicyChanged(TenantId.Value, NumberingRules.PolicyCode(before), NumberingRules.PolicyCode(policy), actor) { OccurredAt = ChangedAt });
+        return true;
+    }
+
+    /// <summary>Allows a single pass on the stored tare, or stops it; false when it is the setting in force (no ledger entry).</summary>
+    public bool AllowStoredTare(TimeProvider clock, bool allowed, string? actor)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (allowed == StoredTareAllowed)
+        {
+            return false;
+        }
+
+        StoredTareAllowed = allowed;
+        ChangedAt = clock.GetUtcNow();
+        Raise(new StoredTarePolicyChanged(TenantId.Value, allowed, actor) { OccurredAt = ChangedAt });
         return true;
     }
 }
@@ -307,6 +327,9 @@ public static class NumberingRules
 
     public static readonly Error PolicyInvalid = Error.Validation(
         "weighbridge.numbering_policy_invalid", "The numbering policy is online_only or provisional_allowed.");
+
+    public static readonly Error StoredTareInvalid = Error.Validation(
+        "weighbridge.stored_tare_invalid", "Say whether a single pass on the stored tare is allowed (true or false).");
 
     public static string PolicyCode(NumberingPolicy policy) => policy == NumberingPolicy.ProvisionalAllowed ? "provisional_allowed" : "online_only";
 
