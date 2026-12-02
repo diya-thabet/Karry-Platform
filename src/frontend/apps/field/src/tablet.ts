@@ -96,6 +96,7 @@ export async function enrollTablet(db: KarryOfflineDb, input: EnrollInput, info:
     pinKey: await importPinKey(fromBase64(enrolled.pinKey) as Uint8Array<ArrayBuffer>),
     enrolledAt: enrolled.serverTime,
     clockOffsetMs: Date.parse(enrolled.serverTime) - Date.now(),
+    role: enrolled.role === "weighbridge" ? "weighbridge" : "field",
   };
   await db.transaction("rw", db.device, db.settings, async () => {
     await db.device.put(device);

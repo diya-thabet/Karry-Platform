@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { Dexie } from "dexie";
 import { generateDeviceKey, importPinKey, publicJwk, sign, verify } from "@karry/crypto";
-import { applyChanges, assetByLabel, lastRefresh, openOfflineDb, searchAssets, userByEmployeeId, words, type AssetRow, type ChangeSet, type KarryOfflineDb } from "./index";
+import { applyChanges, assetByLabel, lastRefresh, openOfflineDb, plateKey, searchAssets, searchTrucks, userByEmployeeId, words, type AssetRow, type ChangeSet, type KarryOfflineDb, type TruckRow } from "./index";
 
 const site = "0192f0c1-0000-7000-8000-000000005001";
 const asset = (n: number, overrides: Partial<AssetRow> = {}): AssetRow => ({
@@ -122,7 +122,7 @@ describe("checklists and holds (P2.6)", () => {
   });
 });
 
-describe("schema upgrade (P2.5, P2.6, P2.8: schemas v3 to v7)", () => {
+describe("schema upgrade (P2.5 to P3.5: schemas v3 to v9)", () => {
   it("opens a v2 database with its outbox and blobs intact and the new tables empty", async () => {
     const name = `upgrade-${String(++n)}`;
     const v2 = new Dexie(name);
@@ -144,8 +144,53 @@ describe("schema upgrade (P2.5, P2.6, P2.8: schemas v3 to v7)", () => {
     expect(await upgraded.reviewOutcomes.count()).toBe(0);
     expect(await upgraded.notices.count()).toBe(0);
     expect(await upgraded.noticeReads.count()).toBe(0);
-    expect(upgraded.verno).toBe(8);
+    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices]) {
+      expect(await table.count()).toBe(0);
+    }
+    expect(upgraded.verno).toBe(9);
     await upgraded.delete();
+  });
+});
+
+const truck = (id: string, plate: string): TruckRow => ({ id, plate, plateKey: plateKey(plate), status: "active", tareKg: "14250", tareOn: "2026-11-30", maxPayloadKg: "26000" });
+
+describe("weighbridge desk data (P3.5, ADR-0045 §5)", () => {
+  it("keeps the desk's collections, prices whole at each pull, and the refresh time still reads the field collections", async () => {
+    const price = (id: string, effectiveFrom: string) => ({ id, customerId: null, currency: "TND", effectiveFrom, lines: [{ productId: "p1", unitPrice: "30.5" }] });
+    await applyChanges(db, {
+      full: true, cursor: "c1", serverTime: "2026-12-02T10:00:00Z",
+      changes: allCollections({
+        trucks: { upserts: [truck("t1", "123 TU 4567")], removes: [] },
+        customers: { upserts: [{ id: "c1", code: "CLI-1", legalName: "Bâtisseurs", basis: "t", blocked: true, blockedReason: "Impayés" }], removes: [] },
+        products: { upserts: [{ id: "p1", code: "G-0/31", name: "Grave", saleUnit: "t", materialId: "m1" }], removes: [] },
+        prices: { upserts: [price("l1", "2026-12-01"), price("l2", "2026-12-05")], removes: [], replace: true },
+      }),
+    });
+    expect(await lastRefresh(db)).toBe("2026-12-02T10:00:00Z");
+
+    await applyChanges(db, {
+      full: false, cursor: "c2", serverTime: "2026-12-02T10:05:00Z",
+      changes: { trucks: { upserts: [], removes: ["t1"] }, prices: { upserts: [price("l2", "2026-12-05")], removes: [], replace: true } },
+    });
+
+    expect(await db.trucks.count()).toBe(0);
+    expect((await db.prices.toArray()).map((p) => p.id)).toEqual(["l2"]);
+    expect((await db.customers.get("c1"))?.blocked).toBe(true);
+  });
+
+  it("a field tablet that never gets the desk's collections still has a refresh time", async () => {
+    await applyChanges(db, { full: true, cursor: "c1", serverTime: "2026-12-02T10:00:00Z", changes: allCollections() });
+
+    expect(await lastRefresh(db)).toBe("2026-12-02T10:00:00Z");
+  });
+
+  it("finds a truck by any part of its plate however it is typed, plates starting with it first", async () => {
+    await db.trucks.bulkPut([truck("t1", "123 TU 4567"), truck("t2", "45 TU 1234"), truck("t3", "200 TU 9")]);
+
+    expect((await searchTrucks(db, "45")).map((t) => t.id)).toEqual(["t2", "t1"]);
+    expect((await searchTrucks(db, "tu-456")).map((t) => t.id)).toEqual(["t1"]);
+    expect(await searchTrucks(db, " - ")).toEqual([]);
+    expect(plateKey("123 tü-4567")).toBe("123TU4567");
   });
 });
 

@@ -39,12 +39,21 @@ describe("enrolling the tablet (US-P1-OFF-02 AC1, ADR-0028 §2)", () => {
       utf8("karry-enroll:K7QM-2XRA-9D4T-WB3N"))).toBe(true);
 
     const stored = only(await db.device.get("this"));
-    expect(stored).toMatchObject({ deviceId: enrolled.deviceId, tenantId: enrolled.tenantId, siteId: enrolled.siteId, publicKey: body.publicKey, enrolledAt: enrolled.serverTime });
+    expect(stored).toMatchObject({ deviceId: enrolled.deviceId, tenantId: enrolled.tenantId, siteId: enrolled.siteId, publicKey: body.publicKey, enrolledAt: enrolled.serverTime, role: "field" });
     expect(stored).toEqual(device);
     expect(stored.privateKey.extractable).toBe(false);
     expect(stored.pinKey.extractable).toBe(false);
     expect(Math.abs(stored.clockOffsetMs - (Date.parse(enrolled.serverTime) - Date.now()))).toBeLessThan(5_000);
     expect(await db.settings.get("this")).toEqual({ id: "this", autoLockMinutes: 5, offlineSessionHours: 72 });
+  });
+
+  it("keeps the role the code was made for, so a weighbridge desk opens the desk (ADR-0045 §4)", async () => {
+    const db = openOfflineDb(`enroll-${crypto.randomUUID()}`);
+
+    const device = await enrollTablet(db, input, info, answer(201, { ...enrolled, role: "weighbridge" }));
+
+    expect(device).toMatchObject({ role: "weighbridge" });
+    expect((await db.device.get("this"))?.role).toBe("weighbridge");
   });
 
   it.each([

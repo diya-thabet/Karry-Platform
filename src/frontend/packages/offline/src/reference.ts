@@ -1,6 +1,6 @@
 import {
-  collections, type AssetRow, type ChecklistTemplateRow, type Collection, type FieldUserRow, type KarryOfflineDb, type MaterialRow, type MeterRow, type MeterStateRow,
-  type NonWorkingDayRow, type NoticeRow, type ReviewOutcomeRow, type SafetyHoldRow, type ShiftPatternRow, type SiteRow, type StoredAsset,
+  collections, deskCollections, type AssetRow, type ChecklistTemplateRow, type Collection, type FieldUserRow, type KarryOfflineDb, type MaterialRow, type MeterRow, type MeterStateRow,
+  type NonWorkingDayRow, type NoticeRow, type ReviewOutcomeRow, type SafetyHoldRow, type ShiftPatternRow, type SiteRow, type StoredAsset, type TruckRow, type CustomerRow, type ProductRow, type PriceRow,
 } from "./schema";
 
 interface Rows {
@@ -16,6 +16,10 @@ interface Rows {
   safetyHolds: SafetyHoldRow;
   reviewOutcomes: ReviewOutcomeRow;
   notices: NoticeRow;
+  trucks: TruckRow;
+  customers: CustomerRow;
+  products: ProductRow;
+  prices: PriceRow;
 }
 
 /** One answer of `GET /api/v1/sync/changes` (ADR-0028 §5): rows to keep, IDs to drop, and where to continue. */
@@ -44,8 +48,9 @@ function stored(asset: AssetRow): StoredAsset {
  * overlap of the cursor is harmless.
  */
 export async function applyChanges(db: KarryOfflineDb, set: ChangeSet): Promise<void> {
-  await db.transaction("rw", [...collections.map((c) => db.table(c)), db.syncState], async () => {
-    for (const collection of collections) {
+  const all = [...collections, ...deskCollections];
+  await db.transaction("rw", [...all.map((c) => db.table(c)), db.syncState], async () => {
+    for (const collection of all) {
       const change = set.changes[collection];
       if (!change) {
         continue;
@@ -72,7 +77,8 @@ export async function applyChanges(db: KarryOfflineDb, set: ChangeSet): Promise<
 
 /** When the reference data was last refreshed (shown on the home screen), or null before the first download. */
 export async function lastRefresh(db: KarryOfflineDb): Promise<string | null> {
-  const states = await db.syncState.toArray();
+  // The field collections: a desk gets them too, a field tablet never gets the desk's.
+  const states = (await db.syncState.toArray()).filter((s) => (collections as readonly string[]).includes(s.collection));
   const times = states.map((s) => s.lastSuccessAt).filter((t): t is string => t !== null).sort();
   return times.length === collections.length ? (times[0] ?? null) : null;
 }
@@ -91,6 +97,30 @@ export async function searchAssets(db: KarryOfflineDb, text: string, limit = 50)
   return candidates
     .filter((asset) => rest.every((word) => asset.words.some((w) => w.startsWith(word))))
     .sort((a, b) => a.code.localeCompare(b.code))
+    .slice(0, limit);
+}
+
+/**
+ * A plate's search key, as the server makes it (Weighbridge `TruckRules.Key`, TC-P3-WB-016): letters and digits only,
+ * accents removed, upper case, so "123 tu-4567" and "123TU4567" are the same plate.
+ */
+export function plateKey(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]/gu, "").toUpperCase();
+}
+
+/**
+ * The desk's trucks whose plate holds what was typed, anywhere in it (US-P3-WB-01: the weighmaster types the digits
+ * they see), plates starting with it first, then in plate order. Nothing typed: no truck.
+ */
+export async function searchTrucks(db: KarryOfflineDb, text: string, limit = 20): Promise<TruckRow[]> {
+  const key = plateKey(text);
+  if (key === "") {
+    return [];
+  }
+
+  const found = await db.trucks.filter((truck) => truck.plateKey.includes(key)).toArray();
+  return found
+    .sort((a, b) => Number(b.plateKey.startsWith(key)) - Number(a.plateKey.startsWith(key)) || a.plateKey.localeCompare(b.plateKey))
     .slice(0, limit);
 }
 

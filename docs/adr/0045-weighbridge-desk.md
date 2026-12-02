@@ -63,6 +63,20 @@ The prices reach the device whoever signs in at the desk; the desk shows them on
 (`sales.prices.unit-price`), as the portal does. The material's loose density (for a price in `m3-loose`) joins the
 materials collection when the desk's price preview needs it (slice 5).
 
+### 6. Desk shell (as built, P3.5 slice 3)
+
+- **Routing:** the device record keeps the role from enrollment (`DeviceRecord.role`; absent on a device enrolled
+  before P3.5, which stays a field tablet). After the PIN unlock, a `weighbridge` device opens the desk instead of the
+  shift screens; auto-lock, the reference data and the outbox are the same.
+- **Layout:** from 1024 px the weighing column on the left and the desk's state (update, storage, reference data,
+  outbox) on the right; one column below.
+- **Plate search:** the plate field has the focus; the weighmaster types any part of the plate, as read, in any case
+  or spacing (`plateKey`, the server's rule); plates starting with it come first; Enter takes the first truck. The
+  chosen truck shows whether someone verified it, its registered tare and its legal payload.
+- **Storage:** Dexie schema v9 adds `trucks` (by plate key), `customers`, `products` and `prices`, filled by the next
+  pull. The "last refresh" time reads the field collections only, so a field tablet, which never gets the desk's,
+  still has one.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.
