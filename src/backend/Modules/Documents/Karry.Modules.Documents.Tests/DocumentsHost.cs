@@ -38,6 +38,11 @@ public sealed class DocumentsHost : IAsyncLifetime
     /// <summary>The verification address of each issued document (the token is only in its QR).</summary>
     public Renderer Renderer { get; } = new();
 
+    /// <summary>The tickets, customers and products (Weighbridge and Sales).</summary>
+    public TicketWorld Tickets { get; } = new();
+
+    public TicketRenderer TicketRenderer { get; } = new();
+
     public KarryDatabase Database { get; private set; } = null!;
 
     public HttpClient Client { get; private set; } = null!;
@@ -71,6 +76,9 @@ public sealed class DocumentsHost : IAsyncLifetime
         builder.Services.AddSingleton<IDigestSigner>(Signer);
         builder.Services.AddSingleton<Karry.Modules.Documents.Application.IShiftReportRenderer>(Renderer);
         builder.Services.AddSingleton<Karry.Modules.Documents.Application.SignDocuments>();
+        builder.Services.AddSingleton<Karry.Modules.Weighbridge.Contracts.ITicketFacts>(Tickets);
+        builder.Services.AddSingleton<Karry.Modules.Sales.Contracts.ISalesDirectory>(Tickets);
+        builder.Services.AddSingleton<Karry.Modules.Documents.Application.IScaleTicketRenderer>(TicketRenderer);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();

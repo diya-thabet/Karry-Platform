@@ -25,10 +25,18 @@ public static class DocumentsPermissions
     /// </summary>
     public const string ShiftReportsRead = "documents.shift-reports.read";
 
+    /// <summary>
+    /// Print the scale tickets of the caller's sites (ADR-0044): the roles that read tickets. Masked for the reader: a
+    /// role that may not read prices prints a ticket without them.
+    /// </summary>
+    public const string ScaleTicketsRead = "documents.scale-tickets.read";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(ShiftReportsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Controller, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Operator),
+        new(ScaleTicketsRead, ScopeKind.Site, privileged: false,
+            Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),
     ];
 }
 

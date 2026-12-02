@@ -31,6 +31,8 @@ public sealed record DocumentSignature(string KeyId, string Value, DateTimeOffse
 /// <summary>
 /// What the public page shows of a genuine document (ADR-0040 §4, US-P2-SIG-06): what and whose it is, its hashes and
 /// its signature, no person's name. <c>PdfMatches</c> answers a PDF hash the visitor sent (TC-P2-DOC-002), null if none.
+/// <c>ShiftDate</c> is the document's day; <c>ShiftCode</c> is a shift report's (empty for a document of no shift, so the
+/// contract stays as it was), <c>Reference</c> a ticket's number.
 /// </summary>
 public sealed record VerifiedDocument(
     Guid EnvelopeId,
@@ -44,7 +46,11 @@ public sealed record VerifiedDocument(
     string ContentHash,
     string PdfHash,
     DocumentSignature? Signature,
-    bool? PdfMatches);
+    bool? PdfMatches)
+{
+    /// <summary>The reference the document prints (a scale ticket's number); null for a shift report.</summary>
+    public string? Reference { get; init; }
+}
 
 /// <summary>
 /// Public verification (ADR-0040 §4, TC-P2-SIG-005): an envelope ID and its token give the document; every miss (an ID
@@ -91,7 +97,10 @@ public sealed class DocumentVerification(IVerificationKeys keys, IServiceScopeFa
             : string.Equals(Normalized(pdfHash), envelope.PdfHash, StringComparison.Ordinal);
         return new VerifiedDocument(
             envelope.Id.Value, envelope.Type, company?.Name ?? string.Empty, site?.Code ?? string.Empty, site?.Name ?? string.Empty,
-            envelope.ShiftDate, envelope.ShiftCode, envelope.IssuedAt, envelope.ContentHash, envelope.PdfHash, signature, pdfMatches);
+            envelope.ShiftDate, envelope.ShiftCode ?? string.Empty, envelope.IssuedAt, envelope.ContentHash, envelope.PdfHash, signature, pdfMatches)
+        {
+            Reference = envelope.Reference,
+        };
     }
 
     /// <summary>A PDF hash as the envelope keeps it: <c>sha256:</c> and lower-case hex; a bare hex digest is accepted.</summary>

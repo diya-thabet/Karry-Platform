@@ -143,8 +143,12 @@ namespace Karry.Modules.Documents.Infrastructure.Migrations
                         .HasColumnType("character varying(71)")
                         .HasColumnName("pdf_hash");
 
+                    b.Property<string>("Reference")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("reference");
+
                     b.Property<string>("ShiftCode")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("shift_code");
@@ -171,6 +175,10 @@ namespace Karry.Modules.Documents.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
+                    b.Property<Guid?>("SubjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("subject_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -196,10 +204,16 @@ namespace Karry.Modules.Documents.Infrastructure.Migrations
                     b.HasIndex("TenantId", "SignedAt")
                         .HasDatabaseName("ix_envelopes_tenant_id_signed_at");
 
+                    b.HasIndex("TenantId", "SubjectId")
+                        .HasDatabaseName("ix_envelopes_tenant_id_subject_id");
+
                     b.HasIndex("TenantId", "SiteId", "ShiftDate", "ShiftCode")
                         .HasDatabaseName("ix_envelopes_tenant_id_site_id_shift_date_shift_code");
 
-                    b.ToTable("envelopes", "documents");
+                    b.ToTable("envelopes", "documents", t =>
+                        {
+                            t.HasCheckConstraint("ck_envelopes_subject", "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type = 'scale_ticket' AND subject_id IS NOT NULL AND reference IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Karry.Modules.Documents.Domain.VerificationKey", b =>

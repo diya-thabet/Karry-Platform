@@ -450,6 +450,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketSources>();
         services.AddScoped<TicketIssuing>();
         services.AddScoped<TicketReading>();
+        services.AddScoped<Karry.Modules.Weighbridge.Contracts.ITicketFacts, TicketFactsReader>();
         services.AddSyncCommandHandler<IssueTicket>(IssueTicket.Name);
         return services;
     }

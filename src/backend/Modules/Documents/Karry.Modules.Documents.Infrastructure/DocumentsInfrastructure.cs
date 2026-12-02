@@ -36,6 +36,12 @@ internal sealed class ShiftReportRenderer : IShiftReportRenderer
         ShiftReportPdf.Render(content, verification, images, language);
 }
 
+/// <summary>A scale ticket's PDF (ADR-0044): PDFsharp + MigraDoc, Noto Sans embedded.</summary>
+internal sealed class ScaleTicketRenderer : IScaleTicketRenderer
+{
+    public byte[] Render(Domain.ScaleTicketContent content, Uri verification, TicketPrint print) => ScaleTicketPdf.Render(content, verification, print);
+}
+
 public static class DocumentsInfrastructure
 {
     /// <summary>Documents (ADR-0040): the shift report's content, its PDF, and its envelope with the ledger entry.</summary>
@@ -53,6 +59,11 @@ public static class DocumentsInfrastructure
         services.AddScoped<DocumentVerification>();
         services.AddSingleton<IShiftReportRenderer, ShiftReportRenderer>();
         services.AddScoped<ShiftReportIssuing>();
+        services.AddScoped<TicketDocumentSources>();
+        services.AddScoped<ScaleTicketContents>();
+        services.AddSingleton<IScaleTicketRenderer, ScaleTicketRenderer>();
+        services.AddScoped<DocumentOutput>();
+        services.AddScoped<ScaleTicketIssuing>();
         return services;
     }
 }

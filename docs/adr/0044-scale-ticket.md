@@ -57,6 +57,13 @@ record: the server freezes the price list's at the second pass (ADR-0042); the d
   the desk's order, so its provisional tickets are numbered in it. A stored ticket therefore never changes: `UPDATE`
   is refused by the trigger and revoked, like `DELETE` and `TRUNCATE`.
 
+### 5. The ticket's PDF (as built in P3.4)
+
+Documents prints a ticket (ADR-0040 as built, P3.4): `GET /api/v1/documents/scale-tickets/{ticketId}` on A5 or an 80 mm
+roll, the reader's lines (the price masked for a role that may not read prices), the content hash and a QR to the
+public page, which names the ticket by its number (its provisional number beside it when it had one). Each print is a
+new envelope; the ticket itself never changes.
+
 ## Consequences
 
 - A ticket can be verified by anyone from its QR (ADR-0040's public page).

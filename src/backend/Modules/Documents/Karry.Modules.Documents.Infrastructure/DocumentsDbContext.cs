@@ -22,7 +22,10 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.Entity<DocumentEnvelope>(envelope =>
         {
-            envelope.ToTable("envelopes");
+            // A shift report names its shift, a ticket's document its ticket and the number it printed.
+            envelope.ToTable("envelopes", t => t.HasCheckConstraint(
+                "ck_envelopes_subject",
+                "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type = 'scale_ticket' AND subject_id IS NOT NULL AND reference IS NOT NULL)"));
             envelope.HasKey(e => e.Id);
             envelope.Ignore(e => e.DomainEvents);
             envelope.Property(e => e.Id).HasConversion(id => id.Value, value => new DocumentEnvelopeId(value)).ValueGeneratedNever();
@@ -35,6 +38,10 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
             envelope.Property(e => e.Signature).HasMaxLength(200);
             envelope.Property(e => e.SignatureKeyId).HasMaxLength(100);
             envelope.HasIndex(e => new { e.TenantId, e.SiteId, e.ShiftDate, e.ShiftCode });
+
+            // A scale ticket's documents (ADR-0044): by ticket, the reference it printed.
+            envelope.Property(e => e.Reference).HasMaxLength(80);
+            envelope.HasIndex(e => new { e.TenantId, e.SubjectId });
             // The Workers sign the envelopes still without a signature (slice 3c).
             envelope.HasIndex(e => new { e.TenantId, e.SignedAt });
         });
