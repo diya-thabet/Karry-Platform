@@ -374,7 +374,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 3 is #340; slice 2 merged (#339).** Slice 3 was pushed from a separate worktree (`git worktree add`), so the uncommitted slice 5 work stayed in place.
 - **Slice 5** (branch `feat/p3.5-desk-pass2`): 5a, the shared vectors `tests/vectors/scale-ticket-rules.json` (`TicketRuleVectorsTests`, `passTwoRules.test.ts` with `// @vitest-environment node`), ADR-0045 §8; 5b, `PassTwo.tsx` (keyed by the open truck, so typed values never carry to another truck) and `passTwoResult` in `passTwoRules.ts` (a component file exporting a function fails `react-refresh/only-export-components`), ADR-0045 §9.
   - Decision: the price preview moved to slice 5c (the desk must know who may see unit prices); the registered tare is not offered at the desk until it knows the company's setting (slice 6).
-- **Next:** slice 5c (price visibility and preview), then slice 6 (sign and enqueue `weighbridge.ticket.issue.v1`). Open each stacked PR after the previous merges: slice 4 (`feat/p3.5-desk-pass1`) after #340, then slice 5.
+- **Next:** slice 5c (price visibility and preview), then slice 6 (sign and enqueue `weighbridge.ticket.issue.v1`). Slices 3 and 4 merged (#340, #341; #341 needed a CodeScene fix: a guard with three `||` is a complex conditional, and a form component with many inline ternaries a complex method, so split it into a hook and a sub-component). Slice 5 (5a, 5b) is in review; 5c is on `feat/p3.5-desk-prices`.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 
