@@ -64,6 +64,15 @@ roll, the reader's lines (the price masked for a role that may not read prices),
 public page, which names the ticket by its number (its provisional number beside it when it had one). Each print is a
 new envelope; the ticket itself never changes.
 
+### 6. Tickets in review (as built in P3.4)
+
+Each issued ticket is put up for review (Verification, ADR-0037) in the transaction that issues it, as record type
+`weighbridge.scale_ticket`, version 1: its hash is the signed record's (`payloadHash`), its producer the weighmaster,
+it covers the two passes and carries the ticket's flags; it names no machine. A company may publish a review policy for
+tickets (auto-approval, SLA). A ticket is never corrected in place: a correction is refused
+(`weighbridge.ticket_not_correctable`), so the controller rejects it with a reason and the site reverses it (P3.6).
+The weighmaster may not decide on their own tickets.
+
 ## Consequences
 
 - A ticket can be verified by anyone from its QR (ADR-0040's public page).

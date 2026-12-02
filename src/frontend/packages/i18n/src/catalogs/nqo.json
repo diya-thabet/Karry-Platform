@@ -1321,6 +1321,7 @@
   "portal.reviewPolicies.description": "ߓߊ߯ߙߊ ߛߍߓߍ߲ߟߎ ߓߍ ߟߊߖߍ ߗߏߜ߭ߏ min ߣߊ: min ߓߍ ߛߐ߲ ߞߊ ߛߐߙߐ ߡߐߜ߭ߐ ߛߌ ߕߍ߸ ߟߊߕߌߟߋ߲ߣߌ ߓߍ ߛߐ߲ߓߊߜ߭ߊ ߝߌߟߊߣߊ߲ ߢߌߣߌ ߕߎߡߊ min ߣߊ߸ ߊߣߌ ߟߊߖߍߟߌ ߓߍ ߛߋ ߞߊ ߡߍ߲ ߥߊ߯ߕߌ min. ߛߍߓߍ߲ ߡߌ߲ߣߎ ߓߍ ߡߊߞߐߣߐߣߌ ߣߊ߸ ߏߟߎ ߓߍ ߎ ߘߊߡߌߣߍ ߛߊߙߌߦߊ ߡߊߙߊ.",
   "portal.reviewPolicies.empty": "ߛߊߙߌߦߊ ߛߌ ߕߍ ߦߋ߲",
   "portal.reviewPolicies.type.fieldops.shift_entry": "ߓߊ߯ߙߊ ߛߍߓߍ߲ߟߎ",
+  "portal.reviewPolicies.type.weighbridge.scale_ticket": "ߔߍߛߍߟߌ ߕߌߞߍߟߎ",
   "portal.reviewPolicies.defaults": "ߛߊߙߌߦߊ ߞߐߙߐߟߎ ߓߍ ߞߍ: ߛߊߙߌߦߊ ߞߎߙߊ ߛߌ ߡߊ ߓߐ.",
   "portal.reviewPolicies.inForce": "ߛߊߙߌߦߊ {version}߸ ߊ ߓߍ ߞߍ ߞߊߓߌߣߌ {at}߸ {by} ߦߊ ߓߐ",
   "portal.reviewPolicies.autoApprove": "ߛߍߓߍ߲ ߡߌ߲ߣߎ ߟߊߛߐߡߌߣߌ ߕߍ߸ ߏߟߎ ߛߐ߲ ߎ ߦߍߙߍ ߡߊ",

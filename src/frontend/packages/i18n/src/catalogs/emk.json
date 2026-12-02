@@ -1321,6 +1321,7 @@
   "portal.reviewPolicies.description": "Baara sɛbɛnlu bɛ lajɛ cogo min na: min bɛ sɔn k’a sɔrɔ mɔgɔ si tɛ, latilenni bɛ sɔnbaga filanan ɲini tuma min na, ani lajɛli bɛ se ka mɛn waati min. Sɛbɛn minnu bɛ makɔnɔni na, olu bɛ u daminɛ sariya mara.",
   "portal.reviewPolicies.empty": "Sariya si tɛ yen",
   "portal.reviewPolicies.type.fieldops.shift_entry": "Baara sɛbɛnlu",
+  "portal.reviewPolicies.type.weighbridge.scale_ticket": "Pɛsɛli tikɛlu",
   "portal.reviewPolicies.defaults": "Sariya kɔrɔlu bɛ kɛ: sariya kura si ma bɔ.",
   "portal.reviewPolicies.inForce": "Sariya {version}, a bɛ kɛ kabini {at}, {by} y’a bɔ",
   "portal.reviewPolicies.autoApprove": "Sɛbɛn minnu lasɔmini tɛ, olu sɔn u yɛrɛ ma",

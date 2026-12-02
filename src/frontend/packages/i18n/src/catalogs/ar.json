@@ -1321,6 +1321,7 @@
   "portal.reviewPolicies.description": "كيف تُراجع الإدخالات: ما يُعتمد دون شخص، ومتى يحتاج التصحيح إلى معتمِد ثانٍ، وكم يمكن أن تنتظر المراجعة. تحتفظ الإدخالات المنتظرة بالنسخة التي بدأت بها.",
   "portal.reviewPolicies.empty": "لا توجد سياسة",
   "portal.reviewPolicies.type.fieldops.shift_entry": "إدخالات المناوبات",
+  "portal.reviewPolicies.type.weighbridge.scale_ticket": "تذاكر الميزان",
   "portal.reviewPolicies.defaults": "تُطبَّق القيم الافتراضية: لم تُنشر أي نسخة.",
   "portal.reviewPolicies.inForce": "النسخة {version}، سارية منذ {at}، نشرها {by}",
   "portal.reviewPolicies.autoApprove": "اعتماد الإدخالات الخالية من التنبيهات تلقائيًا",

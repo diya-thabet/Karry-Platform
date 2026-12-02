@@ -31,7 +31,7 @@ public sealed record PublishPolicy(bool AutoApprove, decimal FourEyesHours, deci
 public sealed class ReviewPolicies(IReviewPolicyStore store, ITenantContext tenant, ICallerAccess caller, TimeProvider clock)
 {
     /// <summary>The record types a policy applies to.</summary>
-    public static IReadOnlyList<string> RecordTypes { get; } = [ReviewRecordTypes.ShiftEntry];
+    public static IReadOnlyList<string> RecordTypes { get; } = [ReviewRecordTypes.ShiftEntry, ReviewRecordTypes.ScaleTicket];
 
     public Task<IReadOnlyList<ReviewPolicy>> ListAsync(CancellationToken cancellationToken) => store.ListAsync(cancellationToken);
 

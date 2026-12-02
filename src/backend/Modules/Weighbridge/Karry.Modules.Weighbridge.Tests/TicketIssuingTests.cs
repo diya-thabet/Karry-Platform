@@ -102,6 +102,28 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-01")]
+    public async Task An_issued_ticket_is_put_up_for_review_once_with_its_signed_hash_weighmaster_passes_and_flags()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        var record = Record(quarry, TicketNumber.Final(block.First));
+        var signed = Signed(quarry, record);
+        var ticket = record["ticketId"]!.GetValue<string>();
+
+        await HandleAsync(quarry, signed);
+        await HandleAsync(quarry, signed);
+
+        var hash = signed["envelope"]!["payloadHash"]!.GetValue<string>();
+        (await ScalarAsync(
+            $"SELECT count(*) || '|' || min(record_version) || '|' || min(record_hash) || '|' || min(produced_by::text) || '|' || bool_and(asset_id IS NULL) || '|' || bool_and(covered_to > covered_from) " +
+            $"FROM verification.review_items WHERE record_type = 'weighbridge.scale_ticket' AND record_id = '{ticket}'"))
+            .Should().Be($"1|1|{hash}|{quarry.Weighmaster}|true|true");
+        (await new TicketReviewRecords().CorrectAsync(null!, null!, null!, Ct))
+            .Should().BeOfType<Karry.Modules.Verification.Contracts.CorrectionOutcome.Refused>().Which.Code.Should().Be(TicketReviewRecords.NotCorrectable);
+    }
+
+    [Fact]
     [Trait("TestCase", "TC-P3-WB-018")]
     public async Task A_number_the_desk_does_not_hold_or_a_provisional_number_under_online_only_is_refused()
     {
@@ -369,6 +391,14 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
         await connection.OpenAsync(Ct);
         await using var command = new NpgsqlCommand(
             $"SELECT string_agg(event_type, ',' ORDER BY seq) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type LIKE 'weighbridge.ticket%'", connection);
+        return await command.ExecuteScalarAsync(Ct) as string;
+    }
+
+    private async Task<string?> ScalarAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(host.Database.Admin);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(sql, connection);
         return await command.ExecuteScalarAsync(Ct) as string;
     }
 

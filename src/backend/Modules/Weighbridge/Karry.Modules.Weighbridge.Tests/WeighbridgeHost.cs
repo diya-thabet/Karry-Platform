@@ -72,7 +72,7 @@ public sealed class WeighbridgeHost : IAsyncLifetime
         builder.Services.AddModules(builder.Configuration,
         [
             new TenancyModule(), new IntegrityModule(), new WeighbridgeModule(), new Trust.Api.TrustModule(), new Imports.Api.ImportsModule(),
-            new Organization.Api.OrganizationModule(), new Materials.Api.MaterialsModule(), new Sales.Api.SalesModule(),
+            new Organization.Api.OrganizationModule(), new Materials.Api.MaterialsModule(), new Sales.Api.SalesModule(), new Verification.Api.VerificationModule(),
         ]);
         builder.Services.AddScoped<Karry.BuildingBlocks.Entitlements.ILimitGuard, NoLimits>();
 
