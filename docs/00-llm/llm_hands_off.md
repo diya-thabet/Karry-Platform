@@ -381,7 +381,11 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 6** (#344, ADR-0045 §11-§12): 6a `numberingRules.ts` (`nextNumber`, `takeNumber`, `mergedBlocks`, `provisionalNumber`) and `numbering.ts` (`refreshNumbering`, run by `syncTablet` after the pull; a field tablet skips it), Dexie v12 `numbering`; 6b `signTicket.ts` (`ticketRecord`, `signTicket`), `TicketSigning.tsx` (not `SignTicket.tsx`: it would collide with `signTicket.ts` on Windows), `enqueueWith` in `@karry/offline`.
   - The server takes a block's numbers in order and once (`number_out_of_order`): a number is taken only inside the command's transaction. A Dexie callback that returns false does not abort its transaction: throw inside it (`AlongsideRefused`) so its own writes are undone; the outbox test caught it.
   - `@karry/crypto` checks an envelope before signing: each evidence hash once (two passes with the same photo), the signer's user ID a UUID (tests must use UUIDs).
-- **Next:** slice 7, print and reprint (an HTML ticket with A5 and 80 mm print CSS offline, the server PDF once synced); then 8 (customer signature), 9 (E2E), 10 (usability protocol).
+- **Slice 7a** (#345, ADR-0045 §13): `deskTickets.ts` (`keepPrintCopy`, `recentTickets`), Dexie v13 `deskTickets`, `deskPrices.ts` (pricing shared by the preview and the print copy), `TicketPrint.tsx` (`TicketSheet`, `PrintButtons`), `printing.ts` (`printWithPage`), `RecentTickets.tsx`, `watchQuery` in `@karry/offline`; print CSS in the field app's `index.css`.
+  - The sheet is rendered with `flushSync` then printed: `window.print()` blocks, so the sheet must be in the DOM before it; it goes into `document.body` through a portal, and the print CSS hides every other child of the body.
+  - `@page` cannot change by a class: a `<style>` with the format's page is added for one print and removed after (`finally`).
+  - Decision: the price is frozen on the print copy only when the weighmaster who signed reads unit prices; the QR is only on the server's PDF.
+- **Next:** slice 7b, the server PDF from the desk (needs a device-authorized route or the weighmaster's user token: a server decision); then 8 (customer signature), 9 (E2E), 10 (usability protocol).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

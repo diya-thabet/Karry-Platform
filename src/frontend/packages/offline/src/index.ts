@@ -4,7 +4,7 @@ export { applyChanges, assetByLabel, lastRefresh, plateKey, searchAssets, search
 export { markNoticeRead, unreadNotices, watchNotices } from "./notices";
 export {
   applyReceipts, applySubmissions, batchLimits, blobContentTypes, commandBody, enqueue, enqueueWith, keepConfirmedBlobsMs, markUploaded, maxBlobBytes, nextBatch,
-  outboxSummary, purgeBlobs, sha256Hex, uuidv7, watchOutbox,
+  outboxSummary, purgeBlobs, sha256Hex, uuidv7, watchOutbox, watchQuery,
   type Batch, type BlobContentType, type CommandReceipt, type AlongsideWrite, type EnqueueInput, type EvidenceInput, type OutboxSummary, type SubmissionRow, type UploadedCommand,
 } from "./outbox";
 export {

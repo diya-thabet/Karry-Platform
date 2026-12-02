@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleCheck, Lock, Scale, Truck } from "lucide-react";
 import { intlLocale, useTranslation } from "@karry/i18n";
-import { searchTrucks, type OpenTruckRecord, type TruckRow } from "@karry/offline";
+import { searchTrucks, type DeskTicketRecord, type OpenTruckRecord, type TruckRow } from "@karry/offline";
 import { Button, StatusChip, TextField } from "@karry/ui";
-import type { TicketNumber } from "./numberingRules";
 import { openTrucks } from "./passOneRules";
 import { PassOne, type PassOneEnvironment } from "./PassOne";
 import { PassTwo } from "./PassTwo";
+import { ticketNumberText } from "./deskTickets";
+import { RecentTickets } from "./RecentTickets";
+import { PrintButtons } from "./TicketPrint";
 
 /** Finds the desk's trucks by any part of the plate (`searchTrucks` over the tablet's data). */
 export type TruckSearch = (text: string) => Promise<TruckRow[]>;
@@ -118,20 +120,24 @@ function OpenTrucks({ open, onSelect }: { open: OpenTruckRecord[]; onSelect: (tr
 }
 
 /** The ticket just signed: its number (final, or provisional until the desk is online), and that it leaves with the next sync. */
-function SignedNotice({ number }: { number: TicketNumber }) {
+function SignedNotice({ ticket }: { ticket: DeskTicketRecord }) {
   const { t } = useTranslation();
+  const key = "number" in ticket.number ? "field.desk.signed" : "field.desk.signedProvisional";
   return (
-    <p role="status" className="flex items-center gap-2 rounded-xl bg-success-soft p-4 text-lg font-medium">
-      <CircleCheck aria-hidden className="size-6 shrink-0 text-success" />
-      {"number" in number ? t("field.desk.signed", { number: String(number.number) }) : t("field.desk.signedProvisional", { number: number.provisionalNumber })}
-    </p>
+    <div className="flex flex-col gap-3 rounded-xl bg-success-soft p-4">
+      <p role="status" className="flex items-center gap-2 text-lg font-medium">
+        <CircleCheck aria-hidden className="size-6 shrink-0 text-success" />
+        {t(key, { number: ticketNumberText(ticket.number) })}
+      </p>
+      <PrintButtons ticket={ticket} />
+    </div>
   );
 }
 
 /** The chosen truck and what comes next: its first pass, or (open already) its second pass. */
 function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone, onSigned }: {
   environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: boolean; onWeigh: () => void; onDone: () => void;
-  onSigned: (number: TicketNumber) => void;
+  onSigned: (ticket: DeskTicketRecord) => void;
 }) {
   const { t } = useTranslation();
   if (weighing && !open) {
@@ -171,7 +177,7 @@ export function Desk({ who, lock, environment, status }: {
   const [truck, setTruck] = useState<TruckRow | null>(null);
   const [weighing, setWeighing] = useState(false);
   const [open, setOpen] = useState<OpenTruckRecord[]>([]);
-  const [signed, setSigned] = useState<TicketNumber | null>(null);
+  const [signed, setSigned] = useState<DeskTicketRecord | null>(null);
   const refresh = useCallback(() => { void openTrucks(db).then(setOpen); }, [db]);
   useEffect(refresh, [refresh]);
   const search = useCallback((text: string) => searchTrucks(db, text), [db]);
@@ -194,16 +200,17 @@ export function Desk({ who, lock, environment, status }: {
       </header>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <main className="flex flex-col gap-5">
-          {signed && <SignedNotice number={signed} />}
+          {signed && <SignedNotice ticket={signed} />}
           <PlateSearch search={search} onSelect={select} />
           {truck && (
             <ChosenTruck environment={environment} truck={truck} open={open.find((o) => o.truckId === truck.id)} weighing={weighing}
               onWeigh={() => { setWeighing(true); }} onDone={() => { setWeighing(false); refresh(); }}
-              onSigned={(number) => { setSigned(number); select(null, false); refresh(); }} />
+              onSigned={(ticket) => { setSigned(ticket); select(null, false); refresh(); }} />
           )}
         </main>
         <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">
           <OpenTrucks open={open} onSelect={(truckId) => { void db.trucks.get(truckId).then((found) => { select(found ?? null, false); }); }} />
+          <RecentTickets db={db} />
           {status}
         </aside>
       </div>

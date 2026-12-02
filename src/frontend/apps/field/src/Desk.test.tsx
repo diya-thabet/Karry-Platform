@@ -52,6 +52,16 @@ async function unlocked(env: FieldEnvironment, language: "en" | "fr" = "en") {
   return i18n;
 }
 
+/** The element around another, as a test reads it (a notice's buttons beside its text). */
+function parentOf(element: HTMLElement): HTMLElement {
+  const parent = element.parentElement;
+  if (parent === null) {
+    throw new Error("no parent element");
+  }
+
+  return parent;
+}
+
 describe("weighbridge desk shell (P3.5 slice 3, ADR-0045 §1)", () => {
   it("opens the desk on a device enrolled as a desk, with who has it and the tablet's state beside it", async () => {
     await unlocked(await desk("weighbridge"));
@@ -297,6 +307,28 @@ describe("weighbridge desk, signing the ticket (P3.5 slice 6b, ADR-0045 §12)", 
     const [command] = await env.db.outbox.toArray();
     expect(command?.type).toBe("weighbridge.ticket.issue.v1");
     expect(await env.db.openTrucks.count()).toBe(0);
+  });
+
+  it("prints the signed ticket offline on A5 or an 80 mm roll, and lists it with its state (slice 7, §13)", async () => {
+    const { env, sign } = await ready([{ id: "b1", first: 101, last: 150, next: 102 }]);
+    const printed: (string | null)[] = [];
+    const print = vi.spyOn(window, "print").mockImplementation(() => {
+      printed.push(document.body.querySelector(".ticket-print")?.getAttribute("data-format") ?? null);
+    });
+
+    fireEvent.click(sign);
+    const notice = parentOf(await screen.findByText(/^Ticket 102 signed/));
+    fireEvent.click(within(notice).getByRole("button", { name: "Print (A5)" }));
+    fireEvent.click(within(notice).getByRole("button", { name: "Print (80 mm roll)" }));
+
+    expect(printed).toEqual(["a5", "80mm"]);
+    expect(document.body.querySelector(".ticket-print")).toBeNull();
+    const recent = await screen.findByRole("region", { name: "Tickets signed here" });
+    expect(await within(recent).findByText("102 · 123 TU 4567 · 24,000 kg")).toBeInTheDocument();
+    expect(within(recent).getByText("To send")).toBeInTheDocument();
+    const [copy] = await env.db.deskTickets.toArray();
+    expect(copy).toMatchObject({ number: { number: 102 }, netKg: 24000, weighmaster: "Sami Trabelsi (PB-1)" });
+    print.mockRestore();
   });
 
   it("says why it cannot sign with no number left, and keeps the truck open", async () => {

@@ -152,6 +152,23 @@ taken, the command written and the open truck closed in one IndexedDB transactio
 without its ticket, and a truck's ticket is never signed twice. With no number left under `online_only`, the desk
 says so and keeps the truck open. The desk confirms the number (or the provisional one) and empties the weighing.
 
+### 13. Printing and reprinting (as built, P3.5 slice 7a)
+
+When a ticket is signed, the desk keeps its print copy (Dexie v13 `deskTickets`): what the printed ticket shows, frozen
+at signing (number or provisional number, plate, direction, product and customer by code and name, driver, both
+weighings, net, flags, the weighmaster by name and employee ID). The price and the amount are on the copy only when the
+weighmaster who signed reads unit prices (§10), so a reprint never shows a price to someone who could not see it. The
+ticket is an HTML sheet printed with the browser's dialog, offline: hidden on screen, the print CSS shows only it, on A5
+or an 80 mm roll (the page size is set for that print only, as `@page` cannot change by a class). The desk lists the 20
+tickets it signed last with where each command stands (to send, sent, kept by the server, refused with its code) and
+their print buttons, so a reprint needs no network. The QR to verify a ticket is on the server's PDF only: the desk's
+sheet says so.
+
+Slice 7b (open): the server's PDF (`GET /documents/scale-tickets/{id}`) needs the user permission
+`documents.scale-tickets.read`, and a desk authenticates as a device. A reprint of the verifiable PDF from the desk
+needs a device-authorized route (the device's own site, its own tickets) or the weighmaster's user token at the desk;
+that is a server decision, taken before slice 9.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

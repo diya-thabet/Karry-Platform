@@ -17,6 +17,8 @@ export interface PassOneEnvironment {
   userId: string;
   /** The app's version, as a signed ticket's envelope names it. */
   appVersion: string;
+  /** Who is unlocked, as a printed ticket names the weighmaster: name and employee ID. */
+  weighmaster: string;
 }
 
 const noCustomer = "none";

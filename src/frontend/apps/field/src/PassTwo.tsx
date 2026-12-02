@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { intlLocale, useTranslation } from "@karry/i18n";
-import type { CustomerRow, OpenTruckRecord, TruckRow } from "@karry/offline";
+import type { CustomerRow, DeskTicketRecord, OpenTruckRecord, TruckRow } from "@karry/offline";
 import { StatusChip, TextField } from "@karry/ui";
-import type { TicketNumber } from "./numberingRules";
 import { IndicatorPhoto, type PassOneEnvironment } from "./PassOne";
 import { PricePreview } from "./PricePreview";
 import { overrideReasonMaxLength, passTwoResult, type PassTwoInput, type PassTwoResult } from "./passTwoRules";
@@ -58,7 +57,7 @@ function OverrideFields({ input, change }: { input: PassTwoInput; change: (value
 }
 
 export function PassTwo({ environment, open, truck, onSigned }: {
-  environment: PassOneEnvironment; open: OpenTruckRecord; truck: TruckRow; onSigned: (number: TicketNumber) => void;
+  environment: PassOneEnvironment; open: OpenTruckRecord; truck: TruckRow; onSigned: (ticket: DeskTicketRecord) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [customer, setCustomer] = useState<CustomerRow | null>(null);
@@ -84,7 +83,7 @@ export function PassTwo({ environment, open, truck, onSigned }: {
       {customer?.blocked && <OverrideFields input={input} change={change} />}
       {result && <Outcome result={result} />}
       <PricePreview db={environment.db} userId={environment.userId} open={open} customer={customer} net={result?.check.net ?? null} />
-      <TicketSigning environment={environment} open={open} input={input} ready={result?.ready ?? false} onSigned={onSigned} />
+      <TicketSigning environment={environment} sale={{ open, customer, result }} input={input} onSigned={onSigned} />
     </section>
   );
 }
