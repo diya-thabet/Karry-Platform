@@ -135,18 +135,33 @@ public sealed class ScaleTicketContents(TicketDocumentSources sources, ICallerAc
         var company = tenant.Current ?? throw new InvalidOperationException("A document belongs to a company.");
         var name = (await sources.Tenants.FindAsync(company, cancellationToken).ConfigureAwait(false))?.Name ?? string.Empty;
         var site = await sources.Sites.FindAsync(facts.SiteId, cancellationToken).ConfigureAwait(false);
-        var customer = facts.CustomerId is { } id ? await sources.Sales.CustomerAsync(id, cancellationToken).ConfigureAwait(false) : null;
         var product = await sources.Sales.ProductAsync(facts.ProductId, cancellationToken).ConfigureAwait(false);
         return new TicketRow
         {
             Facts = facts,
             Company = name,
             Site = new DocumentSite(site?.Code ?? string.Empty, site?.Name ?? string.Empty),
-            Customer = customer is null ? string.Empty : $"{customer.Code} {customer.LegalName}".Trim(),
+            Customer = await CustomerAsync(facts.CustomerId, cancellationToken).ConfigureAwait(false),
             Product = product?.Name ?? string.Empty,
-            Zone = DateTimeZoneProviders.Tzdb.GetZoneOrNull(site?.TimeZone ?? "UTC") ?? DateTimeZone.Utc,
+            Zone = ZoneOf(site?.TimeZone),
         };
     }
+
+    /// <summary>The customer as printed: its code and legal name; nothing for a ticket without one.</summary>
+    private async Task<string> CustomerAsync(Guid? customerId, CancellationToken cancellationToken)
+    {
+        if (customerId is not { } id)
+        {
+            return string.Empty;
+        }
+
+        var customer = await sources.Sales.CustomerAsync(id, cancellationToken).ConfigureAwait(false);
+        return customer is null ? string.Empty : $"{customer.Code} {customer.LegalName}".Trim();
+    }
+
+    /// <summary>The site's time zone, UTC when the site or its zone is unknown.</summary>
+    private static DateTimeZone ZoneOf(string? timeZone) =>
+        timeZone is null ? DateTimeZone.Utc : DateTimeZoneProviders.Tzdb.GetZoneOrNull(timeZone) ?? DateTimeZone.Utc;
 
     private static string Pass(TicketRow row, TicketPassFacts pass) =>
         $"{Text(pass.Kg, "0")} kg, {row.Local(pass.At)}" + (pass.Source == "stored_tare" ? ", stored tare" : string.Empty);
