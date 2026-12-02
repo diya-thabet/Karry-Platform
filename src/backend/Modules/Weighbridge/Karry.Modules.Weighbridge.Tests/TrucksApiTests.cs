@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Karry.Modules.Weighbridge.Tests;
@@ -104,6 +105,26 @@ public sealed class TrucksApiTests(WeighbridgeHost host) : IClassFixture<Weighbr
         (await Items(await SendAsync(HttpMethod.Get, "/api/v1/weighbridge/trucks?status=active", token))).Should().BeEmpty();
         (await Json(await SendAsync(HttpMethod.Post, $"/api/v1/weighbridge/trucks/{id}/restore", token))).GetProperty("status").GetString().Should().Be("active");
         (await LedgerAsync(tenant)).Should().Be("weighbridge.truck_created.v1,weighbridge.truck_archived.v1,weighbridge.truck_restored.v1");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-WB-01")]
+    public async Task A_weighbridge_desk_downloads_the_company_s_trucks_an_archived_one_as_a_remove_and_a_field_tablet_none()
+    {
+        var (tenant, token) = await TenantAsync();
+        var kept = (await Json(await SendAsync(HttpMethod.Post, "/api/v1/weighbridge/trucks", token, Truck("201 TU 7")))).GetProperty("id").GetGuid();
+        var archived = (await Json(await SendAsync(HttpMethod.Post, "/api/v1/weighbridge/trucks", token, Truck("202 TU 8")))).GetProperty("id").GetGuid();
+        (await SendAsync(HttpMethod.Post, $"/api/v1/weighbridge/trucks/{archived}/archive", token)).IsSuccessStatusCode.Should().BeTrue();
+        var desk = new BuildingBlocks.Sync.SyncScope(Guid.NewGuid(), Guid.NewGuid()) { Role = "weighbridge" };
+
+        var snapshot = await TruckChangesAsync(tenant, desk, null);
+        var delta = await TruckChangesAsync(tenant, desk, DateTimeOffset.UtcNow.AddHours(-1));
+
+        var row = snapshot.Single().Upserts.Cast<Infrastructure.TruckSyncRow>().Single();
+        row.Id.Should().Be(kept, "an archived truck is not in a snapshot");
+        (row.PlateKey, row.Status, row.TareKg, row.MaxPayloadKg).Should().Be(("201TU7", "active", 14_250m, 26_000m));
+        delta.Single().Removes.Should().Equal(archived);
+        (await TruckChangesAsync(tenant, desk with { Role = "field" }, null)).Should().BeEmpty("a field tablet gets no trucks");
     }
 
     [Theory]
@@ -243,4 +264,12 @@ public sealed class TrucksApiTests(WeighbridgeHost host) : IClassFixture<Weighbr
 
     private static async Task<IReadOnlyList<JsonElement>> Items(HttpResponseMessage response) =>
         [.. (await Json(response)).GetProperty("items").EnumerateArray()];
+
+    private async Task<IReadOnlyList<BuildingBlocks.Sync.SyncDelta>> TruckChangesAsync(Guid tenant, BuildingBlocks.Sync.SyncScope scope, DateTimeOffset? since)
+    {
+        await using var services = host.Services.CreateAsyncScope();
+        services.ServiceProvider.GetRequiredService<BuildingBlocks.Tenancy.ITenantContext>().Set(new SharedKernel.Tenancy.TenantId(tenant));
+        var source = services.ServiceProvider.GetServices<BuildingBlocks.Sync.ISyncSource>().Single(s => s.GetType().Name == "TrucksSync");
+        return await source.ChangesAsync(scope, since, TestContext.Current.CancellationToken);
+    }
 }

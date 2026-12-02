@@ -51,6 +51,23 @@ public sealed class PriceRulesTests
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-01")]
+    public void A_desk_keeps_each_list_s_version_in_force_and_the_later_ones_never_an_older_or_a_withdrawn_one()
+    {
+        var old = Version(0, null, new PriceLine(Gravel, 30m));
+        var current = Version(2, null, new PriceLine(Gravel, 31m));
+        var next = Version(5, null, new PriceLine(Gravel, 32m));
+        var own = Version(1, Customer, new PriceLine(Gravel, 28m));
+        var withdrawn = Version(8, Customer, new PriceLine(Gravel, 29m));
+        withdrawn.Withdraw(clock, Today, "tester").Value.Should().BeTrue();
+
+        PriceRules.DeskVersions([next, withdrawn, old, own, current], Today.AddDays(3)).Should().Equal([current, next, own], "the site's list first, by start");
+        PriceRules.DeskVersions([next, old], Today).Should().Equal([old, next], "the version starting today is in force");
+        PriceRules.DeskVersions([next], Today).Should().Equal([next], "nothing in force yet: the coming version still prices tomorrow");
+        PriceRules.DeskVersions([], Today).Should().BeEmpty();
+    }
+
+    [Fact]
     public void A_product_missing_from_the_customer_version_takes_the_site_price()
     {
         var site = Version(0, null, new PriceLine(Gravel, 30m), new PriceLine(Sand, 18m));

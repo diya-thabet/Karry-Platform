@@ -47,6 +47,22 @@ Manual in P3 with a mandatory indicator photo; automatic indicator capture is P6
   from it, slice 3); the portal's tablet list shows each device's use.
 - Existing devices and codes became `field` through the column default; nothing to migrate by hand.
 
+### 5. Desk data (as built, P3.5 slice 2)
+
+A `weighbridge` device's pull (`GET /sync/changes`) adds four collections, each from the module that owns it; a
+`field` device gets none of them (the sources answer nothing for its scope).
+
+| Collection | Owner | Rows | Scope and changes |
+|---|---|---|---|
+| `trucks` | Weighbridge | plate, `plateKey` (search), status (`active`, `unverified`), registered tare (kg, day), legal payload (kg) | the company's (a truck drives to any site); an archived truck is a remove |
+| `customers` | Sales | code, legal name, basis (`t`, `m3-loose`), `blocked` with its reason | those who may load at the desk's site; one changed that may not (moved, or another site's) is a remove |
+| `products` | Sales | code, name, sale unit, material | the active ones; an archived product is a remove |
+| `prices` | Sales | price list versions: site's or a customer's, currency, start day, lines | the desk's site only; per list the version in force on the company's day and every later one (`PriceRules.DeskVersions`), whole at every pull (a coming version can be withdrawn) |
+
+The prices reach the device whoever signs in at the desk; the desk shows them only to someone who may read them
+(`sales.prices.unit-price`), as the portal does. The material's loose density (for a price in `m3-loose`) joins the
+materials collection when the desk's price preview needs it (slice 5).
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

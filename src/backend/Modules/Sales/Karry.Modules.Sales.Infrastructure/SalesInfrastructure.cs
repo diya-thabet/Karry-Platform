@@ -24,6 +24,7 @@ public static class SalesInfrastructure
         services.AddScoped<Contracts.ISalesDirectory, SalesDirectory>();
         services.AddScoped<BuildingBlocks.Imports.IImportTarget, CustomerImport>();
         services.AddScoped<BuildingBlocks.Imports.IImportTarget, ProductImport>();
+        services.AddScoped<BuildingBlocks.Sync.ISyncSource, DeskSalesSync>();
         return services;
     }
 }

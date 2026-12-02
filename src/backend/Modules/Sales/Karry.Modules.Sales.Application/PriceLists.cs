@@ -178,9 +178,8 @@ public sealed class PriceListOperations(
 
     private async Task<DateOnly> DateOnClockAsync(DateTimeOffset instant, CancellationToken cancellationToken)
     {
-        var zone = (await tenants.FindAsync(Tenant, cancellationToken).ConfigureAwait(false))?.TimeZone ?? "UTC";
-        var date = Instant.FromDateTimeOffset(instant).InZone(DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone) ?? DateTimeZone.Utc).Date;
-        return new DateOnly(date.Year, date.Month, date.Day);
+        var zone = (await tenants.FindAsync(Tenant, cancellationToken).ConfigureAwait(false))?.TimeZone;
+        return CompanyDays.DateOf(instant, zone);
     }
 
     /// <summary>Checked lines, each naming an active product of this company.</summary>
@@ -204,4 +203,14 @@ public sealed class PriceListOperations(
     }
 
     private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Sales needs a tenant.");
+}
+
+/// <summary>The company's day: a date is read on the clock of the company's time zone (UTC when it has none).</summary>
+public static class CompanyDays
+{
+    public static DateOnly DateOf(DateTimeOffset instant, string? zone)
+    {
+        var date = Instant.FromDateTimeOffset(instant).InZone(DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone ?? "UTC") ?? DateTimeZone.Utc).Date;
+        return new DateOnly(date.Year, date.Month, date.Day);
+    }
 }

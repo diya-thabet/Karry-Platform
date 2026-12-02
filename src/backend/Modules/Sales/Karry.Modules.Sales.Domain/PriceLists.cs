@@ -246,6 +246,23 @@ public static class PriceRules
         return own ?? PriceIn(Latest(inForce.Where(v => v.CustomerId is null)), productId);
     }
 
+    /// <summary>
+    /// The versions a weighbridge desk keeps to price offline (P3.5, ADR-0045): per list (the site's and each customer's),
+    /// the latest in force <paramref name="today"/> and every later one, so the price stays right across midnight.
+    /// </summary>
+    public static IReadOnlyList<PriceList> DeskVersions(IEnumerable<PriceList> siteVersions, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(siteVersions);
+        return
+        [
+            .. siteVersions.Where(v => v.Status == PriceListStatus.Active)
+                .GroupBy(v => v.CustomerId)
+                .SelectMany(list => list.Where(v => !v.InForceBy(today)).Append(Latest(list.Where(v => v.InForceBy(today)))))
+                .OfType<PriceList>()
+                .OrderBy(v => v.CustomerId).ThenBy(v => v.EffectiveFrom),
+        ];
+    }
+
     /// <summary>A line with a product and a positive unit price of at most <see cref="MaxDecimals"/> decimals.</summary>
     private static bool IsLine(PriceLine? line)
     {
