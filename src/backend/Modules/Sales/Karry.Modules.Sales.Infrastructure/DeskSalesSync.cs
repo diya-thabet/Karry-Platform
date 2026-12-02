@@ -9,8 +9,16 @@ using Microsoft.EntityFrameworkCore;
 namespace Karry.Modules.Sales.Infrastructure;
 
 /// <summary>A customer as the weighbridge desk keeps it (<c>@karry/offline</c> <c>CustomerRow</c>); basis <c>t</c> or <c>m3-loose</c>.</summary>
-public sealed record CustomerSyncRow(Guid Id, string Code, string LegalName, string Basis)
+public sealed record CustomerSyncRow
 {
+    public required Guid Id { get; init; }
+
+    public required string Code { get; init; }
+
+    public required string LegalName { get; init; }
+
+    public required string Basis { get; init; }
+
     /// <summary>Gets no ticket unless the site manager overrides it (RULE-WB-07): the desk warns before signing.</summary>
     public bool Blocked { get; init; }
 
@@ -18,8 +26,16 @@ public sealed record CustomerSyncRow(Guid Id, string Code, string LegalName, str
 }
 
 /// <summary>A product as the desk keeps it (<c>@karry/offline</c> <c>ProductRow</c>); <c>SaleUnit</c> is <c>t</c> or <c>m3-loose</c>.</summary>
-public sealed record ProductSyncRow(Guid Id, string Code, string Name, string SaleUnit)
+public sealed record ProductSyncRow
 {
+    public required Guid Id { get; init; }
+
+    public required string Code { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string SaleUnit { get; init; }
+
     public Guid MaterialId { get; init; }
 }
 
@@ -27,8 +43,16 @@ public sealed record ProductSyncRow(Guid Id, string Code, string Name, string Sa
 /// A price list version of the desk's site (<c>@karry/offline</c> <c>PriceRow</c>): the site's (no customer) or a
 /// customer's own, from <c>EffectiveFrom</c> on the company's day; unit prices per the product's sale unit.
 /// </summary>
-public sealed record PriceSyncRow(Guid Id, Guid? CustomerId, string Currency, DateOnly EffectiveFrom)
+public sealed record PriceSyncRow
 {
+    public required Guid Id { get; init; }
+
+    public Guid? CustomerId { get; init; }
+
+    public required string Currency { get; init; }
+
+    public required DateOnly EffectiveFrom { get; init; }
+
     public IReadOnlyList<PriceLine> Lines { get; init; } = [];
 }
 
@@ -97,17 +121,21 @@ internal sealed class DeskSalesSync(SalesDbContext db, ITenantDirectory tenants,
     }
 
     private static CustomerSyncRow CustomerRow(Customer customer) =>
-        new(customer.Id.Value, customer.Code, customer.LegalName, CustomerRules.BasisCode(customer.Basis))
+        new()
         {
+            Id = customer.Id.Value,
+            Code = customer.Code,
+            LegalName = customer.LegalName,
+            Basis = CustomerRules.BasisCode(customer.Basis),
             Blocked = customer.Status == CustomerStatus.Blocked,
             BlockedReason = customer.BlockedReason,
         };
 
     private static ProductSyncRow ProductRow(Product product) =>
-        new(product.Id.Value, product.Code, product.Name, CustomerRules.BasisCode(product.SaleUnit)) { MaterialId = product.MaterialId };
+        new() { Id = product.Id.Value, Code = product.Code, Name = product.Name, SaleUnit = CustomerRules.BasisCode(product.SaleUnit), MaterialId = product.MaterialId };
 
     private static PriceSyncRow PriceRow(PriceList list) =>
-        new(list.Id.Value, list.CustomerId, list.Currency, list.EffectiveFrom) { Lines = list.Lines };
+        new() { Id = list.Id.Value, CustomerId = list.CustomerId, Currency = list.Currency, EffectiveFrom = list.EffectiveFrom, Lines = list.Lines };
 
     /// <summary>What a desk asks for: its site, and the changes since when (null: a snapshot).</summary>
     private readonly record struct DeskPull(Guid SiteId, DateTimeOffset? Since);
