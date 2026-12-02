@@ -17,6 +17,7 @@ public static class MaterialsInfrastructure
         services.AddOutboxDispatcher<MaterialsDbContext>(eventAssemblies: typeof(Domain.Material).Assembly);
         services.AddScoped<IMaterialStore, MaterialStore>();
         services.AddScoped<Contracts.IMaterialDirectory, MaterialDirectory>();
+        services.AddScoped<Contracts.IDensityBook, DensityBook>();
         services.AddScoped<MaterialOperations>();
         services.AddScoped<DemoMaterialsSeeder>();
         services.AddScoped<IImportTarget, MaterialImport>();

@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Karry.Modules.Sales.Tests;
@@ -190,6 +191,28 @@ public sealed class ProductsAndPricesApiTests(SalesHost host) : IClassFixture<Sa
         var foreignProduct = await SendAsync(HttpMethod.Post, "/api/v1/sales/price-lists", theirs, PriceList(theirSite, null, 0, (gravel, 1m)));
         (await Json(foreignProduct)).GetProperty("code").GetString().Should().Be("sales.price_list_product_unknown");
         (await SendAsync(HttpMethod.Get, $"/api/v1/sales/products/{gravel}", theirs)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task The_weighbridge_reads_a_customer_blocked_or_not_with_its_basis_and_a_product_with_its_material()
+    {
+        var (tenant, token) = await TenantAsync();
+        var fraction = await MaterialAsync(token, "G-8/16", "product");
+        var product = await ProductAsync(token, "G-8/16", fraction);
+        var customer = await CustomerAsync(token);
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<Karry.BuildingBlocks.Tenancy.ITenantContext>().Set(new Karry.SharedKernel.Tenancy.TenantId(tenant));
+        var directory = scope.ServiceProvider.GetRequiredService<Contracts.ISalesDirectory>();
+
+        (await directory.CustomerAsync(customer, Ct)).Should().Be(new Contracts.CustomerSummary(customer, "CLI-1", Blocked: false, "t"));
+        (await directory.ProductAsync(product, Ct)).Should().Be(new Contracts.ProductSummary(product, "Produit G-8/16", fraction, "t"));
+        (await directory.CustomerAsync(Guid.CreateVersion7(), Ct)).Should().BeNull();
+        (await directory.ProductAsync(Guid.CreateVersion7(), Ct)).Should().BeNull();
+
+        (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{customer}/block", token, new { reason = "Factures impayées" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        await using var later = host.Services.CreateAsyncScope();
+        later.ServiceProvider.GetRequiredService<Karry.BuildingBlocks.Tenancy.ITenantContext>().Set(new Karry.SharedKernel.Tenancy.TenantId(tenant));
+        (await later.ServiceProvider.GetRequiredService<Contracts.ISalesDirectory>().CustomerAsync(customer, Ct))!.Blocked.Should().BeTrue();
     }
 
     private async Task<Guid> MaterialAsync(string token, string code, string kind)

@@ -39,8 +39,11 @@ public enum TicketBasis
 /// <summary>One weighing: the weight in whole kg, when, how it was read, and the hash of the indicator photo.</summary>
 public sealed record Pass(decimal Kg, DateTimeOffset At, WeightSource Source, string? PhotoSha256);
 
-/// <summary>The loose density version in force at the second pass (dry t/m³ and moisture), kept on the ticket.</summary>
-public sealed record DensityVersion(Guid VersionId, decimal LooseTonnesPerCubicMetre, decimal Moisture);
+/// <summary>
+/// The loose density version in force at the second pass, kept on the ticket: the material and the version (its first
+/// day), the dry loose density in t/m³ and the moisture.
+/// </summary>
+public sealed record DensityVersion(Guid MaterialId, DateOnly EffectiveFrom, decimal LooseTonnesPerCubicMetre, decimal Moisture);
 
 /// <summary>The price frozen at issue (ADR-0044): its price list, the unit price per the customer's basis, the currency.</summary>
 public sealed record FrozenPrice(Guid PriceListId, decimal UnitPrice, string Currency);

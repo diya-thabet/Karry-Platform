@@ -42,6 +42,9 @@ public sealed class SalesHost : IAsyncLifetime
 
     public HttpClient Client { get; private set; } = null!;
 
+    /// <summary>The host's services, for the contracts other modules call (a scope with the tenant set).</summary>
+    public IServiceProvider Services => app!.Services;
+
     /// <summary>The imported files (customers and products, P3.1).</summary>
     public InMemoryObjectStore Files { get; } = new();
 

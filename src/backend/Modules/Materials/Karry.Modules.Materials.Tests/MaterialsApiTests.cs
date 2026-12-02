@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Karry.Modules.Materials.Tests;
@@ -54,6 +55,20 @@ public sealed class MaterialsApiTests(MaterialsHost host) : IClassFixture<Materi
 
         (await SendAsync(HttpMethod.Post, "/api/v1/materials", token, Gravel("G-8/16"))).StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await Items(await SendAsync(HttpMethod.Get, "/api/v1/materials", token))).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task The_weighbridge_reads_the_loose_density_in_force_on_a_day()
+    {
+        var (tenant, token) = await TenantAsync();
+        var material = (await Json(await SendAsync(HttpMethod.Post, "/api/v1/materials", token, Gravel()))).GetProperty("id").GetGuid();
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<Karry.BuildingBlocks.Tenancy.ITenantContext>().Set(new Karry.SharedKernel.Tenancy.TenantId(tenant));
+        var densities = scope.ServiceProvider.GetRequiredService<Contracts.IDensityBook>();
+
+        (await densities.LooseOnAsync(material, Jan1.AddDays(40), Ct)).Should().Be(new Contracts.LooseDensity(material, Jan1, 1.50m, 0.02m));
+        (await densities.LooseOnAsync(material, Jan1.AddDays(-1), Ct)).Should().BeNull("no version is in force before the first");
+        (await densities.LooseOnAsync(Guid.CreateVersion7(), Jan1, Ct)).Should().BeNull();
     }
 
     [Fact]
