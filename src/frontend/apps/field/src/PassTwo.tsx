@@ -4,6 +4,7 @@ import { intlLocale, useTranslation } from "@karry/i18n";
 import type { CustomerRow, OpenTruckRecord, TruckRow } from "@karry/offline";
 import { StatusChip, TextField } from "@karry/ui";
 import { IndicatorPhoto, type PassOneEnvironment } from "./PassOne";
+import { PricePreview } from "./PricePreview";
 import { overrideReasonMaxLength, passTwoResult, type PassTwoInput, type PassTwoResult } from "./passTwoRules";
 
 /** The net and what the server will say: a refusal, the warnings, the flags the ticket carries for review. */
@@ -72,6 +73,7 @@ export function PassTwo({ environment, open, truck }: { environment: PassOneEnvi
         </fieldset>
       )}
       {result && <Outcome result={result} />}
+      <PricePreview db={environment.db} userId={environment.userId} open={open} customer={customer} net={result?.check.net ?? null} />
     </section>
   );
 }
