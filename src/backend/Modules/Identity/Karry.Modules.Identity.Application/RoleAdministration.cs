@@ -291,7 +291,7 @@ public sealed class RoleAdministration(
         {
             foreach (var holder in await store.AccountHoldersAsync(code, cancellationToken).ConfigureAwait(false))
             {
-                await mfa.ApplyAsync(holder, holder.RequiresMfa(before.Lookup), holder.RequiresMfa(after.Lookup), retry: false, cancellationToken)
+                await mfa.ApplyAsync(holder, new MfaChange(holder.RequiresMfa(before.Lookup), holder.RequiresMfa(after.Lookup), Retry: false), cancellationToken)
                     .ConfigureAwait(false);
             }
         }
