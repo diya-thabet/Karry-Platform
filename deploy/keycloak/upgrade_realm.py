@@ -100,19 +100,42 @@ def create_flow(admin, alias):
 
 def reset_flow(admin, check, changes):
     realm = admin.call("GET", "")
-    existing = next((f for f in admin.call("GET", "authentication/flows") if f["alias"] == RESET_FLOW), None)
-    if existing is None or live_shape(admin, RESET_FLOW) != wanted_shape(RESET_FLOW):
-        if existing is not None and realm.get("resetCredentialsFlow") == RESET_FLOW:
-            changes.append(f"flow {RESET_FLOW} differs from the realm file while in use: compare it in the admin console")
-            return
-        changes.append(f"{'rebuild' if existing else 'create'} the flow {RESET_FLOW}")
-        if not check:
-            if existing is not None:
-                admin.call("DELETE", f"authentication/flows/{existing['id']}")
-            admin.call("POST", "authentication/flows", {"alias": RESET_FLOW, "description": FLOWS[RESET_FLOW]["description"],
-                                                         "providerId": "basic-flow", "topLevel": True, "builtIn": False})
-            create_flow(admin, RESET_FLOW)
+    if not sync_reset_flow(admin, realm, check, changes):
+        return
+    update = realm_update(realm, changes)
+    if update and not check:
+        admin.call("PUT", "", update)
+    sync_events(admin, check, changes)
 
+
+def sync_reset_flow(admin, realm, check, changes):
+    """The reset flow as the realm file has it; False when it differs while in use (reported, nothing else changed)."""
+    existing = next((f for f in admin.call("GET", "authentication/flows") if f["alias"] == RESET_FLOW), None)
+    if not flow_differs(admin, existing):
+        return True
+    if existing is not None and realm.get("resetCredentialsFlow") == RESET_FLOW:
+        changes.append(f"flow {RESET_FLOW} differs from the realm file while in use: compare it in the admin console")
+        return False
+    changes.append(f"{'rebuild' if existing else 'create'} the flow {RESET_FLOW}")
+    if not check:
+        rebuild_reset_flow(admin, existing)
+    return True
+
+
+def flow_differs(admin, existing):
+    return existing is None or live_shape(admin, RESET_FLOW) != wanted_shape(RESET_FLOW)
+
+
+def rebuild_reset_flow(admin, existing):
+    if existing is not None:
+        admin.call("DELETE", f"authentication/flows/{existing['id']}")
+    admin.call("POST", "authentication/flows", {"alias": RESET_FLOW, "description": FLOWS[RESET_FLOW]["description"],
+                                                 "providerId": "basic-flow", "topLevel": True, "builtIn": False})
+    create_flow(admin, RESET_FLOW)
+
+
+def realm_update(realm, changes):
+    """The realm settings that differ from the realm file: the reset flow in use, reset allowed, and the SMTP server."""
     update = {}
     if realm.get("resetCredentialsFlow") != RESET_FLOW:
         changes.append(f"use {RESET_FLOW} for forgotten passwords")
@@ -126,15 +149,18 @@ def reset_flow(admin, check, changes):
         changes.append(f"send Keycloak's e-mails through {smtp['host']}:{smtp['port']}")
         # Keys the realm file does not set (a relay's user and password, set in the console or by P1.17) are kept.
         update["smtpServer"] = {**current, **smtp}
-    if update and not check:
-        admin.call("PUT", "", update)
+    return update
 
+
+def sync_events(admin, check, changes):
+    """The events the realm file records (the password-reset e-mail events) added to those already recorded."""
     events = admin.call("GET", "events/config")
     missing = sorted(set(REALM["enabledEventTypes"]) - set(events.get("enabledEventTypes") or []))
-    if missing:
-        changes.append(f"record the events {', '.join(missing)}")
-        if not check:
-            admin.call("PUT", "events/config", {**events, "enabledEventTypes": sorted(set(events.get("enabledEventTypes") or []) | set(missing))})
+    if not missing:
+        return
+    changes.append(f"record the events {', '.join(missing)}")
+    if not check:
+        admin.call("PUT", "events/config", {**events, "enabledEventTypes": sorted(set(events.get("enabledEventTypes") or []) | set(missing))})
 
 
 def app_clients():
@@ -160,35 +186,70 @@ def amr_mappers(admin, check, changes):
 def factor_references(admin, check, changes):
     configs = {c["alias"]: c["config"] for c in REALM["authenticatorConfig"]}
     for flow in REALM["authenticationFlows"]:
-        wanted = [e for e in flow["authenticationExecutions"] if not e["authenticatorFlow"] and e.get("authenticatorConfig") in configs
-                  and "default.reference.value" in configs[e["authenticatorConfig"]]]
-        if not wanted:
-            continue
-        try:
-            current = admin.call("GET", flow_path(flow["alias"]))
-        except urllib.error.HTTPError as error:
-            if error.code != 404:
-                raise
-            continue  # not created yet (--check): reported by its own step
-        for execution in wanted:
-            alias = execution["authenticatorConfig"]
-            match = next((c for c in current if c.get("providerId") == execution["authenticator"] and c.get("level") == 0), None)
-            if match is None:
-                changes.append(f"{flow['alias']}: no {execution['authenticator']} step to configure")
-                continue
-            if match.get("authenticationConfig"):
-                config = admin.call("GET", f"authentication/config/{match['authenticationConfig']}")
-                if config["config"].get("default.reference.value") == configs[alias]["default.reference.value"] \
-                        and config["config"].get("default.reference.maxAge") == configs[alias]["default.reference.maxAge"]:
-                    continue
-                changes.append(f"{flow['alias']}: update the reference of {execution['authenticator']}")
-                if not check:
-                    admin.call("PUT", f"authentication/config/{match['authenticationConfig']}",
-                               {**config, "config": {**config["config"], **configs[alias]}})
-                continue
-            changes.append(f"{flow['alias']}: name {execution['authenticator']} as {configs[alias]['default.reference.value']}")
-            if not check:
-                admin.call("POST", f"authentication/executions/{match['id']}/config", {"alias": alias, "config": configs[alias]})
+        wanted = referenced_steps(flow, configs)
+        current = live_executions(admin, flow["alias"]) if wanted else None
+        for execution in wanted if current is not None else []:
+            name_factor(admin, Step(flow["alias"], execution, current, configs[execution["authenticatorConfig"]]), check, changes)
+
+
+def referenced_steps(flow, configs):
+    """The flow's steps whose config in the realm file names a factor (`default.reference.value`)."""
+    return [e for e in flow["authenticationExecutions"] if not e["authenticatorFlow"] and names_factor(e, configs)]
+
+
+def names_factor(execution, configs):
+    alias = execution.get("authenticatorConfig")
+    return alias in configs and "default.reference.value" in configs[alias]
+
+
+def live_executions(admin, alias):
+    """The flow's steps in Keycloak; None when the flow is not created yet (--check): reported by its own step."""
+    try:
+        return admin.call("GET", flow_path(alias))
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        return None
+
+
+class Step:
+    """A step of a flow to name a factor for: the flow, the step in the realm file, the flow's live steps, the wanted config."""
+
+    def __init__(self, flow, execution, current, wanted):
+        self.flow = flow
+        self.alias = execution["authenticatorConfig"]
+        self.authenticator = execution["authenticator"]
+        self.wanted = wanted
+        self.match = next((c for c in current if c.get("providerId") == self.authenticator and c.get("level") == 0), None)
+
+
+def name_factor(admin, step, check, changes):
+    """Configures the step's factor reference: added, updated when it differs, or reported when the step is missing."""
+    if step.match is None:
+        changes.append(f"{step.flow}: no {step.authenticator} step to configure")
+        return
+    if step.match.get("authenticationConfig"):
+        update_reference(admin, step, check, changes)
+        return
+    changes.append(f"{step.flow}: name {step.authenticator} as {step.wanted['default.reference.value']}")
+    if not check:
+        admin.call("POST", f"authentication/executions/{step.match['id']}/config", {"alias": step.alias, "config": step.wanted})
+
+
+def update_reference(admin, step, check, changes):
+    config = admin.call("GET", f"authentication/config/{step.match['authenticationConfig']}")
+    if same_reference(config["config"], step.wanted):
+        return
+    changes.append(f"{step.flow}: update the reference of {step.authenticator}")
+    if not check:
+        admin.call("PUT", f"authentication/config/{step.match['authenticationConfig']}",
+                   {**config, "config": {**config["config"], **step.wanted}})
+
+
+def same_reference(live, wanted):
+    """The factor's reference value and its maximum age, both as wanted."""
+    keys = ("default.reference.value", "default.reference.maxAge")
+    return all(live.get(key) == wanted[key] for key in keys)
 
 
 def main(argv):

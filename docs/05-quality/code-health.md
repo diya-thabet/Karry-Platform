@@ -90,15 +90,19 @@ A file scored `0` is not scored (index files, configurations, interface-only fil
 | 21 | #312 | `Pin.cs`, `VerifyLedger.cs` → 10, `LedgerSubjectBackfill.cs` → 9.84, `Checklists.cs` → 9.69, `MaterialConversion.cs`, `Rules.cs`, `Products.cs`, `CallerAccess.cs` → 9.39 |
 | 22 | #313 | `TenantResolutionMiddleware.cs`, `Countersigning.cs`, `UserRoles.cs` |
 | 23 | #314 | `JsonCanonicalizer.cs` (same bytes: RFC 8785 vectors), Identity `Devices.cs`, `KeycloakIdentityProvider.cs`, Integrity `Flags.cs` (one `SavedOrConflict`), `ReviewReading.cs`, `Subscriptions.cs`, Organization `Shifts.cs` (one `RemoveAsync`), Sync `Inbox.cs`, `IntegrityFindings.cs` |
-| 24 | this | `coverage_gate.py` (same output on 5 report sets), Organization domain `Sites.cs` (`Polygon`), `Shifts.cs` (`ValidateDay`, `FirstOverlap`), Billing `Subscription.cs` (`Due`, terms `Validate`), Verification `ReviewItems.cs` (`Pin`, `Escalate`), `RoleAdministration.cs` (`CreateAsync`, `ChangeAsync`) |
+| 24 | #315 | `coverage_gate.py` (same output on 5 report sets), Organization domain `Sites.cs` (`Polygon`), `Shifts.cs` (`ValidateDay`, `FirstOverlap`), Billing `Subscription.cs` (`Due`, terms `Validate`), Verification `ReviewItems.cs` (`Pin`, `Escalate`), `RoleAdministration.cs` (`CreateAsync`, `ChangeAsync`) |
+| 25 | this | Assets `Assets.cs` (search, register, photo upload), `UserImports.cs`, `CustomerImports.cs` (one row at a time), `upgrade_realm.py` (same admin calls and output in 6912 states of a fake Keycloak), `verify_stack.py` (same requests and output in 1152 states of a fake Grafana) |
 
 KPIs of 2 Dec (job 8695209, before step 23): average 9.63, hotspot health 9.73, worst file 8.14.
 
-Left below 9 after step 24: domain aggregates with long constructors (`UserAccount`, `Device`, `Plan`, `PriceLists`,
-`Assets.Domain`, `Meters.Domain`, `ReviewItems`, `Subscription`, `Inbox`), the argument lists of the `IntegrityFindings`
-sync helpers and of the `AssetsModule.cs` endpoints and `SiteInput` (each one changes a contract or the OpenAPI document,
-so they need their own step), `Assets.cs`, the imports (`CustomerImports`, `UserImports`), and the stack-only scripts
-`upgrade_realm.py`, `verify_stack.py`. Domain constructors are the next design step: EF Core and the events use them.
+Left below 9 after step 25: domain aggregates with long constructors (`UserAccount`, `Device`, `Plan`, `PriceLists`,
+`Assets.Domain`, `Meters.Domain`, `ReviewItems`, `Subscription`, `Inbox`, Weighbridge `Trucks`), and the argument lists of
+the `IntegrityFindings` sync helpers and of the `AssetsModule.cs` endpoints and `SiteInput` (each one changes a contract or
+the OpenAPI document, so they need their own step). Domain constructors are the next design step: EF Core and the events
+use them.
+
+A script that only runs against the full stack is checked by running the old and the new version against a scripted
+fake of the service in every combination of states and comparing every call and every printed line (P3.Q step 25).
 
 Done in P3.Q: the portal's fake API (2.84 → 10.0, #291), `ShiftEntries` (7.60, #292), `IdentityModule` (8.34, #293),
 the seven Excel imports on a shared `RowReader` and `ImportPlanner` (step 4).
