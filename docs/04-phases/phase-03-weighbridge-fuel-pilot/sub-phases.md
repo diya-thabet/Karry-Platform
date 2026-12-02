@@ -404,6 +404,10 @@ the weighmaster's signature, and a PDF with a QR anyone can verify.
   envelope, append-only; sync command handler `weighbridge.ticket.issue` (savepoint, idempotent); blocked customer →
   refused unless override (RULE-WB-07); `GET /tickets`, `/tickets/{id}`, `/tickets/{id}/pdf` (A5 and 80 mm renderers,
   QR to the public verification page of ADR-0040); `IReviewableRecord` for tickets.
+  From P3.3 (ADR-0043), in the ticket's transaction:
+  - a ticket numbered from a desk's block consumes that number (`NumberBlock.Consume`: in order, once, its own desk);
+  - provisional tickets get final numbers in the desk's issue order (`NumberingRules.Renumber`), only under
+    `provisional_allowed`; the provisional number stays on the ticket.
 - **Tests:**
 
   | Test | What it proves |
