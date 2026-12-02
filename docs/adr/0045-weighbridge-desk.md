@@ -129,6 +129,17 @@ half away from zero to the currency's minor units, in integers). `tests/vectors/
 loose m³ sees the unit price only: the volume needs the density version at issue. The server prices the ticket at
 issue; the preview never travels with it.
 
+### 11. Ticket numbers at the desk (as built, P3.5 slice 6a)
+
+After each sync, a desk asks `GET /weighbridge/numbering/desk` for the company's policy, the stored-tare setting and
+its open blocks, and keeps them in a desk-only Dexie record (`numbering`, v12). When fewer than 10 numbers are left it
+reserves a block first (`POST /weighbridge/number-blocks`, with an idempotency key). A block keeps the later of the
+server's next number and the desk's own, so numbers given offline and not yet uploaded stay given; a block the server no
+longer lists is dropped. The next number is the oldest block's next; with none left, a provisional
+`P-{desk}-{sequence}` where the company allows it (`provisional_allowed`), else the desk may not sign. The server takes a
+block's numbers in order and once, so the desk takes a number only in the IndexedDB transaction that keeps its ticket
+(`takeNumber`, checked again inside it), never before.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

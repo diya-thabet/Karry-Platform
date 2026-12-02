@@ -102,6 +102,24 @@ export interface PriceRow {
   lines: { productId: string; unitPrice: string | number }[];
 }
 
+/** One of the desk's open number blocks (ADR-0043): its range, and the next number this desk gives from it. */
+export interface DeskBlock { id: string; first: number; last: number; next: number }
+
+/**
+ * How a weighbridge desk numbers its tickets (P3.5 slice 6, ADR-0043), as it last heard from the server: the company's
+ * policy for a desk with no number left, whether a single pass on the registered tare is allowed, its open blocks, and
+ * its own sequence of provisional numbers. Kept on the desk only.
+ */
+export interface DeskNumberingRecord {
+  id: "this";
+  policy: "online_only" | "provisional_allowed";
+  storedTareAllowed: boolean;
+  blocks: DeskBlock[];
+  /** The sequence of this desk's next provisional number (`P-{desk}-{sequence}`), from 1. */
+  provisionalNext: number;
+  refreshedAt: string;
+}
+
 /** What a field user may read on the desk's site (Identity `fieldAccess`): sensitive fields such as `sales.prices.unit-price`. */
 export interface FieldAccessRow { id: string; reads: string[] }
 
@@ -225,6 +243,7 @@ export type KarryOfflineDb = Dexie & {
   products: EntityTable<ProductRow, "id">;
   prices: EntityTable<PriceRow, "id">;
   fieldAccess: EntityTable<FieldAccessRow, "id">;
+  numbering: EntityTable<DeskNumberingRecord, "id">;
   openTrucks: EntityTable<OpenTruckRecord, "id">;
   noticeReads: EntityTable<NoticeReadRecord, "id">;
   drafts: EntityTable<DraftRecord, "id">;
@@ -298,6 +317,10 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
   // v11 (P3.5): what each field user may read on the desk's site; filled by the next pull.
   db.version(11).stores({
     fieldAccess: "id",
+  });
+  // v12 (P3.5): how the desk numbers its tickets, its blocks and provisional sequence; filled when it is online.
+  db.version(12).stores({
+    numbering: "id",
   });
   return db;
 }

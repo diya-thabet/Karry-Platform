@@ -1,5 +1,6 @@
 import { applyReceipts, markUploaded, nextBatch, purgeBlobs, type BlobRecord, type CommandReceipt, type DeviceRecord, type KarryOfflineDb } from "@karry/offline";
 import { deviceFetch, nextRefreshMs, pullChanges, refreshEveryMs, type PullOutcome } from "./sync";
+import { refreshNumbering } from "./numbering";
 
 export const batchesPath = "/api/v1/sync/batches";
 export const presignPath = "/api/v1/sync/blobs/presign";
@@ -132,6 +133,8 @@ export async function syncTablet(db: KarryOfflineDb, send: typeof fetch = fetch,
   }
 
   const pulled = await pullChanges(db, send);
+  // A desk's numbers after its pull: the blocks it holds, one more when few are left (a field tablet skips it).
+  await refreshNumbering(db, send);
   await purgeBlobs(db, new Date());
   return pulled === "ok" && pushed === "busy" ? "busy" : pulled;
 }
