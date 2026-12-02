@@ -85,7 +85,7 @@ public sealed class SyncModule : IModule
         ClaimsPrincipal user, [FromServices] SyncChanges changes, [FromQuery] string? cursor, CancellationToken cancellationToken)
     {
         var caller = DeviceCaller.From(user)!.Value;
-        var result = await changes.PullAsync(new SyncScope(caller.DeviceId, caller.SiteId), cursor, cancellationToken).ConfigureAwait(false);
+        var result = await changes.PullAsync(new SyncScope(caller.DeviceId, caller.SiteId) { Role = caller.Role }, cursor, cancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 

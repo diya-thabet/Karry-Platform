@@ -6,6 +6,7 @@ using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Domain;
 using Karry.Modules.Organization.Contracts;
 using Karry.Modules.Tenancy.Contracts;
+using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Results;
 using Microsoft.Extensions.Options;
 
@@ -34,10 +35,14 @@ public interface IDeviceStore
 /// <summary>How tablets behave (US-P1-OFF-04 AC2/AC3), sent to each tablet with its settings.</summary>
 public sealed record DeviceSettings(int AutoLockMinutes, int OfflineSessionHours);
 
-public sealed record CreateEnrollment(Guid SiteId);
+/// <summary>An enrollment code for a site; <c>Role</c>: <c>field</c> (default) or <c>weighbridge</c> (a desk, ADR-0045).</summary>
+public sealed record CreateEnrollment(Guid SiteId, string? Role = null);
 
 /// <summary>The code (only ever shown here) and the address a tablet opens to enrol with it.</summary>
-public sealed record EnrollmentCreated(Guid EnrollmentId, Guid SiteId, string Code, Uri Url, DateTimeOffset ExpiresAt);
+public sealed record EnrollmentCreated(Guid EnrollmentId, Guid SiteId, string Code, Uri Url, DateTimeOffset ExpiresAt)
+{
+    public string Role { get; init; } = DeviceRoles.Field;
+}
 
 /// <summary>The public half of the tablet's P-256 key, as a JWK (<c>kty</c> EC, <c>crv</c> P-256, base64url points).</summary>
 public sealed record DevicePublicKey(string? Kty, string? Crv, string? X, string? Y);
@@ -46,14 +51,21 @@ public sealed record EnrollDevice(
     string? Tenant, string? Code, DevicePublicKey? PublicKey, string? Proof, string? Name, string? Model, string? Platform, string? AppVersion);
 
 /// <summary>What a tablet keeps after enrolling: who it is, for which company and site, and its PIN key (base64, once).</summary>
-public sealed record DeviceEnrolledResponse(Guid DeviceId, Guid TenantId, Guid SiteId, string PinKey, DeviceSettings Settings, DateTimeOffset ServerTime);
+/// <remarks><c>Role</c>: what the tablet opens, the field screens (<c>field</c>) or the weighbridge desk (<c>weighbridge</c>).</remarks>
+public sealed record DeviceEnrolledResponse(Guid DeviceId, Guid TenantId, Guid SiteId, string PinKey, DeviceSettings Settings, DateTimeOffset ServerTime)
+{
+    public string Role { get; init; } = DeviceRoles.Field;
+}
 
 public sealed record UnlockOnTablet(string? EmployeeId, string? Pin);
 
 public sealed record TabletUnlocked(Guid UserId, string Name, DateTimeOffset ServerTime);
 
 /// <summary>The calling tablet as the API sees it (status, site, settings, server time for its clock).</summary>
-public sealed record DeviceSelf(Guid DeviceId, Guid SiteId, string Status, DeviceSettings Settings, DateTimeOffset ServerTime);
+public sealed record DeviceSelf(Guid DeviceId, Guid SiteId, string Status, DeviceSettings Settings, DateTimeOffset ServerTime)
+{
+    public string Role { get; init; } = DeviceRoles.Field;
+}
 
 public sealed class EnrollDeviceValidator : AbstractValidator<EnrollDevice>
 {
@@ -108,7 +120,13 @@ public sealed class DeviceAdministration(
         var current = tenant.Current ?? throw new InvalidOperationException("No tenant.");
         var company = await tenants.FindAsync(current, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The current tenant is unknown.");
-        var (enrollment, code) = DeviceEnrollment.Create(clock, current, site.Id, caller.Subject);
+        var created = DeviceEnrollment.Create(clock, current, new EnrollmentTarget(site.Id, command.Role ?? DeviceRoles.Field), caller.Subject);
+        if (!created.IsSuccess)
+        {
+            return created.Error;
+        }
+
+        var (enrollment, code) = created.Value;
         store.Add(enrollment);
         var saved = await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         if (!saved.IsSuccess)
@@ -118,7 +136,7 @@ public sealed class DeviceAdministration(
 
         // The code travels in the fragment: never sent to a server, never in an access log.
         var url = new Uri(options.Value.FieldFor(company.Slug), $"/enroll#{code}");
-        return new EnrollmentCreated(enrollment.Id.Value, site.Id, code, url, enrollment.ExpiresAt);
+        return new EnrollmentCreated(enrollment.Id.Value, site.Id, code, url, enrollment.ExpiresAt) { Role = enrollment.Role };
     }
 
     /// <summary>The tablets of the sites the caller manages, newest first.</summary>
@@ -193,7 +211,10 @@ public sealed class EnrollDeviceHandler(IDeviceStore store, ITenantSlugLookup sl
         }
 
         return new DeviceEnrolledResponse(
-            device.Value.Id.Value, owner.Value, device.Value.SiteId, Convert.ToBase64String(device.Value.PinKey), options.Value.DeviceSettings, clock.GetUtcNow());
+            device.Value.Id.Value, owner.Value, device.Value.SiteId, Convert.ToBase64String(device.Value.PinKey), options.Value.DeviceSettings, clock.GetUtcNow())
+        {
+            Role = device.Value.Role,
+        };
     }
 
     /// <summary>The company named by the slug of the tablet's address; none without one.</summary>
@@ -257,7 +278,10 @@ public sealed class TabletSession(IDeviceStore store, IOptions<IdentityOptions> 
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return new DeviceSelf(device.Id.Value, device.SiteId, device.Status.ToString().ToLowerInvariant(), options.Value.DeviceSettings, clock.GetUtcNow());
+        return new DeviceSelf(device.Id.Value, device.SiteId, device.Status.ToString().ToLowerInvariant(), options.Value.DeviceSettings, clock.GetUtcNow())
+        {
+            Role = device.Role,
+        };
     }
 
     public async Task<Result<TabletUnlocked>> UnlockAsync(DeviceCaller caller, UnlockOnTablet command, CancellationToken cancellationToken)

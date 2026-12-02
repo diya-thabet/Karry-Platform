@@ -33,6 +33,27 @@ describe("site tablets (US-P1-OFF-02)", () => {
     expect(within(old).queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("makes a code for a weighbridge desk and shows each device's use (ADR-0045)", async () => {
+    const desk = device({ id: "0192f0c1-0000-7000-8000-00000000d003", name: "Poste pont-bascule", role: "weighbridge" });
+    const api = fakeApi({ permissions: manager, sites: [north], devices: [device(), desk] });
+    await renderAt("/settings/tablets", api);
+
+    const row = (await screen.findByText("Poste pont-bascule")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Weighbridge desk")).toBeInTheDocument();
+    const field = screen.getByText("Tablette pesage").closest("tr") as HTMLElement;
+    expect(within(field).getByText("Field tablet")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add a tablet" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("combobox", { name: /^Used as/ })).toHaveTextContent("Field tablet");
+    fireEvent.click(within(dialog).getByRole("combobox", { name: /^Used as/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Weighbridge desk" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create the code" }));
+
+    expect(await within(dialog).findByText("7KQ2-M9XD-4RTA-0PZB")).toBeInTheDocument();
+    expect(api.writes()).toEqual([{ method: "POST", path: "/devices/enrollments", body: { siteId: north.id, role: "weighbridge" } }]);
+  });
+
   it("hides the screen from people without the permission", async () => {
     await renderAt("/settings", fakeApi({ permissions: ["organization.sites.read"] }));
 
@@ -51,7 +72,7 @@ describe("site tablets (US-P1-OFF-02)", () => {
     expect(await within(dialog).findByRole("img", { name: "QR code to add the tablet" })).toBeInTheDocument();
     expect(within(dialog).getByText("7KQ2-M9XD-4RTA-0PZB")).toBeInTheDocument();
     expect(within(dialog).getByText(/^Valid until/)).toBeInTheDocument();
-    expect(api.writes()).toEqual([{ method: "POST", path: "/devices/enrollments", body: { siteId: north.id } }]);
+    expect(api.writes()).toEqual([{ method: "POST", path: "/devices/enrollments", body: { siteId: north.id, role: "field" } }]);
 
     const results = await axe.run(dialog, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations).toEqual([]);

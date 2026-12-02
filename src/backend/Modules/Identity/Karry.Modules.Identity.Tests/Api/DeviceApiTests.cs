@@ -50,6 +50,28 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-01")]
+    public async Task A_code_made_for_a_weighbridge_desk_enrols_a_desk_and_an_unknown_role_is_refused()
+    {
+        var company = await CompanyAsync();
+
+        var created = await TenantMembers.JsonAsync(
+            await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", company.Admin, new { siteId = company.Site, role = "weighbridge" }), HttpStatusCode.Created);
+        await TenantMembers.ExpectProblemAsync(
+            await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", company.Admin, new { siteId = company.Site, role = "printer" }), HttpStatusCode.BadRequest, "devices.role_invalid");
+        using var desk = new TestTablet(host.Client, host.Clock.GetUtcNow);
+        var enrolled = await TenantMembers.JsonAsync(await desk.EnrollAsync(company.Slug, created.GetProperty("code").GetString()!), HttpStatusCode.Created);
+
+        (created.GetProperty("role").GetString(), enrolled.GetProperty("role").GetString()).Should().Be(("weighbridge", "weighbridge"));
+        (await TenantMembers.JsonAsync(await desk.SendAsync(HttpMethod.Get, $"{Devices}/me"), HttpStatusCode.OK)).GetProperty("role").GetString().Should().Be("weighbridge");
+        (await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Devices, company.Admin), HttpStatusCode.OK)).EnumerateArray().Single().GetProperty("role").GetString()
+            .Should().Be("weighbridge");
+        var tablet = await EnrolAsync(company, company.Site);
+        (await TenantMembers.JsonAsync(await tablet.SendAsync(HttpMethod.Get, $"{Devices}/me"), HttpStatusCode.OK)).GetProperty("role").GetString().Should().Be("field", "a code without a role is for a field tablet");
+        tablet.Dispose();
+    }
+
+    [Fact]
     [Trait("TestCase", "TC-P1-OFF-002")]
     public async Task An_expired_used_or_unknown_code_or_another_company_s_code_enrols_nothing()
     {

@@ -15,7 +15,11 @@ namespace Karry.Modules.Identity.Api;
 
 public sealed record DeviceResponse(
     Guid Id, string Name, string? Model, string? Platform, string? AppVersion, Guid SiteId, string Status,
-    DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt, DateTimeOffset? RevokedAt);
+    DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt, DateTimeOffset? RevokedAt)
+{
+    /// <summary>What the device is for: <c>field</c> or <c>weighbridge</c> (a desk).</summary>
+    public string Role { get; init; } = Karry.SharedKernel.Identity.DeviceRoles.Field;
+}
 
 /// <summary>
 /// Site tablets (US-P1-OFF-02, ADR-0028): enrollment codes, the device list and revocation for administrators; the
@@ -112,5 +116,8 @@ internal static class DeviceEndpoints
     }
 
     private static DeviceResponse ToResponse(Device d) => new(
-        d.Id.Value, d.Name, d.Model, d.Platform, d.AppVersion, d.SiteId, d.Status.ToString().ToLowerInvariant(), d.EnrolledAt, d.LastSeenAt, d.RevokedAt);
+        d.Id.Value, d.Name, d.Model, d.Platform, d.AppVersion, d.SiteId, d.Status.ToString().ToLowerInvariant(), d.EnrolledAt, d.LastSeenAt, d.RevokedAt)
+    {
+        Role = d.Role,
+    };
 }

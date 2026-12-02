@@ -89,7 +89,7 @@ export function checklist(overrides: Partial<Checklist> = {}): Checklist {
 export function device(overrides: Partial<Device> = {}): Device {
   return {
     id: "0192f0c1-0000-7000-8000-00000000d001", name: "Tablette pesage", model: "Galaxy Tab A9", platform: "Android 14", appVersion: "1.0.0",
-    siteId: site().id, status: "active", enrolledAt: "2026-10-27T08:00:00Z", lastSeenAt: "2026-10-28T07:55:00Z", revokedAt: null, ...overrides,
+    siteId: site().id, role: "field", status: "active", enrolledAt: "2026-10-27T08:00:00Z", lastSeenAt: "2026-10-28T07:55:00Z", revokedAt: null, ...overrides,
   };
 }
 

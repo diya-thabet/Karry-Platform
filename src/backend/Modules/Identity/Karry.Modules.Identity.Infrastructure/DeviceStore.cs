@@ -73,9 +73,9 @@ internal sealed class DeviceStore(IdentityDbContext db, ITenantContext tenantCon
         var id = new DeviceId(deviceId);
         var device = await db.Devices.AsNoTracking()
             .Where(d => d.Id == id)
-            .Select(d => new { d.SiteId, d.PublicKeyX, d.PublicKeyY, d.Status })
+            .Select(d => new { d.SiteId, d.PublicKeyX, d.PublicKeyY, d.Status, d.Role })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return device is null ? null : new DeviceKey(deviceId, device.SiteId, device.PublicKeyX, device.PublicKeyY, device.Status == DeviceStatus.Revoked);
+        return device is null ? null : new DeviceKey(deviceId, device.SiteId, device.PublicKeyX, device.PublicKeyY, device.Status == DeviceStatus.Revoked) { Role = device.Role };
     }
 
     /// <summary>
