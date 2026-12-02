@@ -78,6 +78,9 @@ public sealed record TicketDraft
     public required TicketWeighing Weighing { get; init; }
 
     public CustomerOverride? Override { get; init; }
+
+    /// <summary>The weighmaster may not sign on the desk's site now (Identity's answer when the command is handled).</summary>
+    public bool SignerRefused { get; init; }
 }
 
 /// <summary>Where a ticket's facts come from in this module: its tickets, the trucks, and the numbering (blocks, settings).</summary>
@@ -244,7 +247,7 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
     private async Task<(IssueContext Issue, NumberingPolicy Policy)> ContextAsync(TicketDraft draft, bool blocked, CancellationToken cancellationToken)
     {
         var settings = await stores.Numbering.SettingsAsync(cancellationToken).ConfigureAwait(false);
-        var issue = new IssueContext { StoredTareAllowed = settings?.StoredTareAllowed ?? false, CustomerBlocked = blocked, Override = draft.Override };
+        var issue = new IssueContext { StoredTareAllowed = settings?.StoredTareAllowed ?? false, CustomerBlocked = blocked, Override = draft.Override, SignerRefused = draft.SignerRefused };
         return (issue, settings?.Policy ?? NumberingPolicy.OnlineOnly);
     }
 

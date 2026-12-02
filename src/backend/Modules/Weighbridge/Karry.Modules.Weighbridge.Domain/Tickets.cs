@@ -69,6 +69,12 @@ public sealed record IssueContext
     public required bool CustomerBlocked { get; init; }
 
     public CustomerOverride? Override { get; init; }
+
+    /// <summary>
+    /// The signer may not sign on the site now (unknown, not a field user, deactivated, or no role there). The ticket is
+    /// kept, as an offline desk could not know, and flagged for review.
+    /// </summary>
+    public bool SignerRefused { get; init; }
 }
 
 /// <summary>The amounts a ticket carries, all derived from the mass: net kg, tonnes, volume (if invoiced so), and the amount.</summary>
@@ -96,6 +102,9 @@ public static class TicketFlags
 
     /// <summary>A blocked customer served on a site manager's override.</summary>
     public const string BlockedCustomerOverride = "RULE-WB-07";
+
+    /// <summary>Signed by a person who may not sign on the site (ADR-0044 §7).</summary>
+    public const string SignerNotAllowed = "SIGNER_NOT_ALLOWED";
 }
 
 /// <summary>
@@ -153,7 +162,7 @@ public static class TicketRules
         return net < 0m ? NetNegative : net;
     }
 
-    /// <summary>The flags the ticket carries: a stored tare, and a blocked customer's override.</summary>
+    /// <summary>The flags the ticket carries: a stored tare, a blocked customer's override, a signer who may not sign there.</summary>
     public static IReadOnlyList<string> Flags(TicketWeighing weighing, IssueContext context)
     {
         ArgumentNullException.ThrowIfNull(weighing);
@@ -167,6 +176,11 @@ public static class TicketRules
         if (context.CustomerBlocked)
         {
             flags.Add(TicketFlags.BlockedCustomerOverride);
+        }
+
+        if (context.SignerRefused)
+        {
+            flags.Add(TicketFlags.SignerNotAllowed);
         }
 
         return flags;

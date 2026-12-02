@@ -42,11 +42,14 @@ public class SyncHost : IAsyncLifetime
 
     public Company B { get; private set; } = null!;
 
+    /// <summary>The scale tickets printed, each with its verification address (the QR's, with its token).</summary>
+    public RecordingTicketRenderer TicketPrints { get; } = new();
+
     public async ValueTask InitializeAsync()
     {
         server = await PostgresServer.StartAsync();
         Database = await server.NewKarryDatabaseAsync();
-        factory = new Factory(Database.App, Clock, await StartStorageAsync());
+        factory = new Factory(Database.App, Clock, await StartStorageAsync(), TicketPrints);
         await MigrationRunner.MigrateAsync(factory.Services, Database.Owner, CancellationToken.None);
         await ExecuteAsync(TestCommandHandler.CreateTable);
         Client = factory.CreateClient();
@@ -218,7 +221,8 @@ public class SyncHost : IAsyncLifetime
         return company;
     }
 
-    private sealed class Factory(string connectionString, TimeProvider clock, IReadOnlyDictionary<string, string?> settings) : WebApplicationFactory<Program>
+    private sealed class Factory(string connectionString, TimeProvider clock, IReadOnlyDictionary<string, string?> settings, RecordingTicketRenderer tickets)
+        : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -235,6 +239,8 @@ public class SyncHost : IAsyncLifetime
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(clock);
                 TestCommandHandler.AddTo(services);
+                services.RemoveAll<Karry.Modules.Documents.Application.IScaleTicketRenderer>();
+                services.AddSingleton<Karry.Modules.Documents.Application.IScaleTicketRenderer>(tickets);
             });
         }
     }

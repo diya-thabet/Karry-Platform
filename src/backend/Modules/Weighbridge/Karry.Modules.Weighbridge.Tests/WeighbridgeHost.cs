@@ -43,6 +43,9 @@ public sealed class WeighbridgeHost : IAsyncLifetime
     /// <summary>The enrolled desks (no Identity module here): a desk's signed requests are checked against its key.</summary>
     public TestDevices Devices { get; } = new();
 
+    /// <summary>Who may sign on a site (no Identity module here): everyone but the people a test turns away.</summary>
+    public TestSigners Signers { get; } = new();
+
     /// <summary>A desk enrolled in <paramref name="tenant"/> on <paramref name="site"/>, signing its requests with the server's clock.</summary>
     public TestTablet Desk(Guid tenant, Guid site)
     {
@@ -78,6 +81,7 @@ public sealed class WeighbridgeHost : IAsyncLifetime
 
         // Ports of other modules Integrity asks (Identity, FieldOps, Notifications): nobody linked, nobody took part, notices dropped.
         builder.Services.AddSingleton<IReviewers, NoReviewers>();
+        builder.Services.AddSingleton<IFieldSigners>(Signers);
         builder.Services.AddSingleton<IFlagParticipants, NoParticipants>();
         builder.Services.AddSingleton<Notifications.Contracts.INotices, NoNotices>();
         builder.Services.AddSingleton<Karry.BuildingBlocks.Devices.IDeviceDirectory>(Devices);
@@ -137,6 +141,17 @@ public sealed class TestDevices : Karry.BuildingBlocks.Devices.IDeviceDirectory
 
     public Task<bool> RememberAssertionAsync(Guid deviceId, string assertionId, DateTimeOffset expiresAt, CancellationToken cancellationToken) =>
         Task.FromResult(seen.TryAdd($"{deviceId:N}:{assertionId}", true));
+}
+
+/// <summary>Everyone may sign on every site, except the people turned away (deactivated, say).</summary>
+public sealed class TestSigners : IFieldSigners
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> refused = new();
+
+    public void TurnAway(Guid person) => refused[person] = true;
+
+    public Task<FieldSignerRefusal?> RefusalAsync(Guid userId, Guid siteId, CancellationToken cancellationToken) =>
+        Task.FromResult(refused.ContainsKey(userId) ? new FieldSignerRefusal(FieldSignerRefusals.Deactivated, DateTimeOffset.UtcNow) : null);
 }
 
 internal sealed class NoReviewers : IReviewers

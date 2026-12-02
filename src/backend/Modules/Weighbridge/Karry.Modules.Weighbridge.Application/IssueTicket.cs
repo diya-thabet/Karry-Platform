@@ -175,7 +175,8 @@ public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, Tic
     {
         var (signed, command, transaction) = call;
         var origin = new TicketOrigin(new ScaleTicketId(signed.Record.TicketId), signed.EnvelopeId, command.CommandId);
-        var draft = signed.Record.Draft(origin, signed.Signer, command.Sequence);
+        var refused = await evidence.SignerRefusedAsync(signed.Signer, command.SiteId, cancellationToken).ConfigureAwait(false);
+        var draft = signed.Record.Draft(origin, signed.Signer, command.Sequence) with { SignerRefused = refused };
         var desk = new DeviceCaller(command.DeviceId, command.SiteId, Revoked: false);
         var issued = await issuing.IssueAsync(desk, draft, cancellationToken).ConfigureAwait(false);
         if (!issued.IsSuccess)
