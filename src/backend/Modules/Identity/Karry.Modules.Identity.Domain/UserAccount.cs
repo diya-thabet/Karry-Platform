@@ -77,6 +77,12 @@ public sealed record UserFieldAccountLinked(Guid UserId, Guid? FieldUserId, stri
 [AuditSubject("user", nameof(UserId))]
 public sealed record InvitationReissued(Guid UserId, Guid InvitationId, Guid ReplacedInvitationId, DateTimeOffset ExpiresAt, string? Actor) : DomainEvent;
 
+/// <summary>An office user to invite: the name, how to reach them (e-mail or phone, exactly one), the roles, and who invites.</summary>
+public sealed record NewOfficeUser(string? FirstName, string? LastName, string? Email, string? Phone, IReadOnlyList<RoleAssignment>? Roles, string? Actor);
+
+/// <summary>A field user to create: the name, the employee ID, the PIN, the roles, and who creates them.</summary>
+public sealed record NewFieldUser(string? FirstName, string? LastName, string? EmployeeId, string? Pin, IReadOnlyList<RoleAssignment>? Roles, string? Actor);
+
 /// <summary>
 /// A person of a tenant (US-P1-IAM-03). Office users are linked to a Keycloak account by its subject (the token's
 /// <c>sub</c>); field users are identified by employee ID and PIN. Never deleted: deactivation keeps the name for
@@ -87,16 +93,25 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
     public const int NameMaxLength = 60;
     public const int EmployeeIdMaxLength = 32;
 
-    private UserAccount(UserId id, TenantId tenantId, UserKind kind, string firstName, string lastName, IReadOnlyList<RoleAssignment> roles, DateTimeOffset createdAt)
+    private UserAccount(UserId id)
         : base(id)
     {
-        TenantId = tenantId;
-        Kind = kind;
-        FirstName = firstName;
-        LastName = lastName;
-        Roles = roles;
-        CreatedAt = createdAt;
-        ChangedAt = createdAt;
+    }
+
+    /// <summary>A new account's common part: who, with which roles, created now.</summary>
+    private static UserAccount New(TimeProvider clock, TenantId tenant, UserKind kind, (string First, string Last, IReadOnlyList<RoleAssignment> Roles) person)
+    {
+        var now = clock.GetUtcNow();
+        return new UserAccount(EntityId.New<UserId>(clock))
+        {
+            TenantId = tenant,
+            Kind = kind,
+            FirstName = person.First,
+            LastName = person.Last,
+            Roles = person.Roles,
+            CreatedAt = now,
+            ChangedAt = now,
+        };
     }
 
     public TenantId TenantId { get; private set; }
@@ -105,9 +120,9 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
 
     public UserStatus Status { get; private set; }
 
-    public string FirstName { get; private set; }
+    public string FirstName { get; private set; } = null!;
 
-    public string LastName { get; private set; }
+    public string LastName { get; private set; } = null!;
 
     public string DisplayName => $"{FirstName} {LastName}";
 
@@ -134,7 +149,7 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
 
     public static readonly TimeSpan PinLockDuration = TimeSpan.FromMinutes(15);
 
-    public IReadOnlyList<RoleAssignment> Roles { get; private set; }
+    public IReadOnlyList<RoleAssignment> Roles { get; private set; } = [];
 
     /// <summary>Some role demands a second factor (Keycloak role <c>mfa-required</c>); unknown roles count as privileged.</summary>
     public bool RequiresMfa(RoleLookup roles)
@@ -159,33 +174,30 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
     public bool HasRole(string role) => Roles.Any(r => r.Role == role);
 
     /// <summary>An office user invited by e-mail or phone; becomes active when the invitation is accepted.</summary>
-    public static Result<(UserAccount User, Invitation Invitation, string Token)> Invite(
-        TimeProvider clock, TenantId tenant, string? firstName, string? lastName, string? email, string? phone,
-        IReadOnlyList<RoleAssignment>? roles, string? actor, RoleLookup? known = null)
+    public static Result<(UserAccount User, Invitation Invitation, string Token)> Invite(TimeProvider clock, TenantId tenant, NewOfficeUser person, RoleLookup? known = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        var common = Validate(firstName, lastName, roles, known ?? Domain.Roles.Find);
+        ArgumentNullException.ThrowIfNull(person);
+        var common = Validate(person.FirstName, person.LastName, person.Roles, known ?? Domain.Roles.Find);
         if (!common.IsSuccess)
         {
             return common.Error;
         }
 
-        var contact = Contact(email, phone);
+        var contact = Contact(person.Email, person.Phone);
         if (!contact.IsSuccess)
         {
             return contact.Error;
         }
 
-        var (first, last, assignments) = common.Value;
-        var user = new UserAccount(EntityId.New<UserId>(clock), tenant, UserKind.Office, first, last, assignments, clock.GetUtcNow())
-        {
-            Status = UserStatus.Invited,
-            Email = contact.Value.Email,
-            Phone = contact.Value.Phone,
-        };
+        var assignments = common.Value.Roles;
+        var user = New(clock, tenant, UserKind.Office, common.Value);
+        user.Status = UserStatus.Invited;
+        user.Email = contact.Value.Email;
+        user.Phone = contact.Value.Phone;
         var channel = user.Email is not null ? InvitationChannel.Email : InvitationChannel.Phone;
         var (invitation, token) = Invitation.Issue(clock, tenant, user.Id, channel);
-        user.Raise(new UserInvited(user.Id.Value, invitation.Id.Value, channel.ToString().ToLowerInvariant(), assignments, invitation.ExpiresAt, actor)
+        user.Raise(new UserInvited(user.Id.Value, invitation.Id.Value, channel.ToString().ToLowerInvariant(), assignments, invitation.ExpiresAt, person.Actor)
         {
             OccurredAt = user.CreatedAt,
         });
@@ -193,19 +205,22 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
     }
 
     /// <summary>A field user: employee ID + PIN, active at once, no Keycloak account (AC2).</summary>
-    public static Result<UserAccount> CreateFieldUser(
-        TimeProvider clock, TenantId tenant, string? firstName, string? lastName, string? employeeId, string? pin,
-        IReadOnlyList<RoleAssignment>? roles, string? actor, RoleLookup? known = null) =>
-        NewFieldUser(clock, tenant, firstName, lastName, employeeId, pin, pinRequired: true, roles, actor, known);
+    public static Result<UserAccount> CreateFieldUser(TimeProvider clock, TenantId tenant, NewFieldUser person, RoleLookup? known = null) =>
+        CreateField(clock, tenant, new FieldDraft(person, PinRequired: true), known);
 
     /// <summary>
     /// A field user without a PIN (Excel import, US-P1-ORG-03: a file never carries PINs): active, but cannot sign in
     /// until an administrator sets the PIN (<see cref="SetPin"/>).
     /// </summary>
-    public static Result<UserAccount> CreateFieldUserWithoutPin(
-        TimeProvider clock, TenantId tenant, string? firstName, string? lastName, string? employeeId,
-        IReadOnlyList<RoleAssignment>? roles, string? actor, RoleLookup? known = null) =>
-        NewFieldUser(clock, tenant, firstName, lastName, employeeId, pin: null, pinRequired: false, roles, actor, known);
+    /// <param name="clock">The clock.</param>
+    /// <param name="tenant">The company.</param>
+    /// <param name="person">The field user; its <see cref="NewFieldUser.Pin"/> is not used.</param>
+    /// <param name="known">The company's roles (default: the catalog's).</param>
+    public static Result<UserAccount> CreateFieldUserWithoutPin(TimeProvider clock, TenantId tenant, NewFieldUser person, RoleLookup? known = null) =>
+        CreateField(clock, tenant, new FieldDraft(person, PinRequired: false), known);
+
+    /// <summary>A field user to create, and whether it gets its PIN now.</summary>
+    private sealed record FieldDraft(NewFieldUser Person, bool PinRequired);
 
     /// <summary>The employee ID as stored (trimmed), or the validation error.</summary>
     public static Result<string> CheckEmployeeId(string? employeeId)
@@ -285,25 +300,25 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
         return Error.Unauthorized("identity.pin_wrong", "Wrong PIN.");
     }
 
-    private static Result<UserAccount> NewFieldUser(
-        TimeProvider clock, TenantId tenant, string? firstName, string? lastName, string? employeeId, string? pin, bool pinRequired,
-        IReadOnlyList<RoleAssignment>? roles, string? actor, RoleLookup? known)
+    private static Result<UserAccount> CreateField(TimeProvider clock, TenantId tenant, FieldDraft draft, RoleLookup? known)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        var (person, pinRequired) = draft;
+        ArgumentNullException.ThrowIfNull(person);
         var lookup = known ?? Domain.Roles.Find;
-        var common = Validate(firstName, lastName, roles, lookup);
+        var common = Validate(person.FirstName, person.LastName, person.Roles, lookup);
         if (!common.IsSuccess)
         {
             return common.Error;
         }
 
-        var (first, last, assignments) = common.Value;
+        var assignments = common.Value.Roles;
         if (assignments.Any(a => lookup(a.Role)!.Office))
         {
             return Error.Validation("identity.role_needs_account", "Office roles need an invited account with a password, not a PIN.");
         }
 
-        var employee = CheckEmployeeId(employeeId);
+        var employee = CheckEmployeeId(person.EmployeeId);
         if (!employee.IsSuccess)
         {
             return employee.Error;
@@ -312,7 +327,7 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
         string? pinHash = null;
         if (pinRequired)
         {
-            var hash = Pin.Hash(pin);
+            var hash = Pin.Hash(person.Pin);
             if (!hash.IsSuccess)
             {
                 return hash.Error;
@@ -321,13 +336,11 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
             pinHash = hash.Value;
         }
 
-        var user = new UserAccount(EntityId.New<UserId>(clock), tenant, UserKind.Field, first, last, assignments, clock.GetUtcNow())
-        {
-            Status = UserStatus.Active,
-            EmployeeId = employee.Value,
-            PinHash = pinHash,
-        };
-        user.Raise(new FieldUserCreated(user.Id.Value, assignments, actor) { OccurredAt = user.CreatedAt });
+        var user = New(clock, tenant, UserKind.Field, common.Value);
+        user.Status = UserStatus.Active;
+        user.EmployeeId = employee.Value;
+        user.PinHash = pinHash;
+        user.Raise(new FieldUserCreated(user.Id.Value, assignments, person.Actor) { OccurredAt = user.CreatedAt });
         return user;
     }
 

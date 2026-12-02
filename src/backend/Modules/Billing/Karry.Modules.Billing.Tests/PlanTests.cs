@@ -84,6 +84,5 @@ public sealed class PlanTests
 
     private static SharedKernel.Results.Result<Plan> Publish(string code, Plan? latest, string[]? features = null,
         Dictionary<string, int>? limits = null, PlanPrice[]? prices = null) =>
-        Plan.Publish(Clock, code, latest, "Starter", features ?? [Features.FieldOperations],
-            limits ?? new Dictionary<string, int> { [Limits.OfficeUsers] = 5 }, prices ?? [Monthly], actor: "operator-1");
+        Plan.Publish(Clock, latest, new PlanDraft(code, "Starter", features ?? [Features.FieldOperations], limits ?? new Dictionary<string, int> { [Limits.OfficeUsers] = 5 }, prices ?? [Monthly]), "operator-1");
 }

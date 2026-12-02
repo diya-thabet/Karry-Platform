@@ -70,7 +70,7 @@ public sealed class InviteUserHandler(
     {
         var current = tenant.Current ?? throw new InvalidOperationException("Inviting needs a tenant.");
         roles ??= await directory.LoadAsync(cancellationToken).ConfigureAwait(false);
-        var invited = UserAccount.Invite(clock, current, command.FirstName, command.LastName, command.Email, command.Phone, command.Roles, actor, roles.Lookup);
+        var invited = UserAccount.Invite(clock, current, new NewOfficeUser(command.FirstName, command.LastName, command.Email, command.Phone, command.Roles, actor), roles.Lookup);
         if (!invited.IsSuccess)
         {
             return invited.Error;

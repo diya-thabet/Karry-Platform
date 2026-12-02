@@ -179,7 +179,7 @@ public sealed class EnrollDeviceHandler(IDeviceStore store, ITenantSlugLookup sl
             return Error.Validation("devices.key_invalid", "The tablet's key or its proof is not valid.");
         }
 
-        var device = Device.Enrol(clock, enrollment, command.Code!, key.X, key.Y, key.Proof, command.Name, command.Model, command.Platform, command.AppVersion);
+        var device = Device.Enrol(clock, enrollment, key, new TabletDetails(command.Name, command.Model, command.Platform, command.AppVersion));
         if (!device.IsSuccess)
         {
             return device.Error;
@@ -203,9 +203,7 @@ public sealed class EnrollDeviceHandler(IDeviceStore store, ITenantSlugLookup sl
             : slugs.ResolveAsync(label.Trim().ToLowerInvariant(), cancellationToken);
 
     /// <summary>The tablet's P-256 public key (x, y) and its proof of possession, decoded; null when any is missing or malformed.</summary>
-    private sealed record DeviceKey(byte[] X, byte[] Y, byte[] Proof);
-
-    private static DeviceKey? KeyOf(EnrollDevice command)
+    private static TabletKey? KeyOf(EnrollDevice command)
     {
         if (command.PublicKey is not { Kty: "EC", Crv: "P-256" } key)
         {
@@ -217,7 +215,7 @@ public sealed class EnrollDeviceHandler(IDeviceStore store, ITenantSlugLookup sl
             return null;
         }
 
-        return Decode(command.Proof) is { } proof ? new DeviceKey(x, y, proof) : null;
+        return Decode(command.Proof) is { } proof ? new TabletKey(command.Code!, x, y, proof) : null;
     }
 
     private static byte[]? Decode(string? base64Url)

@@ -26,7 +26,7 @@ public sealed class AssetRulesTests
     [Fact]
     public void Details_are_trimmed_with_blanks_as_null_and_serials_and_plates_upper_cased()
     {
-        var details = AssetRules.Details(" Pelle ", "excavator", "  ", " Cat   336 ", "ab-12", " 123  tu 4567 ", 2027, Today, Today).Value;
+        var details = AssetRules.Details(new AssetDescription(" Pelle ", "excavator", "  ", " Cat   336 ", "ab-12", " 123  tu 4567 ", 2027, Today), Today).Value;
 
         details.Should().Be(new AssetDetails("Pelle", "excavator", null, "Cat 336", "AB-12", "123 TU 4567", 2027, Today));
     }
@@ -72,7 +72,7 @@ public sealed class AssetRulesTests
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 10, 27, 8, 0, 0, TimeSpan.Zero));
         var (nord, sud) = (Guid.NewGuid(), Guid.NewGuid());
-        var asset = Asset.Register(clock, new TenantId(Guid.NewGuid()), "PEL-01", Details(), nord, "admin");
+        var asset = Asset.Register(clock, new TenantId(Guid.NewGuid()), new NewAsset("PEL-01", Details(), nord, "admin"));
 
         clock.Advance(TimeSpan.FromHours(1));
         asset.MoveTo(clock, sud, "admin").Value.Should().BeTrue();
@@ -89,7 +89,7 @@ public sealed class AssetRulesTests
     public void A_disposed_asset_is_neither_changed_nor_moved()
     {
         var clock = new FakeTimeProvider();
-        var asset = Asset.Register(clock, new TenantId(Guid.NewGuid()), "PEL-01", Details(), Guid.NewGuid(), null);
+        var asset = Asset.Register(clock, new TenantId(Guid.NewGuid()), new NewAsset("PEL-01", Details(), Guid.NewGuid(), null));
         asset.SetStatus(clock, AssetStatus.Disposed, null);
 
         asset.DisposedAt.Should().Be(clock.GetUtcNow());
@@ -102,7 +102,7 @@ public sealed class AssetRulesTests
     private static string? Error(
         string name = "Pelle", string type = "excavator", string? make = null, string? plate = null, int? year = null, DateOnly? acquiredOn = null)
     {
-        var result = AssetRules.Details(name, type, make, null, null, plate, year, acquiredOn, Today);
+        var result = AssetRules.Details(new AssetDescription(name, type, make, null, null, plate, year, acquiredOn), Today);
         return result.IsSuccess ? null : result.Error.Code;
     }
 }

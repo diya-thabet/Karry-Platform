@@ -17,8 +17,7 @@ public sealed class SubscriptionTests
 
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 10, 25, 8, 0, 0, TimeSpan.Zero));
 
-    private static Plan Professional { get; } = Plan.Publish(new FakeTimeProvider(), "professional", null, "Professional",
-        [Features.FieldOperations, Features.Maintenance], new Dictionary<string, int> { [Limits.OfficeUsers] = 15 }, [], actor: null).Value;
+    private static Plan Professional { get; } = Plan.Publish(new FakeTimeProvider(), null, new PlanDraft("professional", "Professional", [Features.FieldOperations, Features.Maintenance], new Dictionary<string, int> { [Limits.OfficeUsers] = 15 }, []), null).Value;
 
     public static TheoryData<SubscriptionStatus> States() => [.. Enum.GetValues<SubscriptionStatus>()];
 

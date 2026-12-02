@@ -209,7 +209,7 @@ public sealed class AssetOperations(
         }
 
         var today = await TodayAsync(cancellationToken).ConfigureAwait(false);
-        var details = AssetRules.Details(input.Name, input.Type, input.Make, input.Model, input.SerialNumber, input.Plate, input.Year, input.AcquiredOn, today);
+        var details = AssetRules.Details(new AssetDescription(input.Name, input.Type, input.Make, input.Model, input.SerialNumber, input.Plate, input.Year, input.AcquiredOn), today);
         if (!details.IsSuccess)
         {
             return details.Error;
@@ -231,7 +231,7 @@ public sealed class AssetOperations(
             return refused;
         }
 
-        var asset = Asset.Register(company.Clock, company.Tenant, code.Value, details.Value, siteId, caller.Subject);
+        var asset = Asset.Register(company.Clock, company.Tenant, new NewAsset(code.Value, details.Value, siteId, caller.Subject));
         AddMeters(asset, newMeters.Value);
         return await store.TrySaveAsync(asset, cancellationToken).ConfigureAwait(false) ? asset : CodeTaken;
     }
@@ -251,7 +251,7 @@ public sealed class AssetOperations(
     {
         foreach (var (kind, initial, on) in newMeters)
         {
-            meters.Add(Meter.Add(company.Clock, company.Tenant, asset.Id, kind, initial, on, caller.Subject));
+            meters.Add(Meter.Add(company.Clock, company.Tenant, new NewMeter(asset.Id, kind, initial, on, caller.Subject)));
         }
     }
 
@@ -287,9 +287,7 @@ public sealed class AssetOperations(
             return RecordVersions.Conflict;
         }
 
-        var details = AssetRules.Details(
-            input.Name, input.Type, input.Make, input.Model, input.SerialNumber, input.Plate, input.Year, input.AcquiredOn,
-            await TodayAsync(cancellationToken).ConfigureAwait(false));
+        var details = AssetRules.Details(new AssetDescription(input.Name, input.Type, input.Make, input.Model, input.SerialNumber, input.Plate, input.Year, input.AcquiredOn), await TodayAsync(cancellationToken).ConfigureAwait(false));
         if (!details.IsSuccess)
         {
             return details.Error;

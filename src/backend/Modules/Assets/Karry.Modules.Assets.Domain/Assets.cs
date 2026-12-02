@@ -84,6 +84,12 @@ public sealed record AssetPhotoChanged(Guid AssetId, string Code, string? Sha256
 [AuditSubject("asset", nameof(AssetId))]
 public sealed record AssetStatusChanged(Guid AssetId, string Code, string From, string To, string? Actor) : DomainEvent;
 
+/// <summary>What describes an asset as it was typed (a form or an import row), before <see cref="AssetRules.Details"/> checks it.</summary>
+public sealed record AssetDescription(string? Name, string? Type, string? Make, string? Model, string? SerialNumber, string? Plate, int? Year, DateOnly? AcquiredOn);
+
+/// <summary>An asset to register: its code, its checked details, the site it starts on, and who registers it.</summary>
+public sealed record NewAsset(string Code, AssetDetails Details, Guid SiteId, string? Actor);
+
 /// <summary>
 /// A machine of the company (US-P1-AST-02): one identity for its whole life, a current site with its site history, and
 /// a status. Tenant-owned (RLS). Disposed, never deleted: its operations keep pointing at it.
@@ -92,18 +98,9 @@ public sealed class Asset : AggregateRoot<AssetId>, ITenantOwned
 {
     private readonly List<SiteAssignment> sites = [];
 
-    private Asset(AssetId id, TenantId tenantId, string code, AssetDetails details, Guid siteId, DateTimeOffset at)
+    private Asset(AssetId id)
         : base(id)
     {
-        TenantId = tenantId;
-        Code = code;
-        Apply(details);
-        SiteId = siteId;
-        LabelToken = AssetLabels.NewToken();
-        sites.Add(new SiteAssignment(tenantId, siteId, at));
-        Status = AssetStatus.Active;
-        CreatedAt = at;
-        ChangedAt = at;
     }
 
     // EF Core
@@ -159,13 +156,25 @@ public sealed class Asset : AggregateRoot<AssetId>, ITenantOwned
     /// <summary>The record version (PostgreSQL <c>xmin</c>): changes with every save; a form sends it back as <c>If-Match</c> (H-C1).</summary>
     public uint Version { get; private set; }
 
-    public static Asset Register(TimeProvider clock, TenantId tenant, string code, AssetDetails details, Guid siteId, string? actor)
+    public static Asset Register(TimeProvider clock, TenantId tenant, NewAsset registered)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(registered);
+        ArgumentNullException.ThrowIfNull(registered.Details);
         var at = clock.GetUtcNow();
-        var asset = new Asset(EntityId.New<AssetId>(clock), tenant, code, details, siteId, at);
-        asset.Raise(new AssetRegistered(asset.Id.Value, asset.Snapshot(), siteId, actor) { OccurredAt = at });
+        var asset = new Asset(EntityId.New<AssetId>(clock))
+        {
+            TenantId = tenant,
+            Code = registered.Code,
+        };
+        asset.Apply(registered.Details);
+        asset.SiteId = registered.SiteId;
+        asset.LabelToken = AssetLabels.NewToken();
+        asset.sites.Add(new SiteAssignment(tenant, registered.SiteId, at));
+        asset.Status = AssetStatus.Active;
+        asset.CreatedAt = at;
+        asset.ChangedAt = at;
+        asset.Raise(new AssetRegistered(asset.Id.Value, asset.Snapshot(), registered.SiteId, registered.Actor) { OccurredAt = at });
         return asset;
     }
 
@@ -317,9 +326,10 @@ public static partial class AssetRules
     /// Validates and normalizes what describes an asset: blanks become null, serial numbers and plates are upper-case
     /// with single spaces, the year is up to next year (a machine ordered now) and the acquisition date up to today.
     /// </summary>
-    public static Result<AssetDetails> Details(
-        string? name, string? type, string? make, string? model, string? serialNumber, string? plate, int? year, DateOnly? acquiredOn, DateOnly today)
+    public static Result<AssetDetails> Details(AssetDescription described, DateOnly today)
     {
+        ArgumentNullException.ThrowIfNull(described);
+        var (name, type, make, model, serialNumber, plate, year, acquiredOn) = described;
         var trimmedName = name?.Trim();
         if (trimmedName is not { Length: > 0 and <= NameMaxLength })
         {

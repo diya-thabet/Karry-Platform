@@ -20,7 +20,7 @@ public sealed class PriceRulesTests
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero));
 
     private PriceList Version(int startsInDays, Guid? customer, params PriceLine[] lines) =>
-        PriceList.Create(clock, TenantId.From(Guid.NewGuid()), Today, Site, customer, "TND", Today.AddDays(startsInDays), lines, "tester").Value;
+        PriceList.Create(clock, TenantId.From(Guid.NewGuid()), Today, new NewPriceList(Site, customer, "TND", Today.AddDays(startsInDays), lines, "tester")).Value;
 
     [Fact]
     [Trait("TestCase", "TC-P3-SAL-002")]
@@ -79,7 +79,7 @@ public sealed class PriceRulesTests
     [Fact]
     public void Prices_are_never_back_dated()
     {
-        var result = PriceList.Create(clock, TenantId.From(Guid.NewGuid()), Today, Site, null, "TND", Today.AddDays(-1), [new PriceLine(Gravel, 30m)], "tester");
+        var result = PriceList.Create(clock, TenantId.From(Guid.NewGuid()), Today, new NewPriceList(Site, null, "TND", Today.AddDays(-1), [new PriceLine(Gravel, 30m)], "tester"));
 
         result.Error.Should().Be(PriceRules.BackDated);
     }

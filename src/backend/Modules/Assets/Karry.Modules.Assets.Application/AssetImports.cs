@@ -148,7 +148,7 @@ public sealed class AssetImport(
             return null;
         }
 
-        var details = AssetRules.Details(reader["name"], reader["type"], reader["make"], reader["model"], reader["serialNumber"], reader["plate"], year, acquiredOn, today);
+        var details = AssetRules.Details(new AssetDescription(reader["name"], reader["type"], reader["make"], reader["model"], reader["serialNumber"], reader["plate"], year, acquiredOn), today);
         if (details.IsSuccess)
         {
             return details.Value;
@@ -163,11 +163,11 @@ public sealed class AssetImport(
     {
         foreach (var (code, details, siteId) in creates)
         {
-            var asset = Asset.Register(clock, Tenant, code, details, siteId, caller.Subject);
+            var asset = Asset.Register(clock, Tenant, new Domain.NewAsset(code, details, siteId, caller.Subject));
             store.Add(asset);
             foreach (var kind in AssetTypes.Find(details.Type)!.DefaultMeters)
             {
-                meters.Add(Meter.Add(clock, Tenant, asset.Id, kind, 0m, details.AcquiredOn ?? today, caller.Subject));
+                meters.Add(Meter.Add(clock, Tenant, new Domain.NewMeter(asset.Id, kind, 0m, details.AcquiredOn ?? today, caller.Subject)));
             }
         }
     }
@@ -350,7 +350,7 @@ public sealed class MeterImport(IAssetStore store, IMeterStore meters, AssetOper
     {
         foreach (var (asset, kind, initial, on) in creates)
         {
-            meters.Add(Meter.Add(clock, Tenant, asset, kind, initial, on, caller.Subject));
+            meters.Add(Meter.Add(clock, Tenant, new Domain.NewMeter(asset, kind, initial, on, caller.Subject)));
         }
     }
 
