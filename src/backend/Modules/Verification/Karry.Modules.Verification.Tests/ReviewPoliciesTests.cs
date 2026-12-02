@@ -31,7 +31,9 @@ public sealed class ReviewPoliciesTests(VerificationHost host) : IClassFixture<V
     {
         var tenant = await ProvisionAsync();
 
-        var defaults = (await PoliciesAsync(tenant)).Single();
+        var types = await PoliciesAsync(tenant);
+        types.Select(p => p.GetProperty("recordType").GetString()).Should().Equal(ReviewRecordTypes.ShiftEntry, ReviewRecordTypes.ScaleTicket);
+        var defaults = types[0];
         using var notRecent = await PublishAsync(tenant, Terms(), TestTokens.ForTenant(tenant, "admin-1"));
         using var controller = await PublishAsync(tenant, Terms(), Recent(tenant, VerificationHost.Controller));
         using var invalid = await PublishAsync(tenant, Terms(slaHours: 0));
@@ -49,7 +51,7 @@ public sealed class ReviewPoliciesTests(VerificationHost host) : IClassFixture<V
         (await CodeAsync(backdated)).Should().Be("verification.policy_backdated");
         unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await published.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("version").GetInt32().Should().Be(1);
-        var current = (await PoliciesAsync(tenant)).Single();
+        var current = (await PoliciesAsync(tenant))[0];
         (current.GetProperty("current").GetProperty("version").GetInt32(), current.GetProperty("current").GetProperty("publishedBy").GetString()).Should().Be((1, "admin-1"));
         (await RowsAsync($"SELECT payload::jsonb->>'slaHours' FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'verification.review_policy_published.v1'"))
             .Should().Equal("12");
