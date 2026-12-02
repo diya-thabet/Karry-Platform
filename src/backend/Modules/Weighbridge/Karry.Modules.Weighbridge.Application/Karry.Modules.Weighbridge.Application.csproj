@@ -7,6 +7,9 @@
     <ProjectReference Include="../Karry.Modules.Weighbridge.Contracts/Karry.Modules.Weighbridge.Contracts.csproj" />
     <!-- An unknown truck created at the desk raises a review flag (RULE-WB-09). -->
     <ProjectReference Include="../../Integrity/Karry.Modules.Integrity.Contracts/Karry.Modules.Integrity.Contracts.csproj" />
+    <!-- A ticket reads its customer, product and price (Sales) and the loose density in force (Materials), ADR-0044. -->
+    <ProjectReference Include="../../Sales/Karry.Modules.Sales.Contracts/Karry.Modules.Sales.Contracts.csproj" />
+    <ProjectReference Include="../../Materials/Karry.Modules.Materials.Contracts/Karry.Modules.Materials.Contracts.csproj" />
     <ProjectReference Include="../../../Karry.BuildingBlocks/Karry.BuildingBlocks.csproj" />
   </ItemGroup>
 </Project>

@@ -34,8 +34,13 @@ public static class WeighbridgePermissions
     /// </summary>
     public const string NumberingManage = "weighbridge.numbering.manage";
 
+    /// <summary>See the scale tickets of one's sites (P3.4): weights, parties, amounts, the frozen price.</summary>
+    public const string TicketsRead = "weighbridge.tickets.read";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
+        new(TicketsRead, ScopeKind.Site, privileged: false,
+            Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),
         new(NumberingManage, ScopeKind.Tenant, privileged: true, Roles.TenantAdmin),
         new(TrucksRead, ScopeKind.Tenant, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),
@@ -357,10 +362,18 @@ public sealed class TruckOperations(
 /// <summary>Today on the company's clock, in its time zone: a tare is not established in the future.</summary>
 internal static class CompanyDay
 {
-    public static async Task<DateOnly> TodayAsync(ITenantDirectory tenants, TenantId tenant, TimeProvider clock, CancellationToken cancellationToken)
+    public static Task<DateOnly> TodayAsync(ITenantDirectory tenants, TenantId tenant, TimeProvider clock, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(clock);
+        return DayOfAsync(tenants, tenant, clock.GetUtcNow(), cancellationToken);
+    }
+
+    /// <summary>The day <paramref name="instant"/> falls on in the company's time zone (a ticket's density version, ADR-0044).</summary>
+    public static async Task<DateOnly> DayOfAsync(ITenantDirectory tenants, TenantId tenant, DateTimeOffset instant, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tenants);
         var zone = (await tenants.FindAsync(tenant, cancellationToken).ConfigureAwait(false))?.TimeZone ?? "UTC";
-        var date = Instant.FromDateTimeOffset(clock.GetUtcNow()).InZone(DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone) ?? DateTimeZone.Utc).Date;
+        var date = Instant.FromDateTimeOffset(instant).InZone(DateTimeZoneProviders.Tzdb.GetZoneOrNull(zone) ?? DateTimeZone.Utc).Date;
         return new DateOnly(date.Year, date.Month, date.Day);
     }
 }

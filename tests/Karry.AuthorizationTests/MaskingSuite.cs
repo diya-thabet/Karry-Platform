@@ -130,7 +130,10 @@ public sealed partial class MaskingSuite : IDisposable
         {
             foreach (var level in new[] { FieldAccess.Masked, FieldAccess.Hidden, FieldAccess.Read })
             {
-                var json = SerializeAs(instance, type, options, fields.ToDictionary(f => f.Field!, f => f.Field == field ? level : FieldAccess.Read, StringComparer.Ordinal));
+                // Several properties may share one field (a ticket's unit price and amount): one level per field.
+                var levels = fields.Select(f => f.Field!).Distinct(StringComparer.Ordinal)
+                    .ToDictionary(f => f, f => f == field ? level : FieldAccess.Read, StringComparer.Ordinal);
+                var json = SerializeAs(instance, type, options, levels);
                 var listed = JsonDocument.Parse(json).RootElement.TryGetProperty(FieldMasking.MaskedFieldsProperty, out var masked)
                     && masked.EnumerateArray().Any(m => m.GetString() == name);
 

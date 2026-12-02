@@ -1524,6 +1524,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weighbridge/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListScaleTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/weighbridge/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetScaleTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3657,6 +3689,15 @@ export interface components {
             lastActivity: null | string;
             complete: boolean;
         };
+        /** @description A weighing: `Kg` (whole kg), when, `Source` (manual or stored_tare), the indicator photo reference. */
+        PassResponse: {
+            /** Format: double */
+            kg: number | string;
+            /** Format: date-time */
+            at: string;
+            source: string;
+            photo: null | string;
+        };
         PayInvoice: {
             /** Format: date */
             paidOn: string;
@@ -4399,6 +4440,57 @@ export interface components {
             /** Format: int32 */
             decimals: number | string;
             unit: string;
+        };
+        TicketListResponse: {
+            items: components["schemas"]["TicketResponse"][];
+        };
+        /**
+         * @description A scale ticket (ADR-0044). `Number`: the site's sequence, or null while only `ProvisionalNumber` is known.
+         *     Masses in kg; `Tonnes` and `CubicMetresLoose` derived from the net; `Amount` at the frozen
+         *     `UnitPrice` in `Currency`, per `Basis` ("t" or "m3-loose").
+         */
+        TicketResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            /** Format: int64 */
+            number?: null | number | string;
+            provisionalNumber?: null | string;
+            direction: string;
+            /** Format: uuid */
+            truckId: string;
+            driver?: null | string;
+            /** Format: uuid */
+            customerId?: null | string;
+            /** Format: uuid */
+            productId: string;
+            firstPass: components["schemas"]["PassResponse"];
+            secondPass: components["schemas"]["PassResponse"];
+            /** Format: double */
+            netKg: number | string;
+            /** Format: double */
+            tonnes: number | string;
+            /** Format: double */
+            cubicMetresLoose?: null | number | string;
+            basis: string;
+            /**
+             * Format: double
+             * @description Sensitive field `sales.prices.unit-price`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            unitPrice?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `sales.prices.unit-price`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            amount?: null | number | string;
+            currency: string;
+            flags: string[];
+            /** Format: uuid */
+            weighmaster: string;
+            /** Format: date-time */
+            issuedAt: string;
+            maskedFields?: null | string[];
         };
         /** @description A truck as the portal or an import sends it; the plate is given once, at registration. */
         TruckInput: {
@@ -10276,6 +10368,59 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListScaleTickets: {
+        parameters: {
+            query?: {
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketListResponse"];
+                };
+            };
+        };
+    };
+    GetScaleTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

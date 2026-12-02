@@ -79,8 +79,7 @@ public sealed class TicketRulesTests
         var amounts = TicketRules.Amounts(26_480m, new TicketSale(TicketBasis.Tonnes, Gravel, null)).Value;
 
         (amounts.NetKg, amounts.Tonnes, amounts.CubicMetresLoose, amounts.PricedQuantity).Should().Be((26_480m, 26.48m, null, 26.48m));
-        amounts.Amount.Amount.Should().Be(326.896m, "26.48 t × 12.345 TND = 326.8956, rounded to the millime");
-        amounts.Amount.Currency.Code.Should().Be("TND");
+        amounts.Amount.Should().Be(326.896m, "26.48 t × 12.345 TND = 326.8956, rounded to the millime");
     }
 
     [Fact]
@@ -93,7 +92,7 @@ public sealed class TicketRulesTests
 
         amounts.CubicMetresLoose.Should().Be(16m, "26.88 t / (1.6 t/m³ × 1.05) = 16 m³");
         amounts.PricedQuantity.Should().Be(16m);
-        amounts.Amount.Amount.Should().Be(197.52m);
+        amounts.Amount.Should().Be(197.52m);
         TicketRules.Amounts(26_880m, new TicketSale(TicketBasis.CubicMetresLoose, Gravel, null)).Error.Should().Be(TicketRules.DensityMissing);
     }
 
@@ -138,7 +137,7 @@ public sealed class TicketRulesTests
         var ticket = ScaleTicket.Issue(clock, new Karry.SharedKernel.Tenancy.TenantId(Guid.CreateVersion7()), Request(Outbound(14_250m, 40_730m), Plain)).Value;
 
         (ticket.Number, ticket.ProvisionalNumber, ticket.Direction).Should().Be((42L, null, TicketDirection.Outbound));
-        (ticket.Amounts.NetKg, ticket.Amounts.Tonnes, ticket.Amounts.Amount.Amount).Should().Be((26_480m, 26.48m, 326.896m));
+        (ticket.Amounts.NetKg, ticket.Amounts.Tonnes, ticket.Amounts.Amount).Should().Be((26_480m, 26.48m, 326.896m));
         ticket.Sale.Price.Should().Be(Gravel, "the price the ticket was issued at stays on it");
         ticket.FirstPass.Kg.Should().Be(14_250m);
         ticket.IssuedAt.Should().Be(Morning.AddMinutes(30));
