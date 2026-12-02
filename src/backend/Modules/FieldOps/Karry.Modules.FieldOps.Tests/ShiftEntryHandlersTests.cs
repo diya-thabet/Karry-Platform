@@ -101,7 +101,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         {
             Remarks = "cold start",
         }));
-        var end = await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 2, ShiftStart.AddHours(8), "12490.0", new EndOptions
+        var end = await HandleAsync(TenantA, EndShiftEntry.Name, End(root, ShiftStart.AddHours(8), "12490.0", new EndOptions
         {
             Stoppages = """[{"reason":"weather","minutes":30}]""",
         }));
@@ -125,7 +125,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
 
         (await HandleAsync(TenantA, StartShiftEntry.Name, Signed(Record(root, ShiftStart, "10.0"), 1, new SignedContext(Geo: Geo(36.80451234, 10.0056, 12.2)))))
             .Should().Be(new HandlerOutcome.Accepted(root));
-        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 2, ShiftStart.AddHours(8), "18.0", new EndOptions { Geo = Geo(-36.8, -10.5, 0) })))
+        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, ShiftStart.AddHours(8), "18.0", new EndOptions { Geo = Geo(-36.8, -10.5, 0) })))
             .Should().Be(new HandlerOutcome.Accepted(root));
 
         (await RowsAsync(TenantA, "SELECT version || '|' || coalesce(start_latitude || ',' || start_longitude || ',' || start_accuracy_m, '-') || '|' "
@@ -164,7 +164,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         var root = Guid.CreateVersion7();
 
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(root, ShiftStart, "1000.0", new StartOptions { Meter = kmMeter }));
-        var end = await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 2, ShiftStart.AddHours(8), "1240.0"));
+        var end = await HandleAsync(TenantA, EndShiftEntry.Name, End(root, ShiftStart.AddHours(8), "1240.0"));
 
         end.Should().Be(new HandlerOutcome.Accepted(root));
     }
@@ -261,13 +261,13 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     {
         var root = Guid.CreateVersion7();
 
-        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 2, ShiftStart.AddHours(8), "18.0"))).Should().Be(EndShiftEntry.EntryUnknown);
+        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, ShiftStart.AddHours(8), "18.0"))).Should().Be(EndShiftEntry.EntryUnknown);
         EndShiftEntry.EntryUnknown.Retryable.Should().BeTrue();
         (await HandleAsync(TenantA, StartShiftEntry.Name, Start(root, ShiftStart, "10.0"))).Should().Be(new HandlerOutcome.Accepted(root));
         (await HandleAsync(TenantA, StartShiftEntry.Name, Start(root, ShiftStart, "10.0"))).Should().Be(StartShiftEntry.EntryExists);
-        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 3, ShiftStart.AddHours(8), "18.0"))).Should().Be(EndShiftEntry.VersionConflict);
-        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 2, ShiftStart.AddHours(8), "18.0"))).Should().Be(new HandlerOutcome.Accepted(root));
-        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 3, ShiftStart.AddHours(8), "18.0"))).Should().Be(EndShiftEntry.VersionConflict);
+        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, ShiftStart.AddHours(8), "18.0", new EndOptions { Version = 3 }))).Should().Be(EndShiftEntry.VersionConflict);
+        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, ShiftStart.AddHours(8), "18.0"))).Should().Be(new HandlerOutcome.Accepted(root));
+        (await HandleAsync(TenantA, EndShiftEntry.Name, End(root, ShiftStart.AddHours(8), "18.0", new EndOptions { Version = 3 }))).Should().Be(EndShiftEntry.VersionConflict);
 
         (await ScalarAsync<long>(database.Admin, "SELECT count(*) FROM fieldops.shift_entries")).Should().Be(2);
         (await ScalarAsync<long>(database.Admin, "SELECT count(*) FROM audit.signature_envelopes")).Should().Be(2);
@@ -283,7 +283,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         (await HandleAsync(TenantA, StartShiftEntry.Name, handover)).Should().Be(StartShiftEntry.PreviousUnknown);
         StartShiftEntry.PreviousUnknown.Retryable.Should().BeTrue();
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(first, ShiftStart, "10.0"));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(first, 2, ShiftStart.AddHours(4), "14.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(first, ShiftStart.AddHours(4), "14.0"));
         (await HandleAsync(TenantA, StartShiftEntry.Name, handover)).Should().Be(new HandlerOutcome.Accepted(second));
 
         (await RowsAsync(TenantA, $"SELECT segment_no || '|' || operator_id || '|' || previous_root_id FROM fieldops.shift_entries WHERE root_id = '{second}'"))
@@ -297,7 +297,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     {
         var (first, second) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(first, ShiftStart, "10.0"));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(first, 2, ShiftStart.AddHours(4), "14.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(first, ShiftStart.AddHours(4), "14.0"));
 
         var outcome = await HandleAsync(TenantA, StartShiftEntry.Name, Start(second, ShiftStart.AddHours(4), "14.5", new StartOptions
         {
@@ -315,13 +315,13 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     {
         var (day, night, nextDay, early) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(day, ShiftStart, "100.0"));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, 2, ShiftStart.AddHours(8), "108.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, ShiftStart.AddHours(8), "108.0"));
 
         var continues = await HandleAsync(TenantA, StartShiftEntry.Name, Start(night, ShiftStart.AddHours(8), "108.0", new StartOptions
         {
             Signer = NextOperator,
         }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(night, 2, ShiftStart.AddHours(16), "116.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(night, ShiftStart.AddHours(16), "116.0"));
         var lower = await HandleAsync(TenantA, StartShiftEntry.Name, Start(nextDay, ShiftStart.AddDays(1), "115.0"));
         var beforeAnyEnd = await HandleAsync(TenantA, StartShiftEntry.Name, Start(early, ShiftStart.AddDays(-1), "50.0", new StartOptions
         {
@@ -332,7 +332,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         lower.Should().BeEquivalentTo(new HandlerOutcome.Conflict(nextDay, [ShiftEntryFlags.Continuity]), "the night shift ended at 116.0 (TC-P2-FO-007)");
         beforeAnyEnd.Should().Be(new HandlerOutcome.Accepted(early), "no end of the meter comes before it: nothing to compare with");
 
-        var ended = await HandleAsync(TenantA, EndShiftEntry.Name, End(nextDay, 2, ShiftStart.AddDays(1).AddHours(8), "123.0"));
+        var ended = await HandleAsync(TenantA, EndShiftEntry.Name, End(nextDay, ShiftStart.AddDays(1).AddHours(8), "123.0"));
         ended.Should().Be(new HandlerOutcome.Accepted(nextDay), "the end raises nothing new");
         (await RowsAsync(TenantA, $"SELECT version || ':' || array_to_string(flags, ',') FROM fieldops.shift_entries WHERE root_id = '{nextDay}' ORDER BY version"))
             .Should().Equal("1:RULE-FO-01", "2:RULE-FO-01");
@@ -343,7 +343,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     {
         var (day, forgotten, next) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(day, ShiftStart, "100.0"));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, 2, ShiftStart.AddHours(8), "108.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, ShiftStart.AddHours(8), "108.0"));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(forgotten, ShiftStart.AddHours(8), "108.0", new StartOptions { Signer = NextOperator }));
 
         var outcome = await HandleAsync(TenantA, StartShiftEntry.Name, Start(next, ShiftStart.AddDays(1), "116.0", new StartOptions
@@ -388,8 +388,8 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             Meter = otherMeter,
             Asset = meters.All[otherMeter].AssetId,
         }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(excavator, 2, ShiftStart.AddHours(2), "12.0"));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(truck, 2, ShiftStart.AddHours(3), "502.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(excavator, ShiftStart.AddHours(2), "12.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(truck, ShiftStart.AddHours(3), "502.0"));
         var afterBoth = await HandleAsync(TenantA, StartShiftEntry.Name, Start(later, ShiftStart.AddHours(3), "12.0"));
 
         second.Should().BeEquivalentTo(new HandlerOutcome.Conflict(truck, [ShiftEntryFlags.Overlap]));
@@ -407,7 +407,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         meters.All[meter] = meters.All[HourMeter] with { MeterId = meter };
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(day, ShiftStart, "100.0", new StartOptions { Meter = meter }));
         var (dayEnd, nightStart) = ("sha256:" + new string('1', 64), "sha256:" + new string('2', 64));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, 2, ShiftStart.AddHours(8), "108.0", new EndOptions { Photo = dayEnd }));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, ShiftStart.AddHours(8), "108.0", new EndOptions { Photo = dayEnd }));
 
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(night, ShiftStart.AddHours(12), "110.5", new StartOptions
         {
@@ -432,7 +432,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         var (meter, monday, tuesday, wednesday) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         meters.All[meter] = meters.All[HourMeter] with { MeterId = meter };
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(monday, ShiftStart, "100.0", new StartOptions { Meter = meter }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(monday, 2, ShiftStart.AddHours(8), "108.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(monday, ShiftStart.AddHours(8), "108.0"));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(wednesday, ShiftStart.AddDays(2), "116.0", new StartOptions
         {
             Meter = meter,
@@ -448,7 +448,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         }));
         (await FlagsAsync(TenantA, brief: true)).Should().Equal(
             [$"{monday}>{wednesday}|re-evaluated"], "Tuesday is still running: nothing to compare Wednesday with yet");
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(tuesday, 2, ShiftStart.AddDays(1).AddHours(8), "115.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(tuesday, ShiftStart.AddDays(1).AddHours(8), "115.0"));
 
         (await FlagsAsync(TenantA, brief: true)).Should().Equal($"{monday}>{wednesday}|re-evaluated", $"{tuesday}>{wednesday}|open");
         (await ScalarAsync<long>(database.Admin, "SELECT count(*) FROM audit.ledger_entries WHERE event_type = 'integrity.flag_closed.v1'")).Should().Be(1);
@@ -462,7 +462,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         var (meter, day, night) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         meters.All[meter] = meters.All[HourMeter] with { MeterId = meter };
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(day, ShiftStart, "12480.0", new StartOptions { Meter = meter }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, 2, ShiftStart.AddHours(8), "12488.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, ShiftStart.AddHours(8), "12488.0"));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(night, ShiftStart.AddHours(12), "3.0", new StartOptions
         {
             Meter = meter,
@@ -530,7 +530,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             Signer = Guid.CreateVersion7(),
             Photo = own,
         }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(same, 2, ShiftStart.AddHours(8), "28.0", new EndOptions { Photo = own }));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(same, ShiftStart.AddHours(8), "28.0", new EndOptions { Photo = own }));
 
         (await RowsAsync(TenantA, "SELECT e.root_id || '|' || f.key || '|' || f.related::text || '|' || (f.details->>'sameAsStart') FROM integrity.flags f "
             + "JOIN fieldops.shift_entries e ON e.envelope_id = f.subject_id WHERE f.rule = 'RULE-FO-06' ORDER BY f.opened_at"))
@@ -604,7 +604,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             Signer = Guid.CreateVersion7(),
             Geo = Geo(36.9, 10.0, 15),
         }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(outside, 2, ShiftStart.AddHours(8), "18.0", new EndOptions { Geo = Geo(36.81, 10.0, 8) }));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(outside, ShiftStart.AddHours(8), "18.0", new EndOptions { Geo = Geo(36.81, 10.0, 8) }));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(unknown, ShiftStart, "10.0", new StartOptions
         {
             Meter = FreshMeter(),
@@ -622,9 +622,9 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     {
         var (bad, good) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(bad, ShiftStart, "100.0"));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(bad, 2, ShiftStart.AddHours(8), "99.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(bad, ShiftStart.AddHours(8), "99.0"));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(good, ShiftStart.AddHours(9), "99.0", new StartOptions { Signer = NextOperator }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(good, 2, ShiftStart.AddHours(17), "107.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(good, ShiftStart.AddHours(17), "107.0"));
 
         (await RowsAsync(TenantA, "SELECT rule || '|' || subject_type || '|' || subject_id || '|' || key || '|' || details::text FROM integrity.flags WHERE rule = 'RULE-FO-02'"))
             .Should().Equal($"RULE-FO-02|shift_entry|{bad}|delta|{{\"delta\": \"-1.0\", \"minutes\": \"480\", \"endValue\": \"99.0\", \"meterKind\": \"hours\", \"startValue\": \"100.0\", \"toleranceHours\": \"0.5\"}}");
@@ -643,13 +643,13 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             Meter = FreshMeter(),
             Signer = Guid.CreateVersion7(),
         }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(within, 2, ShiftStart.AddHours(8), "18.8"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(within, ShiftStart.AddHours(8), "18.8"));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(beyond, ShiftStart, "10.0", new StartOptions
         {
             Meter = FreshMeter(),
             Signer = Guid.CreateVersion7(),
         }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(beyond, 2, ShiftStart.AddHours(8), "19.1"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(beyond, ShiftStart.AddHours(8), "19.1"));
 
         (await RowsAsync(TenantA, "SELECT subject_id || '|' || (details->>'toleranceHours') FROM integrity.flags WHERE rule = 'RULE-FO-02'")).Should().Equal($"{beyond}|1.0");
         (await RowsAsync(TenantA, $"SELECT array_to_string(flags, ',') FROM fieldops.shift_entries WHERE root_id = '{within}' AND version = 2"))
@@ -699,7 +699,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         meters.All[siteMeter] = meters.All[HourMeter] with { MeterId = siteMeter };
         meters.All[awayMeter] = meters.All[HourMeter] with { MeterId = awayMeter, Sites = [new AssetSiteAssignment(OtherSite, ShiftStart.AddDays(-30))] };
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(first, ShiftStart, "100.0", new StartOptions { Meter = siteMeter }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(first, 2, ShiftStart.AddHours(4), "104.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(first, ShiftStart.AddHours(4), "104.0"));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(second, ShiftStart.AddHours(4), "104.0", new StartOptions
         {
             Meter = siteMeter,
@@ -747,7 +747,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             Meter = meter,
             Signer = NextOperator,
         }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(later, 2, ShiftStart.AddHours(16), "26.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(later, ShiftStart.AddHours(16), "26.0"));
 
         var delta = await MeterStatesAsync(TenantA, since: cursor);
 
@@ -784,7 +784,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         var (meter, day, night) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         meters.All[meter] = meters.All[HourMeter] with { MeterId = meter };
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(day, ShiftStart, "100.0", new StartOptions { Meter = meter }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, 2, ShiftStart.AddHours(8), "108.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(day, ShiftStart.AddHours(8), "108.0"));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(night, ShiftStart.AddHours(12), "110.0", new StartOptions
         {
             Meter = meter,
@@ -831,7 +831,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         var (driver, ended, running) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         var otherAsset = Guid.CreateVersion7();
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(ended, ShiftStart, "100.0", new StartOptions { Meter = FreshMeter(), Signer = driver }));
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(ended, 2, ShiftStart.AddHours(8), "108.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(ended, ShiftStart.AddHours(8), "108.0"));
         shifts.Shift = null; // no shift: a segment without an end runs 12 h (MaxOpenRun)
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(running, ShiftStart.AddDays(1), "10.0", new StartOptions
         {
@@ -875,7 +875,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         var flaggedNow = await Check(shiftEnd.AddMinutes(61));
         await Check(shiftEnd.AddMinutes(90));
         var raised = await Flags();
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 2, shiftEnd.AddMinutes(95), "108.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(root, shiftEnd.AddMinutes(95), "108.0"));
 
         early.Should().Be(0, "within the hour of grace");
         flaggedNow.Should().Be(1);
@@ -931,7 +931,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             Meter = FreshMeter(),
             Signer = Guid.CreateVersion7(),
         }));
-        var end = End(ended, 2, ShiftStart.AddHours(8), "99.0");
+        var end = End(ended, ShiftStart.AddHours(8), "99.0");
         await HandleAsync(TenantA, EndShiftEntry.Name, end);
         await HandleAsync(TenantA, EndShiftEntry.Name, end);
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(running, ShiftStart, "10.0", new StartOptions
@@ -967,7 +967,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(goneEntry, ShiftStart, "10.0", new StartOptions { Meter = FreshMeter(), Signer = gone }));
         await HandleAsync(TenantA, StartShiftEntry.Name, Start(fineEntry, ShiftStart, "10.0", new StartOptions { Meter = FreshMeter(), Signer = fine }));
         // The end is signed by the operator of the tablet; the stranger's entry is ended by an allowed person.
-        await HandleAsync(TenantA, EndShiftEntry.Name, End(strangerEntry, 2, ShiftStart.AddHours(8), "18.0"));
+        await HandleAsync(TenantA, EndShiftEntry.Name, End(strangerEntry, ShiftStart.AddHours(8), "18.0"));
 
         (await RowsAsync(TenantA, "SELECT e.root_id || '|' || f.key || '|' || f.severity || '|' || (f.details->>'reason') || '|' || (f.details->>'signer') || '|' "
             + "|| coalesce(f.details->>'deactivatedAt', '-') FROM integrity.flags f JOIN (SELECT DISTINCT envelope_id, root_id FROM fieldops.shift_entries) e "
@@ -1060,7 +1060,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     private async Task PlantEndAsync(AnomalyPlanter planter, PlantedSegment segment, decimal endValue)
     {
         var facts = planter.Facts(segment.Root, "end");
-        var end = End(segment.Root, 2, segment.StartedAt.AddHours(8), Text(endValue), new EndOptions
+        var end = End(segment.Root, segment.StartedAt.AddHours(8), Text(endValue), new EndOptions
         {
             Photo = facts.Photo,
             Captured = facts.Captured,
@@ -1193,7 +1193,7 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
             Meter = meter,
             Signer = Guid.CreateVersion7(),
         }));
-        return await HandleAsync(TenantA, EndShiftEntry.Name, End(root, 2, endedAt, endValue)) switch
+        return await HandleAsync(TenantA, EndShiftEntry.Name, End(root, endedAt, endValue)) switch
         {
             HandlerOutcome.Conflict conflict => conflict with { RecordId = null },
             var other => other,
@@ -1237,6 +1237,9 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
     /// <summary>What an end command may change from the ordinary one: no stoppages, a fresh captured photo.</summary>
     private sealed record EndOptions
     {
+        /// <summary>The version the end records (2: the version every start makes).</summary>
+        public int Version { get; init; } = 2;
+
         public string? Stoppages { get; init; }
 
         public JsonObject? Geo { get; init; }
@@ -1292,9 +1295,10 @@ public sealed class ShiftEntryHandlersTests(FieldOpsDatabase postgres) : IClassF
         return payload;
     }
 
-    private JsonObject End(Guid root, int version, DateTimeOffset endedAt, string endValue, EndOptions? options = null)
+    private JsonObject End(Guid root, DateTimeOffset endedAt, string endValue, EndOptions? options = null)
     {
         options ??= new EndOptions();
+        var version = options.Version;
         var endPhoto = options.Photo ?? NextPhoto();
         var record = new JsonObject
         {
