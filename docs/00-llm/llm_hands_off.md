@@ -351,6 +351,27 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-12-02 — P3.Q steps 17–22 from CodeScene's per-file review; CodeScene configured (agent)
+
+- **CodeScene configured** (in the owner's signed-in browser session):
+  - 37 architectural components;
+  - exclusions for migrations, `schema.ts`, the k6 bundle and `spikes/`;
+  - the default `**/assets/**` filter removed, because it hid the portal's Assets feature.
+
+  See [code-health.md](../05-quality/code-health.md) §3.
+- **KPIs (1 Dec):** average 9.60 (was 9.25), hotspot health 9.73 (was 7.07), worst file 8.03 (was 2.84). Every P3.Q target is met.
+- **Merged:**
+  - #307: CI time budgets alone; countersign tests (nightly mutation back to 84.59 % on Trust.Application); SonarCloud blocker.
+  - #308–#312: steps 17–21, see code-health.md §4.
+- **Per-file review endpoint:** `…/hotspots/biomarkers/review/on-demand?name=Karry-Platform%2F<path>` gives every finding with its function and line. Read it before refactoring a file.
+- **Lessons:**
+  - CodeScene counts **two** logical operators in one condition as complex.
+  - React components count every `??`, `?.`, ternary and inline handler.
+  - Keep behaviour exactly: for example, publish a key version before remembering it (countersigning), and keep each tenant guard's order (tenant resolution).
+  - Local runs on this machine time out under load (FieldOps, Trust anchoring, `DatabaseOutageTests`); rerun the failed class alone before believing a failure.
+- **Nightly:** the `stability` runs now exclude `Category=Timing` (#308). The `cross-spawn` bump waits for the 7-day rule (from 2026-12-05 18:49 UTC).
+- **Next:** domain aggregates with long constructors (a design step: EF Core and events use them), then the remaining application files in code-health.md §4.
+
 ### 2026-12-01 (night) — P3.Q step 16 (tooling) and a CI health pass (agent)
 
 - **Merged:** #305 (tests below 9). CodeScene: 13 files improved, 9 to 10.0; `shift-change.js` 7.86 → 9.39. The nightly workflow was dispatched on the branch first: the load job passed with the refactored script.
