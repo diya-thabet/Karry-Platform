@@ -33,6 +33,12 @@ derived through the units engine with the **density version id** in force at the
 Blocked customer → refused unless the site manager's override (RULE-WB-07, audited). Stored-tare single pass only when
 the tenant allows it, flagged `STORED_TARE`. A manual weight needs an in-app indicator photo (RULE-WB-05).
 
+As built (P3.4): the company's setting sits beside its numbering policy (off by default).
+`PUT /api/v1/weighbridge/numbering/stored-tare` changes it with `weighbridge.numbering.manage`, a recent sign-in and
+`If-Match`, and is ledgered as `weighbridge.stored_tare_policy_changed.v1`. `GET /numbering` and the desk's
+`GET /numbering/desk` return it as `storedTareAllowed`, so a desk offers a single pass only where it is allowed. The
+server still checks it at issue.
+
 ### 3. Immutable
 
 The weighmaster's signature envelope covers weights, photo hashes, parties, product and price. The table is
@@ -72,6 +78,23 @@ it covers the two passes and carries the ticket's flags; it names no machine. A 
 tickets (auto-approval, SLA). A ticket is never corrected in place: a correction is refused
 (`weighbridge.ticket_not_correctable`), so the controller rejects it with a reason and the site reverses it (P3.6).
 The weighmaster may not decide on their own tickets.
+
+### 7. Security review (P3.4, 2026-12-02)
+
+Against the card's threats (T-ticket-tamper, T-05 replay, T-08 repudiation) and the public verification of tickets.
+
+| Threat | What holds it | Proved by |
+|---|---|---|
+| A weight, photo hash or party changed after signing | The record is read strictly (no unknown member, types checked), and Trust checks that the envelope's `payloadHash` is the record's and that the desk's key signed the envelope. The price is not in the record: the server freezes it (ADR-0042). | `TicketIssuingTests`: a record changed after signing, or of another shape, is refused and nothing is written |
+| Replay of a command, or another record claiming a stored ticket | The ticket's ID is the record's; the same envelope again stores nothing new, and another envelope for a stored ticket is refused (`weighbridge.ticket_exists`). The command ID and sequence are Sync's (T-05). | `TicketIssuingTests`: a command sent again |
+| A ticket changed or removed after issue (T-08) | The table refuses `UPDATE` and `DELETE` by trigger, and both are revoked with `TRUNCATE` from the application role. A wrong ticket is reversed (P3.6). | `TicketIssuingTests` (TC-P3-WB-004) |
+| A desk naming a signer who may not sign on its site | Identity's `IFieldSigners` is asked when the command is handled. The ticket is kept, because an offline desk could not know, but flagged `SIGNER_NOT_ALLOWED` for review (as FieldOps flags a shift entry). **Found and fixed in this review.** | `TicketIssuingTests`: a ticket signed by someone turned away |
+| A reviewer deciding on their own ticket | The weighmaster is the review item's producer; Verification refuses their decision (ADR-0037 §4). | Verification's separation-of-duties tests |
+| The public page leaking a ticket's business | The verify answer names the company, the site, the day and the ticket's number, never a price, a customer or a person. It needs the envelope's token from the QR's fragment, as for a shift report. | `ScaleTicketIssuingTests`, ADR-0040's verification tests |
+| A ticket of another company or site printed or read | Tickets, envelopes and review items are under RLS. The PDF needs `documents.scale-tickets.read` on the ticket's site, and its price is masked for a role Sales does not name. | Isolation suite (every operation), `ScaleTicketContentsTests` |
+
+Residual: the signer's role is not checked against "weighmaster" (anyone with a role on the site may sign at a desk);
+RULE-WB-06 and the ticket review policy (P3.7) watch the pattern.
 
 ## Consequences
 

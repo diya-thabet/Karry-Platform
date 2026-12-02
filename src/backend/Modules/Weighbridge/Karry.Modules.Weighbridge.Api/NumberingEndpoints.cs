@@ -6,6 +6,7 @@ using Karry.BuildingBlocks.Idempotency;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
+using Karry.SharedKernel.Results;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -47,6 +48,14 @@ internal static class NumberingEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("SetNumberingPolicy");
 
+        // A single pass on the stored tare weighs nothing at the second pass: a privileged change too.
+        endpoints.MapPut("/numbering/stored-tare", SetStoredTareAsync)
+            .RequirePermission(WeighbridgePermissions.NumberingManage)
+            .RequireRecentSignIn()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("SetStoredTarePolicy");
+
         endpoints.MapGet("/number-blocks", ListBlocksAsync)
             .RequirePermission(WeighbridgePermissions.NumberingManage)
             .WithName("ListNumberBlocks");
@@ -72,7 +81,7 @@ internal static class NumberingEndpoints
     private static async Task<Ok<DeskNumberingResponse>> DeskAsync(ClaimsPrincipal user, [FromServices] NumberingOperations numbering, CancellationToken cancellationToken)
     {
         var desk = await numbering.DeskAsync(DeviceCaller.From(user)!.Value, cancellationToken).ConfigureAwait(false);
-        return TypedResults.Ok(new DeskNumberingResponse(NumberingRules.PolicyCode(desk.Policy), [.. desk.Blocks.Select(NumberBlockResponse.From)]));
+        return TypedResults.Ok(new DeskNumberingResponse(NumberingRules.PolicyCode(desk.Policy), [.. desk.Blocks.Select(NumberBlockResponse.From)], desk.StoredTareAllowed));
     }
 
     private static async Task<Ok<NumberingSettingsResponse>> SettingsAsync(
@@ -94,12 +103,31 @@ internal static class NumberingEndpoints
         }
 
         var result = await call.Numbering.SetPolicyAsync(request.Policy, expected.Value, call.CancellationToken).ConfigureAwait(false);
+        return Answer(result, call.Response);
+    }
+
+    /// <summary><c>If-Match</c> as for the policy; <c>allowed</c>: whether a desk may issue on a single pass with the stored tare.</summary>
+    private static async Task<Results<Ok<NumberingSettingsResponse>, ProblemHttpResult>> SetStoredTareAsync(
+        StoredTareRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] NumberingCall call)
+    {
+        var expected = RecordVersionHttp.Expected(ifMatch);
+        if (!expected.IsSuccess)
+        {
+            return expected.Error.ToProblem();
+        }
+
+        var result = await call.Numbering.SetStoredTareAsync(request.Allowed, expected.Value, call.CancellationToken).ConfigureAwait(false);
+        return Answer(result, call.Response);
+    }
+
+    private static Results<Ok<NumberingSettingsResponse>, ProblemHttpResult> Answer(Result<NumberingSettings> result, HttpResponse response)
+    {
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
-        call.Response.SetETag(result.Value.Version);
+        response.SetETag(result.Value.Version);
         return TypedResults.Ok(NumberingSettingsResponse.From(result.Value));
     }
 
@@ -125,6 +153,9 @@ public sealed record ReserveBlockRequest(int? Size);
 /// <summary><c>online_only</c> or <c>provisional_allowed</c>.</summary>
 public sealed record NumberingPolicyRequest(string? Policy);
 
+/// <summary>Whether a desk may issue a ticket on a single pass with the truck's registered tare (flagged <c>STORED_TARE</c>).</summary>
+public sealed record StoredTareRequest(bool? Allowed);
+
 /// <summary>Why the numbers a block has left are voided (1 to 200 characters).</summary>
 public sealed record VoidBlockRequest(string? Reason);
 
@@ -142,16 +173,22 @@ public sealed record NumberBlockResponse(
 
 public sealed record NumberBlockListResponse(IReadOnlyList<NumberBlockResponse> Items);
 
-/// <summary>A desk's numbering: the company's policy (<c>online_only</c> or <c>provisional_allowed</c>) and the desk's open blocks.</summary>
-public sealed record DeskNumberingResponse(string Policy, IReadOnlyList<NumberBlockResponse> Blocks);
+/// <summary>
+/// A desk's numbering: the company's policy (<c>online_only</c> or <c>provisional_allowed</c>), the desk's open blocks, and
+/// whether a single pass on the stored tare is allowed.
+/// </summary>
+public sealed record DeskNumberingResponse(string Policy, IReadOnlyList<NumberBlockResponse> Blocks, bool StoredTareAllowed);
 
-/// <summary>The company's numbering policy and the settings version (sent back as <c>If-Match</c>).</summary>
-public sealed record NumberingSettingsResponse(string Policy, string Version)
+/// <summary>
+/// The company's numbering policy, whether a single pass on the stored tare is allowed, and the settings version (sent
+/// back as <c>If-Match</c>).
+/// </summary>
+public sealed record NumberingSettingsResponse(string Policy, bool StoredTareAllowed, string Version)
 {
     public static NumberingSettingsResponse From(NumberingSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new(NumberingRules.PolicyCode(settings.Policy), RecordVersionHttp.ETag(settings.Version));
+        return new(NumberingRules.PolicyCode(settings.Policy), settings.StoredTareAllowed, RecordVersionHttp.ETag(settings.Version));
     }
 }
 

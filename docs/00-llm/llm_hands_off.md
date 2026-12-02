@@ -351,6 +351,21 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 ## 10. Session Log (newest first)
 
+### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
+
+- **Merged:** slice 1 (#328, the ticket in the domain), 2a (#329, Sales directory and Materials density book), 2b (#330, storage, issuing, portal reads), 2c (#331, the signed command `weighbridge.ticket.issue.v1`; Trust holds the strict `SignedPayloads` reader).
+- **Merged later the same evening:** 3a (#332, the ticket's PDF with a verifiable QR), 3b (#335, tickets in review: each issued ticket is submitted to Verification in its transaction; a correction is refused, a ticket is reversed), 3c (#336, the company's stored-tare setting, `PUT /weighbridge/numbering/stored-tare`), 3d (#337, the security review, ADR-0044 §7: a signer who may not sign on the site is flagged `SIGNER_NOT_ALLOWED`; `TicketSyncTests` in the Host is P3.4's "done when"). **P3.4 is done.**
+- **Stacked PRs close when their base branch is deleted** (the guard deletes the merged branch): #333 and #334 closed that way and were reopened as #335 and #336. Open each next PR against `main` after the previous one merges, or retarget it before the merge.
+- **CI lessons from #332:**
+  - `openapi-diff` fails when a response property becomes nullable (`response-property-became-nullable`). The ignore file is only for a contract that described the wire wrongly. The fix kept `shiftCode` a required string, empty for a document of no shift.
+  - The coverage gate is per assembly (90 %). A reader used only by another module's tests (with a fake) is uncovered in its own: test `TicketFactsReader` in the Weighbridge tests.
+  - A new project reference changes the `packages.lock.json` of every project above it (Host, Workers, test projects). Commit them in the same PR, or `--locked-mode` restore fails.
+  - CodeScene on new code: 5 arguments (`Verification(section, hash, uri, english, roll)`) and a method with many `??`/ternaries both fail; pack arguments in a private record struct, and move branches to helpers.
+- **GitHub outage (2026-12-02 afternoon):** Actions had a major outage, so PRs got no checks; the merge guard waited, then refused on the first failure it saw. Check githubstatus.com before suspecting the repository.
+- **Mistake:** a status message claimed PR #333 was open before it was pushed. Report a PR only after `gh pr create` returns its URL.
+- **Next:** P3.5, the weighbridge desk, per [its slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.5-desk-plan.md): slice 1 (device role at enrollment) is in progress on `feat/p3.5-desk-role`; the `cross-spawn` bump after 2026-12-05 18:49 UTC.
+- **Local gotcha:** `KeycloakLoginTests.The_realm_upgrade_script_finds_a_freshly_imported_realm_up_to_date` fails on this Windows machine because it starts `python3` (only `python` exists here); CI (Linux) runs it.
+
 ### 2026-12-02 (afternoon) — P3.Q closed; P3.3 ticket numbering done (agent)
 
 - **P3.Q closed** (#324): every target met (average 9.71, hotspots 9.73, worst file 9.02, none below 9).
