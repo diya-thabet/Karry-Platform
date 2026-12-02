@@ -66,3 +66,17 @@ internal sealed class MaterialDirectory(MaterialsDbContext db) : IMaterialDirect
             .Select(m => new MaterialSummary(m.Id.Value, m.Code, m.Name, m.Kind == MaterialKind.Product, m.Status == MaterialStatus.Archived))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 }
+
+internal sealed class DensityBook(MaterialsDbContext db) : IDensityBook
+{
+    public async Task<LooseDensity?> LooseOnAsync(Guid materialId, DateOnly day, CancellationToken cancellationToken)
+    {
+        var material = await db.Materials.AsNoTracking().SingleOrDefaultAsync(m => m.Id == new MaterialId(materialId), cancellationToken).ConfigureAwait(false);
+        if (material?.VersionOn(day) is not { } version)
+        {
+            return null;
+        }
+
+        return version.Loose is { } loose ? new LooseDensity(materialId, version.EffectiveFrom, loose, version.Moisture) : null;
+    }
+}

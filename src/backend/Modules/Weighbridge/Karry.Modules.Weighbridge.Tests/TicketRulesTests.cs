@@ -87,7 +87,7 @@ public sealed class TicketRulesTests
     [Trait("TestCase", "TC-P3-WB-002")]
     public void A_customer_invoiced_in_loose_m3_pays_the_volume_derived_from_the_mass_with_the_density_version_in_force()
     {
-        var density = new DensityVersion(Guid.CreateVersion7(), 1.6m, 0.05m);
+        var density = new DensityVersion(Guid.CreateVersion7(), new DateOnly(2026, 11, 1), 1.6m, 0.05m);
 
         var amounts = TicketRules.Amounts(26_880m, new TicketSale(TicketBasis.CubicMetresLoose, Gravel, density)).Value;
 
@@ -119,7 +119,7 @@ public sealed class TicketRulesTests
     {
         Gen.Select(Gen.Int[1, 100_000], Gen.Int[1_000, 2_500], Gen.Int[0, 150]).Sample((netKg, densityMilli, moistureMilli) =>
         {
-            var density = new DensityVersion(Guid.CreateVersion7(), densityMilli / 1000m, moistureMilli / 1000m);
+            var density = new DensityVersion(Guid.CreateVersion7(), new DateOnly(2026, 11, 1), densityMilli / 1000m, moistureMilli / 1000m);
             var byMass = TicketRules.Amounts(netKg, new TicketSale(TicketBasis.Tonnes, Gravel, density)).Value;
             var byVolume = TicketRules.Amounts(netKg, new TicketSale(TicketBasis.CubicMetresLoose, Gravel, density)).Value;
 
