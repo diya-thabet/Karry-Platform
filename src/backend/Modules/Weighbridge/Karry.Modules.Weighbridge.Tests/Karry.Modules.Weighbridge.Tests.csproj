@@ -4,6 +4,8 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Model-based test of the ticket numbering (ADR-0043 §3). -->
+    <PackageReference Include="CsCheck" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <ProjectReference Include="../Karry.Modules.Weighbridge.Api/Karry.Modules.Weighbridge.Api.csproj" />
