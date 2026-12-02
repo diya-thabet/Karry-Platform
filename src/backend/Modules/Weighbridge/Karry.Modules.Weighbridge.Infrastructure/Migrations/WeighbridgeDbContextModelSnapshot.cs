@@ -263,6 +263,12 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                         .HasColumnType("character varying(24)")
                         .HasColumnName("policy");
 
+                    b.Property<bool>("StoredTareAllowed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("stored_tare_allowed");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -281,6 +287,84 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                         .HasDatabaseName("ix_numbering_settings_tenant_id");
 
                     b.ToTable("numbering_settings", "weighbridge");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.ScaleTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("direction");
+
+                    b.Property<string>("Flags")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("flags");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<long?>("Number")
+                        .HasColumnType("bigint")
+                        .HasColumnName("number");
+
+                    b.Property<string>("ProvisionalNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provisional_number");
+
+                    b.Property<string>("Sale")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sale");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Weighmaster")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weighmaster");
+
+                    b.HasKey("Id")
+                        .HasName("pk_scale_tickets");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_scale_tickets_tenant_id");
+
+                    b.HasIndex("TenantId", "DeviceId", "ProvisionalNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_scale_tickets_tenant_id_device_id_provisional_number")
+                        .HasFilter("provisional_number IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SiteId", "IssuedAt")
+                        .HasDatabaseName("ix_scale_tickets_tenant_id_site_id_issued_at");
+
+                    b.HasIndex("TenantId", "SiteId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_scale_tickets_tenant_id_site_id_number")
+                        .HasFilter("number IS NOT NULL");
+
+                    b.ToTable("scale_tickets", "weighbridge", t =>
+                        {
+                            t.HasCheckConstraint("ck_scale_tickets_net", "net_kg >= 0");
+
+                            t.HasCheckConstraint("ck_scale_tickets_numbered", "number IS NOT NULL OR provisional_number IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.SiteTicketCounter", b =>
@@ -395,6 +479,196 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
 
                             t.HasCheckConstraint("ck_trucks_tare", "(tare_kg IS NULL) = (tare_on IS NULL) AND (tare_kg IS NULL) = (tare_method IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.ScaleTicket", b =>
+                {
+                    b.OwnsOne("Karry.Modules.Weighbridge.Domain.CustomerOverride", "Override", b1 =>
+                        {
+                            b1.Property<Guid>("ScaleTicketId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<string>("By")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("override_by");
+
+                            b1.Property<string>("Reason")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("override_reason");
+
+                            b1.HasKey("ScaleTicketId");
+
+                            b1.ToTable("scale_tickets", "weighbridge");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ScaleTicketId")
+                                .HasConstraintName("fk_scale_tickets_scale_tickets_id");
+                        });
+
+                    b.OwnsOne("Karry.Modules.Weighbridge.Domain.Pass", "FirstPass", b1 =>
+                        {
+                            b1.Property<Guid>("ScaleTicketId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<DateTimeOffset>("At")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("first_at");
+
+                            b1.Property<decimal>("Kg")
+                                .HasPrecision(9)
+                                .HasColumnType("numeric(9,0)")
+                                .HasColumnName("first_kg");
+
+                            b1.Property<string>("PhotoSha256")
+                                .HasMaxLength(80)
+                                .HasColumnType("character varying(80)")
+                                .HasColumnName("first_photo");
+
+                            b1.Property<string>("Source")
+                                .IsRequired()
+                                .HasMaxLength(12)
+                                .HasColumnType("character varying(12)")
+                                .HasColumnName("first_source");
+
+                            b1.HasKey("ScaleTicketId");
+
+                            b1.ToTable("scale_tickets", "weighbridge");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ScaleTicketId")
+                                .HasConstraintName("fk_scale_tickets_scale_tickets_id");
+                        });
+
+                    b.OwnsOne("Karry.Modules.Weighbridge.Domain.Pass", "SecondPass", b1 =>
+                        {
+                            b1.Property<Guid>("ScaleTicketId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<DateTimeOffset>("At")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("second_at");
+
+                            b1.Property<decimal>("Kg")
+                                .HasPrecision(9)
+                                .HasColumnType("numeric(9,0)")
+                                .HasColumnName("second_kg");
+
+                            b1.Property<string>("PhotoSha256")
+                                .HasMaxLength(80)
+                                .HasColumnType("character varying(80)")
+                                .HasColumnName("second_photo");
+
+                            b1.Property<string>("Source")
+                                .IsRequired()
+                                .HasMaxLength(12)
+                                .HasColumnType("character varying(12)")
+                                .HasColumnName("second_source");
+
+                            b1.HasKey("ScaleTicketId");
+
+                            b1.ToTable("scale_tickets", "weighbridge");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ScaleTicketId")
+                                .HasConstraintName("fk_scale_tickets_scale_tickets_id");
+                        });
+
+                    b.OwnsOne("Karry.Modules.Weighbridge.Domain.TicketAmounts", "Amounts", b1 =>
+                        {
+                            b1.Property<Guid>("ScaleTicketId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(18, 3)
+                                .HasColumnType("numeric(18,3)")
+                                .HasColumnName("amount");
+
+                            b1.Property<decimal?>("CubicMetresLoose")
+                                .HasPrecision(12, 3)
+                                .HasColumnType("numeric(12,3)")
+                                .HasColumnName("cubic_metres_loose");
+
+                            b1.Property<decimal>("NetKg")
+                                .HasPrecision(9)
+                                .HasColumnType("numeric(9,0)")
+                                .HasColumnName("net_kg");
+
+                            b1.Property<decimal>("PricedQuantity")
+                                .HasPrecision(12, 3)
+                                .HasColumnType("numeric(12,3)")
+                                .HasColumnName("priced_quantity");
+
+                            b1.Property<decimal>("Tonnes")
+                                .HasPrecision(12, 3)
+                                .HasColumnType("numeric(12,3)")
+                                .HasColumnName("tonnes");
+
+                            b1.HasKey("ScaleTicketId");
+
+                            b1.ToTable("scale_tickets", "weighbridge");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ScaleTicketId")
+                                .HasConstraintName("fk_scale_tickets_scale_tickets_id");
+                        });
+
+                    b.OwnsOne("Karry.Modules.Weighbridge.Domain.TicketParties", "Parties", b1 =>
+                        {
+                            b1.Property<Guid>("ScaleTicketId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<Guid?>("CustomerId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("customer_id");
+
+                            b1.Property<string>("Driver")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("driver");
+
+                            b1.Property<Guid?>("OrderId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("order_id");
+
+                            b1.Property<Guid>("ProductId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("product_id");
+
+                            b1.Property<Guid>("TruckId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("truck_id");
+
+                            b1.HasKey("ScaleTicketId");
+
+                            b1.ToTable("scale_tickets", "weighbridge");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ScaleTicketId")
+                                .HasConstraintName("fk_scale_tickets_scale_tickets_id");
+                        });
+
+                    b.Navigation("Amounts")
+                        .IsRequired();
+
+                    b.Navigation("FirstPass")
+                        .IsRequired();
+
+                    b.Navigation("Override");
+
+                    b.Navigation("Parties")
+                        .IsRequired();
+
+                    b.Navigation("SecondPass")
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

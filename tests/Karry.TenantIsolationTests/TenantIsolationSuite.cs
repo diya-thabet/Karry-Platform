@@ -62,6 +62,7 @@ public sealed class IsolationHost : IAsyncLifetime
         AHauler = await SeedHaulerAsync(A.Id, "Alphahauler");
         ATruck = await SeedTruckAsync(A.Id, AHauler);
         ANumberBlock = await SeedNumberBlockAsync(A.Id, ASite);
+        ATicket = await SeedTicketAsync(A.Id, ASite, ATruck);
         // Assets (P1.13): a machine of A on its site, to read, change, move or dispose.
         AAsset = await SeedAssetAsync(A.Id, ASite, "Alphamachine");
         AMeter = await SeedMeterAsync(A.Id, AAsset);
@@ -141,6 +142,9 @@ public sealed class IsolationHost : IAsyncLifetime
 
     /// <summary>An open block of A's ticket numbers, so voiding it is an attack too.</summary>
     public Guid ANumberBlock { get; private set; }
+
+    /// <summary>A scale ticket of A (net 24 242 kg).</summary>
+    public Guid ATicket { get; private set; }
 
     /// <summary>Date of tenant A's future pattern version and non-working day (their names, <c>Alphashift</c> and <c>Alphaday</c>, are markers).</summary>
     public const string AShiftDate = "2099-01-01";
@@ -378,6 +382,15 @@ public sealed class IsolationHost : IAsyncLifetime
             VALUES ($1, $2, $3, gen_random_uuid(), 4201, 4250, 4201, 'Open', now())
             """, tenant, site);
 
+    private Task<Guid> SeedTicketAsync(Guid tenant, Guid site, Guid truck) => InsertAsync(
+            """
+            INSERT INTO weighbridge.scale_tickets (id, tenant_id, site_id, device_id, number, weighmaster, direction, truck_id, product_id,
+                first_kg, first_at, first_source, second_kg, second_at, second_source, net_kg, tonnes, priced_quantity, amount, sale, flags, issued_at)
+            VALUES ($1, $2, $3, gen_random_uuid(), 4201, gen_random_uuid(), 'Outbound', $4, gen_random_uuid(),
+                14242, now(), 'Manual', 38484, now(), 'Manual', 24242, 24.242, 24.242, 727.26,
+                '{"basis":1,"price":{"priceListId":"00000000-0000-7000-8000-000000000001","unitPrice":30,"currency":"TND"}}', '[]', now())
+            """, tenant, site, truck);
+
     private Task<Guid> SeedProductAsync(Guid tenant, Guid material, string name) => InsertAsync(
             """
             INSERT INTO sales.products (id, tenant_id, code, name, material_id, sale_unit, status, created_at, changed_at)
@@ -536,7 +549,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         }
 
         body.Should().NotContainAny([.. host.A.Markers, host.AUser.Id.ToString(), host.AUser.LastName, host.AUser.Email, host.ARole, "Alpharole", host.ASite.ToString(), "Alphasite", "ALPHA-SITE", "Alphashift", "Alphaday",
-            host.AMaterial.ToString(), "Alphamaterial", "ALPHA-MAT", host.ACustomer.ToString(), "Alphacustomer", "ALPHA-CLI", "ALPHATAX42", "Alphacontact", "777777", host.AProduct.ToString(), "Alphaproduct", "ALPHA-PRD", host.APriceList.ToString(), "6543.21", host.AHauler.ToString(), "Alphahauler", "+216 99 424 242", host.ATruck.ToString(), host.ANumberBlock.ToString(), "ALPHA 4242", "ALPHA4242", "14243", host.AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", host.AMeter.ToString(), "4242.5", IsolationHost.ALabelToken,
+            host.AMaterial.ToString(), "Alphamaterial", "ALPHA-MAT", host.ACustomer.ToString(), "Alphacustomer", "ALPHA-CLI", "ALPHATAX42", "Alphacontact", "777777", host.AProduct.ToString(), "Alphaproduct", "ALPHA-PRD", host.APriceList.ToString(), "6543.21", host.AHauler.ToString(), "Alphahauler", "+216 99 424 242", host.ATruck.ToString(), host.ANumberBlock.ToString(), host.ATicket.ToString(), "24242", "ALPHA 4242", "ALPHA4242", "14243", host.AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", host.AMeter.ToString(), "4242.5", IsolationHost.ALabelToken,
             host.AImport.ToString(), "Alphaimport.xlsx", "ALPHA-IMPORT", host.ADevice.ToString(), "Alphatablet",
             host.ASupportSession.ToString(), "Alphasupport", host.AEntry.ToString(), "Alphaentry", "4250.5", "Alphachecklist", host.AHold.ToString(), "Alphaflag", "Alphameterevent",
             host.AReviewItem.ToString(), "sha256:a1a1a1a1", host.AFlag.ToString(), host.ANotification.ToString(), "/alpha-notice"],
@@ -685,6 +698,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         ["haulerId"] = host.AHauler.ToString(),
         ["truckId"] = host.ATruck.ToString(),
         ["blockId"] = host.ANumberBlock.ToString(),
+        ["ticketId"] = host.ATicket.ToString(),
         ["assetId"] = host.AAsset.ToString(),
         ["meterId"] = host.AMeter.ToString(),
         ["importId"] = host.AImport.ToString(),

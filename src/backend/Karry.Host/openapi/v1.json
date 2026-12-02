@@ -7236,6 +7236,77 @@
         }
       }
     },
+    "/api/v1/weighbridge/tickets": {
+      "get": {
+        "tags": [
+          "TicketEndpoints"
+        ],
+        "operationId": "ListScaleTickets",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/weighbridge/tickets/{ticketId}": {
+      "get": {
+        "tags": [
+          "TicketEndpoints"
+        ],
+        "operationId": "GetScaleTicket",
+        "parameters": [
+          {
+            "name": "ticketId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -16174,6 +16245,39 @@
         },
         "description": "A tenant in the operator console (US-P1-OPS-03 AC1). `Status` is the subscription state (trial, active,\npast_due, …); `Mrr` the monthly recurring revenue in `MrrCurrency` (zero when nothing is billed, null when\nthe plan has no price); counts are null when unknown. `Complete` false: a module failed for this tenant and its\ncolumns are empty."
       },
+      "PassResponse": {
+        "required": [
+          "kg",
+          "at",
+          "source",
+          "photo"
+        ],
+        "type": "object",
+        "properties": {
+          "kg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          },
+          "photo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A weighing: `Kg` (whole kg), when, `Source` (manual or stored_tare), the indicator photo reference."
+      },
       "PayInvoice": {
         "required": [
           "paidOn"
@@ -19034,6 +19138,171 @@
         },
         "description": "A threshold of a rule: the company's value, the catalogue's default, the range it may take and its unit."
       },
+      "TicketListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TicketResponse"
+            }
+          }
+        }
+      },
+      "TicketResponse": {
+        "required": [
+          "id",
+          "siteId",
+          "direction",
+          "truckId",
+          "productId",
+          "firstPass",
+          "secondPass",
+          "netKg",
+          "tonnes",
+          "basis",
+          "currency",
+          "flags",
+          "weighmaster",
+          "issuedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "provisionalNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "direction": {
+            "type": "string"
+          },
+          "truckId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "driver": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "customerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstPass": {
+            "$ref": "#/components/schemas/PassResponse"
+          },
+          "secondPass": {
+            "$ref": "#/components/schemas/PassResponse"
+          },
+          "netKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "tonnes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "cubicMetresLoose": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `sales.prices.unit-price`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "sales.prices.unit-price"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `sales.prices.unit-price`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "sales.prices.unit-price"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "weighmaster": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "maskedFields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "A scale ticket (ADR-0044). `Number`: the site's sequence, or null while only `ProvisionalNumber` is known.\nMasses in kg; `Tonnes` and `CubicMetresLoose` derived from the net; `Amount` at the frozen\n`UnitPrice` in `Currency`, per `Basis` (\"t\" or \"m3-loose\")."
+      },
       "TruckInput": {
         "required": [
           "plate",
@@ -19705,6 +19974,9 @@
     },
     {
       "name": "NumberingEndpoints"
+    },
+    {
+      "name": "TicketEndpoints"
     },
     {
       "name": "AssetsModule"

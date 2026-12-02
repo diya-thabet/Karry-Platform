@@ -35,6 +35,10 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
 
     public DbSet<NumberingSettings> NumberingSettings => Set<NumberingSettings>();
 
+    public DbSet<ScaleTicket> Tickets => Set<ScaleTicket>();
+
+    private static readonly System.Text.Json.JsonSerializerOptions SnapshotJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -81,6 +85,73 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
         });
 
         MapNumbering(modelBuilder);
+        MapTickets(modelBuilder);
+    }
+
+    /// <summary>
+    /// ADR-0044: a ticket's passes, parties, amounts and override as columns; the sale (frozen price, density version) as
+    /// its snapshot; masses in whole kg. Append-only (migration): only a provisional ticket's final number is ever set.
+    /// </summary>
+    private static void MapTickets(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ScaleTicket>(ticket =>
+        {
+            ticket.ToTable("scale_tickets", t =>
+            {
+                t.HasCheckConstraint("ck_scale_tickets_numbered", "number IS NOT NULL OR provisional_number IS NOT NULL");
+                t.HasCheckConstraint("ck_scale_tickets_net", "net_kg >= 0");
+            });
+            ticket.HasKey(t => t.Id);
+            ticket.Property(t => t.Id).HasConversion(id => id.Value, value => new ScaleTicketId(value)).ValueGeneratedNever();
+
+            // ADR-0043: a number once per site, a provisional number once per desk.
+            ticket.HasIndex(t => new { t.TenantId, t.SiteId, t.Number }).IsUnique().HasFilter("number IS NOT NULL");
+            ticket.HasIndex(t => new { t.TenantId, t.DeviceId, t.ProvisionalNumber }).IsUnique().HasFilter("provisional_number IS NOT NULL");
+            ticket.Property(t => t.ProvisionalNumber).HasMaxLength(40);
+            ticket.Property(t => t.Direction).HasConversion<string>().HasMaxLength(12);
+            ticket.OwnsOne(t => t.Parties, parties =>
+            {
+                parties.Property(p => p.TruckId).HasColumnName("truck_id");
+                parties.Property(p => p.Driver).HasColumnName("driver").HasMaxLength(TicketRules.ReasonMaxLength);
+                parties.Property(p => p.CustomerId).HasColumnName("customer_id");
+                parties.Property(p => p.ProductId).HasColumnName("product_id");
+                parties.Property(p => p.OrderId).HasColumnName("order_id");
+            });
+            ticket.OwnsOne(t => t.FirstPass, pass => MapPass(pass, "first"));
+            ticket.OwnsOne(t => t.SecondPass, pass => MapPass(pass, "second"));
+            ticket.OwnsOne(t => t.Amounts, amounts =>
+            {
+                amounts.Property(a => a.NetKg).HasColumnName("net_kg").HasPrecision(9, 0);
+                amounts.Property(a => a.Tonnes).HasColumnName("tonnes").HasPrecision(12, 3);
+                amounts.Property(a => a.CubicMetresLoose).HasColumnName("cubic_metres_loose").HasPrecision(12, 3);
+                amounts.Property(a => a.PricedQuantity).HasColumnName("priced_quantity").HasPrecision(12, 3);
+                amounts.Property(a => a.Amount).HasColumnName("amount").HasPrecision(18, 3);
+            });
+            ticket.Property(t => t.Sale).HasColumnType("jsonb").HasConversion(
+                sale => System.Text.Json.JsonSerializer.Serialize(sale, SnapshotJson),
+                json => System.Text.Json.JsonSerializer.Deserialize<TicketSale>(json, SnapshotJson)!);
+            ticket.Property(t => t.Flags).HasColumnType("jsonb").HasConversion(
+                flags => System.Text.Json.JsonSerializer.Serialize(flags, SnapshotJson),
+                json => System.Text.Json.JsonSerializer.Deserialize<List<string>>(json, SnapshotJson)!,
+                new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<IReadOnlyList<string>>(
+                    (a, b) => a!.SequenceEqual(b!), list => list.Aggregate(0, (hash, flag) => HashCode.Combine(hash, flag)), list => list.ToList()));
+            ticket.OwnsOne(t => t.Override, given =>
+            {
+                given.Property(o => o.By).HasColumnName("override_by").HasMaxLength(TicketRules.ReasonMaxLength);
+                given.Property(o => o.Reason).HasColumnName("override_reason").HasMaxLength(TicketRules.ReasonMaxLength);
+            });
+            ticket.HasIndex(t => new { t.TenantId, t.SiteId, t.IssuedAt });
+            ticket.Ignore(t => t.DomainEvents);
+            ticket.Ignore(t => t.AggregateKey);
+        });
+    }
+
+    private static void MapPass(Microsoft.EntityFrameworkCore.Metadata.Builders.OwnedNavigationBuilder<ScaleTicket, Pass> pass, string prefix)
+    {
+        pass.Property(p => p.Kg).HasColumnName($"{prefix}_kg").HasPrecision(9, 0);
+        pass.Property(p => p.At).HasColumnName($"{prefix}_at");
+        pass.Property(p => p.Source).HasColumnName($"{prefix}_source").HasConversion<string>().HasMaxLength(12);
+        pass.Property(p => p.PhotoSha256).HasColumnName($"{prefix}_photo").HasMaxLength(80);
     }
 
     /// <summary>ADR-0043: one counter per site, blocks that never overlap (each starts where the counter was), one settings row per company.</summary>
@@ -115,6 +186,7 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
         modelBuilder.Entity<NumberingSettings>(settings =>
         {
             settings.ToTable("numbering_settings");
+            settings.Property(n => n.StoredTareAllowed).HasDefaultValue(false);
             settings.HasKey(n => n.Id);
             settings.Property(n => n.Id).HasConversion(id => id.Value, value => new NumberingSettingsId(value)).ValueGeneratedNever();
             settings.HasIndex(n => n.TenantId).IsUnique();
@@ -312,6 +384,42 @@ internal sealed class NumberingStore(WeighbridgeDbContext db, ITenantContext ten
     }
 }
 
+internal sealed class TicketStore(WeighbridgeDbContext db) : ITicketStore
+{
+    public Task<ScaleTicket?> FindAsync(ScaleTicketId id, CancellationToken cancellationToken) =>
+        db.Tickets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<ScaleTicket>> SearchAsync(TicketQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var tickets = db.Tickets.AsNoTracking();
+        if (query.SiteId is { } site)
+        {
+            tickets = tickets.Where(t => t.SiteId == site);
+        }
+
+        return await tickets.OrderByDescending(t => t.IssuedAt).Take(query.Take).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<NumberBlock?> BlockOfAsync(Guid deviceId, long number, CancellationToken cancellationToken) =>
+        db.Blocks.SingleOrDefaultAsync(b => b.DeviceId == deviceId && b.Status == NumberBlockStatus.Open && b.First <= number && b.Last >= number, cancellationToken);
+
+    public async Task<bool> TryAddAsync(ScaleTicket ticket, CancellationToken cancellationToken)
+    {
+        db.Tickets.Add(ticket);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false); // the ticket, the consumed block, outbox and ledger rows
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+}
+
 public static class WeighbridgeInfrastructure
 {
     /// <summary>Hauler, truck and numbering storage and operations; the outbox delivers the module's events.</summary>
@@ -327,6 +435,11 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<IImportTarget, TruckImport>();
         services.AddScoped<INumberingStore, NumberingStore>();
         services.AddScoped<NumberingOperations>();
+        services.AddScoped<ITicketStore, TicketStore>();
+        services.AddScoped<TicketStores>();
+        services.AddScoped<TicketSources>();
+        services.AddScoped<TicketIssuing>();
+        services.AddScoped<TicketReading>();
         return services;
     }
 }

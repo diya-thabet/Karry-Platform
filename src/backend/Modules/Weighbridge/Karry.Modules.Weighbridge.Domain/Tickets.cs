@@ -84,8 +84,8 @@ public sealed record TicketAmounts
     /// <summary>The quantity the price applies to (tonnes, or loose m³), as invoiced.</summary>
     public required decimal PricedQuantity { get; init; }
 
-    /// <summary>Price × quantity, rounded to the currency's minor units.</summary>
-    public required Money Amount { get; init; }
+    /// <summary>Price × quantity, rounded to the currency's minor units (the currency is the frozen price's).</summary>
+    public required decimal Amount { get; init; }
 }
 
 /// <summary>The flags a ticket carries from issue (US-P3-WB-01 AC2, RULE-WB-07).</summary>
@@ -205,7 +205,7 @@ public static class TicketRules
             Tonnes = tonnes,
             CubicMetresLoose = volume.Value,
             PricedQuantity = priced,
-            Amount = (Money.Of(sale.Price.UnitPrice, sale.Price.Currency) * priced).Round(),
+            Amount = (Money.Of(sale.Price.UnitPrice, sale.Price.Currency) * priced).Round().Amount,
         };
     }
 
@@ -224,7 +224,8 @@ public static class TicketRules
 
         var densities = new MaterialDensities(null, density.LooseTonnesPerCubicMetre, null, density.Moisture);
         var converted = MaterialConversion.Convert(new Quantity(netKg, Unit.Kilogram), Unit.CubicMetre, MaterialState.Loose, densities);
-        return converted.IsSuccess ? converted.Value.Result.Value : converted.Error;
+        // Rounded as the ticket prints it (to the litre), and priced as printed: quantity × price reproduces the amount.
+        return converted.IsSuccess ? decimal.Round(converted.Value.Result.Value, 3, MidpointRounding.AwayFromZero) : converted.Error;
     }
 
     private static Error? PassProblem(Pass pass)
@@ -442,8 +443,8 @@ public sealed class ScaleTicket : AggregateRoot<ScaleTicketId>, ITenantOwned
             Number = ticket.Number,
             ProvisionalNumber = ticket.ProvisionalNumber,
             NetKg = amounts.NetKg,
-            Amount = amounts.Amount.Amount,
-            Currency = amounts.Amount.Currency.Code,
+            Amount = amounts.Amount,
+            Currency = request.Sale.Price.Currency,
             Flags = ticket.Flags,
             OccurredAt = ticket.IssuedAt,
         });

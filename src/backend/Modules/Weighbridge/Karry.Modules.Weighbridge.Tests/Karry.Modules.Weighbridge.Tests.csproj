@@ -14,6 +14,10 @@
     <!-- Review flags of unknown trucks (RULE-WB-09). -->
     <ProjectReference Include="../../Integrity/Karry.Modules.Integrity.Api/Karry.Modules.Integrity.Api.csproj" />
     <ProjectReference Include="../../Imports/Karry.Modules.Imports.Api/Karry.Modules.Imports.Api.csproj" />
+    <!-- A ticket reads sites, materials (densities), customers, products and prices (P3.4). -->
+    <ProjectReference Include="../../Organization/Karry.Modules.Organization.Api/Karry.Modules.Organization.Api.csproj" />
+    <ProjectReference Include="../../Materials/Karry.Modules.Materials.Api/Karry.Modules.Materials.Api.csproj" />
+    <ProjectReference Include="../../Sales/Karry.Modules.Sales.Api/Karry.Modules.Sales.Api.csproj" />
     <ProjectReference Include="../../../../../tests/Karry.Testing/Karry.Testing.csproj" />
   </ItemGroup>
 </Project>

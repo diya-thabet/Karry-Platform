@@ -34,6 +34,9 @@ public sealed class WeighbridgeHost : IAsyncLifetime
 
     public HttpClient Client { get; private set; } = null!;
 
+    /// <summary>The host's services (a scope with the tenant set calls the application services directly).</summary>
+    public IServiceProvider Services => app!.Services;
+
     /// <summary>The imported files (trucks).</summary>
     public InMemoryObjectStore Files { get; } = new();
 
@@ -66,7 +69,12 @@ public sealed class WeighbridgeHost : IAsyncLifetime
         builder.Services.TrustTestIssuer();
         builder.Services.AddIdempotency(Database.App);
         builder.Services.AddSingleton<IObjectStore>(Files);
-        builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new IntegrityModule(), new WeighbridgeModule(), new Trust.Api.TrustModule(), new Imports.Api.ImportsModule()]);
+        builder.Services.AddModules(builder.Configuration,
+        [
+            new TenancyModule(), new IntegrityModule(), new WeighbridgeModule(), new Trust.Api.TrustModule(), new Imports.Api.ImportsModule(),
+            new Organization.Api.OrganizationModule(), new Materials.Api.MaterialsModule(), new Sales.Api.SalesModule(),
+        ]);
+        builder.Services.AddScoped<Karry.BuildingBlocks.Entitlements.ILimitGuard, NoLimits>();
 
         // Ports of other modules Integrity asks (Identity, FieldOps, Notifications): nobody linked, nobody took part, notices dropped.
         builder.Services.AddSingleton<IReviewers, NoReviewers>();
@@ -102,6 +110,13 @@ public sealed class WeighbridgeHost : IAsyncLifetime
             await server.DisposeAsync();
         }
     }
+}
+
+/// <summary>Plan limits are Billing's concern: here sites can always be created.</summary>
+internal sealed class NoLimits : Karry.BuildingBlocks.Entitlements.ILimitGuard
+{
+    public Task<Karry.SharedKernel.Results.Error?> CheckCreateAsync(string metric, int count, CancellationToken cancellationToken) =>
+        Task.FromResult<Karry.SharedKernel.Results.Error?>(null);
 }
 
 /// <summary>The desks the tests enrolled, each with its public key; every assertion ID is accepted once.</summary>

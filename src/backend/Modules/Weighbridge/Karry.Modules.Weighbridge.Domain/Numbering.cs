@@ -93,6 +93,12 @@ public sealed class NumberingSettings : AggregateRoot<NumberingSettingsId>, ITen
 
     public NumberingPolicy Policy { get; private set; } = NumberingPolicy.OnlineOnly;
 
+    /// <summary>
+    /// Whether a desk may issue a ticket on a single pass with the truck's registered tare (US-P3-WB-01 AC2, flagged
+    /// <c>STORED_TARE</c>); off by default.
+    /// </summary>
+    public bool StoredTareAllowed { get; private set; }
+
     public DateTimeOffset ChangedAt { get; private set; }
 
     public uint Version { get; private set; }
