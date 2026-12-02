@@ -137,11 +137,75 @@ describe("weighbridge desk shell (P3.5 slice 3, ADR-0045 §1)", () => {
 
     const open = await screen.findByRole("region", { name: "Trucks on their first pass" });
     expect(await within(open).findByRole("button", { name: /^123 TU 4567\s*14,250 kg/ })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/^On its first pass: 14,250 kg/);
+    expect(await screen.findByRole("heading", { name: "Second pass of 123 TU 4567" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Weigh: first pass" })).not.toBeInTheDocument();
     const [kept] = await env.db.openTrucks.toArray();
     expect(kept).toMatchObject({ truckId: "t1", direction: "outbound", customerId: null, productId: "p1", weighmasterId: "u1", firstPass: { kg: "14250" } });
     const keptPhoto = kept?.firstPass.photo as Photo;
     expect([keptPhoto.capture, Array.from(keptPhoto.content)]).toEqual([photo.capture, [1, 2, 3]]);
+  });
+});
+
+describe("weighbridge desk, second pass (P3.5 slice 5, ADR-0045 §8-§9)", () => {
+  async function onSecondPass(customerId: string | null) {
+    const env = await desk("weighbridge");
+    await env.db.openTrucks.put({
+      id: "o1", truckId: "t1", plate: "123 TU 4567", direction: "outbound", customerId, productId: "p1", driver: null,
+      firstPass: { kg: "14250", at: "2026-12-02T08:00:00.000Z", photo }, weighmasterId: "u1",
+    });
+    await unlocked(env);
+    const open = await screen.findByRole("region", { name: "Trucks on their first pass" });
+    fireEvent.click(await within(open).findByRole("button", { name: /^123 TU 4567/ }));
+    const pass = await screen.findByRole("region", { name: "Second pass" });
+    const weight = within(pass).getByLabelText(/^Weight on the indicator/);
+    return { pass, weight, type: (value: string) => { fireEvent.change(weight, { target: { value } }); } };
+  }
+
+  it("recalls the first pass, shows the net as typed and warns above the legal payload, never refusing for it", async () => {
+    const { pass, weight, type } = await onSecondPass(null);
+    expect(within(pass).getByRole("heading", { name: "Second pass of 123 TU 4567" })).toBeInTheDocument();
+    expect(within(pass).getByText(/^First pass: 14,250 kg at .*Sale: comes in empty, leaves loaded$/)).toBeInTheDocument();
+    expect(weight).toHaveFocus();
+
+    type("38 250");
+    expect(within(pass).getByRole("status")).toHaveTextContent("Net 24,000 kg");
+    expect(within(pass).queryByRole("alert")).not.toBeInTheDocument();
+
+    type("41250");
+    expect(within(pass).getByRole("status")).toHaveTextContent("Net 27,000 kg");
+    expect(within(pass).getByText("The net is above the truck's legal payload.")).toBeInTheDocument();
+    expect(within(pass).queryByRole("alert")).not.toBeInTheDocument();
+
+    const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations).toEqual([]);
+  });
+
+  it("says what the server will refuse: a negative net, a weight it does not take", async () => {
+    const { pass, type } = await onSecondPass(null);
+
+    type("10000");
+    expect(within(pass).getByRole("alert")).toHaveTextContent("The net would be negative: check the direction and the weight.");
+    expect(within(pass).queryByRole("status")).not.toBeInTheDocument();
+
+    type("100001");
+    expect(within(pass).getByText("Type the weight in whole kilograms, more than 0 and at most 100,000.")).toBeInTheDocument();
+  });
+
+  it("refuses a blocked customer until a site manager overrides it with a reason, and flags the ticket (RULE-WB-07)", async () => {
+    const { pass, type } = await onSecondPass("c2");
+    expect(await within(pass).findByText(/^Routes du Nord is blocked: Impayés\./)).toBeInTheDocument();
+
+    type("38250");
+    expect(within(pass).getByRole("alert")).toHaveTextContent("The customer is blocked: a site manager's override with a reason is needed.");
+    expect(within(pass).getByText("Blocked customer served")).toBeInTheDocument();
+
+    const override = within(pass).getByRole("group", { name: "Site manager's override" });
+    fireEvent.change(within(override).getByLabelText(/^Site manager who allows it/), { target: { value: "Leila Mansour" } });
+    fireEvent.change(within(override).getByLabelText(/^Reason/), { target: { value: "  " } });
+    expect(within(pass).getByRole("alert")).toBeInTheDocument();
+    fireEvent.change(within(override).getByLabelText(/^Reason/), { target: { value: "Paiement reçu ce matin" } });
+
+    expect(within(pass).queryByRole("alert")).not.toBeInTheDocument();
+    expect(within(pass).getByText("Blocked customer served")).toBeInTheDocument();
   });
 });
