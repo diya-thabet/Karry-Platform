@@ -4,4 +4,7 @@ export const refusalReasons: Record<string, string> = {
   "sync.evidence_invalid": "field.outbox.reason.evidenceInvalid",
   "sync.signature_invalid": "field.outbox.reason.signatureInvalid",
   "sync.sequence_reused": "field.outbox.reason.sequenceReused",
+  "weighbridge.order_unknown": "field.outbox.reason.orderUnknown",
+  "weighbridge.order_mismatch": "field.outbox.reason.orderMismatch",
+  "weighbridge.order_cancelled": "field.outbox.reason.orderCancelled",
 };

@@ -33,6 +33,7 @@ public sealed class TicketRecordVectorsTests
         (record.Number, record.ProvisionalNumber).Should().Be((Optional(json, "number")?.GetInt64(), Optional(json, "provisionalNumber")?.GetString()));
         record.Override?.By.Should().Be(Optional(json, "override")?.GetProperty("by").GetString());
         record.CustomerSignature.Should().Be(Optional(json, "customerSignature")?.GetString());
+        record.OrderId.Should().Be(Optional(json, "orderId")?.GetGuid());
     }
 
     private static JsonElement? Optional(JsonElement json, string member) => json.TryGetProperty(member, out var value) ? value : null;

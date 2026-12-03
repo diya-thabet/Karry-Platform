@@ -1,5 +1,5 @@
-using Karry.Modules.Sales.Contracts;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Sales.Contracts;
 using Karry.Modules.Sales.Domain;
 
 namespace Karry.Modules.Sales.Application;

@@ -102,7 +102,7 @@ function OrderField({ parties, input, change }: { parties: Parties; input: PassO
   return (
     <SelectField label={t("field.desk.order")} value={input.orderId ?? noOrder}
       options={[{ value: noOrder, label: t("field.desk.noOrder") }, ...orders.map((o) => ({
-        value: o.id, label: `${o.reference ?? "—"} · ${product(o.productId)} · ${Number(o.quantity)} ${t(`field.desk.unit.${o.unit}`)}`,
+        value: o.id, label: `${o.reference ?? "—"} · ${product(o.productId)} · ${String(Number(o.quantity))} ${t(`field.desk.unit.${o.unit}`)}`,
       }))]}
       onValueChange={(value) => { change({ orderId: value === noOrder ? null : value }); }} />
   );
