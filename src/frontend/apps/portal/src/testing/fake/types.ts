@@ -51,6 +51,7 @@ export type HaulerInput = components["schemas"]["HaulerInput"];
 export type NumberBlock = components["schemas"]["NumberBlockResponse"];
 export type ScaleTicket = components["schemas"]["TicketResponse"];
 export type TicketReversal = components["schemas"]["ReversalResponse"];
+export type SalesOrder = components["schemas"]["OrderResponse"];
 export type NumberingSettings = components["schemas"]["NumberingSettingsResponse"];
 
 export interface Sent {
@@ -102,6 +103,10 @@ export interface FakeApiOptions {
   tickets?: ScaleTicket[];
   /** Ticket reversals of `GET /weighbridge/reversals`, newest first (default: none). */
   reversals?: TicketReversal[];
+  /** Sales orders of `GET /sales/orders` (default: none). */
+  orders?: SalesOrder[];
+  /** The company's over-delivery tolerance of orders, in percent (default 10). */
+  orderTolerancePercent?: number;
   /** Number blocks of `GET /weighbridge/number-blocks`, newest first (default: none). */
   numberBlocks?: NumberBlock[];
   /** Price list versions of `GET /sales/price-lists` (default: none). */
