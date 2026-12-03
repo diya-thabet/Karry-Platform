@@ -182,6 +182,18 @@ The server's strict `TicketRecord` reader learns the optional member (a malforme
 the ticket keeps it (`scale_tickets.customer_signature`, nullable, so earlier tickets still read), and the ticket's API
 response gives it. The desk's print copy says when the customer or driver signed.
 
+### 15. The desk's own timing (as built, P3.5 slice 10)
+
+TC-P3-WB-020 asks for the time per truck measured by the app. The desk keeps a clock of the weighmaster's work:
+it starts at the first thing done for a truck (a key in the plate field, an open truck chosen) and stops when the
+pass is kept, signed or cancelled. The first pass's time is kept with the open truck (`firstPassMs`); at signing, the
+truck's time (both passes, without the loading between them) and whether the desk was online go on the ticket's print
+copy (`deskTime`). The signed record is not changed and nothing is sent to the server: the time measures the desk's
+screens, it is not a fact of the ticket, and a weighmaster's speed is not something the company should get from the
+desk without a decision of its own. The list of the tickets signed there shows each ticket's time, the median over the
+20 last against the 90 s target, and the medians online and offline apart. The session itself follows the
+[usability protocol](../04-phases/phase-03-weighbridge-fuel-pilot/p3.5-usability-protocol.md).
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

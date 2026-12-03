@@ -48,4 +48,13 @@ describe("the first pass (P3.5 slice 4, US-P3-WB-01)", () => {
     expect((await openTrucks(db)).map((o) => o.truckId)).toEqual(["early", "late"]);
     await db.delete();
   });
+
+  it("keeps the weighmaster's time on the pass when the desk measured it (P3.5 slice 10)", async () => {
+    const db = openOfflineDb(`pass-one-${crypto.randomUUID()}`);
+    const at = new Date("2026-12-02T08:00:00Z");
+
+    expect((await keepPassOne(db, truck, input(), { userId: "u1", at, firstPassMs: 41_000 }))?.firstPassMs).toBe(41_000);
+    expect(await keepPassOne(db, { ...truck, id: "t2" }, input(), { userId: "u1", at })).not.toHaveProperty("firstPassMs");
+    await db.delete();
+  });
 });

@@ -3,6 +3,7 @@ import { intlLocale, useTranslation } from "@karry/i18n";
 import { watchQuery, type KarryOfflineDb, type OutboxStatus } from "@karry/offline";
 import { StatusChip, type Status } from "@karry/ui";
 import { recentTickets, ticketNumberText, type RecentTicket } from "./deskTickets";
+import { deskTiming, targetSeconds } from "./deskTiming";
 import { PrintButtons } from "./TicketPrint";
 
 const chip: Record<OutboxStatus, Status> = { pending: "pending", waiting: "pending", confirmed: "ok", rejected: "error" };
@@ -17,8 +18,30 @@ function RecentRow({ row }: { row: RecentTicket }) {
         <span className="font-mono" translate="no">{t("field.desk.recentLine", { number: ticketNumberText(ticket.number), plate: ticket.plate, value: kg })}</span>
         <StatusChip status={chip[status]}>{t(`field.desk.ticketState.${status}`, { code: code ?? "" })}</StatusChip>
       </div>
+      {ticket.deskTime && <p className="text-sm text-text-muted">{t("field.desk.rowTime", { seconds: Math.round(ticket.deskTime.ms / 1000) })}</p>}
       <PrintButtons ticket={ticket} />
     </li>
+  );
+}
+
+/**
+ * How long the trucks of the listed tickets took at the desk (P3.5 slice 10, TC-P3-WB-020): the median against the
+ * target, then online and offline apart. Nothing while no ticket was measured.
+ */
+function TimingSummary({ rows }: { rows: RecentTicket[] }) {
+  const { t } = useTranslation();
+  const timing = deskTiming(rows.map((row) => row.ticket));
+  if (!timing.all) {
+    return null;
+  }
+
+  const { online, offline } = timing;
+  return (
+    <div aria-label={t("field.desk.timingTitle")} role="group" className="flex flex-col gap-1 rounded-lg bg-surface-muted p-3">
+      <p className="font-medium">{t("field.desk.timing", { count: timing.all.count, median: timing.all.medianSeconds, within: timing.all.withinTarget, target: targetSeconds })}</p>
+      {online && <p className="text-sm">{t("field.desk.timingOnline", { count: online.count, median: online.medianSeconds })}</p>}
+      {offline && <p className="text-sm">{t("field.desk.timingOffline", { count: offline.count, median: offline.medianSeconds })}</p>}
+    </div>
   );
 }
 
@@ -35,7 +58,12 @@ export function RecentTickets({ db }: { db: KarryOfflineDb }) {
       <h2 className="text-xl font-semibold">{t("field.desk.recent")}</h2>
       {rows.length === 0
         ? <p className="text-text-muted">{t("field.desk.noRecent")}</p>
-        : <ul>{rows.map((row) => <RecentRow key={row.ticket.id} row={row} />)}</ul>}
+        : (
+            <>
+              <TimingSummary rows={rows} />
+              <ul>{rows.map((row) => <RecentRow key={row.ticket.id} row={row} />)}</ul>
+            </>
+          )}
     </section>
   );
 }

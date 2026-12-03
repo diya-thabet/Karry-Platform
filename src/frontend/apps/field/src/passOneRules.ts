@@ -58,7 +58,7 @@ export function passOneProblems(input: PassOneInput): PassOneProblem[] {
  * Keeps the first pass on the desk (ADR-0045 §6): the truck is now open, waiting for its second pass. Refused (null)
  * while a problem remains or while the truck is already open, so one truck is never on the scale twice.
  */
-export async function keepPassOne(db: KarryOfflineDb, truck: TruckRow, input: PassOneInput, who: { userId: string; at: Date }): Promise<OpenTruckRecord | null> {
+export async function keepPassOne(db: KarryOfflineDb, truck: TruckRow, input: PassOneInput, who: { userId: string; at: Date; firstPassMs?: number }): Promise<OpenTruckRecord | null> {
   // What passOneProblems checks, one by one: the weight, the product, the photo.
   const kg = weighedKg(input.weight);
   const { productId, photo } = input;
@@ -74,6 +74,7 @@ export async function keepPassOne(db: KarryOfflineDb, truck: TruckRow, input: Pa
   const open: OpenTruckRecord = {
     id: uuidv7(), truckId: truck.id, plate: truck.plate, direction: input.direction, customerId: input.customerId, productId,
     driver: driver === "" ? null : driver, firstPass: { kg, at: who.at.toISOString(), photo }, weighmasterId: who.userId,
+    ...(who.firstPassMs === undefined ? {} : { firstPassMs: who.firstPassMs }),
   };
   return db.transaction("rw", db.openTrucks, async () => {
     if (await db.openTrucks.where("truckId").equals(truck.id).count() > 0) {
