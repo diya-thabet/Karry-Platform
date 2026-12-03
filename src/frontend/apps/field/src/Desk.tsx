@@ -236,7 +236,7 @@ export function Desk({ who, lock, environment, status }: {
         </main>
         <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">
           <OpenTrucks open={open} onSelect={(truckId) => { void db.trucks.get(truckId).then((found) => { select(found ?? null, false); }); }} />
-          <RecentTickets db={db} />
+          <RecentTickets signing={{ db, userId: environment.userId, appVersion: environment.appVersion }} />
           {status}
         </aside>
       </div>
