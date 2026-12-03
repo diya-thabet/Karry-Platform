@@ -60,6 +60,16 @@ describe("refreshing the desk's numbering (ADR-0043, ADR-0045 §11)", () => {
     expect((await kept(db))?.blocks.map((b) => b.id)).toEqual(["b1", "b2"]);
   });
 
+  it("keeps the policy it read when the reservation fails on the network (TC-P3-WB-006)", async () => {
+    // The second request (the reservation) finds no answer: the network fails, as for a desk that ran out offline.
+    const { db, sent, send } = await tablet("weighbridge", [{ status: 200, body: { policy: "provisional_allowed", storedTareAllowed: false, blocks: [] } }]);
+
+    expect(await refreshNumbering(db, send, at)).toBe("ok");
+
+    expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual([`GET ${deskNumberingPath}`, `POST ${numberBlocksPath}`]);
+    expect(await kept(db)).toMatchObject({ policy: "provisional_allowed", blocks: [] });
+  });
+
   it("keeps the numbers it gave while offline above the server's", async () => {
     const { db, send } = await tablet("weighbridge", [{ status: 200, body: { policy: "online_only", storedTareAllowed: false, blocks: [open("b1", 101, 150, 101)] } }]);
     await db.numbering.put({ id: "this", policy: "online_only", storedTareAllowed: false, blocks: [{ id: "b1", first: 101, last: 150, next: 104 }], provisionalNext: 5, refreshedAt: "x" });
