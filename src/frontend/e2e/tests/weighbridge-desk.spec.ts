@@ -1,6 +1,6 @@
-import { type Page } from "@playwright/test";
+import { type Browser, type Page } from "@playwright/test";
 import { expect, test } from "./guard";
-import { enrolledTablet, enrollmentCode, sign } from "./fieldTablet";
+import { enrolledTablet, enrollmentCode, portal, sign, signIn } from "./fieldTablet";
 
 // The weighbridge desk of company B at CAR-KAK (P3.5 slice 9b, ADR-0045), on the demo seed's weighbridge: product
 // G-0/31.5 at the site's price, customer CLI-001, trucks RC-2741-B (tare 14 250 kg) and RC-3315-C (tare 12 800 kg).
@@ -54,6 +54,27 @@ async function secondPass(desk: Page, plate: string) {
   return pass;
 }
 
+const waitForNetwork = "Il attend le réseau : pas de ticket sans son numéro";
+const giveProvisional = "Il donne un numéro provisoire, remplacé par le numéro suivant une fois en ligne";
+
+/** Company B's policy for a desk with no number left, set by its administrator in the portal (ADR-0043 §4). */
+async function numberingPolicy(browser: Browser, policy: string) {
+  const context = await browser.newContext({ locale: "fr-FR" });
+  const admin = await context.newPage();
+  await admin.goto(`${portal("demo-carriere-b")}/settings/numbering`);
+  await signIn(admin, "tenant-admin@demo-carriere-b.karry.test");
+  const form = admin.getByRole("form", { name: "Postes sans numéro" });
+  await form.getByRole("combobox", { name: /^Quand un poste n’a plus de numéro/u }).click();
+  await admin.getByRole("option", { name: policy }).click();
+  const save = form.getByRole("button", { name: "Enregistrer" });
+  if (await save.isEnabled()) {
+    await save.click();
+    await expect(admin.getByText("Numérotation enregistrée")).toBeVisible();
+  }
+
+  await context.close();
+}
+
 test.describe("the weighbridge desk (P3.5, US-P3-WB-01, ADR-0045)", () => {
   test.use({ permissions: ["camera"] });
 
@@ -104,5 +125,28 @@ test.describe("the weighbridge desk (P3.5, US-P3-WB-01, ADR-0045)", () => {
     await context.setOffline(false);
     await expect(recent.getByText("Enregistré par le serveur")).toBeVisible({ timeout: 120_000 });
     await context.close();
+  });
+
+  test("TC-P3-WB-006 (the desk's side): a desk with no block signs with a provisional number where the company allows it, and the server keeps the ticket", async ({ browser, page }) => {
+    test.setTimeout(300_000);
+    await numberingPolicy(browser, giveProvisional);
+    try {
+      const context = await browser.newContext({ locale: "fr-FR", permissions: ["camera"] });
+      // The desk never gets a block: every reservation fails, as when the block ran out offline.
+      await context.route("**/api/v1/weighbridge/number-blocks", (route) => route.abort());
+      const desk = await enrolledTablet(context, await enrollmentCode(page, "Pont-bascule"));
+
+      await firstPass(desk, "RC-2741-B", /^CLI-001 · /u);
+      const pass = await secondPass(desk, "RC-2741-B");
+      await pass.getByRole("button", { name: "Signer le ticket" }).click();
+
+      await expect(desk.getByText(/^Ticket P-\S+ signé avec un numéro provisoire/u)).toBeVisible();
+      const recent = desk.getByRole("region", { name: "Tickets signés ici" });
+      await expect(recent.getByText(/^P-\S+ · RC-2741-B · 24\s000 kg$/u)).toBeVisible();
+      await expect(recent.getByText("Enregistré par le serveur")).toBeVisible({ timeout: 120_000 });
+      await context.close();
+    } finally {
+      await numberingPolicy(browser, waitForNetwork);
+    }
   });
 });
