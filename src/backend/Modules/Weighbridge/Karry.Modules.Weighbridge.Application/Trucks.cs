@@ -37,10 +37,17 @@ public static class WeighbridgePermissions
     /// <summary>See the scale tickets of one's sites (P3.4): weights, parties, amounts, the frozen price.</summary>
     public const string TicketsRead = "weighbridge.tickets.read";
 
+    /// <summary>
+    /// Countersign or decline a ticket's reversal (ADR-0051 §2), after a recent sign-in. Never the weighmaster who signed
+    /// the reversal or the original ticket (four eyes, TC-P3-WB-021).
+    /// </summary>
+    public const string ReversalsCountersign = "weighbridge.reversals.countersign";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(TicketsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),
+        new(ReversalsCountersign, ScopeKind.Site, privileged: true, Roles.TenantAdmin, Roles.Controller),
         new(NumberingManage, ScopeKind.Tenant, privileged: true, Roles.TenantAdmin),
         new(TrucksRead, ScopeKind.Tenant, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),

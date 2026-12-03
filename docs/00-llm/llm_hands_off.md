@@ -411,7 +411,9 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - The first `local-stack` run of #351 hung 5 minutes: `tenant-admin` is privileged, so Keycloak asked for its second factor; `secondFactor(page, user)` from `e2e/tests/totp.ts` after `signIn` (as `operator-console.spec.ts`).
 - **P3.6 planned:** [ADR-0051](../adr/0051-reversals-delivery-notes-orders-daily-close.md) (Proposed) and [the slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.6-plan.md) (10 slices). Owner inputs listed there (reversal numbering, tolerance, who closes the day).
 - **P3.6 slice 1** (next branch): the portal's tickets (`weighbridge/TicketsPages.tsx`, `tickets.ts`, section `/weighbridge` in the sidebar, "Pont-bascule"); `GET /weighbridge/tickets` filters `customerId`, `productId`, `from`, `to` (`TicketListQuery` with `[FromQuery(Name = …)]` so the contract stays camelCase). The day is the site's: `dayStart` reads the zone's offset with `Intl.DateTimeFormat.formatToParts`, checked again at the guess for a clock change.
-- **Next:** P3.6 slice 2, the reversal on the server.
+- **P3.6 slice 1 merged (#352).** CodeScene flagged `TicketPage` and `useShown` (complex method): split into `useFormats`, `useNames`, `Parties`, `Flags`.
+- **P3.6 slice 2** (branch `feat/p3.6-reversal`): `Domain/Reversals.cs` (`TicketReversal`, `ReversalRules.FourEyes`, `Counted`), `Application/Reversals.cs` (`ReverseTicket` sync handler, `ReversalDecisions`, `ReversalReading`), `Infrastructure/Reversals.cs` (mapping and store; migration `Reversals` with the decided-once trigger and a foreign key to the ticket), `Api/ReversalEndpoints.cs`. `WeighbridgeHost` now links office subjects to field accounts (`FieldAccountOf`) and has a `controller-1`. The four-eyes mutation check was run by hand (the rule returning null fails `Neither_weighmaster_involved_decides_on_a_reversal`).
+- **Next:** P3.6 slice 3, reversing a ticket at the desk (offline, signed, the reversal's state in the recent list).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

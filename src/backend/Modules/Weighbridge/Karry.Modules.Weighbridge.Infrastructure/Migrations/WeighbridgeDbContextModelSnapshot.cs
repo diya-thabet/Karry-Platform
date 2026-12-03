@@ -405,6 +405,106 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.TicketReversal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DeclineReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decline_reason");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("EnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("envelope_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RecordHash")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("record_hash");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ticket_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("Weighmaster")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weighmaster");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ticket_reversals");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_ticket_reversals_tenant_id");
+
+                    b.HasIndex("TenantId", "EnvelopeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ticket_reversals_tenant_id_envelope_id");
+
+                    b.HasIndex("TenantId", "TicketId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ticket_reversals_tenant_id_ticket_id")
+                        .HasFilter("status <> 'Declined'");
+
+                    b.HasIndex("TenantId", "SiteId", "RequestedAt")
+                        .HasDatabaseName("ix_ticket_reversals_tenant_id_site_id_requested_at");
+
+                    b.ToTable("ticket_reversals", "weighbridge", t =>
+                        {
+                            t.HasCheckConstraint("ck_ticket_reversals_decided", "(status = 'Pending') = (decided_at IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.Truck", b =>
                 {
                     b.Property<Guid>("Id")

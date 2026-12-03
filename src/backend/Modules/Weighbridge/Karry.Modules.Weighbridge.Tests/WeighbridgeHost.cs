@@ -20,12 +20,13 @@ namespace Karry.Modules.Weighbridge.Tests;
 
 /// <summary>
 /// Tenancy, Weighbridge, Integrity (review flags of unknown trucks), Trust and Imports (truck files) behind the real pipeline, on PostgreSQL and
-/// the real roles. Every caller is a Tenant Admin except <see cref="Weighmaster"/> and <see cref="SiteManager"/>.
+/// the real roles. Every caller is a Tenant Admin except <see cref="Weighmaster"/>, <see cref="SiteManager"/> and <see cref="Controller"/>.
 /// </summary>
 public sealed class WeighbridgeHost : IAsyncLifetime
 {
     public const string Weighmaster = "weighmaster-1";
     public const string SiteManager = "site-manager-1";
+    public const string Controller = "controller-1";
 
     private PostgresServer? server;
     private WebApplication? app;
@@ -42,6 +43,9 @@ public sealed class WeighbridgeHost : IAsyncLifetime
 
     /// <summary>The enrolled desks (no Identity module here): a desk's signed requests are checked against its key.</summary>
     public TestDevices Devices { get; } = new();
+
+    /// <summary>Office accounts linked to a field account (Identity's answer for separation of duties), by subject.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, Guid> FieldAccountOf { get; } = new();
 
     /// <summary>Who may sign on a site (no Identity module here): everyone but the people a test turns away.</summary>
     public TestSigners Signers { get; } = new();
@@ -80,7 +84,7 @@ public sealed class WeighbridgeHost : IAsyncLifetime
         builder.Services.AddScoped<Karry.BuildingBlocks.Entitlements.ILimitGuard, NoLimits>();
 
         // Ports of other modules Integrity asks (Identity, FieldOps, Notifications): nobody linked, nobody took part, notices dropped.
-        builder.Services.AddSingleton<IReviewers, NoReviewers>();
+        builder.Services.AddSingleton<IReviewers>(new LinkedReviewers(FieldAccountOf));
         builder.Services.AddSingleton<IFieldSigners>(Signers);
         builder.Services.AddSingleton<IFlagParticipants, NoParticipants>();
         builder.Services.AddSingleton<Notifications.Contracts.INotices, NoNotices>();
@@ -89,6 +93,7 @@ public sealed class WeighbridgeHost : IAsyncLifetime
         {
             [Weighmaster] = DefaultRoles.Weighmaster,
             [SiteManager] = DefaultRoles.SiteManager,
+            [Controller] = DefaultRoles.Controller,
         });
         app = builder.Build();
         app.UseKarryApiConventions();
@@ -154,9 +159,10 @@ public sealed class TestSigners : IFieldSigners
         Task.FromResult(refused.ContainsKey(userId) ? new FieldSignerRefusal(FieldSignerRefusals.Deactivated, DateTimeOffset.UtcNow) : null);
 }
 
-internal sealed class NoReviewers : IReviewers
+internal sealed class LinkedReviewers(System.Collections.Concurrent.ConcurrentDictionary<string, Guid> links) : IReviewers
 {
-    public Task<Guid?> FieldAccountOfAsync(string subject, CancellationToken cancellationToken) => Task.FromResult<Guid?>(null);
+    public Task<Guid?> FieldAccountOfAsync(string subject, CancellationToken cancellationToken) =>
+        Task.FromResult(links.TryGetValue(subject, out var field) ? field : (Guid?)null);
 }
 
 internal sealed class NoParticipants : IFlagParticipants
