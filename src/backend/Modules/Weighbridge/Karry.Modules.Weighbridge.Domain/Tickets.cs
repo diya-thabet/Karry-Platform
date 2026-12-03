@@ -75,6 +75,12 @@ public sealed record IssueContext
     /// kept, as an offline desk could not know, and flagged for review.
     /// </summary>
     public bool SignerRefused { get; init; }
+
+    /// <summary>
+    /// The second pass falls on a day the site closed already (ADR-0051 §6): an offline desk syncing late. The ticket is
+    /// kept, since refusing it would lose a signed sale, and flagged for a controller.
+    /// </summary>
+    public bool AfterClose { get; init; }
 }
 
 /// <summary>The amounts a ticket carries, all derived from the mass: net kg, tonnes, volume (if invoiced so), and the amount.</summary>
@@ -105,6 +111,9 @@ public static class TicketFlags
 
     /// <summary>Signed by a person who may not sign on the site (ADR-0044 §7).</summary>
     public const string SignerNotAllowed = "SIGNER_NOT_ALLOWED";
+
+    /// <summary>Its second pass falls on a closed day (ADR-0051 §6, TC-P3-WB-022): listed apart from the close until approved.</summary>
+    public const string AfterClose = "AFTER_CLOSE";
 }
 
 /// <summary>
@@ -181,6 +190,11 @@ public static class TicketRules
         if (context.SignerRefused)
         {
             flags.Add(TicketFlags.SignerNotAllowed);
+        }
+
+        if (context.AfterClose)
+        {
+            flags.Add(TicketFlags.AfterClose);
         }
 
         return flags;

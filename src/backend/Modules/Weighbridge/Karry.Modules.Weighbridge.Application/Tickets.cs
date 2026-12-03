@@ -106,8 +106,8 @@ public sealed record TicketDraft
     public TicketCorrection? Corrects { get; init; }
 }
 
-/// <summary>Where a ticket's facts come from in this module: its tickets, the trucks, and the numbering (blocks, settings).</summary>
-public sealed record TicketStores(ITicketStore Tickets, ITruckStore Trucks, INumberingStore Numbering);
+/// <summary>Where a ticket's facts come from in this module: its tickets, the trucks, the numbering (blocks, settings), and the closed days.</summary>
+public sealed record TicketStores(ITicketStore Tickets, ITruckStore Trucks, INumberingStore Numbering, IDailyCloseStore Closes);
 
 /// <summary>What a ticket reads from other modules: customers and products, prices, densities, the company's time zone.</summary>
 public sealed record TicketSources(ISalesDirectory Sales, IPriceBook Prices, IDensityBook Densities, ITenantDirectory Tenants);
@@ -158,7 +158,7 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
             return sale.Error;
         }
 
-        var context = await ContextAsync(draft, sale.Value.Blocked, cancellationToken).ConfigureAwait(false);
+        var context = await ContextAsync(desk, draft, sale.Value.Blocked, cancellationToken).ConfigureAwait(false);
         var numbered = await NumberAsync(desk, draft, context.Policy, cancellationToken).ConfigureAwait(false);
         if (!numbered.IsSuccess)
         {
@@ -268,10 +268,15 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
             : null;
     }
 
-    private async Task<(IssueContext Issue, NumberingPolicy Policy)> ContextAsync(TicketDraft draft, bool blocked, CancellationToken cancellationToken)
+    /// <summary>What the company allows, what is known of the customer, and whether the second pass falls on a closed day.</summary>
+    private async Task<(IssueContext Issue, NumberingPolicy Policy)> ContextAsync(DeviceCaller desk, TicketDraft draft, bool blocked, CancellationToken cancellationToken)
     {
         var settings = await stores.Numbering.SettingsAsync(cancellationToken).ConfigureAwait(false);
-        var issue = new IssueContext { StoredTareAllowed = settings?.StoredTareAllowed ?? false, CustomerBlocked = blocked, Override = draft.Override, SignerRefused = draft.SignerRefused };
+        var afterClose = await stores.Closes.ClosedAtAsync(desk.SiteId, draft.Weighing.Second.At, cancellationToken).ConfigureAwait(false);
+        var issue = new IssueContext
+        {
+            StoredTareAllowed = settings?.StoredTareAllowed ?? false, CustomerBlocked = blocked, Override = draft.Override, SignerRefused = draft.SignerRefused, AfterClose = afterClose,
+        };
         return (issue, settings?.Policy ?? NumberingPolicy.OnlineOnly);
     }
 

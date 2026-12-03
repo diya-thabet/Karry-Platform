@@ -113,6 +113,7 @@ public sealed class WeighbridgeModule : IModule
         NumberingEndpoints.Map(endpoints);
         TicketEndpoints.Map(endpoints);
         ReversalEndpoints.Map(endpoints);
+        DailyCloseEndpoints.Map(endpoints);
     }
 
     private static async Task<Ok<HaulerListResponse>> ListHaulersAsync(

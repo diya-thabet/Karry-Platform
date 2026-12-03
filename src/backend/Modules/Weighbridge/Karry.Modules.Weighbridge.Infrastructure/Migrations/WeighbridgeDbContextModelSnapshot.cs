@@ -116,6 +116,92 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                     b.ToTable("processed_messages", "weighbridge");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.DailyClose", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("EnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("envelope_id");
+
+                    b.Property<DateTimeOffset>("From")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("from_at");
+
+                    b.Property<string>("RecordHash")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("record_hash");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("To")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("to_at");
+
+                    b.Property<string>("Totals")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("totals");
+
+                    b.Property<string>("TotalsHash")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("totals_hash");
+
+                    b.Property<Guid>("Weighmaster")
+                        .HasColumnType("uuid")
+                        .HasColumnName("weighmaster");
+
+                    b.HasKey("Id")
+                        .HasName("pk_daily_closes");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_daily_closes_tenant_id");
+
+                    b.HasIndex("TenantId", "EnvelopeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_daily_closes_tenant_id_envelope_id");
+
+                    b.HasIndex("TenantId", "SiteId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_daily_closes_tenant_id_site_id_day");
+
+                    b.HasIndex("TenantId", "SiteId", "From")
+                        .HasDatabaseName("ix_daily_closes_tenant_id_site_id_from_at");
+
+                    b.ToTable("daily_closes", "weighbridge", t =>
+                        {
+                            t.HasCheckConstraint("ck_daily_closes_day", "from_at < to_at");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Weighbridge.Domain.Hauler", b =>
                 {
                     b.Property<Guid>("Id")
