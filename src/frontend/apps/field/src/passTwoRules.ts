@@ -48,7 +48,7 @@ export const overrideReasonMaxLength = 200;
 export const tareDeviationPercent = 3;
 
 /** What the desk warns about before signing; a warning never stops the ticket. */
-export type DeskWarning = "over_payload" | "tare_deviation";
+export type DeskWarning = "over_payload" | "tare_deviation" | "over_order";
 
 const isWeight = (kg: number) => Number.isInteger(kg) && kg > 0 && kg <= maxWeighKg;
 

@@ -60,6 +60,30 @@ public sealed record TicketWeighing(TicketDirection Direction, Pass First, Pass 
 /// </summary>
 public sealed record TicketSale(TicketBasis Basis, FrozenPrice Price, DensityVersion? Density);
 
+/// <summary>
+/// The sales order a ticket names, as its issue needs it (ADR-0051 §5): the order's unit, what its other tickets that
+/// still count delivered in that unit, and its limit (the quantity and the company's tolerance).
+/// </summary>
+public sealed record OrderLimit
+{
+    public required TicketBasis Unit { get; init; }
+
+    public required decimal Delivered { get; init; }
+
+    public required decimal Limit { get; init; }
+
+    /// <summary>
+    /// Whether this ticket takes the order past its limit (TC-P3-SAL-005); exactly at it is not past it. A ticket without
+    /// a volume adds nothing to an order in loose m³, as the order's progress counts it.
+    /// </summary>
+    public bool ExceededBy(TicketAmounts amounts)
+    {
+        ArgumentNullException.ThrowIfNull(amounts);
+        var quantity = Unit == TicketBasis.CubicMetresLoose ? amounts.CubicMetresLoose ?? 0m : amounts.Tonnes;
+        return Delivered + quantity > Limit;
+    }
+}
+
 /// <summary>What the company allows and what is known of the customer when a ticket is issued.</summary>
 public sealed record IssueContext
 {
@@ -75,6 +99,9 @@ public sealed record IssueContext
     /// kept, as an offline desk could not know, and flagged for review.
     /// </summary>
     public bool SignerRefused { get; init; }
+
+    /// <summary>The order the ticket names, checked against its customer, site and product; null for none.</summary>
+    public OrderLimit? Order { get; init; }
 }
 
 /// <summary>The amounts a ticket carries, all derived from the mass: net kg, tonnes, volume (if invoiced so), and the amount.</summary>
@@ -105,6 +132,9 @@ public static class TicketFlags
 
     /// <summary>Signed by a person who may not sign on the site (ADR-0044 §7).</summary>
     public const string SignerNotAllowed = "SIGNER_NOT_ALLOWED";
+
+    /// <summary>The ticket takes its order past the quantity and the company's tolerance (ADR-0051 §5): never a refusal.</summary>
+    public const string OrderOverTolerance = "ORDER_OVER_TOLERANCE";
 }
 
 /// <summary>
@@ -185,6 +215,10 @@ public static class TicketRules
 
         return flags;
     }
+
+    /// <summary>The order's flag, when the ticket takes its order past the limit.</summary>
+    public static IReadOnlyList<string> OrderFlags(OrderLimit? order, TicketAmounts amounts) =>
+        order is not null && order.ExceededBy(amounts) ? [TicketFlags.OrderOverTolerance] : [];
 
     /// <summary>A blocked customer is served only on an override naming who and why (RULE-WB-07).</summary>
     public static Error? CustomerProblem(IssueContext context)
@@ -475,7 +509,7 @@ public sealed class ScaleTicket : AggregateRoot<ScaleTicketId>, ITenantOwned
             SecondPass = request.Weighing.Second,
             Amounts = amounts,
             Sale = request.Sale,
-            Flags = TicketRules.Flags(request.Weighing, request.Context),
+            Flags = [.. TicketRules.Flags(request.Weighing, request.Context), .. TicketRules.OrderFlags(request.Context.Order, amounts)],
             Override = request.Context.CustomerBlocked ? request.Context.Override : null,
             Corrects = request.Corrects,
             EnvelopeId = request.Origin.EnvelopeId,

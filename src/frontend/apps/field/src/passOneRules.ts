@@ -1,4 +1,4 @@
-import { uuidv7, type KarryOfflineDb, type OpenTruckRecord, type TicketCorrection, type TruckRow } from "@karry/offline";
+import { uuidv7, type KarryOfflineDb, type OpenTruckRecord, type OrderRow, type TicketCorrection, type TruckRow } from "@karry/offline";
 import type { Photo } from "./camera";
 
 /** `outbound`: a sale, the truck comes in empty; `inbound`: a supply, it comes in full (ADR-0044 §1). */
@@ -18,6 +18,27 @@ export interface PassOneInput {
   driver: string;
   /** The original ticket and its effective reversal, when this weighing corrects one (P3.6 slice 5). */
   corrects?: TicketCorrection;
+  /** The customer's open sales order the truck loads for (P3.6 slice 8, ADR-0051 §5), if any. */
+  orderId?: string | null;
+}
+
+/**
+ * The first pass after a change, with its order kept consistent (ADR-0051 §5: the server refuses an order of another
+ * customer or product): choosing an order takes its customer and product; changing the customer or the product away
+ * from the order's drops the order.
+ */
+export function changePassOne(input: PassOneInput, values: Partial<PassOneInput>, orders: readonly OrderRow[]): PassOneInput {
+  const next = { ...input, ...values };
+  const order = orders.find((o) => o.id === next.orderId);
+  if (!order) {
+    return { ...next, orderId: null };
+  }
+
+  if ("orderId" in values) {
+    return { ...next, customerId: order.customerId, productId: order.productId };
+  }
+
+  return order.customerId === next.customerId && order.productId === next.productId ? next : { ...next, orderId: null };
 }
 
 /** Why the first pass cannot be kept yet, in the order of the form. */
@@ -78,6 +99,7 @@ export async function keepPassOne(db: KarryOfflineDb, truck: TruckRow, input: Pa
     driver: driver === "" ? null : driver, firstPass: { kg, at: who.at.toISOString(), photo }, weighmasterId: who.userId,
     ...(who.firstPassMs === undefined ? {} : { firstPassMs: who.firstPassMs }),
     ...(input.corrects ? { corrects: input.corrects } : {}),
+    ...(input.orderId ? { orderId: input.orderId } : {}),
   };
   return db.transaction("rw", db.openTrucks, async () => {
     if (await db.openTrucks.where("truckId").equals(truck.id).count() > 0) {

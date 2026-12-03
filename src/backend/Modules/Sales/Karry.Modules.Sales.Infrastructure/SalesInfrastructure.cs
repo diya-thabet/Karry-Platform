@@ -30,6 +30,7 @@ public static class SalesInfrastructure
         services.AddScoped<BuildingBlocks.Imports.IImportTarget, CustomerImport>();
         services.AddScoped<BuildingBlocks.Imports.IImportTarget, ProductImport>();
         services.AddScoped<BuildingBlocks.Sync.ISyncSource, DeskSalesSync>();
+        services.AddScoped<BuildingBlocks.Sync.ISyncSource, DeskOrdersSync>();
         return services;
     }
 }

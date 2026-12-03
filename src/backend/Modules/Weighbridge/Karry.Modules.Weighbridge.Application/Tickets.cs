@@ -104,6 +104,9 @@ public sealed record TicketDraft
 
     /// <summary>The original and its effective reversal, when the ticket corrects one (checked by <see cref="TicketCorrections"/>).</summary>
     public TicketCorrection? Corrects { get; init; }
+
+    /// <summary>The order the ticket names, checked by <see cref="TicketOrders"/>; null for none.</summary>
+    public OrderLimit? Order { get; init; }
 }
 
 /// <summary>Where a ticket's facts come from in this module: its tickets, the trucks, and the numbering (blocks, settings).</summary>
@@ -271,7 +274,7 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
     private async Task<(IssueContext Issue, NumberingPolicy Policy)> ContextAsync(TicketDraft draft, bool blocked, CancellationToken cancellationToken)
     {
         var settings = await stores.Numbering.SettingsAsync(cancellationToken).ConfigureAwait(false);
-        var issue = new IssueContext { StoredTareAllowed = settings?.StoredTareAllowed ?? false, CustomerBlocked = blocked, Override = draft.Override, SignerRefused = draft.SignerRefused };
+        var issue = new IssueContext { StoredTareAllowed = settings?.StoredTareAllowed ?? false, CustomerBlocked = blocked, Override = draft.Override, SignerRefused = draft.SignerRefused, Order = draft.Order };
         return (issue, settings?.Policy ?? NumberingPolicy.OnlineOnly);
     }
 

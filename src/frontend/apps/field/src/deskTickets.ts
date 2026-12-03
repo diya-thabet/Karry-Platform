@@ -47,6 +47,7 @@ export async function keepPrintCopy(source: PrintSource, sale: SignedSale, signe
     price: priceOf(data && pricing(data, { open, customer, net: check.net }, signed.signedAt)),
     flags: check.flags, signedAt: signed.signedAt.toISOString(), customerSigned: signed.customerSigned,
     ...(open.corrects ? { corrects: open.corrects } : {}),
+    ...(open.orderId ? { orderId: open.orderId } : {}),
   };
   await db.deskTickets.put(copy);
   return copy;
