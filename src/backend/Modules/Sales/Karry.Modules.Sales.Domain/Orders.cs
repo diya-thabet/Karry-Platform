@@ -119,11 +119,17 @@ public static class OrderRules
 
     public static readonly Error Closed = Error.Conflict("sales.order_closed", "This order is fulfilled or cancelled: it no longer changes.");
 
-    /// <summary>Null when the terms hold: a quantity, a window, a short reference.</summary>
+    /// <summary>Null when the terms hold: a quantity (more than 0, at most the maximum, to the kilogram), a window, a short reference.</summary>
     public static Error? Problem(OrderTerms terms)
     {
         ArgumentNullException.ThrowIfNull(terms);
-        if (!IsQuantity(terms.Quantity))
+        var quantity = terms.Quantity;
+        if (quantity is <= 0 or > MaxQuantity)
+        {
+            return QuantityInvalid;
+        }
+
+        if (decimal.Round(quantity, 3) != quantity)
         {
             return QuantityInvalid;
         }
@@ -135,16 +141,15 @@ public static class OrderRules
 
         return terms.Reference is { Length: > ReferenceMaxLength } ? ReferenceInvalid : null;
     }
+}
 
-    /// <summary>More than 0, at most <see cref="MaxQuantity"/>, with 3 decimals at most (a kilogram of a tonne).</summary>
-    public static bool IsQuantity(decimal quantity) => quantity is > 0 and <= MaxQuantity && decimal.Round(quantity, 3) == quantity;
+/// <summary>Who changes an order or the settings, and the clock that dates the change.</summary>
+public sealed record Acting
+{
+    public required TimeProvider Clock { get; init; }
 
-    /// <summary>
-    /// Whether <paramref name="delivered"/> plus <paramref name="adding"/> takes the order past its quantity and the
-    /// company's tolerance (TC-P3-SAL-005): a warning at the desk, a flag on the ticket, never a refusal.
-    /// </summary>
-    public static bool OverTolerance(decimal ordered, decimal delivered, decimal adding, decimal tolerancePercent) =>
-        delivered + adding > ordered * (1 + (tolerancePercent / 100m));
+    /// <summary>The person's subject, as the ledger names them.</summary>
+    public string? Actor { get; init; }
 }
 
 /// <summary>
@@ -180,17 +185,17 @@ public sealed class SalesOrder : AggregateRoot<SalesOrderId>, ITenantOwned
     /// <summary>The record version (PostgreSQL <c>xmin</c>), sent back as <c>If-Match</c>.</summary>
     public uint Version { get; private set; }
 
-    public static Result<SalesOrder> Create(TimeProvider clock, TenantId tenant, OrderTerms terms, string? actor)
+    public static Result<SalesOrder> Create(Acting by, TenantId tenant, OrderTerms terms)
     {
-        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(by);
         ArgumentNullException.ThrowIfNull(terms);
         if (OrderRules.Problem(terms) is { } problem)
         {
             return problem;
         }
 
-        var now = clock.GetUtcNow();
-        var order = new SalesOrder(EntityId.New<SalesOrderId>(clock))
+        var now = by.Clock.GetUtcNow();
+        var order = new SalesOrder(EntityId.New<SalesOrderId>(by.Clock))
         {
             TenantId = tenant,
             Terms = terms,
@@ -198,14 +203,14 @@ public sealed class SalesOrder : AggregateRoot<SalesOrderId>, ITenantOwned
             CreatedAt = now,
             ChangedAt = now,
         };
-        order.Raise(new SalesOrderCreated { OrderId = order.Id.Value, SiteId = terms.SiteId, Terms = terms, Actor = actor, OccurredAt = now });
+        order.Raise(new SalesOrderCreated { OrderId = order.Id.Value, SiteId = terms.SiteId, Terms = terms, Actor = by.Actor, OccurredAt = now });
         return order;
     }
 
     /// <summary>New terms for an open order; nothing changes when they are the same.</summary>
-    public Error? Change(TimeProvider clock, OrderTerms terms, string? actor)
+    public Error? Change(Acting by, OrderTerms terms)
     {
-        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(by);
         ArgumentNullException.ThrowIfNull(terms);
         var problem = Status == SalesOrderStatus.Open ? OrderRules.Problem(terms) : OrderRules.Closed;
         if (problem is not null || terms == Terms)
@@ -214,36 +219,48 @@ public sealed class SalesOrder : AggregateRoot<SalesOrderId>, ITenantOwned
         }
 
         var before = Terms;
-        (Terms, ChangedAt) = (terms, clock.GetUtcNow());
-        Raise(new SalesOrderChanged { OrderId = Id.Value, SiteId = terms.SiteId, Before = before, After = terms, Actor = actor, OccurredAt = ChangedAt });
+        (Terms, ChangedAt) = (terms, by.Clock.GetUtcNow());
+        Raise(new SalesOrderChanged { OrderId = Id.Value, SiteId = terms.SiteId, Before = before, After = terms, Actor = by.Actor, OccurredAt = ChangedAt });
         return null;
     }
 
     /// <summary>Marked fulfilled by a person (US-P3-SAL-03): the desk no longer offers it.</summary>
-    public Error? Fulfil(TimeProvider clock, string? actor) => Close(clock, SalesOrderStatus.Fulfilled, (null, actor));
+    public Error? Fulfil(Acting by) => Close(by, SalesOrderStatus.Fulfilled);
 
     /// <summary>Cancelled with a reason: the desk no longer offers it, and the server refuses a new ticket naming it.</summary>
-    public Error? Cancel(TimeProvider clock, string? reason, string? actor)
+    public Error? Cancel(Acting by, string? reason)
     {
         var trimmed = reason?.Trim() ?? string.Empty;
-        return trimmed.Length is 0 or > OrderRules.ReasonMaxLength ? OrderRules.ReasonInvalid : Close(clock, SalesOrderStatus.Cancelled, (trimmed, actor));
-    }
+        if (trimmed.Length is 0 or > OrderRules.ReasonMaxLength)
+        {
+            return OrderRules.ReasonInvalid;
+        }
 
-    private Error? Close(TimeProvider clock, SalesOrderStatus status, (string? Reason, string? Actor) by)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
         if (Status != SalesOrderStatus.Open)
         {
             return OrderRules.Closed;
         }
 
-        (Status, CancelReason, ChangedAt) = (status, by.Reason, clock.GetUtcNow());
+        CancelReason = trimmed;
+        return Close(by, SalesOrderStatus.Cancelled);
+    }
+
+    /// <summary>Closes an open order; a cancellation's reason is set just before.</summary>
+    private Error? Close(Acting by, SalesOrderStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        if (Status != SalesOrderStatus.Open)
+        {
+            return OrderRules.Closed;
+        }
+
+        (Status, ChangedAt) = (status, by.Clock.GetUtcNow());
         Raise(new SalesOrderClosed
         {
             OrderId = Id.Value,
             SiteId = Terms.SiteId,
             Status = status.ToString().ToLowerInvariant(),
-            Reason = by.Reason,
+            Reason = CancelReason,
             Actor = by.Actor,
             OccurredAt = ChangedAt,
         });
@@ -296,10 +313,11 @@ public sealed class SalesSettings : AggregateRoot<TenantId>, ITenantOwned
     /// <summary>The company's settings before anyone changed them.</summary>
     public static SalesSettings Defaults(TenantId tenant) => new(tenant);
 
-    public Error? SetTolerance(decimal percent, string? actor, TimeProvider clock)
+    public Error? SetTolerance(Acting by, decimal percent)
     {
-        ArgumentNullException.ThrowIfNull(clock);
-        if (!IsPercent(percent))
+        ArgumentNullException.ThrowIfNull(by);
+        var inRange = percent is >= 0 and <= 100;
+        if (!inRange || decimal.Round(percent, 1) != percent)
         {
             return ToleranceInvalid;
         }
@@ -309,10 +327,19 @@ public sealed class SalesSettings : AggregateRoot<TenantId>, ITenantOwned
             return null;
         }
 
-        Raise(new OrderToleranceSet { TenantKey = TenantId.Value, Before = OrderTolerancePercent, After = percent, Actor = actor, OccurredAt = clock.GetUtcNow() });
+        Raise(new OrderToleranceSet { TenantKey = TenantId.Value, Before = OrderTolerancePercent, After = percent, Actor = by.Actor, OccurredAt = by.Clock.GetUtcNow() });
         OrderTolerancePercent = percent;
         return null;
     }
 
-    private static bool IsPercent(decimal percent) => percent is >= 0 and <= 100 && decimal.Round(percent, 1) == percent;
+    /// <summary>
+    /// Whether <paramref name="delivered"/> (the ticket being weighed included, at the desk) takes the order past its
+    /// quantity and this tolerance (TC-P3-SAL-005): a warning at the desk, a flag on the ticket, never a refusal.
+    /// Exactly at the tolerance is not past it.
+    /// </summary>
+    public bool Exceeded(OrderTerms terms, decimal delivered)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        return delivered > terms.Quantity * (1 + (OrderTolerancePercent / 100m));
+    }
 }

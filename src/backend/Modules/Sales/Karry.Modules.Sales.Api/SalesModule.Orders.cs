@@ -73,13 +73,12 @@ public sealed partial class SalesModule
 
     private static readonly Error StatusUnknown = Error.Validation("sales.order_status_unknown", "The status is open, fulfilled or cancelled.");
 
-    private static async Task<Results<Ok<OrderListResponse>, ProblemHttpResult>> ListOrdersAsync(
-        [FromServices] SalesOrderOperations orders, CancellationToken cancellationToken, Guid? siteId = null, Guid? customerId = null, string? status = null)
+    private static async Task<Results<Ok<OrderListResponse>, ProblemHttpResult>> ListOrdersAsync([AsParameters] OrderListCall call)
     {
         SalesOrderStatus? wanted = null;
-        if (!string.IsNullOrEmpty(status))
+        if (!string.IsNullOrEmpty(call.Status))
         {
-            if (!OrderStatuses.TryGetValue(status, out var known))
+            if (!OrderStatuses.TryGetValue(call.Status, out var known))
             {
                 return StatusUnknown.ToProblem();
             }
@@ -87,13 +86,12 @@ public sealed partial class SalesModule
             wanted = known;
         }
 
-        var list = await orders.ListAsync(new OrderQuery(siteId, customerId, wanted), cancellationToken).ConfigureAwait(false);
+        var list = await call.Orders.ListAsync(new OrderQuery(call.SiteId, call.CustomerId, wanted), call.CancellationToken).ConfigureAwait(false);
         return TypedResults.Ok(new OrderListResponse([.. list.Select(OrderResponse.From)]));
     }
 
-    private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> GetOrderAsync(
-        Guid orderId, HttpResponse response, [FromServices] SalesOrderOperations orders, CancellationToken cancellationToken) =>
-        Respond(await orders.GetAsync(new SalesOrderId(orderId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> GetOrderAsync([AsParameters] OrderCall call) =>
+        Respond(await call.Orders.GetAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static async Task<Results<Created<OrderResponse>, ProblemHttpResult>> CreateOrderAsync(
         OrderInput request, [FromServices] SalesOrderOperations orders, CancellationToken cancellationToken)
@@ -106,22 +104,19 @@ public sealed partial class SalesModule
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the form was filled from; a newer order is a 409 (H-C1).</summary>
     private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> ChangeOrderAsync(
-        Guid orderId, OrderInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] SalesOrderOperations orders, CancellationToken cancellationToken)
+        [AsParameters] OrderCall call, OrderInput request, [FromHeader(Name = "If-Match")] string? ifMatch)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         return expected.IsSuccess
-            ? Respond(await orders.ChangeAsync(new SalesOrderId(orderId), request, cancellationToken, expected.Value).ConfigureAwait(false), response)
+            ? Respond(await call.Orders.ChangeAsync(call.Id(), request, call.CancellationToken, expected.Value).ConfigureAwait(false), call.Response)
             : expected.Error.ToProblem();
     }
 
-    private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> FulfilOrderAsync(
-        Guid orderId, HttpResponse response, [FromServices] SalesOrderOperations orders, CancellationToken cancellationToken) =>
-        Respond(await orders.FulfilAsync(new SalesOrderId(orderId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> FulfilOrderAsync([AsParameters] OrderCall call) =>
+        Respond(await call.Orders.FulfilAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
-    private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> CancelOrderAsync(
-        Guid orderId, CancelOrderInput request, HttpResponse response, [FromServices] SalesOrderOperations orders, CancellationToken cancellationToken) =>
-        Respond(await orders.CancelAsync(new SalesOrderId(orderId), request, cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<OrderResponse>, ProblemHttpResult>> CancelOrderAsync([AsParameters] OrderCall call, CancelOrderInput request) =>
+        Respond(await call.Orders.CancelAsync(call.Id(), request, call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static async Task<Ok<SalesSettingsResponse>> GetSalesSettingsAsync([FromServices] SalesOrderOperations orders, CancellationToken cancellationToken) =>
         TypedResults.Ok(SalesSettingsResponse.From(await orders.SettingsAsync(cancellationToken).ConfigureAwait(false)));
@@ -143,6 +138,40 @@ public sealed partial class SalesModule
         response.SetETag(result.Value.Order.Version);
         return TypedResults.Ok(OrderResponse.From(result.Value));
     }
+}
+
+/// <summary>What every call on one order needs: the order addressed, the response (its <c>ETag</c>), the operations.</summary>
+internal sealed class OrderCall
+{
+    [FromRoute(Name = "orderId")]
+    public Guid OrderId { get; init; }
+
+    public HttpResponse Response { get; init; } = null!;
+
+    [FromServices]
+    public SalesOrderOperations Orders { get; init; } = null!;
+
+    public CancellationToken CancellationToken { get; init; }
+
+    public SalesOrderId Id() => new(OrderId);
+}
+
+/// <summary>The list's filters: a site, a customer, a stored status (<c>open</c>, <c>fulfilled</c>, <c>cancelled</c>).</summary>
+internal sealed class OrderListCall
+{
+    [FromQuery(Name = "siteId")]
+    public Guid? SiteId { get; init; }
+
+    [FromQuery(Name = "customerId")]
+    public Guid? CustomerId { get; init; }
+
+    [FromQuery(Name = "status")]
+    public string? Status { get; init; }
+
+    [FromServices]
+    public SalesOrderOperations Orders { get; init; } = null!;
+
+    public CancellationToken CancellationToken { get; init; }
 }
 
 public sealed record OrderListResponse(IReadOnlyList<OrderResponse> Items);

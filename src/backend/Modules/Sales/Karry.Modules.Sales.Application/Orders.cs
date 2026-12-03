@@ -41,7 +41,7 @@ public sealed record OrderQuery(Guid? SiteId, Guid? CustomerId, SalesOrderStatus
 /// An order with its progress: what its counted tickets delivered, in the order's unit, and whether that is past the
 /// company's tolerance. Its status reads <c>in_progress</c> when it is open and a ticket counts for it.
 /// </summary>
-public sealed record OrderView(SalesOrder Order, OrderDelivered? Delivered, decimal TolerancePercent)
+public sealed record OrderView(SalesOrder Order, OrderDelivered? Delivered, SalesSettings Settings)
 {
     public int Tickets => Delivered?.Tickets ?? 0;
 
@@ -54,7 +54,7 @@ public sealed record OrderView(SalesOrder Order, OrderDelivered? Delivered, deci
         _ => Order.Status.ToString().ToLowerInvariant(),
     };
 
-    public bool OverTolerance => OrderRules.OverTolerance(Order.Terms.Quantity, DeliveredQuantity, 0m, TolerancePercent);
+    public bool OverTolerance => Settings.Exceeded(Order.Terms, DeliveredQuantity);
 }
 
 /// <summary>The units an order is written in: the customer's invoicing basis.</summary>
@@ -86,11 +86,10 @@ public interface ISalesOrderStore
 /// <summary>Who acts, for which company, and when: what every Sales change needs.</summary>
 public sealed class SalesCaller(ICallerAccess caller, ITenantContext tenant, TimeProvider clock)
 {
-    public string? Subject => caller.Subject;
-
     public TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Sales needs a tenant.");
 
-    public TimeProvider Clock => clock;
+    /// <summary>The person acting now, for the ledger.</summary>
+    public Acting By => new() { Clock = clock, Actor = caller.Subject };
 }
 
 /// <summary>
@@ -129,7 +128,7 @@ public sealed class OrderTermsCheck(ICustomerStore customers, IProductStore prod
             return CustomerUnknown;
         }
 
-        return await TermsAsync(input, new OrderParties(customerId, siteId, CustomerRules.BasisCode(customer.Basis)), cancellationToken).ConfigureAwait(false);
+        return await TermsAsync(input, new OrderParties { CustomerId = customerId, SiteId = siteId, Unit = CustomerRules.BasisCode(customer.Basis) }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Changed terms of <paramref name="order"/>: the same customer, site and unit.</summary>
@@ -137,7 +136,7 @@ public sealed class OrderTermsCheck(ICustomerStore customers, IProductStore prod
     {
         ArgumentNullException.ThrowIfNull(order);
         ArgumentNullException.ThrowIfNull(input);
-        var kept = new OrderParties(order.Terms.CustomerId, order.Terms.SiteId, order.Terms.Unit);
+        var kept = new OrderParties { CustomerId = order.Terms.CustomerId, SiteId = order.Terms.SiteId, Unit = order.Terms.Unit };
         return kept.Allows(input) ? TermsAsync(input, kept, cancellationToken) : Task.FromResult<Result<OrderTerms>>(OrderRules.PartiesFixed);
     }
 
@@ -169,8 +168,15 @@ public sealed class OrderTermsCheck(ICustomerStore customers, IProductStore prod
     /// <summary>No allowed site listed means every site (US-P3-SAL-01).</summary>
     private static bool LoadsAt(IReadOnlyList<Guid> allowed, Guid siteId) => allowed.Count == 0 || allowed.Contains(siteId);
 
-    private sealed record OrderParties(Guid CustomerId, Guid SiteId, string Unit)
+    /// <summary>Who an order is for and where, and its unit: given once, kept on every change.</summary>
+    private sealed record OrderParties
     {
+        public required Guid CustomerId { get; init; }
+
+        public required Guid SiteId { get; init; }
+
+        public required string Unit { get; init; }
+
         public bool Allows(OrderInput input) => Same(input.CustomerId, CustomerId) && Same(input.SiteId, SiteId);
 
         private static bool Same(Guid? sent, Guid kept) => sent is not { } value || value == kept;
@@ -196,7 +202,7 @@ public sealed class SalesOrderOperations(ISalesOrderStore store, OrderTermsCheck
             return terms.Error;
         }
 
-        var order = SalesOrder.Create(caller.Clock, caller.Tenant, terms.Value, caller.Subject);
+        var order = SalesOrder.Create(caller.By, caller.Tenant, terms.Value);
         if (!order.IsSuccess)
         {
             return order.Error;
@@ -220,18 +226,18 @@ public sealed class SalesOrderOperations(ISalesOrderStore store, OrderTermsCheck
         }
 
         var terms = await check.ChangedAsync(order, input, cancellationToken).ConfigureAwait(false);
-        var problem = terms.IsSuccess ? order.Change(caller.Clock, terms.Value, caller.Subject) : terms.Error;
+        var problem = terms.IsSuccess ? order.Change(caller.By, terms.Value) : terms.Error;
         return await SavedAsync(order, problem, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Marked fulfilled by a person: the status never changes by itself (ADR-0051 §5).</summary>
     public Task<Result<OrderView>> FulfilAsync(SalesOrderId id, CancellationToken cancellationToken) =>
-        CloseAsync(id, order => order.Fulfil(caller.Clock, caller.Subject), cancellationToken);
+        CloseAsync(id, order => order.Fulfil(caller.By), cancellationToken);
 
     public Task<Result<OrderView>> CancelAsync(SalesOrderId id, CancelOrderInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return CloseAsync(id, order => order.Cancel(caller.Clock, input.Reason, caller.Subject), cancellationToken);
+        return CloseAsync(id, order => order.Cancel(caller.By, input.Reason), cancellationToken);
     }
 
     /// <summary>The company's settings, its defaults before anyone changed them.</summary>
@@ -243,7 +249,7 @@ public sealed class SalesOrderOperations(ISalesOrderStore store, OrderTermsCheck
         ArgumentNullException.ThrowIfNull(input);
         var settings = await SettingsAsync(cancellationToken).ConfigureAwait(false);
         var before = settings.OrderTolerancePercent;
-        if (settings.SetTolerance(input.OrderTolerancePercent ?? -1m, caller.Subject, caller.Clock) is { } problem)
+        if (settings.SetTolerance(caller.By, input.OrderTolerancePercent ?? -1m) is { } problem)
         {
             return problem;
         }
@@ -284,7 +290,7 @@ public sealed class SalesOrderOperations(ISalesOrderStore store, OrderTermsCheck
     private async Task<IReadOnlyList<OrderView>> ViewsAsync(IReadOnlyList<SalesOrder> orders, CancellationToken cancellationToken)
     {
         var delivered = await progress.DeliveredAsync([.. orders.Select(o => o.Id.Value)], cancellationToken).ConfigureAwait(false);
-        var tolerance = (await SettingsAsync(cancellationToken).ConfigureAwait(false)).OrderTolerancePercent;
-        return [.. orders.Select(o => new OrderView(o, delivered.GetValueOrDefault(o.Id.Value), tolerance))];
+        var settings = await SettingsAsync(cancellationToken).ConfigureAwait(false);
+        return [.. orders.Select(o => new OrderView(o, delivered.GetValueOrDefault(o.Id.Value), settings))];
     }
 }
