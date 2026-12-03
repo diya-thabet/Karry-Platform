@@ -57,9 +57,6 @@ function timingOf(seconds: number[]): Timing | null {
 /** The desk's timing over the tickets given, all of them and online and offline apart; tickets with no time are left out. */
 export function deskTiming(tickets: DeskTicketRecord[]): { all: Timing | null; online: Timing | null; offline: Timing | null } {
   const measured = tickets.flatMap((t) => (t.deskTime ? [{ seconds: t.deskTime.ms / 1000, online: t.deskTime.online }] : []));
-  return {
-    all: timingOf(measured.map((m) => m.seconds)),
-    online: timingOf(measured.filter((m) => m.online).map((m) => m.seconds)),
-    offline: timingOf(measured.filter((m) => !m.online).map((m) => m.seconds)),
-  };
+  const over = (online: boolean | null) => timingOf(measured.filter((m) => online === null || m.online === online).map((m) => m.seconds));
+  return { all: over(null), online: over(true), offline: over(false) };
 }
