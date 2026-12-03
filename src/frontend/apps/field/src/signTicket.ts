@@ -1,5 +1,5 @@
 import { payloadHash, signEnvelope, type SignatureEnvelopeV1 } from "@karry/crypto";
-import { enqueueWith, uuidv7, type DeviceRecord, type KarryOfflineDb, type OpenTruckRecord, type OutboxRecord } from "@karry/offline";
+import { enqueueWith, uuidv7, type DeviceRecord, type KarryOfflineDb, type OpenTruckRecord, type OutboxRecord, type TicketCorrection } from "@karry/offline";
 import { photoReference, type Photo } from "./camera";
 import { nextNumber, takeNumber, type TicketNumber } from "./numberingRules";
 
@@ -31,22 +31,18 @@ export type TicketRecord = TicketNumber & {
   corrects?: TicketCorrection;
 };
 
-/** What a corrected ticket replaces (ADR-0051 §3): the original ticket and its effective reversal. */
-export interface TicketCorrection { ticketId: string; reversalId: string }
-
 /** The customer's or driver's handwritten signature (ADR-0045 §14): its PNG and the PNG's SHA-256 (hex). */
 export interface CustomerSignature { png: Uint8Array; sha256: string }
 
 /**
- * What the weighmaster signs: the open truck, its second pass, an override of a blocked customer, the signature
- * the customer or driver gave before (optional), and the ticket it corrects after an effective reversal (optional).
+ * What the weighmaster signs: the open truck (with the ticket it corrects after an effective reversal, if any), its
+ * second pass, an override of a blocked customer, and the signature the customer or driver gave before (optional).
  */
 export interface TicketToSign {
   open: OpenTruckRecord;
   second: { kg: string; at: Date; photo: Photo };
   override: { by: string; reason: string } | null;
   customerSignature: CustomerSignature | null;
-  corrects?: TicketCorrection;
 }
 
 /** Who signs, on which desk: the unlocked weighmaster (the envelope's signer). */
@@ -64,7 +60,8 @@ const firstPhotoOf = (open: OpenTruckRecord) => open.firstPass.photo as Photo;
 
 /** The record of a ticket with this number. */
 export function ticketRecord(ticketId: string, input: TicketToSign, number: TicketNumber): TicketRecord {
-  const { open, second, override, customerSignature, corrects } = input;
+  const { open, second, override, customerSignature } = input;
+  const { corrects } = open;
   return {
     ticketId, ...number, direction: open.direction, truckId: open.truckId,
     ...(open.driver === null ? {} : { driver: open.driver }),

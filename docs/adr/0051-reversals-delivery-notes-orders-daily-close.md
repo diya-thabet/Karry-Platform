@@ -66,6 +66,12 @@ P3.6 builds these four things on the ticket of P3.4 and the desk of P3.5.
 - **A corrected ticket:** the desk may issue one afterwards. It is an ordinary new ticket with its own number, and
   its record has an optional member `corrects` naming the original and the reversal (US-P3-WB-02 AC2). The server
   accepts `corrects` only when that reversal of that original is effective.
+  *As built (P3.6 slice 5):* the effective reversal must also be of the desk's site, and a reversal is corrected by
+  one ticket at most (refused `weighbridge.correction_exists`; a unique index backs it). The desk learns the decision
+  from the `reversals` sync collection (the site's reversals of the last 30 days, whole at every pull) and offers the
+  corrected ticket from the reversed row as a new weighing of the same truck, with its own passes and photos. Reusing
+  the original's weights without weighing again would make the original's photos evidence of the new envelope; it is
+  not built. A declined reversal leaves the ticket reversible again at the desk.
 - **The reversal rate:** the count of reversals per weighmaster is a read model for RULE-WB-06 and the dashboard
   (P3.7, US-P3-WB-02 AC3).
 
@@ -80,6 +86,12 @@ The delivery note is a Documents renderer (ADR-0040), not a new record:
   - per order and day: one page listing that order's tickets of the day.
 - **Prices:** the note never carries a price. It is the paper that goes with the truck.
 - **Reversals:** the note of a reversed ticket says so.
+
+*As built (P3.6 slice 6a):* each print of a note is its own signed document, envelope type `delivery_note`, ledgered as
+`documents.scale_ticket_issued.v1` with `document = delivery_note`; its QR verifies the note on the public page. The
+note says whether the customer signed and whether the ticket is reversed (Weighbridge's `TicketFacts`). Coded values
+(direction, pass source) are translated by the renderer. The desk does not print it yet: that needs a server PDF route
+a desk may call, an owner decision shared with slice 7b.
 
 ### 5. Sales orders are Sales', and the ticket names one
 

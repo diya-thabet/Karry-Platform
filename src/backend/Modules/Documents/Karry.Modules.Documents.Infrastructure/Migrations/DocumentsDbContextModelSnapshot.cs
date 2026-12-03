@@ -212,7 +212,7 @@ namespace Karry.Modules.Documents.Infrastructure.Migrations
 
                     b.ToTable("envelopes", "documents", t =>
                         {
-                            t.HasCheckConstraint("ck_envelopes_subject", "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type = 'scale_ticket' AND subject_id IS NOT NULL AND reference IS NOT NULL)");
+                            t.HasCheckConstraint("ck_envelopes_subject", "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type IN ('scale_ticket', 'delivery_note') AND subject_id IS NOT NULL AND reference IS NOT NULL)");
                         });
                 });
 

@@ -63,6 +63,29 @@ public sealed class ScaleTicketIssuingTests(DocumentsHost host) : IClassFixture<
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-02")]
+    public async Task A_delivery_note_is_its_own_document_ledgered_and_verified_as_a_delivery_note()
+    {
+        var tenant = await ProvisionAsync();
+        var ticket = host.Tickets.Add(Site(), 4204);
+
+        using var response = await PrintAsync(new Print(tenant, ticket.Id, "80mm") { Path = "delivery-notes" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        response.Content.Headers.ContentDisposition!.FileName.Should().Be($"delivery-note-{ticket.Id:D}.pdf");
+        var envelope = Guid.Parse(response.Headers.GetValues(DocumentsModule.EnvelopeHeader).Single());
+        var pdfHash = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(await response.Content.ReadAsByteArrayAsync(Ct)));
+        (await RowAsync($"SELECT type || '|' || subject_id || '|' || reference FROM documents.envelopes WHERE id = '{envelope}'"))
+            .Should().Be($"delivery_note|{ticket.Id}|4204");
+        var ledger = JsonDocument.Parse(await RowAsync(
+            $"SELECT payload FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'documents.scale_ticket_issued.v1'")).RootElement;
+        (ledger.GetProperty("ticketId").GetGuid(), ledger.GetProperty("document").GetString()).Should().Be((ticket.Id, "delivery_note"));
+        var address = host.TicketRenderer.Addresses.Single(a => a.AbsolutePath.EndsWith(envelope.ToString("D"), StringComparison.Ordinal));
+        var verified = await VerifyAsync(envelope, address.Fragment.TrimStart('#'), pdfHash);
+        (verified.GetProperty("type").GetString(), verified.GetProperty("pdfMatches").GetBoolean()).Should().Be(("delivery_note", true));
+    }
+
+    [Fact]
     public async Task An_unknown_ticket_is_not_found_and_an_unknown_format_is_refused()
     {
         var tenant = await ProvisionAsync();
@@ -74,8 +97,11 @@ public sealed class ScaleTicketIssuingTests(DocumentsHost host) : IClassFixture<
         (unknown.StatusCode, format.StatusCode).Should().Be((HttpStatusCode.NotFound, HttpStatusCode.BadRequest));
     }
 
-    /// <summary>A print request: whose ticket, which one, which format.</summary>
-    private sealed record Print(Guid Tenant, Guid Ticket, string Format);
+    /// <summary>A print request: whose ticket, which one, which format, and which document (the ticket, or its delivery note).</summary>
+    private sealed record Print(Guid Tenant, Guid Ticket, string Format)
+    {
+        public string Path { get; init; } = "scale-tickets";
+    }
 
     private Guid Site()
     {
@@ -86,7 +112,7 @@ public sealed class ScaleTicketIssuingTests(DocumentsHost host) : IClassFixture<
 
     private async Task<HttpResponseMessage> PrintAsync(Print print)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/documents/scale-tickets/{print.Ticket}?format={print.Format}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/documents/{print.Path}/{print.Ticket}?format={print.Format}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.ForTenant(print.Tenant, "admin-1"));
         return await host.Client.SendAsync(request, Ct);
     }

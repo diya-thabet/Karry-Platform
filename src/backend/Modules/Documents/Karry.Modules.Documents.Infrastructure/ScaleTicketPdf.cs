@@ -6,9 +6,10 @@ using MigraDoc.Rendering;
 namespace Karry.Modules.Documents.Infrastructure;
 
 /// <summary>
-/// A scale ticket as a PDF (ADR-0044, US-P3-WB-01 AC5): on an A5 sheet or an 80 mm receipt roll, the company, site and
-/// ticket number, the reader's lines (an absent line stays absent), then the content hash, the verification address and
-/// a QR code to the public page. Labels in French or English; Arabic and N'Ko fall back to French, as for the shift report.
+/// A scale ticket as a PDF (ADR-0044, US-P3-WB-01 AC5), or its delivery note (ADR-0051 §4): on an A5 sheet or an 80 mm
+/// receipt roll, the company, site and ticket number, the reader's lines (an absent line stays absent), then the content
+/// hash, the verification address and a QR code to the public page. Labels, and the coded values of a delivery note, in
+/// French or English; Arabic and N'Ko fall back to French, as for the shift report.
 /// </summary>
 public static class ScaleTicketPdf
 {
@@ -28,6 +29,19 @@ public static class ScaleTicketPdf
         ["unit_price"] = ("Prix unitaire", "Unit price"),
         ["amount"] = ("Montant", "Amount"),
         ["flags"] = ("Alertes", "Flags"),
+        ["quantity"] = ("Quantité", "Quantity"),
+        ["weighmaster_signature"] = ("Peseur", "Weighmaster"),
+        ["customer_signature"] = ("Client ou chauffeur", "Customer or driver"),
+        ["reversal"] = ("Annulation", "Reversal"),
+    };
+
+    /// <summary>A delivery note's coded values (<c>line:value</c>), as printed: who signed, and where a reversal of the ticket stands.</summary>
+    private static readonly Dictionary<string, (string Fr, string En)> Values = new(StringComparer.Ordinal)
+    {
+        ["weighmaster_signature:signed"] = ("Signé", "Signed"),
+        ["customer_signature:signed"] = ("Signé", "Signed"),
+        ["reversal:pending"] = ("Demandée, en attente d'un contrôleur", "Asked for, awaiting a controller"),
+        ["reversal:effective"] = ("Ticket annulé", "Ticket reversed"),
     };
 
     /// <summary>The PDF's bytes.</summary>
@@ -50,7 +64,7 @@ public static class ScaleTicketPdf
         var english = print.Language.StartsWith("en", StringComparison.OrdinalIgnoreCase);
         var roll = print.Layout == TicketLayout.Roll80;
         var document = new Document();
-        document.Info.Title = english ? "Weighbridge ticket" : "Ticket de pesée";
+        document.Info.Title = Title(content.Type, english);
         document.Styles[StyleNames.Normal]!.Font.Name = NotoFonts.Family;
         document.Styles[StyleNames.Normal]!.Font.Size = roll ? 8 : 9;
         var section = document.AddSection();
@@ -66,6 +80,14 @@ public static class ScaleTicketPdf
         Verification(section, new Mark(content.Hash(), verification), style);
         return document;
     }
+
+    private static string Title(string type, bool english) => (type == DocumentEnvelope.DeliveryNote, english) switch
+    {
+        (true, true) => "Delivery note",
+        (true, false) => "Bon de livraison",
+        (false, true) => "Weighbridge ticket",
+        _ => "Ticket de pesée",
+    };
 
     /// <summary>A5 portrait, or a strip 80 mm wide and long enough for a ticket.</summary>
     private static void Page(PageSetup page, bool roll)
@@ -93,7 +115,7 @@ public static class ScaleTicketPdf
             var row = table.AddRow();
             var label = Labels.TryGetValue(line.Code, out var named) ? (english ? named.En : named.Fr) : line.Code;
             row.Cells[0].AddParagraph(label).Format.Font.Bold = true;
-            row.Cells[1].AddParagraph(line.Value);
+            row.Cells[1].AddParagraph(Values.TryGetValue($"{line.Code}:{line.Value}", out var value) ? (english ? value.En : value.Fr) : line.Value);
             row.BottomPadding = Unit.FromPoint(2);
         }
     }

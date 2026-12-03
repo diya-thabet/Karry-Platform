@@ -77,6 +77,37 @@ public sealed class ScaleTicketContentsTests
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-02")]
+    public async Task A_delivery_note_never_prints_a_price_gives_the_customers_unit_the_signatures_and_a_reversal()
+    {
+        var ticket = world.Add(Site.Id, 4201) with { CustomerSigned = true, Reversal = "effective" };
+        world.Tickets[ticket.Id] = ticket;
+        var byVolume = world.Add(Site.Id, 4202) with { Basis = "m3-loose", CubicMetresLoose = 16.55m };
+        world.Tickets[byVolume.Id] = byVolume;
+        var contents = Contents(Reader(Roles.Weighmaster));
+
+        var note = (await contents.OfDocumentAsync(ticket.Id, DocumentEnvelope.DeliveryNote, Ct)).Value.Content;
+        var volume = (await contents.OfDocumentAsync(byVolume.Id, DocumentEnvelope.DeliveryNote, Ct)).Value.Content;
+
+        note.Lines.Should().Equal(
+            new TicketLine("issued_at", "2026-12-02 08:31"),
+            new TicketLine("truck", "123 TU 4567"),
+            new TicketLine("driver", "Karim"),
+            new TicketLine("customer", "CLI-1 Bâtisseurs du Cap"),
+            new TicketLine("product", "Gravier 8/16"),
+            new TicketLine("quantity", "26.480 t"),
+            new TicketLine("net", "26480 kg"),
+            new TicketLine("weighmaster_signature", "signed"),
+            new TicketLine("customer_signature", "signed"),
+            new TicketLine("reversal", "effective"));
+        volume.Lines.Select(l => l.Code).Should().NotContain(["customer_signature", "reversal", "unit_price", "amount"]);
+        volume.Lines.Should().Contain(new TicketLine("quantity", "16.550 m³"), "a customer invoiced by volume reads loose m³");
+        var printed = (await contents.OfTicketAsync(ticket.Id, Ct)).Value.Content;
+        (note.Type, printed.Type).Should().Be((DocumentEnvelope.DeliveryNote, DocumentEnvelope.ScaleTicket));
+        note.Hash().Should().NotBe((note with { Type = DocumentEnvelope.ScaleTicket }).Hash(), "a note's hash is never a ticket's");
+    }
+
+    [Fact]
     public async Task A_ticket_of_another_site_is_not_found_like_an_unknown_one()
     {
         var ticket = world.Add(Site.Id, 4201);
