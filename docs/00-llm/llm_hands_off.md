@@ -389,7 +389,11 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 8** (#346, ADR-0045 §14): `CustomerSigning.tsx` (the `SignStep` pad, before the weighmaster signs), `customerSignature` in `signTicket.ts` (record member, envelope evidence, PNG blob); server `TicketRecord.CustomerSignature`, `TicketParties.CustomerSignature`, migration `CustomerSignature` (nullable column), `TicketResponse.CustomerSignature`; vector case 1 carries a signature.
   - The signature comes before the weighmaster's: its hash is a member of the record the weighmaster signs.
   - The first Weighbridge test run after `dotnet ef migrations add` had 12 failures; the same build passed 80/80 on a rerun (container start under load).
-- **Next:** slice 7b, the server PDF from the desk (needs a device-authorized route or the weighmaster's user token: a server decision); then 9 (E2E), 10 (usability protocol).
+- **Slice 8 merged (#346).**
+- **Slice 9a** (#347): `seed-demo` gives company B a weighbridge at CAR-KAK: `DemoSalesSeeder` (Sales: product `G-0/31.5`, customer `CLI-001`, site price list 95 000 XOF/t), `DemoTrucksSeeder` (Weighbridge: `RC-2741-B`, `RC-3315-C`); `DemoCaller.ActAsTenantAdmin` (BuildingBlocks) is the seeders' Tenant Admin `seed-demo`.
+  - A price list is never back-dated (`sales.price_list_back_dated`): the demo list starts on the seed day, on the site's clock (NodaTime Tzdb; `TimeZoneInfo` has no IANA zones on this Windows).
+  - Registering a second truck in the same DI scope fails ("This context already has a transaction of its own": the integrity flag writer joins the first save's transaction). Each API request has its own scope; the seeder takes one scope per truck.
+- **Next:** 9b, the desk's browser tests on the seeded weighbridge; slice 7b, the server PDF from the desk (needs a device-authorized route or the weighmaster's user token: a server decision); then 10 (usability protocol).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 
