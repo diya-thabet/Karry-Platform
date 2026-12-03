@@ -78,6 +78,8 @@ export async function enrolledTablet(context: BrowserContext, code: string): Pro
 /** A finger on the pad: two strokes of 31 points across it, above the pad's minimums (40 points in all, TC-P2-SIG-008). */
 export async function sign(tablet: Page) {
   const pad = tablet.getByLabel("Zone de signature");
+  // The mouse draws at page coordinates in the viewport: a pad below the fold (the desk's long second pass) is scrolled in first.
+  await pad.scrollIntoViewIfNeeded();
   const box = await pad.boundingBox();
   if (!box) throw new Error("no signature pad");
   for (const y of [0.35, 0.65]) {
