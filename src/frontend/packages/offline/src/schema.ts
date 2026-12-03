@@ -154,7 +154,18 @@ export interface DeskTicketRecord {
    * A controller decides on it in the portal. Absent while the ticket is not reversed.
    */
   reversal?: { id: string; commandId: string; reason: string; signedAt: string };
+  /** The original ticket and its effective reversal, when this ticket corrects one (P3.6 slice 5, ADR-0051 §3). */
+  corrects?: TicketCorrection;
 }
+
+/** What a corrected ticket replaces (ADR-0051 §3): the original ticket and its effective reversal. */
+export interface TicketCorrection { ticketId: string; reversalId: string }
+
+/**
+ * A reversal of the desk's site as the server holds it (Weighbridge `reversals`, P3.6 slice 5): the original ticket,
+ * whether a controller countersigned or declined it, and why it was declined.
+ */
+export interface ReversalRow { id: string; ticketId: string; status: "pending" | "effective" | "declined"; declineReason?: string | null }
 
 /** What a field user may read on the desk's site (Identity `fieldAccess`): sensitive fields such as `sales.prices.unit-price`. */
 export interface FieldAccessRow { id: string; reads: string[] }
@@ -179,10 +190,12 @@ export interface OpenTruckRecord {
   weighmasterId: string;
   /** The weighmaster's time at the desk on the first pass, in ms (P3.5 slice 10); absent when not measured. */
   firstPassMs?: number;
+  /** The original ticket and its effective reversal, when this weighing corrects one (P3.6 slice 5). */
+  corrects?: TicketCorrection;
 }
 
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
-export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess"] as const;
+export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess", "reversals"] as const;
 
 export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices"] as const;
 export type Collection = (typeof collections)[number] | (typeof deskCollections)[number];
@@ -281,6 +294,7 @@ export type KarryOfflineDb = Dexie & {
   products: EntityTable<ProductRow, "id">;
   prices: EntityTable<PriceRow, "id">;
   fieldAccess: EntityTable<FieldAccessRow, "id">;
+  reversals: EntityTable<ReversalRow, "id">;
   numbering: EntityTable<DeskNumberingRecord, "id">;
   deskTickets: EntityTable<DeskTicketRecord, "id">;
   openTrucks: EntityTable<OpenTruckRecord, "id">;
@@ -364,6 +378,10 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
   // v13 (P3.5): the print copies of the tickets the desk signed, newest by signing time.
   db.version(13).stores({
     deskTickets: "id, signedAt",
+  });
+  // v14 (P3.6): the site's reversals and the controllers' decisions on them; filled by the next pull.
+  db.version(14).stores({
+    reversals: "id, ticketId",
   });
   return db;
 }

@@ -15,7 +15,7 @@ public sealed class DeskSyncTests(SyncHost host) : IClassFixture<SyncHost>
 {
     private const string Changes = "/api/v1/sync/changes";
 
-    private static readonly string[] DeskCollections = ["trucks", "customers", "products", "prices", "fieldAccess"];
+    private static readonly string[] DeskCollections = ["trucks", "customers", "products", "prices", "fieldAccess", "reversals"];
 
     private static string Day(int days) => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

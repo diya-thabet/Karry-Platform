@@ -497,6 +497,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<ReversalDecisions>();
         services.AddScoped<ReversalReading>();
         services.AddSyncCommandHandler<ReverseTicket>(ReverseTicket.Name);
+        services.AddScoped<Karry.BuildingBlocks.Sync.ISyncSource, ReversalsSync>();
         return services;
     }
 }
