@@ -149,6 +149,11 @@ export interface DeskTicketRecord {
    * second, without the loading between them; and whether the desk was online at signing. Absent on copies kept before.
    */
   deskTime?: { ms: number; online: boolean };
+  /**
+   * The reversal the weighmaster signed for this ticket (P3.6 slice 3, ADR-0051 §1): its ID, its command, why, and when.
+   * A controller decides on it in the portal. Absent while the ticket is not reversed.
+   */
+  reversal?: { id: string; commandId: string; reason: string; signedAt: string };
 }
 
 /** What a field user may read on the desk's site (Identity `fieldAccess`): sensitive fields such as `sales.prices.unit-price`. */

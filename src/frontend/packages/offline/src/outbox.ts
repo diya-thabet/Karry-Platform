@@ -133,11 +133,12 @@ async function storeBlob(db: KarryOfflineDb, blob: BlobRecord) {
 
 /**
  * A write that must commit with the command, in its transaction (P3.5: a ticket's number taken and its open truck
- * closed): `write` returns false to refuse the command, and then nothing is written.
+ * closed; P3.6: a reversal noted on the ticket's copy with its command): `write` gets the command and returns false to
+ * refuse it, and then nothing is written.
  */
 export interface AlongsideWrite {
   tables: Table[];
-  write: () => Promise<boolean>;
+  write: (command: OutboxRecord) => Promise<boolean>;
 }
 
 /** A signed command ready to write: its blobs, the last sequence it was numbered after, and what commits with it. */
@@ -174,7 +175,7 @@ async function writeInTransaction(db: KarryOfflineDb, pending: PendingWrite): Pr
       return "raced";
     }
 
-    if (alongside && !(await alongside.write())) {
+    if (alongside && !(await alongside.write(record))) {
       throw new AlongsideRefused();
     }
 
