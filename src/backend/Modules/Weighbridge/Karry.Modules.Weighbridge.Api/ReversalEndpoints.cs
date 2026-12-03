@@ -30,23 +30,18 @@ internal static class ReversalEndpoints
             .WithName("GetTicketReversal");
 
         // The decision has the weight of the sale it cancels: a recent sign-in (step-up), on the version read.
-        endpoints.MapPost("/reversals/{reversalId:guid}/countersign", CountersignAsync)
-            .RequirePermission(WeighbridgePermissions.ReversalsCountersign)
-            .RequireRecentSignIn()
-            .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithName("CountersignTicketReversal");
-
-        endpoints.MapPost("/reversals/{reversalId:guid}/decline", DeclineAsync)
-            .RequirePermission(WeighbridgePermissions.ReversalsCountersign)
-            .RequireRecentSignIn()
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithName("DeclineTicketReversal");
+        Decision(endpoints.MapPost("/reversals/{reversalId:guid}/countersign", CountersignAsync)).WithName("CountersignTicketReversal");
+        Decision(endpoints.MapPost("/reversals/{reversalId:guid}/decline", DeclineAsync)).WithName("DeclineTicketReversal");
     }
+
+    /// <summary>A controller's decision: the permission, a recent sign-in, and the problems it may answer.</summary>
+    private static RouteHandlerBuilder Decision(RouteHandlerBuilder route) => route
+        .RequirePermission(WeighbridgePermissions.ReversalsCountersign)
+        .RequireRecentSignIn()
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status403Forbidden)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
 
     /// <summary><c>siteId</c>, <c>ticketId</c>: one of each; <c>status</c>: pending, effective or declined. The newest 200.</summary>
     private static async Task<Results<Ok<ReversalListResponse>, ProblemHttpResult>> ListAsync(
@@ -70,22 +65,18 @@ internal static class ReversalEndpoints
     }
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) read; a reversal decided since is a 409.</summary>
-    private static async Task<Results<Ok<ReversalResponse>, ProblemHttpResult>> CountersignAsync(
-        Guid reversalId, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] ReversalCall call)
-    {
-        var expected = RecordVersionHttp.Expected(ifMatch);
-        if (!expected.IsSuccess)
-        {
-            return expected.Error.ToProblem();
-        }
-
-        var result = await call.Decisions.CountersignAsync(reversalId, expected.Value, call.CancellationToken).ConfigureAwait(false);
-        return Answer(result, call.Response);
-    }
+    private static Task<Results<Ok<ReversalResponse>, ProblemHttpResult>> CountersignAsync(
+        Guid reversalId, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] ReversalCall call) =>
+        DecidedAsync(ifMatch, call, expected => call.Decisions.CountersignAsync(reversalId, expected, call.CancellationToken));
 
     /// <summary><c>reason</c>: why the controller refuses (1 to 500 characters); <c>If-Match</c> as to countersign.</summary>
-    private static async Task<Results<Ok<ReversalResponse>, ProblemHttpResult>> DeclineAsync(
-        Guid reversalId, ReversalDeclineInput request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] ReversalCall call)
+    private static Task<Results<Ok<ReversalResponse>, ProblemHttpResult>> DeclineAsync(
+        Guid reversalId, ReversalDeclineInput request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] ReversalCall call) =>
+        DecidedAsync(ifMatch, call, expected => call.Decisions.DeclineAsync(reversalId, request, expected, call.CancellationToken));
+
+    /// <summary>The decision on the version <paramref name="ifMatch"/> names, answered with the reversal and its new <c>ETag</c>.</summary>
+    private static async Task<Results<Ok<ReversalResponse>, ProblemHttpResult>> DecidedAsync(
+        string? ifMatch, ReversalCall call, Func<uint?, Task<Result<TicketReversal>>> decide)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         if (!expected.IsSuccess)
@@ -93,8 +84,7 @@ internal static class ReversalEndpoints
             return expected.Error.ToProblem();
         }
 
-        var result = await call.Decisions.DeclineAsync(reversalId, request, expected.Value, call.CancellationToken).ConfigureAwait(false);
-        return Answer(result, call.Response);
+        return Answer(await decide(expected.Value).ConfigureAwait(false), call.Response);
     }
 
     private static Results<Ok<ReversalResponse>, ProblemHttpResult> Answer(Result<TicketReversal> result, HttpResponse response)
