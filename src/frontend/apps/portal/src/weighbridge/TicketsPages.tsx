@@ -1,7 +1,7 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { FileDown, SearchX } from "lucide-react";
+import { FileDown, SearchX, Undo2 } from "lucide-react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, Card, DataTable, EmptyState, MaskedValue, PageHeader, PageSkeleton, SelectField, StatusChip, TextField, useToast } from "@karry/ui";
 import { useAccess, useApi } from "../app/api";
@@ -10,7 +10,8 @@ import { useCustomers, useProducts } from "../sales/api";
 import { todayIn, useSites, type Site } from "../sites/api";
 import { Trail } from "../shell/Trail";
 import { useTrucks } from "./api";
-import { dayTotals, TicketPdfPermission, ticketKey, ticketNumber, useTickets, type Ticket } from "./tickets";
+import { reversalChip, reversedTickets, useReversals, type Reversal } from "./reversals";
+import { dayTotals, TicketPdfPermission, ticketNumber, useTicket, useTickets, type Ticket } from "./tickets";
 
 const link = "font-semibold text-primary underline-offset-4 hover:underline";
 /** Every customer or product (a select cannot hold an empty value). */
@@ -98,12 +99,14 @@ export function TicketsPage() {
   const timeZone = site?.timeZone ?? "UTC";
   const filter = { siteId: site?.id ?? "", day: chosen.day ?? todayIn(timeZone), customerId: chosen.customerId, productId: chosen.productId };
   const tickets = useTickets({ ...filter, timeZone });
+  const reversals = useReversals({ siteId: filter.siteId }, filter.siteId !== "");
+  const reversalOf = latestReversals(reversals.data ?? []);
   const shown = useShown();
-  const totals = dayTotals(tickets.data ?? []);
+  const totals = dayTotals(tickets.data ?? [], reversedTickets(reversals.data ?? []));
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t("portal.tickets.title")} description={t("portal.tickets.description")} />
+      <PageHeader title={t("portal.tickets.title")} description={t("portal.tickets.description")} actions={<ReversalsLink />} />
       <Card>
         <div className="flex flex-col gap-4">
           <Filters sites={active} filter={filter} change={(next) => { setChosen((current) => ({ ...current, ...next })); }} />
@@ -127,6 +130,7 @@ export function TicketsPage() {
               { key: "product", header: t("portal.tickets.product"), cell: (ticket) => shown.product(ticket.productId) },
               { key: "net", header: t("portal.tickets.net"), cell: (ticket) => t("portal.tickets.tonnesValue", { value: shown.tonnes(ticket.tonnes) }) },
               { key: "amount", header: t("portal.tickets.amount"), cell: (ticket) => <Amount ticket={ticket} /> },
+              { key: "reversal", header: t("portal.tickets.reversal"), cell: (ticket) => <ReversalChip reversal={reversalOf.get(ticket.id)} /> },
               {
                 key: "flags", header: t("portal.tickets.flags"),
                 cell: (ticket) => ticket.flags.length > 0 && <StatusChip status="warning">{t("portal.tickets.flagCount", { count: ticket.flags.length })}</StatusChip>,
@@ -136,6 +140,64 @@ export function TicketsPage() {
         </div>
       </Card>
     </div>
+  );
+}
+
+/** Each ticket's latest reversal (a declined one may be followed by another), by ticket. */
+function latestReversals(reversals: Reversal[]): Map<string, Reversal> {
+  const latest = new Map<string, Reversal>();
+  for (const reversal of reversals) {
+    const held = latest.get(reversal.ticketId);
+    if (!held || held.requestedAt < reversal.requestedAt) {
+      latest.set(reversal.ticketId, reversal);
+    }
+  }
+
+  return latest;
+}
+
+/** A ticket's reversal state in the list: none, waiting for a controller, effective or declined. */
+function ReversalChip({ reversal }: { reversal: Reversal | undefined }) {
+  const { t } = useTranslation();
+  return reversal ? <StatusChip status={reversalChip[reversal.status] ?? "pending"}>{t(`portal.reversals.state.${reversal.status}`)}</StatusChip> : null;
+}
+
+/** The way to the reversals waiting for a controller. */
+function ReversalsLink() {
+  const { t } = useTranslation();
+  return (
+    <Link to="/weighbridge/reversals" className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 font-medium hover:bg-surface-muted">
+      <Undo2 aria-hidden className="size-4" />
+      {t("portal.reversals.title")}
+    </Link>
+  );
+}
+
+/**
+ * The ticket's reversal (ADR-0051 §3): the ticket never changes; its reversal is read beside it. Pending: it still counts
+ * until a controller decides; effective: "Reversed", it and its reversal weigh nothing; declined: it stands, and why.
+ */
+function ReversalCard({ ticketId, timeZone }: { ticketId: string; timeZone: string }) {
+  const { t } = useTranslation();
+  const shown = useShown();
+  const reversals = useReversals({ ticketId });
+  const reversal = latestReversals(reversals.data ?? []).get(ticketId);
+  if (!reversal) {
+    return null;
+  }
+
+  const decided = reversal.decidedAt ? shown.dateTime(reversal.decidedAt, timeZone) : "";
+  return (
+    <Card>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">{t("portal.tickets.reversal")}</h2>
+          <ReversalChip reversal={reversal} />
+        </div>
+        <p>{t(`portal.reversals.summary.${reversal.status}`, { reason: reversal.reason, at: decided, declineReason: reversal.declineReason ?? "" })}</p>
+        {reversal.status === "pending" && <Link to="/weighbridge/reversals" className={link}>{t("portal.reversals.toDecide")}</Link>}
+      </div>
+    </Card>
   );
 }
 
@@ -249,12 +311,8 @@ function Flags({ flags }: { flags: string[] }) {
 /** A ticket (ADR-0044): its parties, its two passes, the net, the frozen price and its flags; its PDF. */
 export function TicketPage({ ticketId }: { ticketId: string }) {
   const { t } = useTranslation();
-  const api = useApi();
   const sites = useSites(true);
-  const ticket = useQuery({
-    queryKey: ticketKey(ticketId),
-    queryFn: async () => (await api.GET("/api/v1/weighbridge/tickets/{ticketId}", { params: { path: { ticketId } } })).data ?? null,
-  });
+  const ticket = useTicket(ticketId);
 
   if (ticket.isPending) {
     return <PageSkeleton />;
@@ -276,6 +334,7 @@ export function TicketPage({ ticketId }: { ticketId: string }) {
         actions={<TicketPdf ticket={found} />}
       />
       <Parties ticket={found} site={site} />
+      <ReversalCard ticketId={found.id} timeZone={site?.timeZone ?? "UTC"} />
       <Weighing ticket={found} timeZone={site?.timeZone ?? "UTC"} />
       <Flags flags={found.flags} />
     </div>
