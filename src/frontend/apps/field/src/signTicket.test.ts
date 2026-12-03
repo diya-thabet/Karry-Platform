@@ -2,7 +2,7 @@
 import "fake-indexeddb/auto";
 import { readFileSync } from "node:fs";
 import { generateDeviceKey, importPinKey, payloadHash, publicJwk } from "@karry/crypto";
-import { openOfflineDb, type DeskNumberingRecord, type KarryOfflineDb, type OpenTruckRecord } from "@karry/offline";
+import { openOfflineDb, sha256Hex, type DeskNumberingRecord, type KarryOfflineDb, type OpenTruckRecord } from "@karry/offline";
 import type { Photo } from "./camera";
 import type { TicketNumber } from "./numberingRules";
 import { issueTicketCommand, signTicket, ticketRecord, ticketRecordType, type TicketToSign } from "./signTicket";
@@ -13,6 +13,7 @@ interface Vector {
   second: { kg: string; at: string; photoSha256: string };
   number: TicketNumber;
   override: { by: string; reason: string } | null;
+  customerSignatureSha256: string | null;
   record: Record<string, unknown> & { ticketId: string };
 }
 
@@ -27,6 +28,7 @@ const toSign = (v: Vector): TicketToSign => ({
   open: { ...v.open, id: "o1", plate: "123 TU 4567", weighmasterId: "u1", firstPass: { kg: v.open.firstPass.kg, at: v.open.firstPass.at, photo: photo(v.open.firstPass.photoSha256) } },
   second: { kg: v.second.kg, at: new Date(v.second.at), photo: photo(v.second.photoSha256, 9) },
   override: v.override,
+  customerSignature: v.customerSignatureSha256 === null ? null : { png: new Uint8Array([137, 80, 78, 71]), sha256: v.customerSignatureSha256 },
 });
 
 describe("the ticket record the desk signs (tests/vectors/scale-ticket-record.json)", () => {
@@ -58,7 +60,7 @@ async function desk(numbering: Partial<DeskNumberingRecord>): Promise<{ db: Karr
     id: "this", policy: "online_only", storedTareAllowed: false, blocks: [{ id: "b1", first: 101, last: 150, next: 102 }], provisionalNext: 1,
     refreshedAt: "2026-12-03T06:00:00Z", ...numbering,
   });
-  const input = toSign(firstCase());
+  const input = { ...toSign(firstCase()), customerSignature: null };
   await db.openTrucks.put(input.open);
   return { db, input };
 }
@@ -84,6 +86,20 @@ describe("signing a ticket at the desk (ADR-0044 §3, ADR-0045 §12)", () => {
     expect([payload.captures.length, payload.evidence.length, payload.clock]).toEqual([2, 2, { offsetMs: -1250 }]);
     expect(await db.openTrucks.count()).toBe(0);
     expect((await db.numbering.get("this"))?.blocks[0]?.next).toBe(103);
+  });
+
+  it("names the customer's signature in the record and the envelope, and sends its PNG as evidence (§14)", async () => {
+    const { db, input } = await desk({});
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const sha256 = await sha256Hex(png);
+
+    await signTicket(signing(db), { ...input, customerSignature: { png, sha256 } });
+
+    const [command] = await db.outbox.toArray();
+    const payload = command?.payload as { record: { customerSignature: string }; envelope: { evidence: string[] }; evidence: { sha256: string; contentType: string }[] };
+    expect(payload.record.customerSignature).toBe(`sha256:${sha256}`);
+    expect(payload.envelope.evidence).toEqual([`sha256:${"1".repeat(64)}`, `sha256:${"2".repeat(64)}`, `sha256:${sha256}`]);
+    expect(payload.evidence.at(-1)).toMatchObject({ sha256, contentType: "image/png" });
   });
 
   it("signs with a provisional number where the company allows it and no number is left", async () => {

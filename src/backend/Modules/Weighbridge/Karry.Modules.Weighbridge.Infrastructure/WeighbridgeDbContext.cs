@@ -117,6 +117,7 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
                 parties.Property(p => p.CustomerId).HasColumnName("customer_id");
                 parties.Property(p => p.ProductId).HasColumnName("product_id");
                 parties.Property(p => p.OrderId).HasColumnName("order_id");
+                parties.Property(p => p.CustomerSignature).HasColumnName("customer_signature").HasMaxLength(80);
             });
             ticket.OwnsOne(t => t.FirstPass, pass => MapPass(pass, "first"));
             ticket.OwnsOne(t => t.SecondPass, pass => MapPass(pass, "second"));

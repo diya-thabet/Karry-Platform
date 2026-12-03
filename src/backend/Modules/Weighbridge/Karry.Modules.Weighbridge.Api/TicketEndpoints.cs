@@ -80,6 +80,9 @@ public sealed record TicketResponse
 
     public required PassResponse SecondPass { get; init; }
 
+    /// <summary>The customer's or driver's signature: the hash (<c>sha256:</c>) of its PNG, null when nobody signed.</summary>
+    public string? CustomerSignature { get; init; }
+
     public required decimal NetKg { get; init; }
 
     public required decimal Tonnes { get; init; }
@@ -120,6 +123,7 @@ public sealed record TicketResponse
             ProductId = ticket.Parties.ProductId,
             FirstPass = PassResponse.From(ticket.FirstPass),
             SecondPass = PassResponse.From(ticket.SecondPass),
+            CustomerSignature = ticket.Parties.CustomerSignature,
             NetKg = ticket.Amounts.NetKg,
             Tonnes = ticket.Amounts.Tonnes,
             CubicMetresLoose = ticket.Amounts.CubicMetresLoose,

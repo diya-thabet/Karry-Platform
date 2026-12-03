@@ -142,6 +142,8 @@ export interface DeskTicketRecord {
   price: { unitPrice: string; currency: string; saleUnit: string; amount: string | null } | null;
   flags: string[];
   signedAt: string;
+  /** Whether the customer or driver signed too (P3.5 slice 8); absent on copies kept before. */
+  customerSigned?: boolean;
 }
 
 /** What a field user may read on the desk's site (Identity `fieldAccess`): sensitive fields such as `sales.prices.unit-price`. */

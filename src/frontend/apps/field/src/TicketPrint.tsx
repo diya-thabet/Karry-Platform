@@ -50,6 +50,7 @@ function TicketExtras({ ticket }: { ticket: DeskTicketRecord }) {
     <>
       {ticket.price && <PriceLines price={ticket.price} />}
       {flags && <p>{t("field.desk.flagged")} {flags}</p>}
+      {ticket.customerSigned && <p>{t("field.ticket.customerSigned")}</p>}
     </>
   );
 }

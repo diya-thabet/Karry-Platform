@@ -30,7 +30,8 @@ public sealed record OverrideRecord
 
 /// <summary>
 /// The ticket record a weighmaster signs at the desk (ADR-0044 §3): its ID, its number (final, or provisional offline),
-/// the direction, the parties and the two passes, and an override for a blocked customer. The envelope's hash covers
+/// the direction, the parties and the two passes, an override for a blocked customer, and the customer's or driver's
+/// signature (optional, ADR-0045 §14). The envelope's hash covers
 /// exactly this; the price is not in it, because the server freezes the price list's (ADR-0042).
 /// </summary>
 public sealed partial record TicketRecord
@@ -67,6 +68,9 @@ public sealed partial record TicketRecord
 
     public OverrideRecord? Override { get; init; }
 
+    /// <summary>The hash (<c>sha256:</c>) of the customer's or driver's signature, a PNG the envelope names as evidence.</summary>
+    public string? CustomerSignature { get; init; }
+
     /// <summary>The record when it has exactly this shape (no other member, the types right), else null.</summary>
     public static TicketRecord? Read(JsonElement json)
     {
@@ -88,31 +92,35 @@ public sealed partial record TicketRecord
         CommandSequence = commandSequence,
         Number = new TicketNumber(Number, ProvisionalNumber),
         Weighmaster = weighmaster,
-        Parties = new TicketParties { TruckId = TruckId, Driver = Driver, CustomerId = CustomerId, ProductId = ProductId },
+        Parties = new TicketParties { TruckId = TruckId, Driver = Driver, CustomerId = CustomerId, ProductId = ProductId, CustomerSignature = CustomerSignature },
         Weighing = new TicketWeighing(Direction == "inbound" ? TicketDirection.Inbound : TicketDirection.Outbound, Pass(FirstPass), Pass(SecondPass)),
         Override = Override is { } given ? new CustomerOverride(given.By, given.Reason) : null,
     };
 
-    /// <summary>One number (final, or provisional), a known direction, and passes of a known source with a well-formed photo hash.</summary>
+    /// <summary>
+    /// One number (final, or provisional), a known direction, passes of a known source with a well-formed photo hash, and
+    /// a well-formed signature hash if any.
+    /// </summary>
     private bool IsWellFormed()
     {
         var oneNumber = Number is null != ProvisionalNumber is null;
         var direction = Direction is "inbound" or "outbound";
-        return new[] { oneNumber, direction, IsPass(FirstPass), IsPass(SecondPass) }.All(holds => holds);
+        return new[] { oneNumber, direction, IsPass(FirstPass), IsPass(SecondPass), IsHashOrNone(CustomerSignature) }.All(holds => holds);
     }
 
     private static bool IsPass(PassRecord pass)
     {
         var source = pass.Source is "manual" or "stored_tare";
-        var photo = pass.Photo is null || PhotoHash().IsMatch(pass.Photo);
-        return source && photo;
+        return source && IsHashOrNone(pass.Photo);
     }
+
+    private static bool IsHashOrNone(string? hash) => hash is null || EvidenceHash().IsMatch(hash);
 
     private static Pass Pass(PassRecord pass) =>
         new(pass.Kg, pass.At, pass.Source == "stored_tare" ? WeightSource.StoredTare : WeightSource.Manual, pass.Photo);
 
     [GeneratedRegex(@"\Asha256:[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex PhotoHash();
+    private static partial Regex EvidenceHash();
 }
 
 /// <summary>

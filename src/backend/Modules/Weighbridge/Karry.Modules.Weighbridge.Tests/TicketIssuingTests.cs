@@ -218,12 +218,30 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
         extra["unitPrice"] = 1;
         var bothNumbers = Record(quarry, TicketNumber.Final(block.First));
         bothNumbers["provisionalNumber"] = NumberingRules.Provisional(quarry.Desk.Id, 1);
+        var badSignature = Record(quarry, TicketNumber.Final(block.First));
+        badSignature["customerSignature"] = "signed.png";
 
         (await HandleAsync(quarry, changed)).Should().Be(IssueTicket.EnvelopeMismatch);
         (await HandleAsync(quarry, Signed(quarry, extra))).Should().Be(IssueTicket.Invalid);
         (await HandleAsync(quarry, Signed(quarry, bothNumbers))).Should().Be(IssueTicket.Invalid);
+        (await HandleAsync(quarry, Signed(quarry, badSignature))).Should().Be(IssueTicket.Invalid, "a signature is named by its hash");
 
         (await LedgerAsync(quarry.Tenant)).Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-WB-03")]
+    public async Task The_customers_signature_is_kept_with_the_ticket_by_its_hash_and_a_ticket_without_one_has_none()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        var signed = Record(quarry, TicketNumber.Final(block.First));
+        signed["customerSignature"] = "sha256:" + new string('c', 64);
+
+        var withSignature = await IssuedAsync(quarry, signed);
+        var without = await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(block.First + 1)));
+
+        (withSignature.Parties.CustomerSignature, without.Parties.CustomerSignature).Should().Be(("sha256:" + new string('c', 64), (string?)null));
     }
 
     [Fact]
