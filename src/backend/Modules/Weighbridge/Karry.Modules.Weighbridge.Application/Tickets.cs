@@ -34,8 +34,24 @@ public interface ITicketStore
     Task<bool> TryAddAsync(ScaleTicket ticket, CancellationToken cancellationToken);
 }
 
-/// <summary>Which tickets: of one site (null: every site), at most <c>Take</c>.</summary>
-public sealed record TicketQuery(Guid? SiteId, int Take);
+/// <summary>
+/// Which tickets: of one site, customer or product (null: any), issued from <c>From</c> (inclusive) to <c>To</c>
+/// (exclusive), at most <c>Take</c>.
+/// </summary>
+public sealed record TicketQuery
+{
+    public Guid? SiteId { get; init; }
+
+    public Guid? CustomerId { get; init; }
+
+    public Guid? ProductId { get; init; }
+
+    public DateTimeOffset? From { get; init; }
+
+    public DateTimeOffset? To { get; init; }
+
+    public required int Take { get; init; }
+}
 
 /// <summary>Tickets for the portal (US-P3-WB-01): only of the caller's sites; another site's ticket does not exist for them (404).</summary>
 public sealed class TicketReading(ITicketStore store, Karry.BuildingBlocks.Authorization.ICallerAccess caller)
@@ -50,10 +66,11 @@ public sealed class TicketReading(ITicketStore store, Karry.BuildingBlocks.Autho
         return ticket is not null && Sees(ticket.SiteId) ? ticket : NotFound;
     }
 
-    /// <summary>The newest tickets of a site the caller sees (or of all their sites), at most <see cref="MaxTake"/>.</summary>
-    public async Task<IReadOnlyList<ScaleTicket>> SearchAsync(Guid? siteId, CancellationToken cancellationToken)
+    /// <summary>The newest tickets the query asks for, of the sites the caller sees, at most <see cref="MaxTake"/>.</summary>
+    public async Task<IReadOnlyList<ScaleTicket>> SearchAsync(TicketQuery query, CancellationToken cancellationToken)
     {
-        var found = await store.SearchAsync(new TicketQuery(siteId, MaxTake), cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(query);
+        var found = await store.SearchAsync(query with { Take = Math.Clamp(query.Take, 1, MaxTake) }, cancellationToken).ConfigureAwait(false);
         return [.. found.Where(t => Sees(t.SiteId))];
     }
 

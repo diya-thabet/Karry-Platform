@@ -1,0 +1,136 @@
+---
+title: "ADR-0051: Ticket Reversals, Delivery Notes, Sales Orders and the Daily Close"
+area: adr
+tags: [adr, phase-3, p3-6, weighbridge, sales, reversal, four-eyes, delivery-note, orders, daily-close]
+source: "Phase 3 sub-phase plan (sub-phases.md, P3.6), US-P3-WB-02, US-P3-WB-03 AC1, US-P3-WB-05, US-P3-SAL-03; ADR-0044 §3 and §6"
+status: proposed
+last_updated: 2026-12-03
+---
+
+# ADR-0051: Ticket reversals, delivery notes, sales orders and the daily close
+
+> [Docs index](../README.md) › [ADRs](README.md) · [Phase 3 sub-phases](../04-phases/phase-03-weighbridge-fuel-pilot/sub-phases.md#p36--reversals-delivery-notes-orders--daily-close) · [P3.6 slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.6-plan.md)
+
+- **Status:** Proposed (2026-12-03, P3.6 planning)
+- **Date:** 2026-12-03
+- **Related:** [ADR-0043](0043-gap-free-ticket-numbering.md) (numbering), [ADR-0044](0044-scale-ticket.md) (the ticket,
+  immutable, §3 and §6), [ADR-0045](0045-weighbridge-desk.md) (the desk), [ADR-0040](0040-documents-and-public-verification.md)
+  (PDFs and public verification), [ADR-0037](0037-verification-engine.md) (review and separation of duties)
+
+## Context
+
+A signed ticket never changes (ADR-0044 §3). A wrong one must still be fixed, and the fix must be auditable:
+who asked, who agreed, and why. The driver also needs a paper to take away. The commercial side needs orders to
+deliver against, and the site needs to close its day so that nobody adds tickets to a day already reported.
+
+P3.6 builds these four things on the ticket of P3.4 and the desk of P3.5.
+
+## Decision
+
+### 1. A reversal is its own signed record, asked for at the desk
+
+- **Who asks:** the weighmaster, at the desk, from the list of the tickets the desk signed (ADR-0045 §13). The desk works
+  offline, so the request works offline too.
+- **How it is signed:** like a ticket. The record `weighbridge.ticket_reversal` (version 1) names the original ticket
+  and gives the reason (1 to 500 characters). The weighmaster signs its envelope. The desk sends it as the sync command
+  `weighbridge.ticket.reverse.v1`.
+- **What the server checks when it stores the request:**
+  - the original exists, on the desk's own site;
+  - the original is not already reversed or awaiting a reversal.
+
+  A refused request is refused for good, as a ticket is.
+- **Pending first:** a reversal is **pending** when it is stored. A pending reversal changes nothing: the original still
+  counts in every total, export and order (TC-P3-WB-005).
+
+### 2. The controller's countersignature makes it effective
+
+- **Who decides:** a person with `weighbridge.reversals.countersign` (Controller and Tenant Admin by default), in the
+  portal, after a recent sign-in.
+- **The decision:**
+  - **countersign:** the reversal becomes effective;
+  - **decline:** with a reason; the original stands and may be reversed again later.
+- **Four-eyes:** the countersigner is never the weighmaster who signed the reversal (TC-P3-WB-021), nor the original
+  ticket's weighmaster. The rule is checked on the server and proved by a mutation check (allowing the same person must
+  fail a test).
+- **What the decision records:** the reversal record's hash, the decision, the person and the time, in the reversal's
+  ledger entry. The countersignature is this ledgered decision bound to the signed request. It is not a second device
+  signature: the controller works in the portal, not on a desk.
+
+### 3. What an effective reversal changes, and what it does not
+
+- **The original is never changed.** It shows "Reversed by …" through the reversal, read beside it.
+- **The quantities:** the reversal counts as the original's net and amount negated, with the original's product,
+  customer, site and order. Totals, exports, the daily close and order progress add the two, so the pair weighs zero.
+- **No ticket number:** a reversal takes no number from the site's ticket sequence. That sequence counts the sale
+  tickets the desks issue (ADR-0043), and a reversal is not a sale. It is shown as "Reversal of No. N".
+- **A corrected ticket:** the desk may issue one afterwards. It is an ordinary new ticket with its own number, and
+  its record has an optional member `corrects` naming the original and the reversal (US-P3-WB-02 AC2). The server
+  accepts `corrects` only when that reversal of that original is effective.
+- **The reversal rate:** the count of reversals per weighmaster is a read model for RULE-WB-06 and the dashboard
+  (P3.7, US-P3-WB-02 AC3).
+
+### 4. The delivery note is a print of the ticket for the customer
+
+The delivery note is a Documents renderer (ADR-0040), not a new record:
+
+- **What it shows:** the ticket's customer, product, quantity in the sale unit, truck, driver, the signatures (the
+  weighmaster's, and the customer's or driver's when given, ADR-0045 §14) and the QR of the ticket's public page.
+- **Variants:**
+  - per ticket: `GET /documents/delivery-notes/{ticketId}`;
+  - per order and day: one page listing that order's tickets of the day.
+- **Prices:** the note never carries a price. It is the paper that goes with the truck.
+- **Reversals:** the note of a reversed ticket says so.
+
+### 5. Sales orders are Sales', and the ticket names one
+
+- **The order (Sales):**
+  - fields: customer, site, product, ordered quantity in the product's sale unit, delivery window (from, to) and status
+    (`open`, `in_progress`, `fulfilled`, `cancelled`);
+  - the progress is the sum of the effective nets of its tickets, in the sale unit (reversals included, §3);
+  - an over-delivery tolerance in percent: a company setting, 10 % by default.
+- **The desk:**
+  - it pulls the orders of its site that are open or in progress, as a sync collection like the customers;
+  - the weighmaster may choose an order on the first pass;
+  - the ticket record gains an optional `orderId`, so earlier records still read;
+  - on the second pass, the desk warns when the ticket would take the order past its tolerance. The warning never
+    blocks, as the server never refuses for it.
+- **The server:**
+  - it checks that the order is the ticket's customer's, at the site, for the product, and not cancelled; otherwise the
+    ticket is refused;
+  - it flags `ORDER_OVER_TOLERANCE` when the order goes past its tolerance (TC-P3-SAL-005).
+- **Status:** an order becomes `in_progress` at its first ticket. Someone marks it `fulfilled` in the portal; the
+  status never changes by itself, because a quarry often delivers a little past an order on purpose.
+
+### 6. The daily close is signed at the desk, and later tickets of a closed day wait for a controller
+
+- **Closing the day:** the weighmaster closes a site's day at the desk, online, since the totals are the server's:
+  - the desk shows the server's totals for that day: count and tonnes per product and per customer, reversals included;
+  - the weighmaster signs a `weighbridge.daily_close` record holding those totals and their hash.
+  - The day follows the site's clock.
+- **The record:** the close is stored with its PDF (Documents) and is immutable. A site's day is closed at most once.
+- **Tickets dated in a closed day:**
+  - a ticket whose second pass falls on a closed day (an offline desk syncing late) is still stored. Refusing it would
+    lose a signed sale;
+  - it is flagged `AFTER_CLOSE` and sent to review, where a controller must approve it (TC-P3-WB-022). Until then it is
+    listed apart from the close's totals.
+- **Reversals:** a reversal countersigned after the close is reported the same way, beside the close and never inside
+  it.
+
+## Consequences
+
+- No signed record is ever changed: a correction is a reversal plus a new ticket, and both are signed.
+- Totals in every place (export, close, order progress) must add reversals. One function in Weighbridge gives the
+  effective quantities, and every reader uses it.
+- The desk gains three flows: reverse, choose an order, close the day. The ticket record gains two optional members,
+  `orderId` and `corrects`, each read by the shared record vectors.
+- The four-eyes rule on reversals is a security change (`Trust`). It gets a review pass and a mutation check.
+
+## Alternatives considered
+
+| Option | Why not |
+|---|---|
+| A reversal as a negative row in the ticket table, with a number from the site's sequence | The sequence would count corrections as sales; a desk would need a number for a correction it may make offline. A record of its own keeps the sale sequence clean. |
+| The reversal asked for in the portal only | The weighmaster works at the desk, often offline, and is the person who saw the mistake. |
+| A second device signature by the controller | Controllers work in the portal. A ledgered decision after a recent sign-in, bound to the record's hash, is what Verification already uses for decisions. |
+| Refuse tickets dated in a closed day | Loses a signed sale from an offline desk; review keeps it and makes it visible. |
+| An order fulfilled automatically at its quantity | Quarries deliver past orders on purpose; the person decides, the tolerance warns. |

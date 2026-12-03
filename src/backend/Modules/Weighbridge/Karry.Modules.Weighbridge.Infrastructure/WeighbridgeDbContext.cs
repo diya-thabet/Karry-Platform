@@ -38,6 +38,8 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
 
     public DbSet<ScaleTicket> Tickets => Set<ScaleTicket>();
 
+    public DbSet<TicketReversal> Reversals => Set<TicketReversal>();
+
     private static readonly System.Text.Json.JsonSerializerOptions SnapshotJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
@@ -87,6 +89,7 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
 
         MapNumbering(modelBuilder);
         MapTickets(modelBuilder);
+        ReversalMapping.Map(modelBuilder);
     }
 
     /// <summary>
@@ -409,7 +412,28 @@ internal sealed class TicketStore(WeighbridgeDbContext db) : ITicketStore
             tickets = tickets.Where(t => t.SiteId == site);
         }
 
+        if (query.CustomerId is { } customer)
+        {
+            tickets = tickets.Where(t => t.Parties.CustomerId == customer);
+        }
+
+        if (query.ProductId is { } product)
+        {
+            tickets = tickets.Where(t => t.Parties.ProductId == product);
+        }
+
+        tickets = Issued(tickets, query.From, query.To);
         return await tickets.OrderByDescending(t => t.IssuedAt).Take(query.Take).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static IQueryable<ScaleTicket> Issued(IQueryable<ScaleTicket> tickets, DateTimeOffset? from, DateTimeOffset? to)
+    {
+        if (from is { } start)
+        {
+            tickets = tickets.Where(t => t.IssuedAt >= start);
+        }
+
+        return to is { } end ? tickets.Where(t => t.IssuedAt < end) : tickets;
     }
 
     public Task<NumberBlock?> BlockOfAsync(Guid deviceId, long number, CancellationToken cancellationToken) =>
@@ -457,6 +481,11 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketEvidence>();
         services.AddScoped<Karry.Modules.Verification.Contracts.IReviewableRecords, TicketReviewRecords>();
         services.AddSyncCommandHandler<IssueTicket>(IssueTicket.Name);
+        services.AddScoped<ITicketReversalStore, ReversalStore>();
+        services.AddScoped<ReversalStores>();
+        services.AddScoped<ReversalDecisions>();
+        services.AddScoped<ReversalReading>();
+        services.AddSyncCommandHandler<ReverseTicket>(ReverseTicket.Name);
         return services;
     }
 }

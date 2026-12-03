@@ -1,5 +1,5 @@
 import type { HaulerInput, NumberingSettings, Truck, TruckInput } from "../types";
-import { json, matches, on, problem, query, stale, testId, versioned, type Route } from "../http";
+import { file, json, matches, on, problem, query, stale, testId, versioned, type Route } from "../http";
 import { hauler, nextVersion, truck } from "../factories";
 import type { FakeState } from "../state";
 
@@ -137,7 +137,29 @@ function numberingRoutes(s: FakeState): Route[] {
   ];
 }
 
+/** A ticket's filters as the API applies them: site, customer and product, issued from (inclusive) to (exclusive). */
+function ticketMatches(url: URL) {
+  const value = (name: string) => url.searchParams.get(name);
+  const from = value("from");
+  const to = value("to");
+  return (t: { siteId: string; customerId?: string | null; productId: string; issuedAt: string }) =>
+    matches(value("siteId"), t.siteId) && matches(value("customerId"), t.customerId ?? "") && matches(value("productId"), t.productId)
+    && (from === null || Date.parse(t.issuedAt) >= Date.parse(from)) && (to === null || Date.parse(t.issuedAt) < Date.parse(to));
+}
+
+/** The company's scale tickets (P3.4) and their PDF. */
+function ticketRoutes(s: FakeState): Route[] {
+  return [
+    on("GET", new RegExp(`${base}/tickets$`), ({ url }) => json(200, { items: s.tickets.filter(ticketMatches(url)) })),
+    on("GET", new RegExp(`${base}/tickets/([^/]+)$`), (_, [id = ""]) => {
+      const found = s.tickets.find((t) => t.id === id);
+      return found ? json(200, found) : problem(404, "weighbridge.ticket_not_found");
+    }),
+    on("GET", /^\/api\/v1\/documents\/scale-tickets\/[^/]+$/, () => file([0x25, 0x50, 0x44, 0x46], "application/pdf")),
+  ];
+}
+
 /** Trucks and haulers (P3.2), and the ticket numbering (P3.3): a plate and a name are matched on their letters and digits, as the API does. */
 export function weighbridgeRoutes(s: FakeState): Route[] {
-  return [...[listHaulers, createHauler, changeHauler, searchTrucks, createTruck, transition, truckRoute].map((route) => route(s)), ...numberingRoutes(s)];
+  return [...[listHaulers, createHauler, changeHauler, searchTrucks, createTruck, transition, truckRoute].map((route) => route(s)), ...numberingRoutes(s), ...ticketRoutes(s)];
 }
