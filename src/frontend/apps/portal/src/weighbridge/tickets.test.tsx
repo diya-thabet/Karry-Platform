@@ -41,7 +41,7 @@ describe("a site's day on its own clock", () => {
   it("names a ticket by its number, or its provisional number, and adds a day's tonnes", () => {
     expect(ticketNumber({ number: 102, provisionalNumber: null })).toBe("102");
     expect(ticketNumber({ number: null, provisionalNumber: "P-D1-4" })).toBe("P-D1-4");
-    expect(dayTotals([{ tonnes: 24 }, { tonnes: "12.5" }])).toEqual({ count: 2, tonnes: 36.5 });
+    expect(dayTotals([{ id: "a", tonnes: 24 }, { id: "b", tonnes: "12.5" }])).toEqual({ count: 2, tonnes: 36.5 });
   });
 });
 

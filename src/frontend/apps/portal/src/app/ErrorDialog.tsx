@@ -157,6 +157,16 @@ const explained = new Set([
   "weighbridge.truck_tare_invalid",
   "weighbridge.truck_payload_invalid",
   "weighbridge.truck_axles_invalid",
+  "weighbridge.block_not_found",
+  "weighbridge.block_closed",
+  "weighbridge.void_reason_invalid",
+  "weighbridge.numbering_policy_invalid",
+  "weighbridge.ticket_not_found",
+  "weighbridge.reversal_own",
+  "weighbridge.reversal_decided",
+  "weighbridge.reversal_not_found",
+  "weighbridge.reversal_reason_invalid",
+  "weighbridge.reversal_status_invalid",
 ]);
 
 /** The error's code when the dialog has words for it (`explained`), else undefined: the generic message and a support reference. */
