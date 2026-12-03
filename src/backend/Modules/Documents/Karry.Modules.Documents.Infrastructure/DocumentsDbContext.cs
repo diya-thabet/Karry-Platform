@@ -22,10 +22,10 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.Entity<DocumentEnvelope>(envelope =>
         {
-            // A shift report names its shift, a ticket's document its ticket and the number it printed.
+            // A shift report names its shift, a ticket's document (the ticket or its delivery note) its ticket and the number it printed.
             envelope.ToTable("envelopes", t => t.HasCheckConstraint(
                 "ck_envelopes_subject",
-                "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type = 'scale_ticket' AND subject_id IS NOT NULL AND reference IS NOT NULL)"));
+                "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type IN ('scale_ticket', 'delivery_note') AND subject_id IS NOT NULL AND reference IS NOT NULL)"));
             envelope.HasKey(e => e.Id);
             envelope.Ignore(e => e.DomainEvents);
             envelope.Property(e => e.Id).HasConversion(id => id.Value, value => new DocumentEnvelopeId(value)).ValueGeneratedNever();

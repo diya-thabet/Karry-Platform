@@ -18,7 +18,10 @@ public readonly record struct DocumentEnvelopeId(Guid Value) : IEntityId<Documen
 public sealed record ShiftReportIssued(
     Guid EnvelopeId, Guid SiteId, DateOnly ShiftDate, string ShiftCode, string ContentHash, string PdfHash, string? IssuedBy) : DomainEvent;
 
-/// <summary>A scale ticket's PDF was issued (ADR-0044, ADR-0040 §3): its hashes are in the ledger from then on.</summary>
+/// <summary>
+/// A scale ticket's PDF was issued (ADR-0044, ADR-0040 §3), or its delivery note (<see cref="Document"/>, ADR-0051 §4):
+/// its hashes are in the ledger from then on.
+/// </summary>
 [EventType("documents.scale_ticket_issued.v1")]
 [AuditSubject("document", nameof(EnvelopeId), Site = nameof(SiteId))]
 public sealed record ScaleTicketDocumentIssued : DomainEvent
@@ -36,6 +39,9 @@ public sealed record ScaleTicketDocumentIssued : DomainEvent
     public required string PdfHash { get; init; }
 
     public string? IssuedBy { get; init; }
+
+    /// <summary>Which document of the ticket: <c>scale_ticket</c> (the ticket) or <c>delivery_note</c>.</summary>
+    public string Document { get; init; } = DocumentEnvelope.ScaleTicket;
 }
 
 /// <summary>A scale ticket's document as issued: which ticket, its printed reference and day, the hashes and the token.</summary>
@@ -60,6 +66,9 @@ public sealed record TicketDocument
     public required string Token { get; init; }
 
     public string? IssuedBy { get; init; }
+
+    /// <summary>The ticket itself (<see cref="DocumentEnvelope.ScaleTicket"/>) or its delivery note (<see cref="DocumentEnvelope.DeliveryNote"/>).</summary>
+    public string Type { get; init; } = DocumentEnvelope.ScaleTicket;
 }
 
 /// <summary>The server signed an issued document's envelope (ADR-0040 §3): ledgered with the key version.</summary>
@@ -77,6 +86,9 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
     public const string ShiftReport = "shift_report";
 
     public const string ScaleTicket = "scale_ticket";
+
+    /// <summary>A ticket's delivery note (ADR-0051 §4): the ticket for the customer, without its price.</summary>
+    public const string DeliveryNote = "delivery_note";
 
     private DocumentEnvelope(DocumentEnvelopeId id)
         : base(id)
@@ -176,16 +188,24 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
         return envelope;
     }
 
-    /// <summary>A scale ticket's PDF (ADR-0044): a new envelope for each issue, ledgered with both hashes and the ticket.</summary>
+    /// <summary>
+    /// A scale ticket's PDF (ADR-0044) or its delivery note (ADR-0051 §4): a new envelope for each issue, ledgered with
+    /// both hashes and the ticket.
+    /// </summary>
     public static DocumentEnvelope IssueScaleTicket(TimeProvider clock, TenantId tenant, TicketDocument document)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(document.Token);
+        if (document.Type is not (ScaleTicket or DeliveryNote))
+        {
+            throw new ArgumentException($"A ticket's document is a {ScaleTicket} or a {DeliveryNote}.", nameof(document));
+        }
+
         var envelope = new DocumentEnvelope(document.Id)
         {
             TenantId = tenant,
-            Type = ScaleTicket,
+            Type = document.Type,
             SiteId = document.SiteId,
             ShiftDate = document.Day,
             SubjectId = document.TicketId,
@@ -205,6 +225,7 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
             ContentHash = document.ContentHash,
             PdfHash = document.PdfHash,
             IssuedBy = document.IssuedBy,
+            Document = document.Type,
             OccurredAt = envelope.IssuedAt,
         });
         return envelope;

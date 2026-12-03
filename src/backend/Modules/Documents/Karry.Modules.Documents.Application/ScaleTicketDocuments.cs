@@ -22,8 +22,14 @@ public enum TicketLayout
     Roll80,
 }
 
-/// <summary>A print of a ticket: its layout and the language of its labels (<c>fr</c> or <c>en</c>).</summary>
-public sealed record TicketPrint(TicketLayout Layout, string Language);
+/// <summary>
+/// A print of a ticket: its layout, the language of its labels (<c>fr</c> or <c>en</c>), and which document: the ticket
+/// (<see cref="DocumentEnvelope.ScaleTicket"/>, the default) or its delivery note (<see cref="DocumentEnvelope.DeliveryNote"/>).
+/// </summary>
+public sealed record TicketPrint(TicketLayout Layout, string Language)
+{
+    public string Document { get; init; } = DocumentEnvelope.ScaleTicket;
+}
 
 /// <summary>Draws a scale ticket as a PDF (Documents.Infrastructure: PDFsharp + MigraDoc).</summary>
 public interface IScaleTicketRenderer
@@ -101,7 +107,29 @@ public sealed class ScaleTicketContents(TicketDocumentSources sources, ICallerAc
         new("flags", row => string.Join(", ", row.Facts.Flags)),
     ];
 
-    public async Task<Result<TicketReport>> OfTicketAsync(Guid ticketId, CancellationToken cancellationToken)
+    /// <summary>
+    /// The lines of a delivery note (ADR-0051 §4), in order: the paper that goes with the truck, so never a price, whoever
+    /// prints it; the quantity in the unit the customer buys in; who signed; whether the ticket is reversed.
+    /// </summary>
+    private static readonly ExportColumn<TicketRow>[] NoteColumns =
+    [
+        new("issued_at", row => row.Local(row.Facts.IssuedAt)),
+        new("truck", row => row.Facts.TruckPlate),
+        new("driver", row => row.Facts.Driver),
+        new("customer", row => row.Customer),
+        new("product", row => row.Product),
+        new("quantity", row => Quantity(row.Facts)),
+        new("net", row => Text(row.Facts.NetKg, "0") + " kg"),
+        new("weighmaster_signature", _ => "signed"),
+        new("customer_signature", row => row.Facts.CustomerSigned ? "signed" : null),
+        new("reversal", row => row.Facts.Reversal),
+    ];
+
+    public Task<Result<TicketReport>> OfTicketAsync(Guid ticketId, CancellationToken cancellationToken) =>
+        OfDocumentAsync(ticketId, DocumentEnvelope.ScaleTicket, cancellationToken);
+
+    /// <summary>The content of the ticket (<see cref="DocumentEnvelope.ScaleTicket"/>) or of its delivery note, as the reader sees it.</summary>
+    public async Task<Result<TicketReport>> OfDocumentAsync(Guid ticketId, string document, CancellationToken cancellationToken)
     {
         var facts = await sources.Tickets.FindAsync(ticketId, cancellationToken).ConfigureAwait(false);
         if (facts is null || !caller.Current.ScopeOf(DocumentsPermissions.ScaleTicketsRead).CoversSite(facts.SiteId))
@@ -111,10 +139,12 @@ public sealed class ScaleTicketContents(TicketDocumentSources sources, ICallerAc
 
         var row = await RowAsync(facts, cancellationToken).ConfigureAwait(false);
         var reader = caller.Current;
-        var lines = SensitiveExport.Columns(reader, Columns, [row])
+        var columns = document == DocumentEnvelope.DeliveryNote ? NoteColumns : Columns;
+        var lines = SensitiveExport.Columns(reader, columns, [row])
             .Select(column => new TicketLine(column.Header, SensitiveExport.Cell(reader, column, row)?.ToString() ?? string.Empty))
             .Where(line => line.Value.Length > 0);
-        return new TicketReport(new ScaleTicketContent(row.Company, row.Site, Reference(facts), [.. lines]), facts.Id, facts.SiteId, row.Day);
+        var content = new ScaleTicketContent(row.Company, row.Site, Reference(facts), [.. lines]) { Type = document };
+        return new TicketReport(content, facts.Id, facts.SiteId, row.Day);
     }
 
     /// <summary>The number as printed: the site's number, then the provisional one it replaced; or the provisional one alone.</summary>
@@ -167,6 +197,10 @@ public sealed class ScaleTicketContents(TicketDocumentSources sources, ICallerAc
         $"{Text(pass.Kg, "0")} kg, {row.Local(pass.At)}" + (pass.Source == "stored_tare" ? ", stored tare" : string.Empty);
 
     private static string Text(decimal value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+    /// <summary>What the customer buys: loose m³ for a customer invoiced by volume, else tonnes.</summary>
+    private static string Quantity(TicketFacts facts) =>
+        facts is { Basis: "m3-loose", CubicMetresLoose: { } volume } ? Text(volume, "0.000") + " m³" : Text(facts.Tonnes, "0.000") + " t";
 }
 
 /// <summary>Where an issued document goes and how it is made: the envelopes, the renderer, the settings, the issuer.</summary>
@@ -182,7 +216,7 @@ public sealed class ScaleTicketIssuing(ScaleTicketContents contents, DocumentOut
     public async Task<Result<IssuedDocument>> IssueAsync(Guid ticketId, TicketPrint print, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(print);
-        var report = await contents.OfTicketAsync(ticketId, cancellationToken).ConfigureAwait(false);
+        var report = await contents.OfDocumentAsync(ticketId, print.Document, cancellationToken).ConfigureAwait(false);
         if (!report.IsSuccess)
         {
             return report.Error;
@@ -205,6 +239,7 @@ public sealed class ScaleTicketIssuing(ScaleTicketContents contents, DocumentOut
             PdfHash = pdfHash,
             Token = token,
             IssuedBy = output.Caller.Subject,
+            Type = print.Document,
         }));
         await output.Store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return new IssuedDocument(id.Value, pdf, content.Hash(), pdfHash);
