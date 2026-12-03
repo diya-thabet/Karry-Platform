@@ -353,6 +353,9 @@ public sealed record IssueRequest
     public required TicketSale Sale { get; init; }
 
     public required IssueContext Context { get; init; }
+
+    /// <summary>The original and its effective reversal, when this ticket corrects one (checked before issue).</summary>
+    public TicketCorrection? Corrects { get; init; }
 }
 
 [EventType("weighbridge.ticket_issued.v1")]
@@ -374,6 +377,9 @@ public sealed record TicketIssued : DomainEvent
     public required string Currency { get; init; }
 
     public required IReadOnlyList<string> Flags { get; init; }
+
+    /// <summary>The ticket this one corrects (its reversal is effective), if any.</summary>
+    public Guid? Corrects { get; init; }
 }
 
 /// <summary>
@@ -422,6 +428,9 @@ public sealed class ScaleTicket : AggregateRoot<ScaleTicketId>, ITenantOwned
 
     public CustomerOverride? Override { get; private set; }
 
+    /// <summary>The original ticket and its effective reversal, when this ticket corrects one (US-P3-WB-02 AC2).</summary>
+    public TicketCorrection? Corrects { get; private set; }
+
     /// <summary>The weighmaster's signature envelope (Trust) over the ticket's record.</summary>
     public Guid EnvelopeId { get; private set; }
 
@@ -468,6 +477,7 @@ public sealed class ScaleTicket : AggregateRoot<ScaleTicketId>, ITenantOwned
             Sale = request.Sale,
             Flags = TicketRules.Flags(request.Weighing, request.Context),
             Override = request.Context.CustomerBlocked ? request.Context.Override : null,
+            Corrects = request.Corrects,
             EnvelopeId = request.Origin.EnvelopeId,
             CommandId = request.Origin.CommandId,
             IssuedAt = clock.GetUtcNow(),
@@ -482,6 +492,7 @@ public sealed class ScaleTicket : AggregateRoot<ScaleTicketId>, ITenantOwned
             Amount = amounts.Amount,
             Currency = request.Sale.Price.Currency,
             Flags = ticket.Flags,
+            Corrects = request.Corrects?.TicketId,
             OccurredAt = ticket.IssuedAt,
         });
         return ticket;

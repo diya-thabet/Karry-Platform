@@ -142,6 +142,9 @@ public sealed record TicketResponse
 
     public required DateTimeOffset IssuedAt { get; init; }
 
+    /// <summary>The original ticket and its effective reversal, when this ticket corrects one (ADR-0051 §3).</summary>
+    public TicketCorrection? Corrects { get; init; }
+
     public static TicketResponse From(ScaleTicket ticket)
     {
         ArgumentNullException.ThrowIfNull(ticket);
@@ -169,6 +172,7 @@ public sealed record TicketResponse
             Flags = ticket.Flags,
             Weighmaster = ticket.Weighmaster,
             IssuedAt = ticket.IssuedAt,
+            Corrects = ticket.Corrects,
         };
     }
 }
