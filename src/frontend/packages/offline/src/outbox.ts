@@ -410,8 +410,13 @@ export async function outboxSummary(db: KarryOfflineDb): Promise<OutboxSummary> 
   return { pending, waiting, rejected, lastAnswerAt };
 }
 
+/** Calls `next` with the query's answer now and each time the tables it reads change (also from another tab); returns how to stop. */
+export function watchQuery<T>(query: () => Promise<T>, next: (value: T) => void): () => void {
+  const subscription = liveQuery(query).subscribe({ next, error: () => undefined });
+  return () => { subscription.unsubscribe(); };
+}
+
 /** Calls `next` with the summary now and after every change of the outbox (also from another tab); returns the stop. */
 export function watchOutbox(db: KarryOfflineDb, next: (summary: OutboxSummary) => void): () => void {
-  const subscription = liveQuery(() => outboxSummary(db)).subscribe({ next, error: () => undefined });
-  return () => { subscription.unsubscribe(); };
+  return watchQuery(() => outboxSummary(db), next);
 }

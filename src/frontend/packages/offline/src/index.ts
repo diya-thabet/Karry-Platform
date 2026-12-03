@@ -4,12 +4,12 @@ export { applyChanges, assetByLabel, lastRefresh, plateKey, searchAssets, search
 export { markNoticeRead, unreadNotices, watchNotices } from "./notices";
 export {
   applyReceipts, applySubmissions, batchLimits, blobContentTypes, commandBody, enqueue, enqueueWith, keepConfirmedBlobsMs, markUploaded, maxBlobBytes, nextBatch,
-  outboxSummary, purgeBlobs, sha256Hex, uuidv7, watchOutbox,
+  outboxSummary, purgeBlobs, sha256Hex, uuidv7, watchOutbox, watchQuery,
   type Batch, type BlobContentType, type CommandReceipt, type AlongsideWrite, type EnqueueInput, type EvidenceInput, type OutboxSummary, type SubmissionRow, type UploadedCommand,
 } from "./outbox";
 export {
   collections, deskCollections, openOfflineDb,
   type AssetRow, type BlobRecord, type ChecklistItemRow, type ChecklistTemplateRow, type DraftRecord, type NoticeReadRecord, type NoticeRow, type ReviewOutcomeRow, type SafetyHoldRow, type OutboxStatus, type Collection, type DeviceRecord, type FieldUserRow, type KarryOfflineDb, type MaterialRow, type MeterRow, type MeterStateRow, type NonWorkingDayRow, type OutboxRecord,
   type SettingsRecord, type ShiftPatternRow, type SiteRow, type StoredAsset, type SyncStateRecord, type UnlockRecord,
-  type CustomerRow, type DeviceRole, type OpenTruckRecord, type PriceRow, type FieldAccessRow, type DeskBlock, type DeskNumberingRecord, type ProductRow, type TruckRow,
+  type CustomerRow, type DeviceRole, type OpenTruckRecord, type PriceRow, type FieldAccessRow, type DeskBlock, type DeskNumberingRecord, type DeskTicketRecord, type ProductRow, type TruckRow,
 } from "./schema";

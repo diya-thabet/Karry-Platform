@@ -120,6 +120,30 @@ export interface DeskNumberingRecord {
   refreshedAt: string;
 }
 
+/**
+ * The print copy of a ticket the desk signed (P3.5 slice 7, ADR-0045 §13): what the printed ticket shows, as it was at
+ * signing, so the desk prints and reprints it offline. The signed record itself is the outbox command's (`commandId`).
+ * The price only when the weighmaster who signed may read it. Kept on the desk only.
+ */
+export interface DeskTicketRecord {
+  id: string;
+  commandId: string;
+  number: { number: number } | { provisionalNumber: string };
+  plate: string;
+  direction: "outbound" | "inbound";
+  product: string;
+  customer: string | null;
+  driver: string | null;
+  first: { kg: string; at: string };
+  second: { kg: string; at: string };
+  netKg: number;
+  /** Who signed: name and employee ID. */
+  weighmaster: string;
+  price: { unitPrice: string; currency: string; saleUnit: string; amount: string | null } | null;
+  flags: string[];
+  signedAt: string;
+}
+
 /** What a field user may read on the desk's site (Identity `fieldAccess`): sensitive fields such as `sales.prices.unit-price`. */
 export interface FieldAccessRow { id: string; reads: string[] }
 
@@ -244,6 +268,7 @@ export type KarryOfflineDb = Dexie & {
   prices: EntityTable<PriceRow, "id">;
   fieldAccess: EntityTable<FieldAccessRow, "id">;
   numbering: EntityTable<DeskNumberingRecord, "id">;
+  deskTickets: EntityTable<DeskTicketRecord, "id">;
   openTrucks: EntityTable<OpenTruckRecord, "id">;
   noticeReads: EntityTable<NoticeReadRecord, "id">;
   drafts: EntityTable<DraftRecord, "id">;
@@ -321,6 +346,10 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
   // v12 (P3.5): how the desk numbers its tickets, its blocks and provisional sequence; filled when it is online.
   db.version(12).stores({
     numbering: "id",
+  });
+  // v13 (P3.5): the print copies of the tickets the desk signed, newest by signing time.
+  db.version(13).stores({
+    deskTickets: "id, signedAt",
   });
   return db;
 }

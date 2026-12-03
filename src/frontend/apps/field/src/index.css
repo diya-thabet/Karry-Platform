@@ -1,2 +1,63 @@
 @import "@karry/ui/styles.css";
 @source "./";
+
+/* The printed ticket (P3.5 slice 7, ADR-0045 §13): hidden on screen; a print shows only it, on A5 or an 80 mm roll. */
+.ticket-print {
+  display: none;
+}
+
+@media print {
+  body > *:not(.ticket-print) {
+    display: none !important;
+  }
+
+  .ticket-print {
+    display: block;
+    color: #000;
+    background: #fff;
+    font-size: 11pt;
+    line-height: 1.35;
+  }
+
+  .ticket-print h1 {
+    font-size: 16pt;
+    font-weight: 700;
+  }
+
+  .ticket-print .ticket-number {
+    font-size: 14pt;
+    font-weight: 700;
+    margin-block: 2mm 4mm;
+  }
+
+  .ticket-print dl {
+    margin-block-end: 3mm;
+  }
+
+  .ticket-print .ticket-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 4mm;
+    border-block-end: 0.2mm solid #999;
+    padding-block: 1mm;
+  }
+
+  .ticket-print dt {
+    font-weight: 600;
+  }
+
+  .ticket-print .ticket-note,
+  .ticket-print .ticket-id {
+    font-size: 8pt;
+  }
+
+  .ticket-print[data-format="80mm"] {
+    width: 74mm;
+    font-size: 9pt;
+  }
+
+  .ticket-print[data-format="80mm"] .ticket-line {
+    flex-direction: column;
+    gap: 0;
+  }
+}
