@@ -87,6 +87,12 @@ The delivery note is a Documents renderer (ADR-0040), not a new record:
 - **Prices:** the note never carries a price. It is the paper that goes with the truck.
 - **Reversals:** the note of a reversed ticket says so.
 
+*As built (P3.6 slice 6a):* each print of a note is its own signed document, envelope type `delivery_note`, ledgered as
+`documents.scale_ticket_issued.v1` with `document = delivery_note`; its QR verifies the note on the public page. The
+note says whether the customer signed and whether the ticket is reversed (Weighbridge's `TicketFacts`). Coded values
+(direction, pass source) are translated by the renderer. The desk does not print it yet: that needs a server PDF route
+a desk may call, an owner decision shared with slice 7b.
+
 ### 5. Sales orders are Sales', and the ticket names one
 
 - **The order (Sales):**
