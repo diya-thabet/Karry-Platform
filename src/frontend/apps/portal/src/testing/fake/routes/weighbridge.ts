@@ -1,6 +1,6 @@
-import type { HaulerInput, Truck, TruckInput } from "../types";
+import type { HaulerInput, NumberingSettings, Truck, TruckInput } from "../types";
 import { json, matches, on, problem, query, stale, testId, versioned, type Route } from "../http";
-import { hauler, truck } from "../factories";
+import { hauler, nextVersion, truck } from "../factories";
 import type { FakeState } from "../state";
 
 const base = "^\\/api\\/v1\\/weighbridge";
@@ -86,7 +86,58 @@ const transition = (s: FakeState) => on("POST", new RegExp(`${base}\\/trucks\\/(
     return status === found.status ? json(200, found) : save({ ...found, status });
   }));
 
-/** Trucks and haulers (P3.2): a plate and a name are matched on their letters and digits, as the API does. */
+/** A change of the company's numbering on the version the form was filled from (If-Match, H-C1). */
+const changeNumbering = (s: FakeState, change: (body: unknown) => Partial<NumberingSettings> | null) => ({ body, ifMatch }: { body: unknown; ifMatch: string | null }) => {
+  if (stale(ifMatch, s.numbering)) {
+    return problem(409, "request.version_conflict");
+  }
+
+  const changed = change(body);
+  if (changed === null) {
+    return problem(400, "weighbridge.numbering_policy_invalid");
+  }
+
+  s.numbering = { ...s.numbering, ...changed, version: nextVersion(s.numbering.version) };
+  return json(200, s.numbering);
+};
+
+const policies = ["online_only", "provisional_allowed"];
+
+/** The company's ticket numbering (ADR-0043): its policy, the stored tare, the blocks and voiding what one has left. */
+function numberingRoutes(s: FakeState): Route[] {
+  return [
+    on("GET", new RegExp(`${base}/numbering$`), () => json(200, s.numbering)),
+    on("PUT", new RegExp(`${base}/numbering$`), changeNumbering(s, (body) => {
+      const { policy } = body as { policy: string | null };
+      return policy !== null && policies.includes(policy) ? { policy } : null;
+    })),
+    on("PUT", new RegExp(`${base}/numbering/stored-tare$`), changeNumbering(s, (body) => {
+      const { allowed } = body as { allowed: boolean | null };
+      return allowed === null ? null : { storedTareAllowed: allowed };
+    })),
+    on("GET", new RegExp(`${base}/number-blocks$`), ({ url }) => {
+      const all = url.searchParams.get("includeClosed") === "true";
+      return json(200, { items: s.numberBlocks.filter((b) => all || b.status === "open") });
+    }),
+    on("POST", new RegExp(`${base}/number-blocks/([^/]+)/void$`), ({ body }, [id = ""]) => {
+      const index = s.numberBlocks.findIndex((b) => b.id === id);
+      const found = s.numberBlocks[index];
+      if (!found) {
+        return problem(404, "weighbridge.block_not_found");
+      }
+
+      const reason = ((body as { reason: string | null }).reason ?? "").trim();
+      if (found.status !== "open" || reason === "") {
+        return problem(found.status === "open" ? 400 : 409, found.status === "open" ? "weighbridge.void_reason_invalid" : "weighbridge.block_closed");
+      }
+
+      s.numberBlocks[index] = { ...found, status: "voided", closedAt: "2026-12-03T10:00:00Z" };
+      return json(200, { blockId: id, first: found.next, last: found.last, reason });
+    }),
+  ];
+}
+
+/** Trucks and haulers (P3.2), and the ticket numbering (P3.3): a plate and a name are matched on their letters and digits, as the API does. */
 export function weighbridgeRoutes(s: FakeState): Route[] {
-  return [listHaulers, createHauler, changeHauler, searchTrucks, createTruck, transition, truckRoute].map((route) => route(s));
+  return [...[listHaulers, createHauler, changeHauler, searchTrucks, createTruck, transition, truckRoute].map((route) => route(s)), ...numberingRoutes(s)];
 }

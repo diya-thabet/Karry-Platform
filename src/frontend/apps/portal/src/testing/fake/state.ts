@@ -39,6 +39,8 @@ function records(options: FakeApiOptions) {
     products: [...(options.products ?? [])],
     trucks: [...(options.trucks ?? [])],
     haulers: [...(options.haulers ?? [])],
+    numbering: { policy: "online_only", storedTareAllowed: false, version: '"1"', ...options.numbering },
+    numberBlocks: [...(options.numberBlocks ?? [])],
     priceLists: [...(options.priceLists ?? [])],
     integrityRules: [...(options.integrityRules ?? integrityCatalog())],
     integrityFlags: [...(options.integrityFlags ?? [])],

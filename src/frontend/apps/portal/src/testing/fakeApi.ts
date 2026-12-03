@@ -20,7 +20,7 @@ import { createState } from "./fake/state";
 import type { FakeApiOptions, ReviewItem, ShiftEntry } from "./fake/types";
 
 export * from "./fake/factories";
-export type { FakeApiOptions, Sent } from "./fake/types";
+export type { FakeApiOptions, NumberBlock, Sent } from "./fake/types";
 
 /**
  * The Karry API as the portal's tests meet it: one route module per API module (`fake/routes`), over one state per

@@ -10,6 +10,7 @@ import { ComingSoon } from "./shell/Placeholders";
 import { MaterialPage, MaterialsPage } from "./materials/MaterialsPages";
 import { CustomerPage, CustomersPage, PriceListsPage, ProductPage, ProductsPage } from "./sales/SalesPages";
 import { HaulersPage, TruckPage, TrucksPage } from "./weighbridge/TrucksPages";
+import { NumberingPage } from "./weighbridge/NumberingPage";
 import { TenantPage } from "./operator/TenantPage";
 import { TenantsPage } from "./operator/TenantsPage";
 import { sections } from "./shell/sections";
@@ -134,6 +135,7 @@ const product = createRoute({
   },
 });
 const trucks = createRoute({ getParentRoute: () => company, path: "/settings/trucks", component: TrucksPage });
+const numbering = createRoute({ getParentRoute: () => company, path: "/settings/numbering", component: NumberingPage });
 const newTruck = createRoute({ getParentRoute: () => company, path: "/settings/trucks/new", component: () => <TruckPage /> });
 const truck = createRoute({
   getParentRoute: () => company,
@@ -186,7 +188,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, newTruck, truck, haulers, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, newAsset, asset,
+        home, ...routes, audit, review, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, newTruck, truck, haulers, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, newAsset, asset,
       ]),
       operatorArea.addChildren([companies, operatorCompany]),
     ]),
