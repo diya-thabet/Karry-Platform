@@ -74,6 +74,21 @@ describe("reversing a ticket at the desk (US-P3-WB-02, ADR-0051 §1)", () => {
     expect(await db.outbox.count()).toBe(1);
   });
 
+  it("reverses a ticket again only once a controller declined its reversal (ADR-0051 §2)", async () => {
+    const db = await desk();
+    const first = await signReversal(signing(db), { ticketId, reason: "Wrong product" });
+    const reversalId = "reversalId" in first ? first.reversalId : "";
+
+    await db.reversals.put({ id: reversalId, ticketId, status: "effective", declineReason: null });
+    expect(await signReversal(signing(db), { ticketId, reason: "Again" })).toEqual({ refused: "reversed" });
+    await db.reversals.put({ id: reversalId, ticketId, status: "declined", declineReason: "The weights are right" });
+    const again = await signReversal(signing(db), { ticketId, reason: "Wrong customer" });
+
+    expect(again).toMatchObject({ command: { type: reverseTicketCommand } });
+    expect((await db.deskTickets.get(ticketId))?.reversal?.reason).toBe("Wrong customer");
+    expect(await db.outbox.count()).toBe(2);
+  });
+
   it("refuses in the write itself when another tab reversed the ticket meanwhile, and writes nothing", async () => {
     const db = await desk();
     const first = signReversal(signing(db), { ticketId, reason: "Wrong product" });

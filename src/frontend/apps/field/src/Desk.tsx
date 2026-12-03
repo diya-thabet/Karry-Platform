@@ -4,11 +4,12 @@ import { intlLocale, useTranslation } from "@karry/i18n";
 import { searchTrucks, type DeskTicketRecord, type OpenTruckRecord, type TruckRow } from "@karry/offline";
 import { Button, StatusChip, TextField } from "@karry/ui";
 import { openTrucks } from "./passOneRules";
-import { PassOne, type PassOneEnvironment } from "./PassOne";
+import { PassOne, type Correcting, type PassOneEnvironment } from "./PassOne";
 import { PassTwo } from "./PassTwo";
 import { ticketNumberText } from "./deskTickets";
 import { noteTicketTime, workClock } from "./deskTiming";
 import { RecentTickets } from "./RecentTickets";
+import type { CorrectTicket } from "./TicketReversal";
 import { PrintButtons } from "./TicketPrint";
 
 /** Finds the desk's trucks by any part of the plate (`searchTrucks` over the tablet's data). */
@@ -135,14 +136,28 @@ function SignedNotice({ ticket }: { ticket: DeskTicketRecord }) {
   );
 }
 
-/** The chosen truck and what comes next: its first pass, or (open already) its second pass. */
+/**
+ * The corrected ticket of a reversed one (P3.6 slice 5, ADR-0051 §3): the same truck, found by its plate, weighed again;
+ * null when the desk no longer has the truck.
+ */
+async function correctionOf(db: PassOneEnvironment["db"], ticket: DeskTicketRecord): Promise<{ truck: TruckRow; correcting: Correcting } | null> {
+  const { reversal } = ticket;
+  const truck = (await searchTrucks(db, ticket.plate)).find((found) => found.plate === ticket.plate);
+  if (!reversal || !truck) {
+    return null;
+  }
+
+  return { truck, correcting: { corrects: { ticketId: ticket.id, reversalId: reversal.id }, number: ticketNumberText(ticket.number) } };
+}
+
+/** The chosen truck and what comes next: its first pass (correcting a reversed ticket, maybe), or (open already) its second pass. */
 function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone }: {
-  environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: boolean; onWeigh: () => void;
+  environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: { now: boolean; correcting: Correcting | null }; onWeigh: () => void;
   onDone: { elapsed: () => number; kept: () => void; cancelled: () => void; signed: (ticket: DeskTicketRecord) => void };
 }) {
   const { t } = useTranslation();
-  if (weighing && !open) {
-    return <PassOne environment={environment} truck={truck} elapsed={onDone.elapsed} onKept={onDone.kept} onCancel={onDone.cancelled} />;
+  if (weighing.now && !open) {
+    return <PassOne environment={environment} truck={truck} correcting={weighing.correcting} elapsed={onDone.elapsed} onKept={onDone.kept} onCancel={onDone.cancelled} />;
   }
 
   return (
@@ -194,6 +209,7 @@ export function Desk({ who, lock, environment, status }: {
   const { db } = environment;
   const [truck, setTruck] = useState<TruckRow | null>(null);
   const [weighing, setWeighing] = useState(false);
+  const [correcting, setCorrecting] = useState<Correcting | null>(null);
   const [open, setOpen] = useState<OpenTruckRecord[]>([]);
   const [signed, setSigned] = useState<DeskTicketRecord | null>(null);
   const refresh = useCallback(() => { void openTrucks(db).then(setOpen); }, [db]);
@@ -202,7 +218,8 @@ export function Desk({ who, lock, environment, status }: {
   const clock = useDeskClock(db);
   const chosenOpen = truck ? open.find((o) => o.truckId === truck.id) : undefined;
   const show = (chosen: TruckRow | null, weigh: boolean) => { setTruck(chosen); setWeighing(weigh); };
-  const select = (chosen: TruckRow | null, weigh: boolean) => { clock.begin(); show(chosen, weigh); };
+  const select = (chosen: TruckRow | null, weigh: boolean, correction: Correcting | null = null) => { clock.begin(); setCorrecting(correction); show(chosen, weigh); };
+  const correct: CorrectTicket = ({ ticket }) => { void correctionOf(db, ticket).then((found) => { if (found) { select(found.truck, true, found.correcting); } }); };
   const done = {
     elapsed: clock.elapsed,
     kept: () => { clock.stop(); setWeighing(false); refresh(); },
@@ -230,13 +247,13 @@ export function Desk({ who, lock, environment, status }: {
           {signed && <SignedNotice ticket={signed} />}
           <PlateSearch search={search} onSelect={select} />
           {truck && (
-            <ChosenTruck environment={environment} truck={truck} open={chosenOpen} weighing={weighing}
+            <ChosenTruck environment={environment} truck={truck} open={chosenOpen} weighing={{ now: weighing, correcting }}
               onWeigh={() => { setWeighing(true); }} onDone={done} />
           )}
         </main>
         <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">
           <OpenTrucks open={open} onSelect={(truckId) => { void db.trucks.get(truckId).then((found) => { select(found ?? null, false); }); }} />
-          <RecentTickets signing={{ db, userId: environment.userId, appVersion: environment.appVersion }} />
+          <RecentTickets signing={{ db, userId: environment.userId, appVersion: environment.appVersion }} onCorrect={correct} />
           {status}
         </aside>
       </div>

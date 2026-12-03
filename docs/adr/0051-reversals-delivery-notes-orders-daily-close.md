@@ -66,6 +66,12 @@ P3.6 builds these four things on the ticket of P3.4 and the desk of P3.5.
 - **A corrected ticket:** the desk may issue one afterwards. It is an ordinary new ticket with its own number, and
   its record has an optional member `corrects` naming the original and the reversal (US-P3-WB-02 AC2). The server
   accepts `corrects` only when that reversal of that original is effective.
+  *As built (P3.6 slice 5):* the effective reversal must also be of the desk's site, and a reversal is corrected by
+  one ticket at most (refused `weighbridge.correction_exists`; a unique index backs it). The desk learns the decision
+  from the `reversals` sync collection (the site's reversals of the last 30 days, whole at every pull) and offers the
+  corrected ticket from the reversed row as a new weighing of the same truck, with its own passes and photos. Reusing
+  the original's weights without weighing again would make the original's photos evidence of the new envelope; it is
+  not built. A declined reversal leaves the ticket reversible again at the desk.
 - **The reversal rate:** the count of reversals per weighmaster is a read model for RULE-WB-06 and the dashboard
   (P3.7, US-P3-WB-02 AC3).
 

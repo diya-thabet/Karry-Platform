@@ -1,4 +1,4 @@
-import type { CustomerRow, DeskTicketRecord, KarryOfflineDb, OpenTruckRecord, OutboxStatus, ProductRow } from "@karry/offline";
+import type { CustomerRow, DeskTicketRecord, KarryOfflineDb, OpenTruckRecord, OutboxStatus, ProductRow, ReversalRow } from "@karry/offline";
 import { loadPriceData, pricing, type DeskPricing } from "./deskPrices";
 import type { TicketNumber } from "./numberingRules";
 import type { TicketCheck } from "./passTwoRules";
@@ -46,6 +46,7 @@ export async function keepPrintCopy(source: PrintSource, sale: SignedSale, signe
     netKg: check.net ?? 0, weighmaster: source.weighmaster,
     price: priceOf(data && pricing(data, { open, customer, net: check.net }, signed.signedAt)),
     flags: check.flags, signedAt: signed.signedAt.toISOString(), customerSigned: signed.customerSigned,
+    ...(open.corrects ? { corrects: open.corrects } : {}),
   };
   await db.deskTickets.put(copy);
   return copy;
@@ -54,16 +55,37 @@ export async function keepPrintCopy(source: PrintSource, sale: SignedSale, signe
 /** Where a command stands: still to send, sent and kept by the server, or refused (with the code). */
 export interface CommandState { status: OutboxStatus; code: string | null }
 
-/** A signed ticket, where its command stands, and its reversal's command (P3.6) when the ticket is reversed. */
-export interface RecentTicket extends CommandState { ticket: DeskTicketRecord; reversal: CommandState | null }
+/**
+ * A ticket's reversal on the desk (P3.6): where its command stands, the controller's decision once the desk pulled it
+ * (null before), and whether a corrected ticket is weighed or signed for it already.
+ */
+export interface ReversalView extends CommandState { decision: ReversalRow | null; corrected: boolean }
+
+/** A signed ticket, where its command stands, and its reversal when the ticket is reversed. */
+export interface RecentTicket extends CommandState { ticket: DeskTicketRecord; reversal: ReversalView | null }
 
 const stateOf = (command: { status: OutboxStatus; code: string | null } | undefined): CommandState =>
   ({ status: command?.status ?? "pending", code: command?.code ?? null });
 
+/** The reversals a corrected ticket was started or signed for on this desk (open trucks, then print copies). */
+async function correctedReversals(db: KarryOfflineDb, tickets: DeskTicketRecord[]): Promise<Set<string>> {
+  const open = await db.openTrucks.toArray();
+  return new Set([...open, ...tickets].flatMap((record) => (record.corrects ? [record.corrects.reversalId] : [])));
+}
+
 /** The tickets the desk signed last, newest first, each with its command's state and its reversal's. */
 export async function recentTickets(db: KarryOfflineDb): Promise<RecentTicket[]> {
   const tickets = await db.deskTickets.orderBy("signedAt").reverse().limit(recentLimit).toArray();
-  const commands = await db.outbox.bulkGet(tickets.map((t) => t.commandId));
-  const reversals = await db.outbox.bulkGet(tickets.map((t) => t.reversal?.commandId ?? ""));
-  return tickets.map((ticket, i) => ({ ticket, ...stateOf(commands[i]), reversal: ticket.reversal ? stateOf(reversals[i]) : null }));
+  const ids = tickets.map((t) => t.reversal?.id ?? "");
+  const [commands, reversals, decisions, corrected] = await Promise.all([
+    db.outbox.bulkGet(tickets.map((t) => t.commandId)),
+    db.outbox.bulkGet(tickets.map((t) => t.reversal?.commandId ?? "")),
+    db.reversals.bulkGet(ids),
+    correctedReversals(db, tickets),
+  ]);
+  return tickets.map((ticket, i) => ({
+    ticket,
+    ...stateOf(commands[i]),
+    reversal: ticket.reversal ? { ...stateOf(reversals[i]), decision: decisions[i] ?? null, corrected: corrected.has(ids[i] ?? "") } : null,
+  }));
 }
