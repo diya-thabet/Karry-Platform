@@ -14,6 +14,7 @@ interface Vector {
   number: TicketNumber;
   override: { by: string; reason: string } | null;
   customerSignatureSha256: string | null;
+  corrects?: { ticketId: string; reversalId: string };
   record: Record<string, unknown> & { ticketId: string };
 }
 
@@ -29,6 +30,7 @@ const toSign = (v: Vector): TicketToSign => ({
   second: { kg: v.second.kg, at: new Date(v.second.at), photo: photo(v.second.photoSha256, 9) },
   override: v.override,
   customerSignature: v.customerSignatureSha256 === null ? null : { png: new Uint8Array([137, 80, 78, 71]), sha256: v.customerSignatureSha256 },
+  ...(v.corrects ? { corrects: v.corrects } : {}),
 });
 
 describe("the ticket record the desk signs (tests/vectors/scale-ticket-record.json)", () => {

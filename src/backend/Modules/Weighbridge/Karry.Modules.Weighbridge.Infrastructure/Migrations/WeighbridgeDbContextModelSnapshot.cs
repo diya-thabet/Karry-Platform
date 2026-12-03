@@ -732,6 +732,29 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                                 .HasConstraintName("fk_scale_tickets_scale_tickets_id");
                         });
 
+                    b.OwnsOne("Karry.Modules.Weighbridge.Domain.TicketCorrection", "Corrects", b1 =>
+                        {
+                            b1.Property<Guid>("ScaleTicketId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<Guid>("ReversalId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("corrects_reversal_id");
+
+                            b1.Property<Guid>("TicketId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("corrects_ticket_id");
+
+                            b1.HasKey("ScaleTicketId");
+
+                            b1.ToTable("scale_tickets", "weighbridge");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ScaleTicketId")
+                                .HasConstraintName("fk_scale_tickets_scale_tickets_id");
+                        });
+
                     b.OwnsOne("Karry.Modules.Weighbridge.Domain.TicketParties", "Parties", b1 =>
                         {
                             b1.Property<Guid>("ScaleTicketId")
@@ -775,6 +798,8 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
 
                     b.Navigation("Amounts")
                         .IsRequired();
+
+                    b.Navigation("Corrects");
 
                     b.Navigation("FirstPass")
                         .IsRequired();

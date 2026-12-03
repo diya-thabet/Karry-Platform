@@ -145,6 +145,13 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
                 given.Property(o => o.By).HasColumnName("override_by").HasMaxLength(TicketRules.ReasonMaxLength);
                 given.Property(o => o.Reason).HasColumnName("override_reason").HasMaxLength(TicketRules.ReasonMaxLength);
             });
+
+            // ADR-0051 §3: what a corrected ticket replaces; one corrected ticket per reversal (index and keys in the migration).
+            ticket.OwnsOne(t => t.Corrects, corrects =>
+            {
+                corrects.Property(c => c.TicketId).HasColumnName("corrects_ticket_id");
+                corrects.Property(c => c.ReversalId).HasColumnName("corrects_reversal_id");
+            });
             ticket.HasIndex(t => new { t.TenantId, t.SiteId, t.IssuedAt });
 
             // One signed record, one ticket: an envelope never signs two.
@@ -436,6 +443,9 @@ internal sealed class TicketStore(WeighbridgeDbContext db) : ITicketStore
         return to is { } end ? tickets.Where(t => t.IssuedAt < end) : tickets;
     }
 
+    public Task<bool> CorrectedAsync(Guid reversalId, CancellationToken cancellationToken) =>
+        db.Tickets.AnyAsync(t => t.Corrects != null && t.Corrects.ReversalId == reversalId, cancellationToken);
+
     public Task<NumberBlock?> BlockOfAsync(Guid deviceId, long number, CancellationToken cancellationToken) =>
         db.Blocks.SingleOrDefaultAsync(b => b.DeviceId == deviceId && b.Status == NumberBlockStatus.Open && b.First <= number && b.Last >= number, cancellationToken);
 
@@ -480,6 +490,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<Karry.Modules.Weighbridge.Contracts.ITicketFacts, TicketFactsReader>();
         services.AddScoped<Karry.Modules.Weighbridge.Contracts.IOrderProgress, OrderProgressReader>();
         services.AddScoped<TicketEvidence>();
+        services.AddScoped<TicketCorrections>();
         services.AddScoped<Karry.Modules.Verification.Contracts.IReviewableRecords, TicketReviewRecords>();
         services.AddSyncCommandHandler<IssueTicket>(IssueTicket.Name);
         services.AddScoped<ITicketReversalStore, ReversalStore>();
