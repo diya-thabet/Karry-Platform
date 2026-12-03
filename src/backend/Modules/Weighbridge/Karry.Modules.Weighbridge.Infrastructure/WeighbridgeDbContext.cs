@@ -38,6 +38,8 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
 
     public DbSet<ScaleTicket> Tickets => Set<ScaleTicket>();
 
+    public DbSet<TicketReversal> Reversals => Set<TicketReversal>();
+
     private static readonly System.Text.Json.JsonSerializerOptions SnapshotJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
@@ -87,6 +89,7 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
 
         MapNumbering(modelBuilder);
         MapTickets(modelBuilder);
+        ReversalMapping.Map(modelBuilder);
     }
 
     /// <summary>
@@ -478,6 +481,11 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketEvidence>();
         services.AddScoped<Karry.Modules.Verification.Contracts.IReviewableRecords, TicketReviewRecords>();
         services.AddSyncCommandHandler<IssueTicket>(IssueTicket.Name);
+        services.AddScoped<ITicketReversalStore, ReversalStore>();
+        services.AddScoped<ReversalStores>();
+        services.AddScoped<ReversalDecisions>();
+        services.AddScoped<ReversalReading>();
+        services.AddSyncCommandHandler<ReverseTicket>(ReverseTicket.Name);
         return services;
     }
 }

@@ -25,7 +25,7 @@ namespace Karry.Modules.Weighbridge.Tests;
 /// comes as the desk sends it: a signed record in a sync command (<c>weighbridge.ticket.issue.v1</c>).
 /// </summary>
 [Trait("Story", "US-P3-WB-01")]
-public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<WeighbridgeHost>
+public sealed partial class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<WeighbridgeHost>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -303,7 +303,7 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
     private static long sequence;
 
     /// <summary>Runs the handler as the Sync module does: in the tenant, joined to the upload's transaction, rolled back when rejected.</summary>
-    private async Task<HandlerOutcome> HandleAsync(Quarry quarry, JsonObject payload)
+    private async Task<HandlerOutcome> HandleAsync(Quarry quarry, JsonObject payload, string type = IssueTicket.Name)
     {
         using var document = JsonDocument.Parse(payload.ToJsonString());
         await using var connection = new NpgsqlConnection(host.Database.App);
@@ -311,10 +311,10 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
         await using var transaction = await connection.BeginTransactionAsync(Ct);
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(quarry.Tenant));
-        var handler = (ISyncCommandHandler)scope.ServiceProvider.GetRequiredService(scope.ServiceProvider.GetRequiredService<SyncCommandTypes>().HandlerOf(IssueTicket.Name)!);
+        var handler = (ISyncCommandHandler)scope.ServiceProvider.GetRequiredService(scope.ServiceProvider.GetRequiredService<SyncCommandTypes>().HandlerOf(type)!);
         var now = DateTimeOffset.UtcNow;
         var command = new VerifiedCommand(
-            Guid.CreateVersion7(), quarry.Desk.Id, quarry.Site, Interlocked.Increment(ref sequence), IssueTicket.Name, document.RootElement.Clone(), now, now, 0, payload.ToJsonString());
+            Guid.CreateVersion7(), quarry.Desk.Id, quarry.Site, Interlocked.Increment(ref sequence), type, document.RootElement.Clone(), now, now, 0, payload.ToJsonString());
 
         var outcome = await handler.HandleAsync(command, new Joined(connection, transaction), Ct);
         await (outcome is HandlerOutcome.Rejected ? transaction.RollbackAsync(Ct) : transaction.CommitAsync(Ct));
@@ -359,15 +359,15 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
     };
 
     /// <summary>The record with its envelope v1, signed with the desk's key, as the desk sends it.</summary>
-    private static JsonObject Signed(Quarry quarry, JsonObject record)
+    private static JsonObject Signed(Quarry quarry, JsonObject record, string type = TicketRecord.Type, string idMember = "ticketId")
     {
         using var recordDocument = JsonDocument.Parse(record.ToJsonString());
         var envelope = new JsonObject
         {
             ["v"] = 1,
             ["envelopeId"] = Guid.CreateVersion7().ToString(),
-            ["recordType"] = TicketRecord.Type,
-            ["recordId"] = record["ticketId"]!.GetValue<string>(),
+            ["recordType"] = type,
+            ["recordId"] = record[idMember]!.GetValue<string>(),
             ["recordVersion"] = 1,
             ["payloadHash"] = SignatureEnvelopes.PayloadHash(recordDocument.RootElement),
             ["signer"] = new JsonObject { ["userId"] = quarry.Weighmaster.ToString(), ["role"] = "weighmaster", ["deviceId"] = quarry.Desk.Id.ToString() },
@@ -393,7 +393,7 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
 
         public Guid Truck { get; init; }
 
-        public Guid Weighmaster { get; } = Guid.CreateVersion7();
+        public Guid Weighmaster { get; init; } = Guid.CreateVersion7();
 
         public async Task<(long First, long Last)> ReserveAsync(WeighbridgeHost on)
         {

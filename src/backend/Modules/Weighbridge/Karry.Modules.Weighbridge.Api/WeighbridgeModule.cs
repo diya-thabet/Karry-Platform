@@ -112,6 +112,7 @@ public sealed class WeighbridgeModule : IModule
         // Ticket numbering (P3.3, ADR-0043) and scale tickets (P3.4, ADR-0044).
         NumberingEndpoints.Map(endpoints);
         TicketEndpoints.Map(endpoints);
+        ReversalEndpoints.Map(endpoints);
     }
 
     private static async Task<Ok<HaulerListResponse>> ListHaulersAsync(
