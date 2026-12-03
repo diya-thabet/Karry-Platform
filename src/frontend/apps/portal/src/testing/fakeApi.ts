@@ -15,6 +15,7 @@ import { salesRoutes } from "./fake/routes/sales";
 import { sessionRoutes } from "./fake/routes/session";
 import { tenancyRoutes } from "./fake/routes/tenancy";
 import { verificationRoutes } from "./fake/routes/verification";
+import { reversalRoutes } from "./fake/routes/reversals";
 import { weighbridgeRoutes } from "./fake/routes/weighbridge";
 import { createState } from "./fake/state";
 import type { FakeApiOptions, ReviewItem, ShiftEntry } from "./fake/types";
@@ -34,7 +35,7 @@ export function fakeApi(options: FakeApiOptions) {
   // Identity last: its routes answer any other path as unknown.
   const routes = [
     ...tenancyRoutes(s, options), ...billingRoutes(s), ...organizationRoutes(s, options), ...verificationRoutes(s), ...fieldopsRoutes(s),
-    ...notificationsRoutes(s, options), ...integrityRoutes(s), ...materialsRoutes(s), ...salesRoutes(s, options), ...weighbridgeRoutes(s),
+    ...notificationsRoutes(s, options), ...integrityRoutes(s), ...materialsRoutes(s), ...salesRoutes(s, options), ...weighbridgeRoutes(s), ...reversalRoutes(s),
     ...importsRoutes(s, options), ...auditRoutes(s, options), ...assetsRoutes(s), ...identityRoutes(s, options),
   ];
 

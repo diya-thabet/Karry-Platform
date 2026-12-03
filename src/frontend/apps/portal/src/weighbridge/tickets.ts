@@ -55,11 +55,23 @@ export function useTickets(filter: TicketFilter) {
   });
 }
 
+/** One ticket of the person's sites; null when it is not one (404). */
+export function useTicket(ticketId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ticketKey(ticketId),
+    queryFn: async () => (await api.GET("/api/v1/weighbridge/tickets/{ticketId}", { params: { path: { ticketId } } })).data ?? null,
+  });
+}
+
 /** A ticket's number as people say it: its number, or its provisional number until the server gave one. */
 export const ticketNumber = (ticket: Pick<Ticket, "number" | "provisionalNumber">) =>
   ticket.number === null || ticket.number === undefined ? (ticket.provisionalNumber ?? "—") : String(ticket.number);
 
-/** The day's totals: how many tickets and their net in tonnes. */
-export function dayTotals(tickets: Pick<Ticket, "tonnes">[]): { count: number; tonnes: number } {
-  return { count: tickets.length, tonnes: tickets.reduce((sum, ticket) => sum + Number(ticket.tonnes), 0) };
+/**
+ * The day's totals: how many tickets and their net in tonnes. A ticket whose reversal is effective weighs nothing, with
+ * its reversal (ADR-0051 §3); it is still counted, as it was issued.
+ */
+export function dayTotals(tickets: Pick<Ticket, "id" | "tonnes">[], reversed: ReadonlySet<string> = new Set()): { count: number; tonnes: number } {
+  return { count: tickets.length, tonnes: tickets.reduce((sum, ticket) => sum + (reversed.has(ticket.id) ? 0 : Number(ticket.tonnes)), 0) };
 }

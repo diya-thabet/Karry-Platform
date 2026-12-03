@@ -42,6 +42,7 @@ function records(options: FakeApiOptions) {
     numbering: { policy: "online_only", storedTareAllowed: false, version: '"1"', ...options.numbering },
     numberBlocks: [...(options.numberBlocks ?? [])],
     tickets: [...(options.tickets ?? [])],
+    reversals: [...(options.reversals ?? [])],
     priceLists: [...(options.priceLists ?? [])],
     integrityRules: [...(options.integrityRules ?? integrityCatalog())],
     integrityFlags: [...(options.integrityFlags ?? [])],

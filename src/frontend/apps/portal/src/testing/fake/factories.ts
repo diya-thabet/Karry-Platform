@@ -1,4 +1,4 @@
-import type { Asset, AuditEntry, Checklist, ConversionInput, Customer, DensityInput, DensityVersion, Device, Hauler, Hold, IntegrityFlag, IntegrityRule, Material, Meter, Notice, OperatorTenant, PriceList, Product, ReviewItem, Role, ScaleTicket, ShiftEntry, Site, SiteInput, Subscription, SupportSession, Truck, User } from "./types";
+import type { Asset, AuditEntry, Checklist, ConversionInput, Customer, DensityInput, DensityVersion, Device, Hauler, Hold, IntegrityFlag, IntegrityRule, Material, Meter, Notice, OperatorTenant, PriceList, Product, ReviewItem, Role, ScaleTicket, ShiftEntry, TicketReversal, Site, SiteInput, Subscription, SupportSession, Truck, User } from "./types";
 
 const fields = { "probe.quote.unit-price": "masked" };
 
@@ -178,6 +178,15 @@ export function scaleTicket(overrides: Partial<ScaleTicket> = {}): ScaleTicket {
     secondPass: { kg: 38250, at: "2026-12-03T08:20:00Z", source: "manual", photo: "sha256:" + "b".repeat(64) },
     customerSignature: null, netKg: 24000, tonnes: 24, cubicMetresLoose: null, basis: "t", unitPrice: 30, amount: 720, currency: "TND",
     flags: [], weighmaster: "0192f0c1-0000-7000-8000-0000000000e1", issuedAt: "2026-12-03T08:20:05Z", ...overrides,
+  };
+}
+
+/** A reversal of ticket 102, asked for at the desk of Carrière Nord and waiting for a controller. */
+export function ticketReversal(overrides: Partial<TicketReversal> = {}): TicketReversal {
+  return {
+    id: "0192f0c1-0000-7000-8000-00000000b001", ticketId: scaleTicket().id, siteId: site().id, reason: "Wrong product: G-4/8 was loaded",
+    weighmaster: scaleTicket().weighmaster, requestedAt: "2026-12-03T09:00:00Z", status: "pending", decidedBy: null, decidedAt: null,
+    declineReason: null, version: '"1"', ...overrides,
   };
 }
 
