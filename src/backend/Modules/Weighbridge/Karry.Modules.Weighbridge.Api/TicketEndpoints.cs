@@ -26,10 +26,16 @@ internal static class TicketEndpoints
             .WithName("GetScaleTicket");
     }
 
-    /// <summary><c>siteId</c>: one of the caller's sites (else all of them); the newest 200.</summary>
+    /// <summary>
+    /// <c>siteId</c>, <c>customerId</c>, <c>productId</c>: one of each (else any of the caller's sites); <c>from</c>
+    /// (inclusive) and <c>to</c> (exclusive): when issued, as instants; the newest 200.
+    /// </summary>
     private static async Task<Ok<TicketListResponse>> ListAsync(
-        [FromServices] TicketReading tickets, CancellationToken cancellationToken, Guid? siteId = null) =>
-        TypedResults.Ok(new TicketListResponse([.. (await tickets.SearchAsync(siteId, cancellationToken).ConfigureAwait(false)).Select(TicketResponse.From)]));
+        [FromServices] TicketReading tickets, [AsParameters] TicketListQuery query, CancellationToken cancellationToken)
+    {
+        var found = await tickets.SearchAsync(query.ToQuery(), cancellationToken).ConfigureAwait(false);
+        return TypedResults.Ok(new TicketListResponse([.. found.Select(TicketResponse.From)]));
+    }
 
     private static async Task<Results<Ok<TicketResponse>, ProblemHttpResult>> GetAsync(
         Guid ticketId, [FromServices] TicketReading tickets, CancellationToken cancellationToken)
@@ -37,6 +43,35 @@ internal static class TicketEndpoints
         var result = await tickets.GetAsync(new ScaleTicketId(ticketId), cancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(TicketResponse.From(result.Value)) : result.Error.ToProblem();
     }
+}
+
+/// <summary>The ticket list's filters, from the query string.</summary>
+internal sealed record TicketListQuery
+{
+    [FromQuery(Name = "siteId")]
+    public Guid? SiteId { get; init; }
+
+    [FromQuery(Name = "customerId")]
+    public Guid? CustomerId { get; init; }
+
+    [FromQuery(Name = "productId")]
+    public Guid? ProductId { get; init; }
+
+    [FromQuery(Name = "from")]
+    public DateTimeOffset? From { get; init; }
+
+    [FromQuery(Name = "to")]
+    public DateTimeOffset? To { get; init; }
+
+    public TicketQuery ToQuery() => new()
+    {
+        SiteId = SiteId,
+        CustomerId = CustomerId,
+        ProductId = ProductId,
+        From = From,
+        To = To,
+        Take = TicketReading.MaxTake,
+    };
 }
 
 public sealed record TicketListResponse(IReadOnlyList<TicketResponse> Items);

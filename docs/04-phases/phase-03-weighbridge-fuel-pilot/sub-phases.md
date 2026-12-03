@@ -450,6 +450,7 @@ order, and closing the day.
 
 - **Stories:** US-P3-WB-02 (AC1–AC2), US-P3-WB-03 (AC1), US-P3-WB-05, US-P3-SAL-03.
 - **Depends on:** P3.4.
+- **Decisions:** ADR-0051 ([slice plan](p3.6-plan.md)).
 - **What gets built:** `Reversal` (negative ticket referencing the original, reason, weighmaster signature +
   controller countersignature; effective only when countersigned; corrected ticket referencing both); "Reversed by #…"
   on the original; delivery note PDF per ticket and per order and day; `SalesOrder` (customer, site, product, quantity

@@ -1,4 +1,4 @@
-import type { Asset, AuditEntry, Checklist, ConversionInput, Customer, DensityInput, DensityVersion, Device, Hauler, Hold, IntegrityFlag, IntegrityRule, Material, Meter, Notice, OperatorTenant, PriceList, Product, ReviewItem, Role, ShiftEntry, Site, SiteInput, Subscription, SupportSession, Truck, User } from "./types";
+import type { Asset, AuditEntry, Checklist, ConversionInput, Customer, DensityInput, DensityVersion, Device, Hauler, Hold, IntegrityFlag, IntegrityRule, Material, Meter, Notice, OperatorTenant, PriceList, Product, ReviewItem, Role, ScaleTicket, ShiftEntry, Site, SiteInput, Subscription, SupportSession, Truck, User } from "./types";
 
 const fields = { "probe.quote.unit-price": "masked" };
 
@@ -166,6 +166,18 @@ export function truck(overrides: Partial<Truck> = {}): Truck {
     id: "0192f0c1-0000-7000-8000-000000009601", plate: "123 TU 4567", plateKey: "123TU4567", haulerId: null,
     tare: { kg: 14200, on: "2026-11-02", method: "weighed" }, maxPayloadKg: 26000, axles: "2+3", status: "active",
     createdAt: "2026-11-27T08:00:00Z", changedAt: "2026-11-27T08:00:00Z", version: '"1"', ...overrides,
+  };
+}
+
+/** A signed outbound ticket of Carrière Nord: truck 123 TU 4567 sold 24 t of gravel to Bâtisseurs du Cap at 30 TND/t. */
+export function scaleTicket(overrides: Partial<ScaleTicket> = {}): ScaleTicket {
+  return {
+    id: "0192f0c1-0000-7000-8000-00000000a001", siteId: site().id, number: 102, provisionalNumber: null, direction: "outbound",
+    truckId: truck().id, driver: "Karim", customerId: customer().id, productId: product().id,
+    firstPass: { kg: 14250, at: "2026-12-03T08:00:00Z", source: "manual", photo: "sha256:" + "a".repeat(64) },
+    secondPass: { kg: 38250, at: "2026-12-03T08:20:00Z", source: "manual", photo: "sha256:" + "b".repeat(64) },
+    customerSignature: null, netKg: 24000, tonnes: 24, cubicMetresLoose: null, basis: "t", unitPrice: 30, amount: 720, currency: "TND",
+    flags: [], weighmaster: "0192f0c1-0000-7000-8000-0000000000e1", issuedAt: "2026-12-03T08:20:05Z", ...overrides,
   };
 }
 
