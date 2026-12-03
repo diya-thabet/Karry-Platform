@@ -16,27 +16,43 @@ const link = "font-semibold text-primary underline-offset-4 hover:underline";
 /** Every customer or product (a select cannot hold an empty value). */
 const any = "any";
 
-/** How the page writes numbers, times and names in the person's language. */
-function useShown() {
+/** A record's code by its ID, or the dash when it is not (yet) known. */
+const codeOf = (items: { id: string; code: string }[] | undefined, id: string) => items?.find((item) => item.id === id)?.code ?? "—";
+
+/** How the page writes numbers and times in the person's language. */
+function useFormats() {
   const { i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
-  const customers = useCustomers();
-  const products = useProducts(true);
-  const trucks = useTrucks();
+  const number = (digits: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   return {
-    tonnes: (value: number | string) => new Intl.NumberFormat(locale, { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(Number(value)),
-    kg: (value: number | string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Number(value)),
+    tonnes: (value: number | string) => number(3).format(Number(value)),
+    kg: (value: number | string) => number(0).format(Number(value)),
     money: (value: number | string, currency: string) => new Intl.NumberFormat(locale, { style: "currency", currency }).format(Number(value)),
     time: (value: string, timeZone: string) => new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(new Date(value)),
     dateTime: (value: string, timeZone: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value)),
-    customer: (id: string | null | undefined) => (id ? customers.data?.find((c) => c.id === id)?.code ?? "—" : null),
-    customerName: (id: string | null | undefined) => {
-      const found = id ? customers.data?.find((c) => c.id === id) : undefined;
-      return found ? `${found.code} · ${found.legalName}` : null;
+  };
+}
+
+/** How the page names a ticket's customer, product and truck. */
+function useNames() {
+  const customers = useCustomers();
+  const products = useProducts(true);
+  const trucks = useTrucks();
+  const customerOf = (id: string) => customers.data?.find((c) => c.id === id);
+  return {
+    customer: (id: string | null | undefined) => (id ? codeOf(customers.data, id) : null),
+    customerName: (id: string) => {
+      const found = customerOf(id);
+      return found ? `${found.code} · ${found.legalName}` : "—";
     },
-    product: (id: string) => products.data?.find((p) => p.id === id)?.code ?? "—",
+    product: (id: string) => codeOf(products.data, id),
     plate: (id: string) => trucks.data?.find((truck) => truck.id === id)?.plate ?? "—",
   };
+}
+
+/** Everything the pages write: numbers, times and names. */
+function useShown() {
+  return { ...useFormats(), ...useNames() };
 }
 
 /** The ticket's amount, or the masked mark for a role that may not read prices. */
@@ -189,12 +205,52 @@ function Weighing({ ticket, timeZone }: { ticket: Ticket; timeZone: string }) {
   );
 }
 
+/** Says the number a ticket had offline, once it has its final one. */
+const provisionalNote = (ticket: Ticket) => (ticket.number !== null && ticket.number !== undefined ? ticket.provisionalNumber : null);
+
+/** The ticket's site, direction, truck, driver, customer, product, amount and the customer's signature. */
+function Parties({ ticket, site }: { ticket: Ticket; site: Site | undefined }) {
+  const { t } = useTranslation();
+  const shown = useShown();
+  const customer = ticket.customerId ? shown.customerName(ticket.customerId) : t("portal.tickets.noCustomer");
+  return (
+    <Card>
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Fact label={t("portal.tickets.site")}>{site ? `${site.code} · ${site.name}` : "—"}</Fact>
+        <Fact label={t("portal.tickets.direction")}>{t(`portal.tickets.direction.${ticket.direction}`, { defaultValue: ticket.direction })}</Fact>
+        <Fact label={t("portal.tickets.truck")}><span translate="no">{shown.plate(ticket.truckId)}</span></Fact>
+        <Fact label={t("portal.tickets.driver")}>{ticket.driver ?? "—"}</Fact>
+        <Fact label={t("portal.tickets.customer")}>{customer}</Fact>
+        <Fact label={t("portal.tickets.product")}>{shown.product(ticket.productId)}</Fact>
+        <Fact label={t("portal.tickets.amount")}><Amount ticket={ticket} /></Fact>
+        <Fact label={t("portal.tickets.customerSignature")}>{t(ticket.customerSignature ? "portal.tickets.signed" : "portal.tickets.notSigned")}</Fact>
+      </dl>
+    </Card>
+  );
+}
+
+/** The flags the ticket carries from issue, each named. */
+function Flags({ flags }: { flags: string[] }) {
+  const { t } = useTranslation();
+  if (flags.length === 0) {
+    return null;
+  }
+
+  return (
+    <Card>
+      <h2 className="mb-3 text-lg font-semibold">{t("portal.tickets.flags")}</h2>
+      <ul className="flex flex-wrap gap-2">
+        {flags.map((flag) => <li key={flag}><StatusChip status="warning">{t(`portal.tickets.flag.${flag}`, { defaultValue: flag })}</StatusChip></li>)}
+      </ul>
+    </Card>
+  );
+}
+
 /** A ticket (ADR-0044): its parties, its two passes, the net, the frozen price and its flags; its PDF. */
 export function TicketPage({ ticketId }: { ticketId: string }) {
   const { t } = useTranslation();
   const api = useApi();
   const sites = useSites(true);
-  const shown = useShown();
   const ticket = useQuery({
     queryKey: ticketKey(ticketId),
     queryFn: async () => (await api.GET("/api/v1/weighbridge/tickets/{ticketId}", { params: { path: { ticketId } } })).data ?? null,
@@ -210,35 +266,18 @@ export function TicketPage({ ticketId }: { ticketId: string }) {
 
   const found = ticket.data;
   const site = sites.data?.find((s) => s.id === found.siteId);
+  const provisional = provisionalNote(found);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         breadcrumbs={<Trail steps={[{ to: "/weighbridge", label: t("portal.tickets.title") }]} />}
         title={t("portal.tickets.ticketTitle", { number: ticketNumber(found) })}
-        description={found.number !== null && found.number !== undefined && found.provisionalNumber ? t("portal.tickets.wasProvisional", { number: found.provisionalNumber }) : undefined}
+        description={provisional ? t("portal.tickets.wasProvisional", { number: provisional }) : undefined}
         actions={<TicketPdf ticket={found} />}
       />
-      <Card>
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Fact label={t("portal.tickets.site")}>{site ? `${site.code} · ${site.name}` : "—"}</Fact>
-          <Fact label={t("portal.tickets.direction")}>{t(`portal.tickets.direction.${found.direction}`, { defaultValue: found.direction })}</Fact>
-          <Fact label={t("portal.tickets.truck")}><span translate="no">{shown.plate(found.truckId)}</span></Fact>
-          <Fact label={t("portal.tickets.driver")}>{found.driver ?? "—"}</Fact>
-          <Fact label={t("portal.tickets.customer")}>{shown.customerName(found.customerId) ?? (found.customerId ? "—" : t("portal.tickets.noCustomer"))}</Fact>
-          <Fact label={t("portal.tickets.product")}>{shown.product(found.productId)}</Fact>
-          <Fact label={t("portal.tickets.amount")}><Amount ticket={found} /></Fact>
-          <Fact label={t("portal.tickets.customerSignature")}>{t(found.customerSignature ? "portal.tickets.signed" : "portal.tickets.notSigned")}</Fact>
-        </dl>
-      </Card>
+      <Parties ticket={found} site={site} />
       <Weighing ticket={found} timeZone={site?.timeZone ?? "UTC"} />
-      {found.flags.length > 0 && (
-        <Card>
-          <h2 className="mb-3 text-lg font-semibold">{t("portal.tickets.flags")}</h2>
-          <ul className="flex flex-wrap gap-2">
-            {found.flags.map((flag) => <li key={flag}><StatusChip status="warning">{t(`portal.tickets.flag.${flag}`, { defaultValue: flag })}</StatusChip></li>)}
-          </ul>
-        </Card>
-      )}
+      <Flags flags={found.flags} />
     </div>
   );
 }
