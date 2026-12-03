@@ -144,10 +144,10 @@ describe("schema upgrade (P2.5 to P3.6: schemas v3 to v14)", () => {
     expect(await upgraded.reviewOutcomes.count()).toBe(0);
     expect(await upgraded.notices.count()).toBe(0);
     expect(await upgraded.noticeReads.count()).toBe(0);
-    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices, upgraded.openTrucks, upgraded.fieldAccess, upgraded.numbering, upgraded.deskTickets, upgraded.reversals]) {
+    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices, upgraded.openTrucks, upgraded.fieldAccess, upgraded.numbering, upgraded.deskTickets, upgraded.reversals, upgraded.orders]) {
       expect(await table.count()).toBe(0);
     }
-    expect(upgraded.verno).toBe(14);
+    expect(upgraded.verno).toBe(15);
     await upgraded.delete();
   });
 });

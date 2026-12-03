@@ -74,6 +74,9 @@ public sealed partial record TicketRecord
     /// <summary>The original ticket and its effective reversal, when this ticket corrects one (ADR-0051 §3).</summary>
     public TicketCorrection? Corrects { get; init; }
 
+    /// <summary>The sales order the ticket delivers against, if any (ADR-0051 §5); earlier records have none.</summary>
+    public Guid? OrderId { get; init; }
+
     /// <summary>The record when it has exactly this shape (no other member, the types right), else null.</summary>
     public static TicketRecord? Read(JsonElement json)
     {
@@ -95,7 +98,7 @@ public sealed partial record TicketRecord
         CommandSequence = commandSequence,
         Number = new TicketNumber(Number, ProvisionalNumber),
         Weighmaster = weighmaster,
-        Parties = new TicketParties { TruckId = TruckId, Driver = Driver, CustomerId = CustomerId, ProductId = ProductId, CustomerSignature = CustomerSignature },
+        Parties = new TicketParties { TruckId = TruckId, Driver = Driver, CustomerId = CustomerId, ProductId = ProductId, OrderId = OrderId, CustomerSignature = CustomerSignature },
         Weighing = new TicketWeighing(Direction == "inbound" ? TicketDirection.Inbound : TicketDirection.Outbound, Pass(FirstPass), Pass(SecondPass)),
         Override = Override is { } given ? new CustomerOverride(given.By, given.Reason) : null,
         Corrects = Corrects,
@@ -133,7 +136,7 @@ public sealed partial record TicketRecord
 /// new. Unlike a field fact (ADR-0031 §3), a ticket breaking a rule at issue is refused for good (ADR-0044 §2): a blocked
 /// customer without an override, a number the desk does not hold, a price that is missing.
 /// </summary>
-public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, TicketEvidence evidence, TicketCorrections corrections) : ISyncCommandHandler
+public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, TicketEvidence evidence, TicketChecks checks) : ISyncCommandHandler
 {
     public const string Name = "weighbridge.ticket.issue.v1";
 
@@ -187,13 +190,14 @@ public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, Tic
     {
         var (signed, command, transaction) = call;
         var origin = new TicketOrigin(new ScaleTicketId(signed.Record.TicketId), signed.EnvelopeId, command.CommandId);
-        if (await corrections.ProblemAsync(command.SiteId, signed.Record.Corrects, cancellationToken).ConfigureAwait(false) is { } wrong)
+        var order = await checks.CheckAsync(command.SiteId, signed.Record, cancellationToken).ConfigureAwait(false);
+        if (!order.IsSuccess)
         {
-            return new HandlerOutcome.Rejected(wrong.Code, Retryable: false);
+            return new HandlerOutcome.Rejected(order.Error.Code, Retryable: false);
         }
 
         var refused = await evidence.SignerRefusedAsync(signed.Signer, command.SiteId, cancellationToken).ConfigureAwait(false);
-        var draft = signed.Record.Draft(origin, signed.Signer, command.Sequence) with { SignerRefused = refused };
+        var draft = signed.Record.Draft(origin, signed.Signer, command.Sequence) with { SignerRefused = refused, Order = order.Value };
         var desk = new DeviceCaller(command.DeviceId, command.SiteId, Revoked: false);
         var issued = await issuing.IssueAsync(desk, draft, cancellationToken).ConfigureAwait(false);
         if (!issued.IsSuccess)

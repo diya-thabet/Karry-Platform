@@ -102,6 +102,24 @@ export interface PriceRow {
   lines: { productId: string; unitPrice: string | number }[];
 }
 
+/**
+ * An open sales order of the desk's site (Sales `orders`, P3.6 slice 8, ADR-0051 §5), whole at every pull: its customer
+ * and product, the quantity in its `unit` (`t` or `m3-loose`), its window, what its synced tickets `delivered`, and its
+ * `limit` (the quantity with the company's tolerance). Decimals as the server's came: a JSON number, or text.
+ */
+export interface OrderRow {
+  id: string;
+  customerId: string;
+  productId: string;
+  reference: string | null;
+  quantity: string | number;
+  unit: string;
+  deliverFrom: string;
+  deliverTo: string;
+  delivered: string | number;
+  limit: string | number;
+}
+
 /** One of the desk's open number blocks (ADR-0043): its range, and the next number this desk gives from it. */
 export interface DeskBlock { id: string; first: number; last: number; next: number }
 
@@ -156,6 +174,8 @@ export interface DeskTicketRecord {
   reversal?: { id: string; commandId: string; reason: string; signedAt: string };
   /** The original ticket and its effective reversal, when this ticket corrects one (P3.6 slice 5, ADR-0051 §3). */
   corrects?: TicketCorrection;
+  /** The sales order the ticket delivers against (P3.6 slice 8), if any. */
+  orderId?: string;
 }
 
 /** What a corrected ticket replaces (ADR-0051 §3): the original ticket and its effective reversal. */
@@ -192,10 +212,12 @@ export interface OpenTruckRecord {
   firstPassMs?: number;
   /** The original ticket and its effective reversal, when this weighing corrects one (P3.6 slice 5). */
   corrects?: TicketCorrection;
+  /** The sales order the weighmaster chose on the first pass (P3.6 slice 8), if any. */
+  orderId?: string;
 }
 
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
-export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess", "reversals"] as const;
+export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess", "reversals", "orders"] as const;
 
 export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices"] as const;
 export type Collection = (typeof collections)[number] | (typeof deskCollections)[number];
@@ -295,6 +317,7 @@ export type KarryOfflineDb = Dexie & {
   prices: EntityTable<PriceRow, "id">;
   fieldAccess: EntityTable<FieldAccessRow, "id">;
   reversals: EntityTable<ReversalRow, "id">;
+  orders: EntityTable<OrderRow, "id">;
   numbering: EntityTable<DeskNumberingRecord, "id">;
   deskTickets: EntityTable<DeskTicketRecord, "id">;
   openTrucks: EntityTable<OpenTruckRecord, "id">;
@@ -307,7 +330,7 @@ export type KarryOfflineDb = Dexie & {
 };
 
 /**
- * Opens the tablet's database, schema v10 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 the weighbridge desk's data and v10 its open trucks, P3.5). Indexes serve the offline screens: machines by code, label
+ * Opens the tablet's database, schema v15 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 to v13 the weighbridge desk's data, open trucks, field access, numbering and print copies of P3.5; v14 the reversals and v15 the sales orders of P3.6). Indexes serve the offline screens: machines by code, label
  * code, site and words (multi-entry); users by employee ID; meters by machine; the outbox by sequence.
  */
 export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
@@ -382,6 +405,11 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
   // v14 (P3.6): the site's reversals and the controllers' decisions on them; filled by the next pull.
   db.version(14).stores({
     reversals: "id, ticketId",
+  });
+  // v15 (P3.6): the site's open sales orders, by customer, filled by the next pull; the signed tickets by order.
+  db.version(15).stores({
+    orders: "id, customerId",
+    deskTickets: "id, signedAt, orderId",
   });
   return db;
 }

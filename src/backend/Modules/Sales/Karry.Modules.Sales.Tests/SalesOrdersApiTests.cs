@@ -5,6 +5,7 @@ using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.Modules.Weighbridge.Contracts;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Karry.Modules.Sales.Tests;
@@ -156,6 +157,36 @@ public sealed class SalesOrdersApiTests(SalesHost host) : IClassFixture<SalesHos
         (await SendAsync(stranger, new Call(HttpMethod.Get, path))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await SendAsync(stranger, new Call(HttpMethod.Post, $"{path}/fulfil"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Items(await SendAsync(stranger, new Call(HttpMethod.Get, Orders)))).Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-SAL-005")]
+    public async Task A_weighbridge_desk_downloads_its_site_s_open_orders_with_their_progress_and_limit()
+    {
+        var company = await CompanyAsync("t");
+        var open = await CreatedAsync(company, Order(company) with { Reference = "BC-1" });
+        var done = await CreatedAsync(company, Order(company));
+        (await SendAsync(company, new Call(HttpMethod.Post, $"{Orders}/{done}/fulfil"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        var elsewhere = await SiteAsync(company, "SUD");
+        await CreatedAsync(company, Order(company) with { SiteId = elsewhere });
+        host.Progress.Set(open, new OrderDelivered(Tickets: 2, Tonnes: 52.96m, CubicMetresLoose: 0m));
+
+        var desk = await DeskOrdersAsync(company, new BuildingBlocks.Sync.SyncScope(Guid.NewGuid(), company.Site) { Role = "weighbridge" });
+        var field = await DeskOrdersAsync(company, new BuildingBlocks.Sync.SyncScope(Guid.NewGuid(), company.Site));
+
+        var delta = desk.Single();
+        (delta.Name, delta.Replace).Should().Be(("orders", true), "progress changes with tickets, so the desk gets them whole");
+        var row = delta.Upserts.Cast<Infrastructure.OrderSyncRow>().Single();
+        (row.Id, row.Reference, row.Unit, row.Delivered, row.Limit).Should().Be((open, "BC-1", "t", 52.96m, 110m));
+        field.Should().BeEmpty("a field tablet takes no orders");
+    }
+
+    private async Task<IReadOnlyList<BuildingBlocks.Sync.SyncDelta>> DeskOrdersAsync(Company company, BuildingBlocks.Sync.SyncScope scope)
+    {
+        await using var services = host.Services.CreateAsyncScope();
+        services.ServiceProvider.GetRequiredService<BuildingBlocks.Tenancy.ITenantContext>().Set(new SharedKernel.Tenancy.TenantId(company.Tenant));
+        var source = services.ServiceProvider.GetServices<BuildingBlocks.Sync.ISyncSource>().Single(s => s.GetType().Name == "DeskOrdersSync");
+        return await source.ChangesAsync(scope, null, Ct);
     }
 
     /// <summary>A company of the test: its token, a site, a customer and a product.</summary>

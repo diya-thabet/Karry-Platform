@@ -24,6 +24,8 @@ public sealed class TicketWorld : ITicketFacts, ISalesDirectory
     public Task<ProductSummary?> ProductAsync(Guid productId, CancellationToken cancellationToken) =>
         Task.FromResult<ProductSummary?>(productId == Product ? new ProductSummary(Product, "Gravier 8/16", Guid.CreateVersion7(), "t") : null);
 
+    public Task<OrderSummary?> OrderAsync(Guid orderId, CancellationToken cancellationToken) => Task.FromResult<OrderSummary?>(null);
+
     /// <summary>
     /// An outbound ticket of <paramref name="site"/>: 14 250 kg then 40 730 kg at 07:10 and 07:30 UTC on 2026-12-02,
     /// 26.48 t at 30 TND/t.

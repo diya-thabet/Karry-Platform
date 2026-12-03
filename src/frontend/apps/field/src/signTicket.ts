@@ -15,7 +15,7 @@ export interface PassRecord { kg: number; at: string; source: "manual" | "stored
 /**
  * The ticket record, member for member as the server's strict `TicketRecord` reads it (no other member): its ID, its
  * number (final or provisional), the direction, the parties, both passes, a blocked customer's override and the hash of
- * the customer's or driver's signature, and what a corrected ticket replaces. The price is not in it: the server freezes the price list's at issue.
+ * the customer's or driver's signature, what a corrected ticket replaces, and the sales order it delivers against. The price is not in it: the server freezes the price list's at issue.
  */
 export type TicketRecord = TicketNumber & {
   ticketId: string;
@@ -29,6 +29,7 @@ export type TicketRecord = TicketNumber & {
   override?: { by: string; reason: string };
   customerSignature?: string;
   corrects?: TicketCorrection;
+  orderId?: string;
 };
 
 /** The customer's or driver's handwritten signature (ADR-0045 §14): its PNG and the PNG's SHA-256 (hex). */
@@ -72,6 +73,7 @@ export function ticketRecord(ticketId: string, input: TicketToSign, number: Tick
     ...(override === null ? {} : { override: { by: override.by.trim(), reason: override.reason.trim() } }),
     ...(customerSignature === null ? {} : { customerSignature: photoReference(customerSignature.sha256) }),
     ...(corrects ? { corrects: { ticketId: corrects.ticketId, reversalId: corrects.reversalId } } : {}),
+    ...(open.orderId ? { orderId: open.orderId } : {}),
   };
 }
 

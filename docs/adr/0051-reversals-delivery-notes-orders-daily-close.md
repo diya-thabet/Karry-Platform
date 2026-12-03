@@ -126,6 +126,23 @@ a desk may call, an owner decision shared with slice 7b.
   and exactly at the tolerance is not past it.
 - **Permissions:** `sales.orders.read` and `sales.orders.manage`, both tenant-wide.
 
+*As built (P3.6 slice 8):*
+
+- **The desk's collection:** `orders` holds the open orders of the desk's site, whole at every pull, because their
+  progress changes with every ticket and not with the order. Each row carries what the synced tickets delivered and
+  the order's limit (the quantity with the company's tolerance), so the desk never computes the tolerance itself.
+- **The first pass:** the weighmaster may choose one of the chosen customer's open orders; it takes the order's
+  product, and changing the customer or the product away from the order drops it.
+- **The warning:** the desk adds its own tickets for the order that the server has not confirmed yet. It warns only for
+  an order in tonnes, comparing in grams: the desk holds no density to turn a mass into loose m³, so an order in loose
+  m³ is flagged by the server alone.
+- **The server:** Sales gives the order through `ISalesDirectory.OrderAsync` (its parties, unit, limit and whether it is
+  cancelled); Weighbridge refuses `weighbridge.order_unknown`, `weighbridge.order_mismatch` or
+  `weighbridge.order_cancelled` before a number is consumed, and flags `ORDER_OVER_TOLERANCE`. A fulfilled order still
+  takes tickets: a quarry often delivers a little past an order on purpose.
+- **Offline:** an order cancelled while a desk was offline makes its ticket refused for good, as this section decided.
+  The signed record stays on the desk and the outbox explains the refusal.
+
 ### 6. The daily close is signed at the desk, and later tickets of a closed day wait for a controller
 
 - **Closing the day:** the weighmaster closes a site's day at the desk, online, since the totals are the server's:

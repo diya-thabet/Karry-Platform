@@ -507,3 +507,67 @@ describe("weighbridge desk, reversing a ticket (P3.6 slice 3, ADR-0051 §1)", ()
     expect((await env.db.deskTickets.get("0197abcd-0000-7000-8000-00000000f001"))?.reversal?.reason).toBe("Wrong customer");
   });
 });
+
+describe("weighbridge desk, orders (P3.6 slice 8, ADR-0051 §5)", () => {
+  const order = {
+    id: "or1", customerId: "c1", productId: "p1", reference: "BC-118", quantity: 30, unit: "t", deliverFrom: "2026-12-01", deliverTo: "2026-12-31", delivered: 10, limit: 33,
+  };
+
+  it("offers the chosen customer's open orders on the first pass, and keeps the order with the truck", async () => {
+    const env = await desk("weighbridge");
+    await env.db.orders.put(order);
+    await unlocked(env);
+    fireEvent.change(await screen.findByLabelText(/^Plate/), { target: { value: "123" } });
+    fireEvent.click(await screen.findByRole("button", { name: "123 TU 4567" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Weigh: first pass" }));
+    const pass = await screen.findByRole("region", { name: "First pass" });
+    expect(within(pass).queryByRole("combobox", { name: /^Order/ })).not.toBeInTheDocument();
+
+    fireEvent.click(within(pass).getByRole("combobox", { name: /^Customer/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "CLI-1 · Bâtisseurs du Cap" }));
+    fireEvent.click(await within(pass).findByRole("combobox", { name: /^Order/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "BC-118 · G-0/31 · 30 t" }));
+    expect(within(pass).getByRole("combobox", { name: /^Product/ })).toHaveTextContent("G-0/31 · Grave 0/31.5");
+    fireEvent.change(within(pass).getByLabelText(/^Weight on the indicator/), { target: { value: "14250" } });
+    fireEvent.click(within(pass).getByRole("button", { name: "Photograph the indicator" }));
+    fireEvent.loadedData(await screen.findByLabelText("Camera: frame what to photograph"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Take the photo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Keep this photo/ }));
+    fireEvent.click(await within(pass).findByRole("button", { name: "Keep the first pass" }));
+
+    await screen.findByRole("heading", { name: "Second pass of 123 TU 4567" });
+    expect((await env.db.openTrucks.toArray())[0]).toMatchObject({ customerId: "c1", productId: "p1", orderId: "or1" });
+  });
+
+  it("shows the order's progress, warns past its tolerance without refusing, and signs the order into the record", async () => {
+    const env = await desk("weighbridge");
+    await env.db.device.update("this", { deviceId: "0197abcd-1234-7000-8000-0000000000d1" });
+    await env.db.numbering.put({ id: "this", policy: "online_only", storedTareAllowed: false, blocks: [{ id: "b1", first: 101, last: 150, next: 101 }], provisionalNext: 1, refreshedAt: "2026-12-03T06:00:00Z" });
+    await env.db.orders.put(order);
+    await env.db.openTrucks.put({
+      id: "o1", truckId: "t1", plate: "123 TU 4567", direction: "outbound", customerId: "c1", productId: "p1", driver: null,
+      firstPass: { kg: "14250", at: "2026-12-03T07:00:00.000Z", photo }, weighmasterId, orderId: "or1",
+    });
+    await unlocked(env);
+    fireEvent.click(await within(await screen.findByRole("region", { name: "Trucks on their first pass" })).findByRole("button", { name: /^123 TU 4567/ }));
+    const pass = await screen.findByRole("region", { name: "Second pass" });
+    expect(await within(pass).findByText("Order BC-118: 10.000 of 30.000 t delivered")).toBeInTheDocument();
+
+    fireEvent.change(within(pass).getByLabelText(/^Weight on the indicator/), { target: { value: "30250" } });
+    expect(within(pass).queryByText(/past its quantity/)).not.toBeInTheDocument();
+    fireEvent.change(within(pass).getByLabelText(/^Weight on the indicator/), { target: { value: "38250" } });
+    expect(within(pass).getByText(/^This load takes the order past its quantity/)).toBeInTheDocument();
+    expect(within(pass).getByText("Past the order")).toBeInTheDocument();
+    expect(within(pass).queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(within(pass).getByRole("button", { name: "Photograph the indicator" }));
+    fireEvent.loadedData(await screen.findByLabelText("Camera: frame what to photograph"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Take the photo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Keep this photo/ }));
+    fireEvent.click(await within(pass).findByRole("button", { name: "Sign the ticket" }));
+
+    expect(await screen.findByText("Ticket 101 signed. It leaves as soon as the desk is online.")).toBeInTheDocument();
+    const [command] = await env.db.outbox.toArray();
+    expect((command?.payload as { record: { orderId?: string } }).record.orderId).toBe("or1");
+    expect((await env.db.deskTickets.toArray())[0]).toMatchObject({ orderId: "or1", flags: ["ORDER_OVER_TOLERANCE"] });
+  });
+});

@@ -3,6 +3,7 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import type { CustomerRow, DeskTicketRecord, OpenTruckRecord, TruckRow } from "@karry/offline";
 import { StatusChip, TextField } from "@karry/ui";
+import { orderAtDesk, withOrder, type OrderAtDesk } from "./deskOrders";
 import { IndicatorPhoto, type PassOneEnvironment } from "./PassOne";
 import { PricePreview } from "./PricePreview";
 import { overrideReasonMaxLength, passTwoResult, type PassTwoInput, type PassTwoResult } from "./passTwoRules";
@@ -56,6 +57,31 @@ function OverrideFields({ input, change }: { input: PassTwoInput; change: (value
   );
 }
 
+/** The open truck's order and its progress at the desk, once read; null for none. */
+function useOrderAtDesk(environment: PassOneEnvironment, orderId: string | undefined) {
+  const [progress, setProgress] = useState<OrderAtDesk | null>(null);
+  useEffect(() => {
+    if (orderId) {
+      void orderAtDesk(environment.db, orderId).then(setProgress);
+    }
+  }, [environment.db, orderId]);
+  return progress;
+}
+
+/** Which order the truck loads for, and what it delivered so far. */
+function OrderLine({ progress }: { progress: OrderAtDesk }) {
+  const { t, i18n } = useTranslation();
+  const { order } = progress;
+  const amount = (value: number) => new Intl.NumberFormat(intlLocale(i18n.language), { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(value);
+  return (
+    <p className="rounded-lg bg-surface-muted p-3 font-medium">
+      {t("field.desk.orderProgress", {
+        reference: order.reference ?? "—", delivered: amount(progress.delivered), quantity: amount(Number(order.quantity)), unit: t(`field.desk.unit.${order.unit}`),
+      })}
+    </p>
+  );
+}
+
 export function PassTwo({ environment, open, truck, onSigned }: {
   environment: PassOneEnvironment; open: OpenTruckRecord; truck: TruckRow; onSigned: (ticket: DeskTicketRecord) => void;
 }) {
@@ -68,13 +94,15 @@ export function PassTwo({ environment, open, truck, onSigned }: {
   }, [environment.db, open.customerId]);
   const [input, setInput] = useState<PassTwoInput>({ weight: "", photo: null, overrideBy: "", overrideReason: "" });
   const change = (values: Partial<PassTwoInput>) => { setInput((current) => ({ ...current, ...values })); };
-  const result = passTwoResult(open, truck, customer, input);
+  const progress = useOrderAtDesk(environment, open.orderId);
+  const result = withOrder(passTwoResult(open, truck, customer, input), progress);
   const first = new Intl.NumberFormat(intlLocale(i18n.language)).format(Number(open.firstPass.kg));
 
   return (
     <section aria-label={t("field.desk.passTwo")} className="flex flex-col gap-4 rounded-xl border-[length:var(--karry-border-width)] border-primary bg-surface p-4">
       <h2 className="text-2xl font-semibold">{t("field.desk.passTwoOf", { plate: open.plate })}</h2>
       <p>{t("field.desk.firstWas", { value: first, at: new Date(open.firstPass.at), direction: t(`field.desk.direction.${open.direction}`) })}</p>
+      {progress && <OrderLine progress={progress} />}
       {customer?.blocked && <p className="font-medium text-danger">{t("field.desk.customerBlocked", { name: customer.legalName, reason: customer.blockedReason ?? "" })}</p>}
       <TextField autoFocus label={t("field.desk.weight")} description={t("field.desk.weightHint")} inputMode="numeric" autoComplete="off"
         value={input.weight} className="text-2xl" onChange={(e) => { change({ weight: e.target.value }); }}
