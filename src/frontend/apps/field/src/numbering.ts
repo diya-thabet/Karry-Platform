@@ -23,7 +23,12 @@ async function reserveBlock(call: DeskCall): Promise<boolean> {
   // `this` is another object (the desk never reserved a block in the browser, slice 9b).
   const { send } = call;
   const withKey: typeof fetch = (url, init) => send(url, { ...init, headers: { ...(init?.headers as Record<string, string>), "Idempotency-Key": key } });
-  return (await deviceFetch(call.db, call.device, "POST", numberBlocksPath, withKey, {})).ok;
+  try {
+    return (await deviceFetch(call.db, call.device, "POST", numberBlocksPath, withKey, {})).ok;
+  } catch {
+    // The policy and blocks already read are kept: a desk that cannot reserve may still give provisional numbers.
+    return false;
+  }
 }
 
 /** The answer kept, merged in one transaction with what the desk gave meanwhile. */

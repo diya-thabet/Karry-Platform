@@ -1,0 +1,27 @@
+{
+  "description": "The reversal record a weighbridge desk signs (P3.6 slice 3, ADR-0051 §1): `reversalId` the desk's new ID, `ticketId` the ticket it reverses, `reason` as the weighmaster typed it. The desk's reverseTicket.test.ts builds `record` from them (the reason trimmed); Weighbridge ReversalRecordVectorsTests reads `record` with the strict ReversalRecord reader. Hand-curated: change it with the record's shape, on both sides.",
+  "cases": [
+    {
+      "name": "a wrong product, typed with spaces around",
+      "reversalId": "0197abcd-0000-7000-8000-00000000e001",
+      "ticketId": "0197abcd-0000-7000-8000-00000000f001",
+      "reason": "  Mauvais produit : G-8/16 au lieu de G-4/8 ",
+      "record": {
+        "reversalId": "0197abcd-0000-7000-8000-00000000e001",
+        "ticketId": "0197abcd-0000-7000-8000-00000000f001",
+        "reason": "Mauvais produit : G-8/16 au lieu de G-4/8"
+      }
+    },
+    {
+      "name": "a reason in Arabic",
+      "reversalId": "0197abcd-0000-7000-8000-00000000e002",
+      "ticketId": "0197abcd-0000-7000-8000-00000000f002",
+      "reason": "زبون خاطئ",
+      "record": {
+        "reversalId": "0197abcd-0000-7000-8000-00000000e002",
+        "ticketId": "0197abcd-0000-7000-8000-00000000f002",
+        "reason": "زبون خاطئ"
+      }
+    }
+  ]
+}

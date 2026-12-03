@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { intlLocale, useTranslation } from "@karry/i18n";
-import { watchQuery, type KarryOfflineDb, type OutboxStatus } from "@karry/offline";
+import { watchQuery, type OutboxStatus } from "@karry/offline";
 import { StatusChip, type Status } from "@karry/ui";
 import { recentTickets, ticketNumberText, type RecentTicket } from "./deskTickets";
 import { deskTiming, targetSeconds } from "./deskTiming";
+import { ReverseTicket } from "./TicketReversal";
+import type { DeskSigning } from "./signTicket";
 import { PrintButtons } from "./TicketPrint";
 
 const chip: Record<OutboxStatus, Status> = { pending: "pending", waiting: "pending", confirmed: "ok", rejected: "error" };
 
-function RecentRow({ row }: { row: RecentTicket }) {
+function RecentRow({ row, signing }: { row: RecentTicket; signing: DeskSigning }) {
   const { t, i18n } = useTranslation();
   const { ticket, status, code } = row;
   const kg = new Intl.NumberFormat(intlLocale(i18n.language)).format(ticket.netKg);
@@ -20,6 +22,7 @@ function RecentRow({ row }: { row: RecentTicket }) {
       </div>
       {ticket.deskTime && <p className="text-sm text-text-muted">{t("field.desk.rowTime", { seconds: Math.round(ticket.deskTime.ms / 1000) })}</p>}
       <PrintButtons ticket={ticket} />
+      <ReverseTicket signing={signing} row={row} />
     </li>
   );
 }
@@ -47,10 +50,11 @@ function TimingSummary({ rows }: { rows: RecentTicket[] }) {
 
 /**
  * The tickets this desk signed last (P3.5 slice 7, ADR-0045 §13), newest first, each with where its command stands and
- * its print buttons: a reprint works offline, from the copy kept at signing.
+ * its print buttons: a reprint works offline, from the copy kept at signing; and its reversal (P3.6), asked for here.
  */
-export function RecentTickets({ db }: { db: KarryOfflineDb }) {
+export function RecentTickets({ signing }: { signing: DeskSigning }) {
   const { t } = useTranslation();
+  const { db } = signing;
   const [rows, setRows] = useState<RecentTicket[]>([]);
   useEffect(() => watchQuery(() => recentTickets(db), setRows), [db]);
   return (
@@ -61,7 +65,7 @@ export function RecentTickets({ db }: { db: KarryOfflineDb }) {
         : (
             <>
               <TimingSummary rows={rows} />
-              <ul>{rows.map((row) => <RecentRow key={row.ticket.id} row={row} />)}</ul>
+              <ul>{rows.map((row) => <RecentRow key={row.ticket.id} row={row} signing={signing} />)}</ul>
             </>
           )}
     </section>

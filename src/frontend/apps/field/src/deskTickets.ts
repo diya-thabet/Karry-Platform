@@ -51,12 +51,19 @@ export async function keepPrintCopy(source: PrintSource, sale: SignedSale, signe
   return copy;
 }
 
-/** A signed ticket and where its command stands: still to send, sent and kept by the server, or refused (with the code). */
-export interface RecentTicket { ticket: DeskTicketRecord; status: OutboxStatus; code: string | null }
+/** Where a command stands: still to send, sent and kept by the server, or refused (with the code). */
+export interface CommandState { status: OutboxStatus; code: string | null }
 
-/** The tickets the desk signed last, newest first, each with its command's state. */
+/** A signed ticket, where its command stands, and its reversal's command (P3.6) when the ticket is reversed. */
+export interface RecentTicket extends CommandState { ticket: DeskTicketRecord; reversal: CommandState | null }
+
+const stateOf = (command: { status: OutboxStatus; code: string | null } | undefined): CommandState =>
+  ({ status: command?.status ?? "pending", code: command?.code ?? null });
+
+/** The tickets the desk signed last, newest first, each with its command's state and its reversal's. */
 export async function recentTickets(db: KarryOfflineDb): Promise<RecentTicket[]> {
   const tickets = await db.deskTickets.orderBy("signedAt").reverse().limit(recentLimit).toArray();
   const commands = await db.outbox.bulkGet(tickets.map((t) => t.commandId));
-  return tickets.map((ticket, i) => ({ ticket, status: commands[i]?.status ?? "pending", code: commands[i]?.code ?? null }));
+  const reversals = await db.outbox.bulkGet(tickets.map((t) => t.reversal?.commandId ?? ""));
+  return tickets.map((ticket, i) => ({ ticket, ...stateOf(commands[i]), reversal: ticket.reversal ? stateOf(reversals[i]) : null }));
 }
