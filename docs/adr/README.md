@@ -107,3 +107,4 @@ Added in Phase 2 sub-phase P2.0 (they shape P2.1–P2.3; proposed, accepted when
 | [0048](0048-integrity-cases-and-dashboards.md) | Integrity cases and dashboards (Phase 3, P3.12) | Proposed |
 | [0049](0049-sms-and-whatsapp.md) | SMS and WhatsApp channels (Phase 3, P3.14) | Proposed |
 | [0050](0050-tenant-export.md) | Tenant export (Phase 3, P3.15) | Proposed |
+| [0051](0051-reversals-delivery-notes-orders-daily-close.md) | Ticket reversals, delivery notes, sales orders, daily close (Phase 3, P3.6) | Proposed |

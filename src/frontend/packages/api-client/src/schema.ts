@@ -10482,6 +10482,10 @@ export interface operations {
         parameters: {
             query?: {
                 siteId?: string;
+                customerId?: string;
+                productId?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;

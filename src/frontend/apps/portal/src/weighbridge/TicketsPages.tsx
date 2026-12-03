@@ -1,0 +1,244 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
+import { FileDown, SearchX } from "lucide-react";
+import { intlLocale, useTranslation } from "@karry/i18n";
+import { Button, Card, DataTable, EmptyState, MaskedValue, PageHeader, PageSkeleton, SelectField, StatusChip, TextField, useToast } from "@karry/ui";
+import { useAccess, useApi } from "../app/api";
+import { saveFile } from "../imports/api";
+import { useCustomers, useProducts } from "../sales/api";
+import { todayIn, useSites, type Site } from "../sites/api";
+import { Trail } from "../shell/Trail";
+import { useTrucks } from "./api";
+import { dayTotals, TicketPdfPermission, ticketKey, ticketNumber, useTickets, type Ticket } from "./tickets";
+
+const link = "font-semibold text-primary underline-offset-4 hover:underline";
+/** Every customer or product (a select cannot hold an empty value). */
+const any = "any";
+
+/** How the page writes numbers, times and names in the person's language. */
+function useShown() {
+  const { i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  const customers = useCustomers();
+  const products = useProducts(true);
+  const trucks = useTrucks();
+  return {
+    tonnes: (value: number | string) => new Intl.NumberFormat(locale, { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(Number(value)),
+    kg: (value: number | string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Number(value)),
+    money: (value: number | string, currency: string) => new Intl.NumberFormat(locale, { style: "currency", currency }).format(Number(value)),
+    time: (value: string, timeZone: string) => new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(new Date(value)),
+    dateTime: (value: string, timeZone: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value)),
+    customer: (id: string | null | undefined) => (id ? customers.data?.find((c) => c.id === id)?.code ?? "—" : null),
+    customerName: (id: string | null | undefined) => {
+      const found = id ? customers.data?.find((c) => c.id === id) : undefined;
+      return found ? `${found.code} · ${found.legalName}` : null;
+    },
+    product: (id: string) => products.data?.find((p) => p.id === id)?.code ?? "—",
+    plate: (id: string) => trucks.data?.find((truck) => truck.id === id)?.plate ?? "—",
+  };
+}
+
+/** The ticket's amount, or the masked mark for a role that may not read prices. */
+function Amount({ ticket }: { ticket: Ticket }) {
+  const { t } = useTranslation();
+  const shown = useShown();
+  return ticket.amount === null || ticket.amount === undefined ? <MaskedValue label={t("portal.tickets.masked")} /> : <>{shown.money(ticket.amount, ticket.currency)}</>;
+}
+
+/** The filters of the list: the site, its day, a customer and a product. */
+function Filters({ sites, filter, change }: {
+  sites: Site[]; filter: { siteId: string; day: string; customerId: string; productId: string }; change: (next: Partial<typeof filter>) => void;
+}) {
+  const { t } = useTranslation();
+  const customers = useCustomers();
+  const products = useProducts(true);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <SelectField label={t("portal.tickets.site")} value={filter.siteId}
+        options={sites.map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` }))}
+        onValueChange={(siteId) => { change({ siteId }); }} />
+      <TextField type="date" label={t("portal.tickets.day")} value={filter.day} onChange={(event) => { change({ day: event.currentTarget.value }); }} />
+      <SelectField label={t("portal.tickets.customer")} value={filter.customerId || any}
+        options={[{ value: any, label: t("portal.tickets.anyCustomer") }, ...(customers.data ?? []).map((c) => ({ value: c.id, label: `${c.code} · ${c.legalName}` }))]}
+        onValueChange={(value) => { change({ customerId: value === any ? "" : value }); }} />
+      <SelectField label={t("portal.tickets.product")} value={filter.productId || any}
+        options={[{ value: any, label: t("portal.tickets.anyProduct") }, ...(products.data ?? []).map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))]}
+        onValueChange={(value) => { change({ productId: value === any ? "" : value }); }} />
+    </div>
+  );
+}
+
+/**
+ * The company's scale tickets (P3.6 slice 1, ADR-0051): a site's day on the site's clock, by customer and product, with
+ * the day's count and tonnes; each ticket opens on its own page.
+ */
+export function TicketsPage() {
+  const { t } = useTranslation();
+  const sites = useSites();
+  const active = (sites.data ?? []).filter((s) => s.status === "active");
+  const [chosen, setChosen] = useState<{ siteId?: string; day?: string; customerId: string; productId: string }>({ customerId: "", productId: "" });
+  const site = active.find((s) => s.id === chosen.siteId) ?? active[0];
+  const timeZone = site?.timeZone ?? "UTC";
+  const filter = { siteId: site?.id ?? "", day: chosen.day ?? todayIn(timeZone), customerId: chosen.customerId, productId: chosen.productId };
+  const tickets = useTickets({ ...filter, timeZone });
+  const shown = useShown();
+  const totals = dayTotals(tickets.data ?? []);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t("portal.tickets.title")} description={t("portal.tickets.description")} />
+      <Card>
+        <div className="flex flex-col gap-4">
+          <Filters sites={active} filter={filter} change={(next) => { setChosen((current) => ({ ...current, ...next })); }} />
+          {tickets.data && tickets.data.length > 0 && (
+            <p role="status" className="font-medium">{t("portal.tickets.totals", { count: totals.count, tonnes: shown.tonnes(totals.tonnes) })}</p>
+          )}
+          <DataTable<Ticket>
+            caption={t("portal.tickets.title")}
+            rows={tickets.data ?? []}
+            rowKey={(ticket) => ticket.id}
+            loading={tickets.isPending && filter.siteId !== ""}
+            empty={<EmptyState title={t("portal.tickets.empty")} />}
+            columns={[
+              {
+                key: "number", header: t("portal.tickets.number"),
+                cell: (ticket) => <Link to="/weighbridge/tickets/$ticketId" params={{ ticketId: ticket.id }} className={link} translate="no">{ticketNumber(ticket)}</Link>,
+              },
+              { key: "time", header: t("portal.tickets.time"), cell: (ticket) => shown.time(ticket.issuedAt, timeZone) },
+              { key: "truck", header: t("portal.tickets.truck"), cell: (ticket) => <span translate="no">{shown.plate(ticket.truckId)}</span> },
+              { key: "customer", header: t("portal.tickets.customer"), cell: (ticket) => shown.customer(ticket.customerId) ?? t("portal.tickets.noCustomer") },
+              { key: "product", header: t("portal.tickets.product"), cell: (ticket) => shown.product(ticket.productId) },
+              { key: "net", header: t("portal.tickets.net"), cell: (ticket) => t("portal.tickets.tonnesValue", { value: shown.tonnes(ticket.tonnes) }) },
+              { key: "amount", header: t("portal.tickets.amount"), cell: (ticket) => <Amount ticket={ticket} /> },
+              {
+                key: "flags", header: t("portal.tickets.flags"),
+                cell: (ticket) => ticket.flags.length > 0 && <StatusChip status="warning">{t("portal.tickets.flagCount", { count: ticket.flags.length })}</StatusChip>,
+              },
+            ]}
+          />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/** Issues and downloads the ticket's PDF (ADR-0044 §5) on A5 or an 80 mm roll; each click is a new document with its QR. */
+function TicketPdf({ ticket }: { ticket: Ticket }) {
+  const { t, i18n } = useTranslation();
+  const api = useApi();
+  const { can } = useAccess();
+  const toast = useToast();
+  const issued = useMutation({
+    mutationFn: async (format: "a5" | "80mm") => (await api.GET("/api/v1/documents/scale-tickets/{ticketId}", {
+      params: { path: { ticketId: ticket.id }, query: { format, language: i18n.language } },
+      parseAs: "blob",
+    })).data,
+    onSuccess: (pdf) => {
+      if (pdf) {
+        saveFile(pdf, `ticket-${ticketNumber(ticket)}.pdf`);
+        toast({ status: "ok", title: t("portal.tickets.pdfIssued") });
+      }
+    },
+  });
+
+  if (!can(TicketPdfPermission)) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {(["a5", "80mm"] as const).map((format) => (
+        <Button key={format} variant="secondary" loading={issued.isPending && issued.variables === format} onClick={() => { issued.mutate(format); }}>
+          <FileDown aria-hidden className="size-4" />
+          {t(`portal.tickets.pdf.${format}`)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** A labelled value of the ticket's page. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-sm text-text-muted">{label}</dt>
+      <dd className="font-medium">{children}</dd>
+    </div>
+  );
+}
+
+/** The ticket's weighings and quantities. */
+function Weighing({ ticket, timeZone }: { ticket: Ticket; timeZone: string }) {
+  const { t } = useTranslation();
+  const shown = useShown();
+  const pass = (p: Ticket["firstPass"]) => t("portal.tickets.passValue", { kg: shown.kg(p.kg), at: shown.dateTime(p.at, timeZone) });
+  return (
+    <Card>
+      <h2 className="mb-3 text-lg font-semibold">{t("portal.tickets.weighing")}</h2>
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <Fact label={t("portal.tickets.firstPass")}>{pass(ticket.firstPass)}</Fact>
+        <Fact label={t("portal.tickets.secondPass")}>{pass(ticket.secondPass)}</Fact>
+        <Fact label={t("portal.tickets.netKg")}>{t("portal.tickets.kgValue", { value: shown.kg(ticket.netKg) })}</Fact>
+        <Fact label={t("portal.tickets.net")}>{t("portal.tickets.tonnesValue", { value: shown.tonnes(ticket.tonnes) })}</Fact>
+        {ticket.cubicMetresLoose !== null && ticket.cubicMetresLoose !== undefined && (
+          <Fact label={t("portal.tickets.volume")}>{t("portal.tickets.m3Value", { value: shown.tonnes(ticket.cubicMetresLoose) })}</Fact>
+        )}
+      </dl>
+    </Card>
+  );
+}
+
+/** A ticket (ADR-0044): its parties, its two passes, the net, the frozen price and its flags; its PDF. */
+export function TicketPage({ ticketId }: { ticketId: string }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const sites = useSites(true);
+  const shown = useShown();
+  const ticket = useQuery({
+    queryKey: ticketKey(ticketId),
+    queryFn: async () => (await api.GET("/api/v1/weighbridge/tickets/{ticketId}", { params: { path: { ticketId } } })).data ?? null,
+  });
+
+  if (ticket.isPending) {
+    return <PageSkeleton />;
+  }
+
+  if (!ticket.data) {
+    return <EmptyState icon={SearchX} title={t("portal.notFound")} />;
+  }
+
+  const found = ticket.data;
+  const site = sites.data?.find((s) => s.id === found.siteId);
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        breadcrumbs={<Trail steps={[{ to: "/weighbridge", label: t("portal.tickets.title") }]} />}
+        title={t("portal.tickets.ticketTitle", { number: ticketNumber(found) })}
+        description={found.number !== null && found.number !== undefined && found.provisionalNumber ? t("portal.tickets.wasProvisional", { number: found.provisionalNumber }) : undefined}
+        actions={<TicketPdf ticket={found} />}
+      />
+      <Card>
+        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Fact label={t("portal.tickets.site")}>{site ? `${site.code} · ${site.name}` : "—"}</Fact>
+          <Fact label={t("portal.tickets.direction")}>{t(`portal.tickets.direction.${found.direction}`, { defaultValue: found.direction })}</Fact>
+          <Fact label={t("portal.tickets.truck")}><span translate="no">{shown.plate(found.truckId)}</span></Fact>
+          <Fact label={t("portal.tickets.driver")}>{found.driver ?? "—"}</Fact>
+          <Fact label={t("portal.tickets.customer")}>{shown.customerName(found.customerId) ?? (found.customerId ? "—" : t("portal.tickets.noCustomer"))}</Fact>
+          <Fact label={t("portal.tickets.product")}>{shown.product(found.productId)}</Fact>
+          <Fact label={t("portal.tickets.amount")}><Amount ticket={found} /></Fact>
+          <Fact label={t("portal.tickets.customerSignature")}>{t(found.customerSignature ? "portal.tickets.signed" : "portal.tickets.notSigned")}</Fact>
+        </dl>
+      </Card>
+      <Weighing ticket={found} timeZone={site?.timeZone ?? "UTC"} />
+      {found.flags.length > 0 && (
+        <Card>
+          <h2 className="mb-3 text-lg font-semibold">{t("portal.tickets.flags")}</h2>
+          <ul className="flex flex-wrap gap-2">
+            {found.flags.map((flag) => <li key={flag}><StatusChip status="warning">{t(`portal.tickets.flag.${flag}`, { defaultValue: flag })}</StatusChip></li>)}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}

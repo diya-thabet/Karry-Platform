@@ -409,7 +409,28 @@ internal sealed class TicketStore(WeighbridgeDbContext db) : ITicketStore
             tickets = tickets.Where(t => t.SiteId == site);
         }
 
+        if (query.CustomerId is { } customer)
+        {
+            tickets = tickets.Where(t => t.Parties.CustomerId == customer);
+        }
+
+        if (query.ProductId is { } product)
+        {
+            tickets = tickets.Where(t => t.Parties.ProductId == product);
+        }
+
+        tickets = Issued(tickets, query.From, query.To);
         return await tickets.OrderByDescending(t => t.IssuedAt).Take(query.Take).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static IQueryable<ScaleTicket> Issued(IQueryable<ScaleTicket> tickets, DateTimeOffset? from, DateTimeOffset? to)
+    {
+        if (from is { } start)
+        {
+            tickets = tickets.Where(t => t.IssuedAt >= start);
+        }
+
+        return to is { } end ? tickets.Where(t => t.IssuedAt < end) : tickets;
     }
 
     public Task<NumberBlock?> BlockOfAsync(Guid deviceId, long number, CancellationToken cancellationToken) =>

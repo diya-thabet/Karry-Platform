@@ -53,6 +53,27 @@ public sealed class TicketIssuingTests(WeighbridgeHost host) : IClassFixture<Wei
     }
 
     [Fact]
+    public async Task The_portal_lists_tickets_by_customer_product_and_issue_time()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(block.First)));
+        await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(block.First + 1)));
+        var now = DateTimeOffset.UtcNow;
+        string Instant(DateTimeOffset at) => Uri.EscapeDataString(at.ToString("O", CultureInfo.InvariantCulture));
+
+        async Task<int> CountAsync(string query) =>
+            (await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/tickets?{query}", quarry.Office))).GetProperty("items").GetArrayLength();
+
+        (await CountAsync($"siteId={quarry.Site}&customerId={quarry.Customer}&productId={quarry.Product}")).Should().Be(2);
+        (await CountAsync($"customerId={Guid.CreateVersion7()}")).Should().Be(0);
+        (await CountAsync($"productId={Guid.CreateVersion7()}")).Should().Be(0);
+        (await CountAsync($"from={Instant(now.AddDays(-1))}&to={Instant(now.AddHours(1))}")).Should().Be(2);
+        (await CountAsync($"from={Instant(now.AddHours(1))}")).Should().Be(0, "from is inclusive, and nothing was issued later");
+        (await CountAsync($"to={Instant(now.AddDays(-1))}")).Should().Be(0, "to is exclusive");
+    }
+
+    [Fact]
     [Trait("TestCase", "TC-P3-WB-002")]
     public async Task A_customer_invoiced_in_loose_m3_is_priced_on_the_volume_with_the_density_in_force()
     {
