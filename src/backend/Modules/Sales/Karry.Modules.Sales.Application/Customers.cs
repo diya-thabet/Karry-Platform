@@ -40,8 +40,17 @@ public static class SalesPermissions
     /// </summary>
     public const string UnitPriceField = "sales.prices.unit-price";
 
+    /// <summary>See sales orders and their progress (US-P3-SAL-03); the weighbridge offers a site's open orders.</summary>
+    public const string OrdersRead = "sales.orders.read";
+
+    /// <summary>Create and change orders, mark them fulfilled or cancel them, set the over-delivery tolerance (US-P3-SAL-03).</summary>
+    public const string OrdersManage = "sales.orders.manage";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
+        new(OrdersRead, ScopeKind.Tenant, privileged: false,
+            Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),
+        new(OrdersManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.Commercial),
         new(CustomersRead, ScopeKind.Tenant, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),
         new(CustomersManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.Commercial),

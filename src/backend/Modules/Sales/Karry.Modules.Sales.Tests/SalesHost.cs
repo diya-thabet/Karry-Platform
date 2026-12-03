@@ -9,6 +9,7 @@ using Karry.Modules.Materials.Api;
 using Karry.Modules.Organization.Api;
 using Karry.Modules.Sales.Api;
 using Karry.Modules.Tenancy.Api;
+using Karry.Modules.Weighbridge.Contracts;
 using Karry.SharedKernel.Authorization;
 using Karry.SharedKernel.Results;
 using Karry.Testing;
@@ -23,6 +24,18 @@ namespace Karry.Modules.Sales.Tests;
 internal sealed class NoLimits : ILimitGuard
 {
     public Task<Error?> CheckCreateAsync(string metric, int count, CancellationToken cancellationToken) => Task.FromResult<Error?>(null);
+}
+
+/// <summary>Delivered quantities set by the test, per order.</summary>
+public sealed class FakeOrderProgress : IOrderProgress
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, OrderDelivered> delivered = new();
+
+    public void Set(Guid orderId, OrderDelivered value) => delivered[orderId] = value;
+
+    public Task<IReadOnlyDictionary<Guid, OrderDelivered>> DeliveredAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, OrderDelivered>>(
+            orderIds.Where(delivered.ContainsKey).ToDictionary(id => id, id => delivered[id]));
 }
 
 /// <summary>
@@ -44,6 +57,9 @@ public sealed class SalesHost : IAsyncLifetime
 
     /// <summary>The host's services, for the contracts other modules call (a scope with the tenant set).</summary>
     public IServiceProvider Services => app!.Services;
+
+    /// <summary>What the weighbridge delivered against each order (its tickets are Weighbridge's, tested there).</summary>
+    public FakeOrderProgress Progress { get; } = new();
 
     /// <summary>The imported files (customers and products, P3.1).</summary>
     public InMemoryObjectStore Files { get; } = new();
@@ -68,6 +84,7 @@ public sealed class SalesHost : IAsyncLifetime
         builder.Services.AddSingleton<IObjectStore>(Files);
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new OrganizationModule(), new MaterialsModule(), new SalesModule(), new Trust.Api.TrustModule(), new Imports.Api.ImportsModule()]);
         builder.Services.AddScoped<ILimitGuard, NoLimits>();
+        builder.Services.AddSingleton<IOrderProgress>(Progress);
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, new Dictionary<string, string>
         {
             [Weighmaster] = DefaultRoles.Weighmaster,
