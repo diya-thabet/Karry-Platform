@@ -49,6 +49,14 @@ public sealed record ReversalRequest
     public required string RecordHash { get; init; }
 }
 
+/// <summary>What a corrected ticket replaces (ADR-0051 §3, US-P3-WB-02 AC2): the original ticket and its reversal.</summary>
+public sealed record TicketCorrection
+{
+    public required Guid TicketId { get; init; }
+
+    public required Guid ReversalId { get; init; }
+}
+
 /// <summary>What a ticket counts for in a total (ADR-0051 §3): its net and amount, or nothing once its reversal is effective.</summary>
 public sealed record CountedQuantity
 {
@@ -77,6 +85,25 @@ public static class ReversalRules
     /// <summary>Four eyes (TC-P3-WB-021): neither the reversal's weighmaster nor the original's decides on it.</summary>
     public static readonly Error OwnReversal = Error.Forbidden(
         "weighbridge.reversal_own", "Another person decides on a reversal: not the weighmaster who signed it or the original ticket.");
+
+    /// <summary>A corrected ticket names an effective reversal of the ticket it corrects, at the desk's own site (US-P3-WB-02 AC2).</summary>
+    public static readonly Error CorrectionInvalid = Error.Validation(
+        "weighbridge.correction_invalid", "A corrected ticket names a countersigned reversal of the ticket it corrects, at this site.");
+
+    /// <summary>One corrected ticket per reversal.</summary>
+    public static readonly Error CorrectionExists = Error.Conflict(
+        "weighbridge.correction_exists", "Another ticket already corrects this reversal.");
+
+    /// <summary>
+    /// Null when <paramref name="reversal"/> is the effective reversal of the ticket <paramref name="correction"/> names, made
+    /// at <paramref name="siteId"/>: a pending or declined reversal leaves the original standing, so it has nothing to correct.
+    /// </summary>
+    public static Error? Corrects(TicketCorrection correction, TicketReversal? reversal, Guid siteId)
+    {
+        ArgumentNullException.ThrowIfNull(correction);
+        var effective = reversal is { Status: ReversalStatus.Effective } found && found.TicketId.Value == correction.TicketId;
+        return effective && reversal!.SiteId == siteId ? null : CorrectionInvalid;
+    }
 
     /// <summary>A reason of 1 to <see cref="ReasonMaxLength"/> characters, spaces around it not counted.</summary>
     public static bool IsReason(string? reason) => (reason?.Trim().Length ?? 0) is > 0 and <= ReasonMaxLength;

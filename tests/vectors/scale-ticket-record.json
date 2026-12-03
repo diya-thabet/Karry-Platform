@@ -1,5 +1,5 @@
 {
-  "description": "The ticket record a weighbridge desk signs (P3.5 slice 6b, ADR-0044 §3, ADR-0045 §12): `open` is the open truck as the desk keeps it (the first pass's photo by its SHA-256), `second` the second pass, `number` the desk's number, `override` a blocked customer's, `customerSignatureSha256` the hash of the customer's or driver's signature PNG (slice 8, ADR-0045 §14). The desk's signTicket.test.ts builds `record` from them member for member; Weighbridge TicketRecordVectorsTests reads `record` with the strict TicketRecord reader. Optional members (driver, customerId, override, customerSignature) are left out when null. Hand-curated: change it with the record's shape, on both sides.",
+  "description": "The ticket record a weighbridge desk signs (P3.5 slice 6b, ADR-0044 §3, ADR-0045 §12): `open` is the open truck as the desk keeps it (the first pass's photo by its SHA-256), `second` the second pass, `number` the desk's number, `override` a blocked customer's, `customerSignatureSha256` the hash of the customer's or driver's signature PNG (slice 8, ADR-0045 §14), `corrects` the original ticket and its effective reversal that a corrected ticket replaces (P3.6 slice 5, ADR-0051 §3). The desk's signTicket.test.ts builds `record` from them member for member; Weighbridge TicketRecordVectorsTests reads `record` with the strict TicketRecord reader. Optional members (driver, customerId, override, customerSignature, corrects) are left out when null. Hand-curated: change it with the record's shape, on both sides.",
   "cases": [
     {
       "name": "a sale to a blocked customer, overridden, with a final number",
@@ -37,6 +37,26 @@
         "productId": "0197abcd-0000-7000-8000-00000000b002",
         "firstPass": { "kg": 40100, "at": "2026-12-03T09:00:00.000Z", "source": "manual", "photo": "sha256:3333333333333333333333333333333333333333333333333333333333333333" },
         "secondPass": { "kg": 15100, "at": "2026-12-03T09:20:00.000Z", "source": "manual", "photo": "sha256:4444444444444444444444444444444444444444444444444444444444444444" }
+      }
+    },
+    {
+      "name": "a corrected ticket naming the original and its reversal, with a final number",
+      "open": {
+        "truckId": "0197abcd-0000-7000-8000-00000000a001", "direction": "outbound", "customerId": "0197abcd-0000-7000-8000-00000000c001",
+        "productId": "0197abcd-0000-7000-8000-00000000b002", "driver": "Hédi Ben Salah",
+        "firstPass": { "kg": "14250", "at": "2026-12-03T10:02:00.000Z", "photoSha256": "6666666666666666666666666666666666666666666666666666666666666666" }
+      },
+      "second": { "kg": "38250", "at": "2026-12-03T10:30:00.000Z", "photoSha256": "7777777777777777777777777777777777777777777777777777777777777777" },
+      "number": { "number": 104 },
+      "override": null,
+      "customerSignatureSha256": null,
+      "corrects": { "ticketId": "0197abcd-0000-7000-8000-00000000f001", "reversalId": "0197abcd-0000-7000-8000-00000000e001" },
+      "record": {
+        "ticketId": "0197abcd-0000-7000-8000-00000000f003", "number": 104, "direction": "outbound", "truckId": "0197abcd-0000-7000-8000-00000000a001",
+        "driver": "Hédi Ben Salah", "customerId": "0197abcd-0000-7000-8000-00000000c001", "productId": "0197abcd-0000-7000-8000-00000000b002",
+        "firstPass": { "kg": 14250, "at": "2026-12-03T10:02:00.000Z", "source": "manual", "photo": "sha256:6666666666666666666666666666666666666666666666666666666666666666" },
+        "secondPass": { "kg": 38250, "at": "2026-12-03T10:30:00.000Z", "source": "manual", "photo": "sha256:7777777777777777777777777777777777777777777777777777777777777777" },
+        "corrects": { "ticketId": "0197abcd-0000-7000-8000-00000000f001", "reversalId": "0197abcd-0000-7000-8000-00000000e001" }
       }
     }
   ]

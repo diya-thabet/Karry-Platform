@@ -19685,6 +19685,24 @@
         },
         "description": "A threshold of a rule: the company's value, the catalogue's default, the range it may take and its unit."
       },
+      "TicketCorrection": {
+        "required": [
+          "ticketId",
+          "reversalId"
+        ],
+        "type": "object",
+        "properties": {
+          "ticketId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reversalId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "What a corrected ticket replaces (ADR-0051 §3, US-P3-WB-02 AC2): the original ticket and its reversal."
+      },
       "TicketListResponse": {
         "required": [
           "items"
@@ -19844,6 +19862,17 @@
           "issuedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "corrects": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The original ticket and its effective reversal, when this ticket corrects one (ADR-0051 §3).",
+                "$ref": "#/components/schemas/TicketCorrection"
+              }
+            ]
           },
           "maskedFields": {
             "type": [
