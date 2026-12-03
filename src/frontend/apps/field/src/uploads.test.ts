@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { generateDeviceKey, importPinKey, publicJwk } from "@karry/crypto";
 import { enqueue, openOfflineDb, sha256Hex, type KarryOfflineDb, type UploadedCommand } from "@karry/offline";
-import { batchesPath, presignPath, pushOutbox, syncTablet, type WithLock } from "./uploads";
+import { batchesPath, presignPath, pushOutbox, syncTablet, whenQueued, type WithLock } from "./uploads";
 
 const photo = (fill: number) => new Uint8Array(64).fill(fill);
 const noLock: WithLock = (work) => work();
@@ -62,6 +62,22 @@ async function setup() {
 }
 
 const statuses = async (db: KarryOfflineDb) => (await db.outbox.orderBy("sequence").toArray()).map((c) => c.status);
+
+describe("sending a command as soon as it is queued (P3.5 slice 9b)", () => {
+  it("asks for a sync each time a command joins the outbox, not for what was pending already", async () => {
+    const { db } = await setup();
+    await enqueue(db, { type: "t.v1", payload: {} });
+    const send = vi.fn();
+    const stop = whenQueued(db, send);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(send).not.toHaveBeenCalled();
+
+    await enqueue(db, { type: "t.v1", payload: {} });
+
+    await vi.waitFor(() => { expect(send).toHaveBeenCalledOnce(); });
+    stop();
+  });
+});
 
 describe("sending the outbox (US-P2-OFF-01, ADR-0032 §2)", () => {
   it("uploads the evidence to the store with the signed headers before the commands, then applies the answers", async () => {

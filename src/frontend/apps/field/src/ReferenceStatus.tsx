@@ -4,7 +4,7 @@ import { useTranslation } from "@karry/i18n";
 import { lastRefresh, outboxSummary, type DeviceRecord, type KarryOfflineDb } from "@karry/offline";
 import { Button, StatusChip, type Status } from "@karry/ui";
 import type { PullOutcome } from "./sync";
-import { nextSyncMs } from "./uploads";
+import { nextSyncMs, whenQueued } from "./uploads";
 
 
 interface Snapshot {
@@ -75,9 +75,12 @@ export function ReferenceStatus({ db, device, pull }: { db: KarryOfflineDb; devi
     void read(db, device).then((snapshot) => { if (active) { setData(snapshot); } });
     void download();
     window.addEventListener("online", again);
+    // A command just signed (a ticket at the desk, which stays on one screen) leaves at once while online.
+    const stopWatching = whenQueued(db, () => { if (navigator.onLine) { again(); } });
     return () => {
       active = false;
       clearTimeout(timer);
+      stopWatching();
       window.removeEventListener("online", again);
     };
   }, [db, device, pull, requested]);
