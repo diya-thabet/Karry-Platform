@@ -155,8 +155,14 @@ public sealed class OrderTermsCheck(ICustomerStore customers, IProductStore prod
 
         return new OrderTerms
         {
-            CustomerId = parties.CustomerId, SiteId = parties.SiteId, ProductId = productId, Quantity = quantity, Unit = parties.Unit,
-            DeliverFrom = from, DeliverTo = to, Reference = string.IsNullOrWhiteSpace(input.Reference) ? null : input.Reference.Trim(),
+            CustomerId = parties.CustomerId,
+            SiteId = parties.SiteId,
+            ProductId = productId,
+            Quantity = quantity,
+            Unit = parties.Unit,
+            DeliverFrom = from,
+            DeliverTo = to,
+            Reference = string.IsNullOrWhiteSpace(input.Reference) ? null : input.Reference.Trim(),
         };
     }
 

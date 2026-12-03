@@ -117,7 +117,7 @@ public static class OrderRules
     public static readonly Error PartiesFixed = Error.Validation(
         "sales.order_parties_fixed", "An order keeps its customer and its site: cancel it and write a new one.");
 
-    public static readonly Error Closed =Error.Conflict("sales.order_closed", "This order is fulfilled or cancelled: it no longer changes.");
+    public static readonly Error Closed = Error.Conflict("sales.order_closed", "This order is fulfilled or cancelled: it no longer changes.");
 
     /// <summary>Null when the terms hold: a quantity, a window, a short reference.</summary>
     public static Error? Problem(OrderTerms terms)
@@ -240,7 +240,12 @@ public sealed class SalesOrder : AggregateRoot<SalesOrderId>, ITenantOwned
         (Status, CancelReason, ChangedAt) = (status, by.Reason, clock.GetUtcNow());
         Raise(new SalesOrderClosed
         {
-            OrderId = Id.Value, SiteId = Terms.SiteId, Status = status.ToString().ToLowerInvariant(), Reason = by.Reason, Actor = by.Actor, OccurredAt = ChangedAt,
+            OrderId = Id.Value,
+            SiteId = Terms.SiteId,
+            Status = status.ToString().ToLowerInvariant(),
+            Reason = by.Reason,
+            Actor = by.Actor,
+            OccurredAt = ChangedAt,
         });
         return null;
     }

@@ -12,8 +12,13 @@ public sealed class OrderRulesTests
 
     private static OrderTerms Terms(decimal quantity = 100m) => new()
     {
-        CustomerId = Guid.NewGuid(), SiteId = Guid.NewGuid(), ProductId = Guid.NewGuid(), Quantity = quantity, Unit = "t",
-        DeliverFrom = new DateOnly(2026, 12, 3), DeliverTo = new DateOnly(2026, 12, 17),
+        CustomerId = Guid.NewGuid(),
+        SiteId = Guid.NewGuid(),
+        ProductId = Guid.NewGuid(),
+        Quantity = quantity,
+        Unit = "t",
+        DeliverFrom = new DateOnly(2026, 12, 3),
+        DeliverTo = new DateOnly(2026, 12, 17),
     };
 
     [Theory]

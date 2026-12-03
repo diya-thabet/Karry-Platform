@@ -71,7 +71,7 @@ public sealed partial class SalesModule
         ["cancelled"] = SalesOrderStatus.Cancelled,
     };
 
-    private static readonly Error StatusUnknown =Error.Validation("sales.order_status_unknown", "The status is open, fulfilled or cancelled.");
+    private static readonly Error StatusUnknown = Error.Validation("sales.order_status_unknown", "The status is open, fulfilled or cancelled.");
 
     private static async Task<Results<Ok<OrderListResponse>, ProblemHttpResult>> ListOrdersAsync(
         [FromServices] SalesOrderOperations orders, CancellationToken cancellationToken, Guid? siteId = null, Guid? customerId = null, string? status = null)
@@ -195,10 +195,23 @@ public sealed record OrderResponse
         var (order, terms) = (view.Order, view.Order.Terms);
         return new()
         {
-            Id = order.Id.Value, CustomerId = terms.CustomerId, SiteId = terms.SiteId, ProductId = terms.ProductId, Quantity = terms.Quantity,
-            Unit = terms.Unit, DeliverFrom = terms.DeliverFrom, DeliverTo = terms.DeliverTo, Reference = terms.Reference, Status = view.Status,
-            CancelReason = order.CancelReason, Delivered = view.DeliveredQuantity, Tickets = view.Tickets, OverTolerance = view.OverTolerance,
-            CreatedAt = order.CreatedAt, ChangedAt = order.ChangedAt, Version = RecordVersionHttp.ETag(order.Version),
+            Id = order.Id.Value,
+            CustomerId = terms.CustomerId,
+            SiteId = terms.SiteId,
+            ProductId = terms.ProductId,
+            Quantity = terms.Quantity,
+            Unit = terms.Unit,
+            DeliverFrom = terms.DeliverFrom,
+            DeliverTo = terms.DeliverTo,
+            Reference = terms.Reference,
+            Status = view.Status,
+            CancelReason = order.CancelReason,
+            Delivered = view.DeliveredQuantity,
+            Tickets = view.Tickets,
+            OverTolerance = view.OverTolerance,
+            CreatedAt = order.CreatedAt,
+            ChangedAt = order.ChangedAt,
+            Version = RecordVersionHttp.ETag(order.Version),
         };
     }
 }

@@ -24,8 +24,13 @@ public sealed class SalesOrdersApiTests(SalesHost host) : IClassFixture<SalesHos
 
     private static object Order(Company company, decimal quantity, string? reference = null) => new
     {
-        customerId = company.Customer, siteId = company.Site, productId = company.Product, quantity,
-        deliverFrom = Day(0), deliverTo = Day(14), reference,
+        customerId = company.Customer,
+        siteId = company.Site,
+        productId = company.Product,
+        quantity,
+        deliverFrom = Day(0),
+        deliverTo = Day(14),
+        reference,
     };
 
     [Fact]
@@ -174,8 +179,11 @@ public sealed class SalesOrdersApiTests(SalesHost host) : IClassFixture<SalesHos
     {
         var material = await SendAsync(HttpMethod.Post, "/api/v1/materials", token, new
         {
-            code = "MAT-816", name = "Gravier 8/16", kind = "product",
-            densities = new { loose = 1.50m, compacted = 1.75m, moisture = 0.02m }, effectiveFrom = Day(-30),
+            code = "MAT-816",
+            name = "Gravier 8/16",
+            kind = "product",
+            densities = new { loose = 1.50m, compacted = 1.75m, moisture = 0.02m },
+            effectiveFrom = Day(-30),
         });
         material.StatusCode.Should().Be(HttpStatusCode.Created);
         var product = await SendAsync(HttpMethod.Post, "/api/v1/sales/products", token,

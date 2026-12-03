@@ -58,6 +58,8 @@ public sealed class IsolationHost : IAsyncLifetime
         // Sales (P3.1): a product of A and a future price list version of A's site, to change or withdraw.
         AProduct = await SeedProductAsync(A.Id, AMaterial, "Alphaproduct");
         APriceList = await SeedPriceListAsync(A.Id, ASite, AProduct);
+        // Sales (P3.6): an open order of A's customer at A's site, to read, change, fulfil or cancel.
+        AOrder = await SeedOrderAsync(A.Id, ASite, ACustomer, AProduct);
         // Weighbridge (P3.2): a hauler of A and its truck, to read, change, verify, archive or restore.
         AHauler = await SeedHaulerAsync(A.Id, "Alphahauler");
         ATruck = await SeedTruckAsync(A.Id, AHauler);
@@ -136,6 +138,9 @@ public sealed class IsolationHost : IAsyncLifetime
     public Guid AProduct { get; private set; }
 
     public Guid APriceList { get; private set; }
+
+    /// <summary>An open order of A (reference <c>Alphaorder</c>, 4 242.424 t).</summary>
+    public Guid AOrder { get; private set; }
 
     public Guid AHauler { get; private set; }
 
@@ -366,6 +371,13 @@ public sealed class IsolationHost : IAsyncLifetime
                     '[]', '777777.00 TND', 'Active', now(), now())
             """, tenant, name);
 
+    private Task<Guid> SeedOrderAsync(Guid tenant, Guid site, Guid customer, Guid product) => InsertAsync(
+            """
+            INSERT INTO sales.orders (id, tenant_id, customer_id, site_id, product_id, quantity, unit, deliver_from, deliver_to, reference, status,
+                                      created_at, changed_at)
+            VALUES ($1, $2, $4, $3, $5, 4242.424, 't', DATE '2099-01-01', DATE '2099-01-31', 'Alphaorder', 'Open', now(), now())
+            """, tenant, site, customer, product);
+
     private Task<Guid> SeedHaulerAsync(Guid tenant, string name) => InsertAsync(
             """
             INSERT INTO weighbridge.haulers (id, tenant_id, name, name_key, phone, status, created_at, changed_at)
@@ -560,7 +572,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         }
 
         body.Should().NotContainAny([.. host.A.Markers, host.AUser.Id.ToString(), host.AUser.LastName, host.AUser.Email, host.ARole, "Alpharole", host.ASite.ToString(), "Alphasite", "ALPHA-SITE", "Alphashift", "Alphaday",
-            host.AMaterial.ToString(), "Alphamaterial", "ALPHA-MAT", host.ACustomer.ToString(), "Alphacustomer", "ALPHA-CLI", "ALPHATAX42", "Alphacontact", "777777", host.AProduct.ToString(), "Alphaproduct", "ALPHA-PRD", host.APriceList.ToString(), "6543.21", host.AHauler.ToString(), "Alphahauler", "+216 99 424 242", host.ATruck.ToString(), host.ANumberBlock.ToString(), host.ATicket.ToString(), host.AReversal.ToString(), "Alphareversal", "24242", "ALPHA 4242", "ALPHA4242", "14243", host.AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", host.AMeter.ToString(), "4242.5", IsolationHost.ALabelToken,
+            host.AMaterial.ToString(), "Alphamaterial", "ALPHA-MAT", host.ACustomer.ToString(), "Alphacustomer", "ALPHA-CLI", "ALPHATAX42", "Alphacontact", "777777", host.AProduct.ToString(), "Alphaproduct", "ALPHA-PRD", host.APriceList.ToString(), "6543.21", host.AOrder.ToString(), "Alphaorder", "4242.424", host.AHauler.ToString(), "Alphahauler", "+216 99 424 242", host.ATruck.ToString(), host.ANumberBlock.ToString(), host.ATicket.ToString(), host.AReversal.ToString(), "Alphareversal", "24242", "ALPHA 4242", "ALPHA4242", "14243", host.AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", host.AMeter.ToString(), "4242.5", IsolationHost.ALabelToken,
             host.AImport.ToString(), "Alphaimport.xlsx", "ALPHA-IMPORT", host.ADevice.ToString(), "Alphatablet",
             host.ASupportSession.ToString(), "Alphasupport", host.AEntry.ToString(), "Alphaentry", "4250.5", "Alphachecklist", host.AHold.ToString(), "Alphaflag", "Alphameterevent",
             host.AReviewItem.ToString(), "sha256:a1a1a1a1", host.AFlag.ToString(), host.ANotification.ToString(), "/alpha-notice"],
@@ -706,6 +718,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         ["customerId"] = host.ACustomer.ToString(),
         ["productId"] = host.AProduct.ToString(),
         ["priceListId"] = host.APriceList.ToString(),
+        ["orderId"] = host.AOrder.ToString(),
         ["haulerId"] = host.AHauler.ToString(),
         ["truckId"] = host.ATruck.ToString(),
         ["blockId"] = host.ANumberBlock.ToString(),
