@@ -60,12 +60,13 @@ function noting(db: KarryOfflineDb, record: ReversalRecord, signedAt: string) {
 }
 
 /** Why a reversal is not signed: no reason, no such ticket on this desk, or reversed already. */
-const refusal = (record: ReversalRecord | null, ticket: DeskTicketRecord | undefined) => {
-  if (record === null) {
-    return "reason" as const;
+/** Why the ticket may not be reversed here: unknown to this desk, or already reversed; null when it may. */
+const refusal = (ticket: DeskTicketRecord | undefined) => {
+  if (!ticket) {
+    return "unknown" as const;
   }
 
-  return ticket ? "reversed" as const : "unknown" as const;
+  return ticket.reversal ? "reversed" as const : null;
 };
 
 /**
@@ -76,9 +77,13 @@ const refusal = (record: ReversalRecord | null, ticket: DeskTicketRecord | undef
 export async function signReversal(signing: DeskSigning, ask: { ticketId: string; reason: string }): Promise<SignedReversal> {
   const { db } = signing;
   const record = reversalRecord(uuidv7(), ask.ticketId, ask.reason);
-  const ticket = await db.deskTickets.get(ask.ticketId);
-  if (record === null || !ticket || ticket.reversal) {
-    return { refused: refusal(record, ticket) };
+  if (record === null) {
+    return { refused: "reason" };
+  }
+
+  const refused = refusal(await db.deskTickets.get(ask.ticketId));
+  if (refused) {
+    return { refused };
   }
 
   const device = await db.device.get("this");
