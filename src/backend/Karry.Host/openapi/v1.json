@@ -19384,6 +19384,13 @@
           "secondPass": {
             "$ref": "#/components/schemas/PassResponse"
           },
+          "customerSignature": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The customer's or driver's signature: the hash (`sha256:`) of its PNG, null when nobody signed."
+          },
           "netKg": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [

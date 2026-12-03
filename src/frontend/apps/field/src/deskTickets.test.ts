@@ -14,7 +14,7 @@ const customer = { id: "c1", code: "CLI-1", legalName: "Bâtisseurs du Cap", bas
 const check = { net: 24000, error: null, flags: ["STORED_TARE"] };
 
 const facts = (ticketId: string, signedAt: string): SignedFacts => ({
-  ticketId, commandId: `cmd-${ticketId}`, number: { number: 102 }, secondKg: "38250", signedAt: new Date(signedAt),
+  ticketId, commandId: `cmd-${ticketId}`, number: { number: 102 }, secondKg: "38250", signedAt: new Date(signedAt), customerSigned: false,
 });
 
 async function deskDb(reads: string[]): Promise<KarryOfflineDb> {
@@ -39,7 +39,7 @@ describe("the desk's print copy (P3.5 slice 7, ADR-0045 §13)", () => {
       id: "k1", commandId: "cmd-k1", number: { number: 102 }, plate: "123 TU 4567", direction: "outbound",
       product: "G-0/31 · Grave 0/31.5", customer: "CLI-1 · Bâtisseurs du Cap", driver: "Ali",
       first: { kg: "14250", at: "2026-12-03T07:00:00.000Z" }, second: { kg: "38250", at: "2026-12-03T08:00:00.000Z" },
-      netKg: 24000, weighmaster: "Sami Trabelsi (PB-1)", price: null, flags: ["STORED_TARE"], signedAt: "2026-12-03T08:00:00.000Z",
+      netKg: 24000, weighmaster: "Sami Trabelsi (PB-1)", price: null, flags: ["STORED_TARE"], signedAt: "2026-12-03T08:00:00.000Z", customerSigned: false,
     });
     expect(await db.deskTickets.get("k1")).toEqual(copy);
   });

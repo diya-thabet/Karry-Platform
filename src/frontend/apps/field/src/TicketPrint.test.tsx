@@ -8,7 +8,7 @@ const ticket: DeskTicketRecord = {
   direction: "outbound", product: "G-0/31 · Grave 0/31.5", customer: null, driver: "Ali",
   first: { kg: "14250", at: "2026-12-03T07:00:00.000Z" }, second: { kg: "38250", at: "2026-12-03T08:00:00.000Z" },
   netKg: 24000, weighmaster: "Sami Trabelsi (PB-1)", price: { unitPrice: "30.5", currency: "TND", saleUnit: "t", amount: "732.000" },
-  flags: ["RULE-WB-07"], signedAt: "2026-12-03T08:00:00.000Z",
+  flags: ["RULE-WB-07"], signedAt: "2026-12-03T08:00:00.000Z", customerSigned: true,
 };
 
 async function sheet(printed: DeskTicketRecord) {
@@ -26,12 +26,14 @@ describe("the printed ticket (P3.5 slice 7, ADR-0045 §13)", () => {
       expect(printed).toHaveTextContent(text);
     }
     expect(printed).toHaveTextContent("732.000 TND");
+    expect(printed).toHaveTextContent("Signed by the customer or driver at the desk.");
   });
 
   it("prints no price line from a copy kept without a price", async () => {
-    const printed = await sheet({ ...ticket, price: null, number: { number: 102 }, flags: [] });
+    const printed = await sheet({ ...ticket, price: null, number: { number: 102 }, flags: [], customerSigned: false });
 
     expect(printed).toHaveTextContent("No. 102");
     expect(printed).not.toHaveTextContent("Unit price");
+    expect(printed).not.toHaveTextContent("Signed by the customer");
   });
 });

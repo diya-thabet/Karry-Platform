@@ -642,6 +642,11 @@ namespace Karry.Modules.Weighbridge.Infrastructure.Migrations
                                 .HasColumnType("uuid")
                                 .HasColumnName("customer_id");
 
+                            b1.Property<string>("CustomerSignature")
+                                .HasMaxLength(80)
+                                .HasColumnType("character varying(80)")
+                                .HasColumnName("customer_signature");
+
                             b1.Property<string>("Driver")
                                 .HasMaxLength(200)
                                 .HasColumnType("character varying(200)")

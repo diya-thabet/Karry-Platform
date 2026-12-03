@@ -14,8 +14,8 @@ export interface PassRecord { kg: number; at: string; source: "manual" | "stored
 
 /**
  * The ticket record, member for member as the server's strict `TicketRecord` reads it (no other member): its ID, its
- * number (final or provisional), the direction, the parties, both passes and a blocked customer's override. The price
- * is not in it: the server freezes the price list's at issue.
+ * number (final or provisional), the direction, the parties, both passes, a blocked customer's override and the hash of
+ * the customer's or driver's signature. The price is not in it: the server freezes the price list's at issue.
  */
 export type TicketRecord = TicketNumber & {
   ticketId: string;
@@ -27,13 +27,21 @@ export type TicketRecord = TicketNumber & {
   firstPass: PassRecord;
   secondPass: PassRecord;
   override?: { by: string; reason: string };
+  customerSignature?: string;
 };
 
-/** What the weighmaster signs: the open truck, its second pass, and an override of a blocked customer. */
+/** The customer's or driver's handwritten signature (ADR-0045 §14): its PNG and the PNG's SHA-256 (hex). */
+export interface CustomerSignature { png: Uint8Array; sha256: string }
+
+/**
+ * What the weighmaster signs: the open truck, its second pass, an override of a blocked customer, and the signature
+ * the customer or driver gave before (optional).
+ */
 export interface TicketToSign {
   open: OpenTruckRecord;
   second: { kg: string; at: Date; photo: Photo };
   override: { by: string; reason: string } | null;
+  customerSignature: CustomerSignature | null;
 }
 
 /** Who signs, on which desk: the unlocked weighmaster (the envelope's signer). */
@@ -51,7 +59,7 @@ const firstPhotoOf = (open: OpenTruckRecord) => open.firstPass.photo as Photo;
 
 /** The record of a ticket with this number. */
 export function ticketRecord(ticketId: string, input: TicketToSign, number: TicketNumber): TicketRecord {
-  const { open, second, override } = input;
+  const { open, second, override, customerSignature } = input;
   return {
     ticketId, ...number, direction: open.direction, truckId: open.truckId,
     ...(open.driver === null ? {} : { driver: open.driver }),
@@ -60,10 +68,11 @@ export function ticketRecord(ticketId: string, input: TicketToSign, number: Tick
     firstPass: { kg: Number(open.firstPass.kg), at: open.firstPass.at, source: "manual", photo: photoReference(firstPhotoOf(open).capture.sha256) },
     secondPass: { kg: Number(second.kg), at: second.at.toISOString(), source: "manual", photo: photoReference(second.photo.capture.sha256) },
     ...(override === null ? {} : { override: { by: override.by.trim(), reason: override.reason.trim() } }),
+    ...(customerSignature === null ? {} : { customerSignature: photoReference(customerSignature.sha256) }),
   };
 }
 
-/** The envelope binding the record with both indicator photos, for the weighmaster (ADR-0033). */
+/** The envelope binding the record with both indicator photos and the customer's signature, for the weighmaster (ADR-0033). */
 async function envelopeOf(signing: DeskSigning, device: DeviceRecord, record: TicketRecord): Promise<SignatureEnvelopeV1> {
   return {
     v: 1,
@@ -73,7 +82,7 @@ async function envelopeOf(signing: DeskSigning, device: DeviceRecord, record: Ti
     recordVersion: 1,
     payloadHash: await payloadHash(record),
     // Each photo once: the envelope names a piece of evidence once, as the outbox stores it once.
-    evidence: [...new Set([record.firstPass.photo, record.secondPass.photo])] as `sha256:${string}`[],
+    evidence: [...new Set([record.firstPass.photo, record.secondPass.photo, record.customerSignature].filter((hash) => hash !== undefined))] as `sha256:${string}`[],
     signer: { userId: signing.userId, role: "weighmaster", deviceId: device.deviceId },
     context: { deviceTime: (signing.now ?? (() => new Date()))().toISOString(), appVersion: signing.appVersion },
   };
@@ -100,13 +109,15 @@ async function trySign(signing: DeskSigning, device: DeviceRecord, ticket: { id:
   const record = ticketRecord(ticket.id, ticket.input, ticket.number);
   const signed = await signEnvelope(device.privateKey, await envelopeOf(signing, device, record));
   const photos = [firstPhotoOf(ticket.input.open), ticket.input.second.photo];
+  const signature = ticket.input.customerSignature;
+  const evidence = photos.map((p) => ({ content: p.content, contentType: p.contentType, thumbnail: p.thumbnail }));
   return enqueueWith(db, {
     type: issueTicketCommand,
     payload: {
       record, envelope: signed.envelope, deviceSignature: signed.deviceSignature, captures: photos.map((p) => p.capture),
       clock: { offsetMs: Math.round(device.clockOffsetMs) },
     },
-    evidence: photos.map((p) => ({ content: p.content, contentType: p.contentType, thumbnail: p.thumbnail })),
+    evidence: signature === null ? evidence : [...evidence, { content: signature.png, contentType: "image/png" as const }],
   }, { alongside: closing(db, device, ticket.input, ticket.number) });
 }
 

@@ -318,6 +318,12 @@ public sealed record TicketParties
     public required Guid ProductId { get; init; }
 
     public Guid? OrderId { get; init; }
+
+    /// <summary>
+    /// The customer's or driver's signature at the desk (US-P3-WB-03 AC2, ADR-0045 §14), optional: the hash
+    /// (<c>sha256:</c>) of its PNG, which the signed record names as evidence.
+    /// </summary>
+    public string? CustomerSignature { get; init; }
 }
 
 /// <summary>

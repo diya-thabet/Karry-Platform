@@ -169,6 +169,19 @@ Slice 7b (open): the server's PDF (`GET /documents/scale-tickets/{id}`) needs th
 needs a device-authorized route (the device's own site, its own tickets) or the weighmaster's user token at the desk;
 that is a server decision, taken before slice 9.
 
+### 14. The customer's or driver's signature (as built, P3.5 slice 8)
+
+US-P3-WB-03 AC2: the customer or the driver may sign at the desk; nothing requires it. They sign **before** the
+weighmaster, on the same pad as a field signature (`SignaturePad`, its minimums), because the signature's hash is a
+member of the record the weighmaster signs (`customerSignature`, `sha256:` of the PNG; left out when nobody signed). The
+PNG goes with the ticket's command as evidence, and the envelope names it beside both indicator photos, so the signed
+record binds it. The strokes are not kept: a picture of the signature is what the ticket needs, and less is kept about a
+person who is not a user. The signature can be removed and given again until the weighmaster signs.
+
+The server's strict `TicketRecord` reader learns the optional member (a malformed hash is `weighbridge.ticket_invalid`),
+the ticket keeps it (`scale_tickets.customer_signature`, nullable, so earlier tickets still read), and the ticket's API
+response gives it. The desk's print copy says when the customer or driver signed.
+
 ## Consequences
 
 - One offline, signing and enrollment stack for every field role.

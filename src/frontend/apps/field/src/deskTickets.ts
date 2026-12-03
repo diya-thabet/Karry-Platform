@@ -9,8 +9,11 @@ export interface PrintSource { db: KarryOfflineDb; userId: string; weighmaster: 
 /** What was just signed: the open truck, its customer, the check of its weights. */
 export interface SignedSale { open: OpenTruckRecord; customer: CustomerRow | null; check: TicketCheck }
 
-/** The signed ticket's own facts: its ID, its command, its number, the second pass's weight and when it was signed. */
-export interface SignedFacts { ticketId: string; commandId: string; number: TicketNumber; secondKg: string; signedAt: Date }
+/**
+ * The signed ticket's own facts: its ID, its command, its number, the second pass's weight, when it was signed and
+ * whether the customer or driver signed too.
+ */
+export interface SignedFacts { ticketId: string; commandId: string; number: TicketNumber; secondKg: string; signedAt: Date; customerSigned: boolean }
 
 /** A ticket's number as the desk shows it: its number, or its provisional number until the server gives one. */
 export function ticketNumberText(number: TicketNumber): string {
@@ -42,7 +45,7 @@ export async function keepPrintCopy(source: PrintSource, sale: SignedSale, signe
     first: { kg: open.firstPass.kg, at: open.firstPass.at }, second: { kg: signed.secondKg, at: signed.signedAt.toISOString() },
     netKg: check.net ?? 0, weighmaster: source.weighmaster,
     price: priceOf(data && pricing(data, { open, customer, net: check.net }, signed.signedAt)),
-    flags: check.flags, signedAt: signed.signedAt.toISOString(),
+    flags: check.flags, signedAt: signed.signedAt.toISOString(), customerSigned: signed.customerSigned,
   };
   await db.deskTickets.put(copy);
   return copy;

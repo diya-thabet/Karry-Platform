@@ -4518,6 +4518,8 @@ export interface components {
             productId: string;
             firstPass: components["schemas"]["PassResponse"];
             secondPass: components["schemas"]["PassResponse"];
+            /** @description The customer's or driver's signature: the hash (`sha256:`) of its PNG, null when nobody signed. */
+            customerSignature?: null | string;
             /** Format: double */
             netKg: number | string;
             /** Format: double */

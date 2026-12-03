@@ -385,7 +385,11 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   - The sheet is rendered with `flushSync` then printed: `window.print()` blocks, so the sheet must be in the DOM before it; it goes into `document.body` through a portal, and the print CSS hides every other child of the body.
   - `@page` cannot change by a class: a `<style>` with the format's page is added for one print and removed after (`finally`).
   - Decision: the price is frozen on the print copy only when the weighmaster who signed reads unit prices; the QR is only on the server's PDF.
-- **Next:** slice 7b, the server PDF from the desk (needs a device-authorized route or the weighmaster's user token: a server decision); then 8 (customer signature), 9 (E2E), 10 (usability protocol).
+- **Slice 7a merged (#345).**
+- **Slice 8** (#346, ADR-0045 §14): `CustomerSigning.tsx` (the `SignStep` pad, before the weighmaster signs), `customerSignature` in `signTicket.ts` (record member, envelope evidence, PNG blob); server `TicketRecord.CustomerSignature`, `TicketParties.CustomerSignature`, migration `CustomerSignature` (nullable column), `TicketResponse.CustomerSignature`; vector case 1 carries a signature.
+  - The signature comes before the weighmaster's: its hash is a member of the record the weighmaster signs.
+  - The first Weighbridge test run after `dotnet ef migrations add` had 12 failures; the same build passed 80/80 on a rerun (container start under load).
+- **Next:** slice 7b, the server PDF from the desk (needs a device-authorized route or the weighmaster's user token: a server decision); then 9 (E2E), 10 (usability protocol).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

@@ -9,6 +9,17 @@ import type { Camera, Photo } from "./camera";
 import type { Session } from "./unlock";
 import { createUpdates } from "./updates";
 
+// The pad is drawn with a finger: in the test a button hands over a signature as the pad would.
+vi.mock("./SignStep", () => ({
+  default: ({ onConfirm, signer, summary }: { onConfirm: (s: { strokesJson: string; png: Uint8Array }) => Promise<void>; signer: string; summary: string }) => (
+    <section aria-label="pad">
+      <p>{signer}</p>
+      <p>{summary}</p>
+      <button type="button" onClick={() => { void onConfirm({ strokesJson: "{\"strokes\":[]}", png: new Uint8Array([137, 80, 78, 71]) }); }}>signer</button>
+    </section>
+  ),
+}));
+
 const weighmasterId = "0197abcd-1234-7000-8000-0000000000e1";
 const weighmaster: Session = { userId: weighmasterId, name: "Sami Trabelsi", employeeId: "PB-1", checkedBy: "server" };
 
@@ -329,6 +340,40 @@ describe("weighbridge desk, signing the ticket (P3.5 slice 6b, ADR-0045 §12)", 
     const [copy] = await env.db.deskTickets.toArray();
     expect(copy).toMatchObject({ number: { number: 102 }, netKg: 24000, weighmaster: "Sami Trabelsi (PB-1)" });
     print.mockRestore();
+  });
+
+  it("takes the customer's or driver's signature before the weighmaster's, in the record and on the print (slice 8, §14)", async () => {
+    const { env, pass, sign } = await ready([{ id: "b1", first: 101, last: 150, next: 102 }]);
+    const signature = within(pass).getByRole("region", { name: "Customer or driver signature (optional)" });
+
+    fireEvent.click(within(signature).getByRole("button", { name: "Have the customer or driver sign" }));
+    const pad = await within(signature).findByRole("region", { name: "pad" });
+    expect(pad).toHaveTextContent("Signed by: the customer or driver");
+    expect(pad).toHaveTextContent("Truck 123 TU 4567: net 24,000 kg.");
+    fireEvent.click(within(pad).getByRole("button", { name: "signer" }));
+    expect(await within(signature).findByText("The customer or driver signed. Their signature goes with the ticket.")).toBeInTheDocument();
+    fireEvent.click(sign);
+
+    await screen.findByText(/^Ticket 102 signed/);
+    const [command] = await env.db.outbox.toArray();
+    const record = (command?.payload as { record: { customerSignature?: string } }).record;
+    expect(record.customerSignature).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect((await env.db.deskTickets.toArray())[0]?.customerSigned).toBe(true);
+  });
+
+  it("signs without the customer's signature once it is removed", async () => {
+    const { env, pass, sign } = await ready([{ id: "b1", first: 101, last: 150, next: 102 }]);
+    const signature = within(pass).getByRole("region", { name: "Customer or driver signature (optional)" });
+    fireEvent.click(within(signature).getByRole("button", { name: "Have the customer or driver sign" }));
+    fireEvent.click(await within(signature).findByRole("button", { name: "signer" }));
+
+    fireEvent.click(await within(signature).findByRole("button", { name: "Remove the signature" }));
+    fireEvent.click(sign);
+
+    await screen.findByText(/^Ticket 102 signed/);
+    const [command] = await env.db.outbox.toArray();
+    expect(command?.payload).not.toHaveProperty("record.customerSignature");
+    expect((await env.db.deskTickets.toArray())[0]?.customerSigned).toBe(false);
   });
 
   it("says why it cannot sign with no number left, and keeps the truck open", async () => {
