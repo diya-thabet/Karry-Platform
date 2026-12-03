@@ -19,7 +19,10 @@ async function fetchNumbering(call: DeskCall): Promise<DeskNumberingAnswer | nul
 /** Reserves a block of the server's default size; the idempotency key makes a retried request reserve it once. */
 async function reserveBlock(call: DeskCall): Promise<boolean> {
   const key = uuidv7();
-  const withKey: typeof fetch = (url, init) => call.send(url, { ...init, headers: { ...(init?.headers as Record<string, string>), "Idempotency-Key": key } });
+  // Called as a plain function, never as `call.send(...)`: the browser's fetch throws "Illegal invocation" when its
+  // `this` is another object (the desk never reserved a block in the browser, slice 9b).
+  const { send } = call;
+  const withKey: typeof fetch = (url, init) => send(url, { ...init, headers: { ...(init?.headers as Record<string, string>), "Idempotency-Key": key } });
   return (await deviceFetch(call.db, call.device, "POST", numberBlocksPath, withKey, {})).ok;
 }
 

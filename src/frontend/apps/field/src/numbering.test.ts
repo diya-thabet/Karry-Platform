@@ -15,7 +15,12 @@ async function tablet(role: DeviceRecord["role"], answers: { status: number; bod
     ...(role ? { role } : {}),
   });
   const sent: Sent[] = [];
-  const send = vi.fn((url: string | URL | Request, init?: RequestInit) => {
+  // Like the browser's fetch: called on another object (`call.send(...)`), it throws "Illegal invocation".
+  const send = vi.fn(function fetchLike(this: unknown, url: string | URL | Request, init?: RequestInit) {
+    if (this !== undefined && this !== globalThis) {
+      throw new TypeError("Illegal invocation");
+    }
+
     const headers = new Headers(init?.headers);
     sent.push({ method: init?.method ?? "GET", url: url instanceof Request ? url.url : url.toString(), idempotencyKey: headers.get("Idempotency-Key") });
     const answer = answers.shift();

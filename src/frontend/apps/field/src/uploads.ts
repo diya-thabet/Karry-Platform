@@ -1,4 +1,4 @@
-import { applyReceipts, markUploaded, nextBatch, purgeBlobs, type BlobRecord, type CommandReceipt, type DeviceRecord, type KarryOfflineDb } from "@karry/offline";
+import { applyReceipts, markUploaded, nextBatch, purgeBlobs, watchOutbox, type BlobRecord, type CommandReceipt, type DeviceRecord, type KarryOfflineDb } from "@karry/offline";
 import { deviceFetch, nextRefreshMs, pullChanges, refreshEveryMs, type PullOutcome } from "./sync";
 import { refreshNumbering } from "./numbering";
 
@@ -144,6 +144,21 @@ export const uploadEveryMs = 2 * 60 * 1000;
 
 /** The longest wait after repeated failures. */
 export const maxBackoffMs = 30 * 60 * 1000;
+
+/**
+ * Calls `send` each time a command joins the outbox (more pending than before; not for what is pending already), so a
+ * signed ticket or shift entry leaves at once when the tablet is online instead of at the next refresh. Returns the stop.
+ */
+export function whenQueued(db: KarryOfflineDb, send: () => void): () => void {
+  let last: number | null = null;
+  return watchOutbox(db, ({ pending }) => {
+    if (last !== null && pending > last) {
+      send();
+    }
+
+    last = pending;
+  });
+}
 
 /**
  * When to exchange with the server next. With commands to send: every 2 minutes. After `failures` failed runs in a
