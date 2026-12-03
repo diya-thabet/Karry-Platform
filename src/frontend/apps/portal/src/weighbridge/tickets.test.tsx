@@ -87,9 +87,12 @@ describe("the company's scale tickets (P3.6 slice 1)", () => {
     expect(screen.getByText("12,500 kg")).toBeInTheDocument();
     expect(screen.getByText("Single pass on the registered tare")).toBeInTheDocument();
     expect(screen.getByText("CLI-0007 · Routes du Nord")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "PDF (A5)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ticket PDF (A5)" }));
     expect(await screen.findByText("Ticket PDF issued")).toBeInTheDocument();
     expect(api.requested.some((path) => path.includes("/documents/scale-tickets/0192f0c1-0000-7000-8000-00000000a002"))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Delivery note (80 mm roll)" }));
+    expect(await screen.findByText("Delivery note issued")).toBeInTheDocument();
+    expect(api.requested.some((path) => path.includes("/documents/delivery-notes/0192f0c1-0000-7000-8000-00000000a002"))).toBe(true);
   });
 
   it("hides the amount from a role that may not read prices, and says a ticket was numbered once online", async () => {

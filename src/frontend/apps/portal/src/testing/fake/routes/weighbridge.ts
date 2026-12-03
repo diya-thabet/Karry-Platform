@@ -155,7 +155,7 @@ function ticketRoutes(s: FakeState): Route[] {
       const found = s.tickets.find((t) => t.id === id);
       return found ? json(200, found) : problem(404, "weighbridge.ticket_not_found");
     }),
-    on("GET", /^\/api\/v1\/documents\/scale-tickets\/[^/]+$/, () => file([0x25, 0x50, 0x44, 0x46], "application/pdf")),
+    on("GET", /^\/api\/v1\/documents\/(scale-tickets|delivery-notes)\/[^/]+$/, () => file([0x25, 0x50, 0x44, 0x46], "application/pdf")),
   ];
 }
 
