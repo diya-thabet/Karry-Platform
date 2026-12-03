@@ -40,23 +40,19 @@ export interface Timing { count: number; medianSeconds: number; withinTarget: nu
 
 /** The median of the values (the mean of the two middle ones for an even count), or null for none. */
 export function median(values: number[]): number | null {
-  if (values.length === 0) {
-    return null;
-  }
-
   const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle] ?? null : ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2;
-}
-
-function timingOf(seconds: number[]): Timing | null {
-  const middle = median(seconds);
-  return middle === null ? null : { count: seconds.length, medianSeconds: Math.round(middle), withinTarget: seconds.filter((s) => s <= targetSeconds).length };
+  const low = sorted[Math.floor((sorted.length - 1) / 2)];
+  const high = sorted[Math.ceil((sorted.length - 1) / 2)];
+  return low === undefined || high === undefined ? null : (low + high) / 2;
 }
 
 /** The desk's timing over the tickets given, all of them and online and offline apart; tickets with no time are left out. */
 export function deskTiming(tickets: DeskTicketRecord[]): { all: Timing | null; online: Timing | null; offline: Timing | null } {
   const measured = tickets.flatMap((t) => (t.deskTime ? [{ seconds: t.deskTime.ms / 1000, online: t.deskTime.online }] : []));
-  const over = (online: boolean | null) => timingOf(measured.filter((m) => online === null || m.online === online).map((m) => m.seconds));
+  const over = (online: boolean | null): Timing | null => {
+    const seconds = measured.filter((m) => online === null || m.online === online).map((m) => m.seconds);
+    const middle = median(seconds);
+    return middle === null ? null : { count: seconds.length, medianSeconds: Math.round(middle), withinTarget: seconds.filter((x) => x <= targetSeconds).length };
+  };
   return { all: over(null), online: over(true), offline: over(false) };
 }
