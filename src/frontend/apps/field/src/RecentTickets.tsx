@@ -4,13 +4,13 @@ import { watchQuery, type OutboxStatus } from "@karry/offline";
 import { StatusChip, type Status } from "@karry/ui";
 import { recentTickets, ticketNumberText, type RecentTicket } from "./deskTickets";
 import { deskTiming, targetSeconds } from "./deskTiming";
-import { ReverseTicket } from "./TicketReversal";
+import { ReverseTicket, type CorrectTicket } from "./TicketReversal";
 import type { DeskSigning } from "./signTicket";
 import { PrintButtons } from "./TicketPrint";
 
 const chip: Record<OutboxStatus, Status> = { pending: "pending", waiting: "pending", confirmed: "ok", rejected: "error" };
 
-function RecentRow({ row, signing }: { row: RecentTicket; signing: DeskSigning }) {
+function RecentRow({ row, signing, onCorrect }: { row: RecentTicket; signing: DeskSigning; onCorrect: CorrectTicket }) {
   const { t, i18n } = useTranslation();
   const { ticket, status, code } = row;
   const kg = new Intl.NumberFormat(intlLocale(i18n.language)).format(ticket.netKg);
@@ -22,7 +22,7 @@ function RecentRow({ row, signing }: { row: RecentTicket; signing: DeskSigning }
       </div>
       {ticket.deskTime && <p className="text-sm text-text-muted">{t("field.desk.rowTime", { seconds: Math.round(ticket.deskTime.ms / 1000) })}</p>}
       <PrintButtons ticket={ticket} />
-      <ReverseTicket signing={signing} row={row} />
+      <ReverseTicket signing={signing} row={row} onCorrect={onCorrect} />
     </li>
   );
 }
@@ -50,9 +50,10 @@ function TimingSummary({ rows }: { rows: RecentTicket[] }) {
 
 /**
  * The tickets this desk signed last (P3.5 slice 7, ADR-0045 §13), newest first, each with where its command stands and
- * its print buttons: a reprint works offline, from the copy kept at signing; and its reversal (P3.6), asked for here.
+ * its print buttons: a reprint works offline, from the copy kept at signing; and its reversal (P3.6), asked for here,
+ * with the corrected ticket once a controller countersigned it.
  */
-export function RecentTickets({ signing }: { signing: DeskSigning }) {
+export function RecentTickets({ signing, onCorrect }: { signing: DeskSigning; onCorrect: CorrectTicket }) {
   const { t } = useTranslation();
   const { db } = signing;
   const [rows, setRows] = useState<RecentTicket[]>([]);
@@ -65,7 +66,7 @@ export function RecentTickets({ signing }: { signing: DeskSigning }) {
         : (
             <>
               <TimingSummary rows={rows} />
-              <ul>{rows.map((row) => <RecentRow key={row.ticket.id} row={row} signing={signing} />)}</ul>
+              <ul>{rows.map((row) => <RecentRow key={row.ticket.id} row={row} signing={signing} onCorrect={onCorrect} />)}</ul>
             </>
           )}
     </section>

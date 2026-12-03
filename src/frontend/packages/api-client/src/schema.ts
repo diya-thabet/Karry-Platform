@@ -4602,6 +4602,13 @@ export interface components {
             decimals: number | string;
             unit: string;
         };
+        /** @description What a corrected ticket replaces (ADR-0051 §3, US-P3-WB-02 AC2): the original ticket and its reversal. */
+        TicketCorrection: {
+            /** Format: uuid */
+            ticketId: string;
+            /** Format: uuid */
+            reversalId: string;
+        };
         TicketListResponse: {
             items: components["schemas"]["TicketResponse"][];
         };
@@ -4653,6 +4660,7 @@ export interface components {
             weighmaster: string;
             /** Format: date-time */
             issuedAt: string;
+            corrects?: null | components["schemas"]["TicketCorrection"];
             maskedFields?: null | string[];
         };
         /** @description A truck as the portal or an import sends it; the plate is given once, at registration. */

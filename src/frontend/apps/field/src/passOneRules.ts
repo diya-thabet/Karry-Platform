@@ -1,4 +1,4 @@
-import { uuidv7, type KarryOfflineDb, type OpenTruckRecord, type TruckRow } from "@karry/offline";
+import { uuidv7, type KarryOfflineDb, type OpenTruckRecord, type TicketCorrection, type TruckRow } from "@karry/offline";
 import type { Photo } from "./camera";
 
 /** `outbound`: a sale, the truck comes in empty; `inbound`: a supply, it comes in full (ADR-0044 §1). */
@@ -16,6 +16,8 @@ export interface PassOneInput {
   weight: string;
   photo: Photo | null;
   driver: string;
+  /** The original ticket and its effective reversal, when this weighing corrects one (P3.6 slice 5). */
+  corrects?: TicketCorrection;
 }
 
 /** Why the first pass cannot be kept yet, in the order of the form. */
@@ -75,6 +77,7 @@ export async function keepPassOne(db: KarryOfflineDb, truck: TruckRow, input: Pa
     id: uuidv7(), truckId: truck.id, plate: truck.plate, direction: input.direction, customerId: input.customerId, productId,
     driver: driver === "" ? null : driver, firstPass: { kg, at: who.at.toISOString(), photo }, weighmasterId: who.userId,
     ...(who.firstPassMs === undefined ? {} : { firstPassMs: who.firstPassMs }),
+    ...(input.corrects ? { corrects: input.corrects } : {}),
   };
   return db.transaction("rw", db.openTrucks, async () => {
     if (await db.openTrucks.where("truckId").equals(truck.id).count() > 0) {

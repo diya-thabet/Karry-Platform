@@ -1,5 +1,5 @@
 import { payloadHash, signEnvelope, type SignatureEnvelopeV1 } from "@karry/crypto";
-import { enqueueWith, uuidv7, type DeviceRecord, type KarryOfflineDb, type OpenTruckRecord, type OutboxRecord } from "@karry/offline";
+import { enqueueWith, uuidv7, type DeviceRecord, type KarryOfflineDb, type OpenTruckRecord, type OutboxRecord, type TicketCorrection } from "@karry/offline";
 import { photoReference, type Photo } from "./camera";
 import { nextNumber, takeNumber, type TicketNumber } from "./numberingRules";
 
@@ -15,7 +15,7 @@ export interface PassRecord { kg: number; at: string; source: "manual" | "stored
 /**
  * The ticket record, member for member as the server's strict `TicketRecord` reads it (no other member): its ID, its
  * number (final or provisional), the direction, the parties, both passes, a blocked customer's override and the hash of
- * the customer's or driver's signature. The price is not in it: the server freezes the price list's at issue.
+ * the customer's or driver's signature, and what a corrected ticket replaces. The price is not in it: the server freezes the price list's at issue.
  */
 export type TicketRecord = TicketNumber & {
   ticketId: string;
@@ -28,14 +28,15 @@ export type TicketRecord = TicketNumber & {
   secondPass: PassRecord;
   override?: { by: string; reason: string };
   customerSignature?: string;
+  corrects?: TicketCorrection;
 };
 
 /** The customer's or driver's handwritten signature (ADR-0045 §14): its PNG and the PNG's SHA-256 (hex). */
 export interface CustomerSignature { png: Uint8Array; sha256: string }
 
 /**
- * What the weighmaster signs: the open truck, its second pass, an override of a blocked customer, and the signature
- * the customer or driver gave before (optional).
+ * What the weighmaster signs: the open truck (with the ticket it corrects after an effective reversal, if any), its
+ * second pass, an override of a blocked customer, and the signature the customer or driver gave before (optional).
  */
 export interface TicketToSign {
   open: OpenTruckRecord;
@@ -60,6 +61,7 @@ const firstPhotoOf = (open: OpenTruckRecord) => open.firstPass.photo as Photo;
 /** The record of a ticket with this number. */
 export function ticketRecord(ticketId: string, input: TicketToSign, number: TicketNumber): TicketRecord {
   const { open, second, override, customerSignature } = input;
+  const { corrects } = open;
   return {
     ticketId, ...number, direction: open.direction, truckId: open.truckId,
     ...(open.driver === null ? {} : { driver: open.driver }),
@@ -69,6 +71,7 @@ export function ticketRecord(ticketId: string, input: TicketToSign, number: Tick
     secondPass: { kg: Number(second.kg), at: second.at.toISOString(), source: "manual", photo: photoReference(second.photo.capture.sha256) },
     ...(override === null ? {} : { override: { by: override.by.trim(), reason: override.reason.trim() } }),
     ...(customerSignature === null ? {} : { customerSignature: photoReference(customerSignature.sha256) }),
+    ...(corrects ? { corrects: { ticketId: corrects.ticketId, reversalId: corrects.reversalId } } : {}),
   };
 }
 

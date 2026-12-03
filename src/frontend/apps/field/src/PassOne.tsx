@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { Camera as CameraIcon, CircleCheck, RotateCcw, Scale } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
-import type { CustomerRow, KarryOfflineDb, ProductRow, TruckRow } from "@karry/offline";
+import type { CustomerRow, KarryOfflineDb, ProductRow, TicketCorrection, TruckRow } from "@karry/offline";
 import { Button, SelectField, TextField } from "@karry/ui";
 import type { Camera, Photo } from "./camera";
 import { PhotoCapture } from "./lazyParts";
@@ -9,6 +9,9 @@ import { PartBoundary } from "./PartBoundary";
 import { keepPassOne, passOneProblems, type Direction, type PassOneInput } from "./passOneRules";
 
 /** What the first pass needs from the desk. */
+/** A weighing that corrects a reversed ticket (P3.6 slice 5): what it replaces, and the original's number as shown. */
+export interface Correcting { corrects: TicketCorrection; number: string }
+
 export interface PassOneEnvironment {
   db: KarryOfflineDb;
   camera: Camera | null;
@@ -105,22 +108,27 @@ function Parties({ db, input, shown, change }: {
   );
 }
 
-export function PassOne({ environment, truck, elapsed, onKept, onCancel }: {
+export function PassOne({ environment, truck, correcting, elapsed, onKept, onCancel }: {
   environment: PassOneEnvironment;
   truck: TruckRow;
+  /** The reversed ticket this weighing corrects, if any. */
+  correcting?: Correcting | null;
   /** The weighmaster's time on this truck so far, in ms, kept with the pass (P3.5 slice 10, TC-P3-WB-020). */
   elapsed: () => number;
   onKept: () => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const [input, setInput] = useState<PassOneInput>({ direction: "outbound", customerId: null, productId: null, weight: "", photo: null, driver: "" });
+  const [input, setInput] = useState<PassOneInput>({
+    direction: "outbound", customerId: null, productId: null, weight: "", photo: null, driver: "", ...(correcting ? { corrects: correcting.corrects } : {}),
+  });
   const change = (values: Partial<PassOneInput>) => { setInput((current) => ({ ...current, ...values })); };
   const { keep, refused, shown } = useKeep(environment, truck, input, { elapsed, onKept });
 
   return (
     <section aria-label={t("field.desk.passOne")} className="flex flex-col gap-4 rounded-xl border-[length:var(--karry-border-width)] border-primary bg-surface p-4">
       <h2 className="text-2xl font-semibold">{t("field.desk.passOneOf", { plate: truck.plate })}</h2>
+      {correcting && <p className="rounded-lg bg-surface-muted p-3 font-medium">{t("field.desk.correcting", { number: correcting.number })}</p>}
       <SelectField label={t("field.desk.direction")} value={input.direction}
         options={(["outbound", "inbound"] as const).map((d) => ({ value: d, label: t(`field.desk.direction.${d}`) }))}
         onValueChange={(value) => { change({ direction: value as Direction }); }} />

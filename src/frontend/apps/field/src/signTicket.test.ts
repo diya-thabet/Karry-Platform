@@ -14,6 +14,7 @@ interface Vector {
   number: TicketNumber;
   override: { by: string; reason: string } | null;
   customerSignatureSha256: string | null;
+  corrects?: { ticketId: string; reversalId: string };
   record: Record<string, unknown> & { ticketId: string };
 }
 
@@ -25,7 +26,7 @@ const photo = (sha256: string, fill = 1): Photo => ({
 });
 
 const toSign = (v: Vector): TicketToSign => ({
-  open: { ...v.open, id: "o1", plate: "123 TU 4567", weighmasterId: "u1", firstPass: { kg: v.open.firstPass.kg, at: v.open.firstPass.at, photo: photo(v.open.firstPass.photoSha256) } },
+  open: { ...v.open, ...(v.corrects ? { corrects: v.corrects } : {}), id: "o1", plate: "123 TU 4567", weighmasterId: "u1", firstPass: { kg: v.open.firstPass.kg, at: v.open.firstPass.at, photo: photo(v.open.firstPass.photoSha256) } },
   second: { kg: v.second.kg, at: new Date(v.second.at), photo: photo(v.second.photoSha256, 9) },
   override: v.override,
   customerSignature: v.customerSignatureSha256 === null ? null : { png: new Uint8Array([137, 80, 78, 71]), sha256: v.customerSignatureSha256 },

@@ -32,6 +32,9 @@ public interface ITicketStore
     /// provisional number) is already on a ticket.
     /// </summary>
     Task<bool> TryAddAsync(ScaleTicket ticket, CancellationToken cancellationToken);
+
+    /// <summary>Whether a ticket already corrects the reversal <paramref name="reversalId"/>.</summary>
+    Task<bool> CorrectedAsync(Guid reversalId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -98,6 +101,9 @@ public sealed record TicketDraft
 
     /// <summary>The weighmaster may not sign on the desk's site now (Identity's answer when the command is handled).</summary>
     public bool SignerRefused { get; init; }
+
+    /// <summary>The original and its effective reversal, when the ticket corrects one (checked by <see cref="TicketCorrections"/>).</summary>
+    public TicketCorrection? Corrects { get; init; }
 }
 
 /// <summary>Where a ticket's facts come from in this module: its tickets, the trucks, and the numbering (blocks, settings).</summary>
@@ -170,6 +176,7 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
             Weighing = weighing.Value,
             Sale = sale.Value.Sale,
             Context = context.Issue,
+            Corrects = draft.Corrects,
         });
         return await SavedAsync(issued, cancellationToken).ConfigureAwait(false);
     }

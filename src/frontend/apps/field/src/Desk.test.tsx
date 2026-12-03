@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { generateDeviceKey, importPinKey, publicJwk } from "@karry/crypto";
 import { createI18n } from "@karry/i18n";
@@ -406,7 +406,7 @@ describe("weighbridge desk, signing the ticket (P3.5 slice 6b, ADR-0045 §12)", 
 });
 
 describe("weighbridge desk, reversing a ticket (P3.6 slice 3, ADR-0051 §1)", () => {
-  async function signedHere() {
+  async function signedHere(before?: (env: FieldEnvironment) => Promise<unknown>) {
     const env = await desk("weighbridge");
     await env.db.device.update("this", { deviceId: "0197abcd-1234-7000-8000-0000000000d1" });
     await env.db.deskTickets.put({
@@ -415,9 +415,21 @@ describe("weighbridge desk, reversing a ticket (P3.6 slice 3, ADR-0051 §1)", ()
       second: { kg: "38250", at: "2026-12-03T07:30:00Z" }, netKg: 24_000, weighmaster: "Sami Trabelsi (PB-1)", price: null, flags: [],
       signedAt: "2026-12-03T07:30:00Z",
     });
+    await before?.(env);
     await unlocked(env);
     return { env, recent: await screen.findByRole("region", { name: "Tickets signed here" }) };
   }
+
+  /** The ticket reversed on this desk, its reversal sent, and the controller's decision as the last pull brought it. */
+  const decided = (status: "effective" | "declined", declineReason: string | null = null) => async (env: FieldEnvironment) => {
+    const ticket = await env.db.deskTickets.get("0197abcd-0000-7000-8000-00000000f001");
+    if (!ticket) {
+      throw new Error("The ticket's copy is gone.");
+    }
+
+    await env.db.deskTickets.put({ ...ticket, reversal: { id: "r1", commandId: "c-reversal", reason: "Wrong product", signedAt: "2026-12-03T08:00:00Z" } });
+    await env.db.reversals.put({ id: "r1", ticketId: "0197abcd-0000-7000-8000-00000000f001", status, declineReason });
+  };
 
   it("asks why, signs the reversal for the weighmaster offline, and lists it with its state", async () => {
     const { env, recent } = await signedHere();
@@ -457,5 +469,41 @@ describe("weighbridge desk, reversing a ticket (P3.6 slice 3, ADR-0051 §1)", ()
     await env.db.outbox.put({ commandId: "c-refused", sequence: 1, type: "weighbridge.ticket.issue.v1", payload: {}, signature: "s", status: "rejected", attempts: 1, code: "weighbridge.no_price", flags: [], answeredAt: null, blobs: [] } as never);
     expect(await within(recent).findByText("Refused (weighbridge.no_price)")).toBeInTheDocument();
     expect(within(recent).getAllByRole("button", { name: "Reverse" })).toHaveLength(1);
+  });
+  it("once a controller countersigns, weighs the corrected ticket of the same truck, naming the original and its reversal (US-P3-WB-02 AC2)", async () => {
+    const { env, recent } = await signedHere(decided("effective"));
+
+    expect(await within(recent).findByText("Reversal countersigned: the ticket no longer counts")).toBeInTheDocument();
+    fireEvent.click(within(recent).getByRole("button", { name: "Weigh the corrected ticket" }));
+    const pass = await screen.findByRole("region", { name: "First pass" });
+    expect(within(pass).getByText("Corrected ticket for ticket 102: it replaces the reversed ticket.")).toBeInTheDocument();
+    fireEvent.change(within(pass).getByLabelText(/^Weight on the indicator/), { target: { value: "14 250" } });
+    fireEvent.click(within(pass).getByRole("combobox", { name: /^Product/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "G-0/31 · Grave 0/31.5" }));
+    fireEvent.click(within(pass).getByRole("button", { name: "Photograph the indicator" }));
+    fireEvent.loadedData(await screen.findByLabelText("Camera: frame what to photograph"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Take the photo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Keep this photo/ }));
+    fireEvent.click(await within(pass).findByRole("button", { name: "Keep the first pass" }));
+
+    expect(await screen.findByRole("heading", { name: "Second pass of 123 TU 4567" })).toBeInTheDocument();
+    const [open] = await env.db.openTrucks.toArray();
+    expect([open?.truckId, open?.corrects]).toEqual(["t1", { ticketId: "0197abcd-0000-7000-8000-00000000f001", reversalId: "r1" }]);
+    await waitFor(() => { expect(within(recent).queryByRole("button", { name: "Weigh the corrected ticket" })).not.toBeInTheDocument(); });
+  });
+
+  it("shows a declined reversal with the controller's reason, and lets the weighmaster reverse the ticket again", async () => {
+    const { env, recent } = await signedHere(decided("declined", "The weights are right"));
+
+    expect(await within(recent).findByText("Reversal declined by a controller: the ticket stands")).toBeInTheDocument();
+    expect(within(recent).getByText("Controller's reason: The weights are right")).toBeInTheDocument();
+    expect(within(recent).queryByRole("button", { name: "Weigh the corrected ticket" })).not.toBeInTheDocument();
+    fireEvent.click(within(recent).getByRole("button", { name: "Reverse" }));
+    const form = within(recent).getByRole("form", { name: "Reverse this ticket" });
+    fireEvent.change(within(form).getByLabelText(/^Why is this ticket wrong\?/), { target: { value: "Wrong customer" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Sign the reversal" }));
+
+    expect(await within(recent).findByText("Reversal to send")).toBeInTheDocument();
+    expect((await env.db.deskTickets.get("0197abcd-0000-7000-8000-00000000f001"))?.reversal?.reason).toBe("Wrong customer");
   });
 });
