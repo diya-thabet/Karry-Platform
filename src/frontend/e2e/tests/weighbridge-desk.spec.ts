@@ -1,6 +1,7 @@
 import { type Browser, type Page } from "@playwright/test";
 import { expect, test } from "./guard";
 import { enrolledTablet, enrollmentCode, portal, sign, signIn } from "./fieldTablet";
+import { secondFactor } from "./totp";
 
 // The weighbridge desk of company B at CAR-KAK (P3.5 slice 9b, ADR-0045), on the demo seed's weighbridge: product
 // G-0/31.5 at the site's price, customer CLI-001, trucks RC-2741-B (tare 14 250 kg) and RC-3315-C (tare 12 800 kg).
@@ -62,7 +63,10 @@ async function numberingPolicy(browser: Browser, policy: string) {
   const context = await browser.newContext({ locale: "fr-FR" });
   const admin = await context.newPage();
   await admin.goto(`${portal("demo-carriere-b")}/settings/numbering`);
-  await signIn(admin, "tenant-admin@demo-carriere-b.karry.test");
+  const tenantAdmin = "tenant-admin@demo-carriere-b.karry.test";
+  await signIn(admin, tenantAdmin);
+  // A privileged role signs in with a second factor (enrolled at its first sign-in).
+  await secondFactor(admin, tenantAdmin);
   const form = admin.getByRole("form", { name: "Postes sans numéro" });
   await form.getByRole("combobox", { name: /^Quand un poste n’a plus de numéro/u }).click();
   await admin.getByRole("option", { name: policy }).click();
