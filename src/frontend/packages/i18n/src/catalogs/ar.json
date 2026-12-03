@@ -2088,6 +2088,7 @@
   "portal.tickets.flag.STORED_TARE": "وزنة واحدة على الفارغ المسجل",
   "portal.tickets.flag.RULE-WB-07": "خدمة عميل محظور (استثناء)",
   "portal.tickets.flag.SIGNER_NOT_ALLOWED": "وقّعه شخص غير مسموح له في الموقع",
+  "portal.tickets.flag.AFTER_CLOSE": "أُغلق يومها قبل وصولها إلى الخادم",
   "portal.tickets.flag.ORDER_OVER_TOLERANCE": "تجعل طلبيتها تتجاوز الهامش المسموح",
   "portal.tickets.flag.RULE-WB-01": "الفارغ بعيد عن الفارغ المسجل",
   "portal.tickets.flag.RULE-WB-02": "الصافي أعلى من الحمولة القانونية",

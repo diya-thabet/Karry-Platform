@@ -50,6 +50,7 @@ public sealed class EndpointAuthorizationTests
         ["PresignSyncBlob"] = "A pre-signed upload for the tablet's own content-addressed key (its tenant and device from the signed request, never the body), only for that checksum and type, for 15 minutes.",
         ["ReserveNumberBlock"] = "The next block of ticket numbers of the desk's own site (site and device from the signed request, never the body), under a row lock; idempotent (ADR-0043).",
         ["GetDeskNumbering"] = "The company's numbering policy and stored-tare setting, and the calling desk's own open blocks.",
+        ["GetDeskDay"] = "The day of the desk's own site (the site from the signed request, never the query): the server's totals and their hash, and its close once closed (ADR-0051 §6).",
     };
 
     /// <summary>Endpoints without a tenant: anonymous or for platform operators only.</summary>

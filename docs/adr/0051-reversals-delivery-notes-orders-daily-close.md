@@ -158,6 +158,27 @@ a desk may call, an owner decision shared with slice 7b.
 - **Reversals:** a reversal countersigned after the close is reported the same way, beside the close and never inside
   it.
 
+*As built (P3.6 slice 9a, the server):*
+
+- **Totals:** in whole kg, not tonnes, so the signed JSON reads the same on the server and the desk: the tickets that count,
+  the ones taken out by an effective reversal (`reversed`), and lines per product and per customer (`id` null for
+  walk-in sales), sorted by ID so the same day always hashes the same. The hash is Trust's canonical JSON hash of the
+  totals.
+- **Reading the day:** `GET /weighbridge/desk/day?day=` is for a desk only: the site is its device's. It answers the day's
+  instants on the site's clock, the site's today, the totals and their hash, and the close once there is one.
+- **The close:** the sync command `weighbridge.day.close.v1` carries the record `weighbridge.daily_close` (`closeId`, `day`,
+  `totals`, `totalsHash`). It is refused when:
+  - the totals do not hash to the record's hash (`weighbridge.close_invalid`);
+  - the day's tickets changed since they were read (`weighbridge.close_totals_changed`: read them again and sign again);
+  - the day is after the site's today (`weighbridge.close_day_future`);
+  - the day is closed already (`weighbridge.day_closed`).
+- **Storage:** the close is stored with the instants it covers, so a later ticket is placed by its second pass without
+  the time zone. `daily_closes` refuses every update and deletion (a trigger), and the close is ledgered as
+  `weighbridge.day_closed.v1`.
+- **Later tickets:** a ticket whose second pass falls on a closed day is issued and flagged `AFTER_CLOSE`; the close keeps
+  the totals it signed.
+- **Still to come:** the close's PDF, and the portal's listing of later tickets and reversals beside the close.
+
 ## Consequences
 
 - No signed record is ever changed: a correction is a reversal plus a new ticket, and both are signed.

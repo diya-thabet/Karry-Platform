@@ -40,6 +40,8 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
 
     public DbSet<TicketReversal> Reversals => Set<TicketReversal>();
 
+    public DbSet<DailyClose> Closes => Set<DailyClose>();
+
     private static readonly System.Text.Json.JsonSerializerOptions SnapshotJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
@@ -90,6 +92,7 @@ public sealed class WeighbridgeDbContext(DbContextOptions<WeighbridgeDbContext> 
         MapNumbering(modelBuilder);
         MapTickets(modelBuilder);
         ReversalMapping.Map(modelBuilder);
+        DailyCloseMapping.Map(modelBuilder);
     }
 
     /// <summary>
@@ -500,6 +503,11 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<ReversalDecisions>();
         services.AddScoped<ReversalReading>();
         services.AddSyncCommandHandler<ReverseTicket>(ReverseTicket.Name);
+        services.AddScoped<IDailyCloseStore, DailyCloseStore>();
+        services.AddScoped<SiteDays>();
+        services.AddScoped<DayTotalsReading>();
+        services.AddScoped<DayCloseServices>();
+        services.AddSyncCommandHandler<CloseDay>(CloseDay.Name);
         services.AddScoped<Karry.BuildingBlocks.Sync.ISyncSource, ReversalsSync>();
         return services;
     }

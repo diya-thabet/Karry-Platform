@@ -2088,6 +2088,7 @@
   "portal.tickets.flag.STORED_TARE": "Une seule pesée sur la tare enregistrée",
   "portal.tickets.flag.RULE-WB-07": "Client bloqué servi (dérogation)",
   "portal.tickets.flag.SIGNER_NOT_ALLOWED": "Signé par une personne non autorisée sur le site",
+  "portal.tickets.flag.AFTER_CLOSE": "Sa journée était clôturée avant son arrivée au serveur",
   "portal.tickets.flag.ORDER_OVER_TOLERANCE": "Fait dépasser sa commande au-delà de la tolérance",
   "portal.tickets.flag.RULE-WB-01": "Tare éloignée de la tare enregistrée",
   "portal.tickets.flag.RULE-WB-02": "Net au-dessus de la charge utile légale",

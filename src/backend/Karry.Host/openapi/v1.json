@@ -8062,6 +8062,67 @@
         }
       }
     },
+    "/api/v1/weighbridge/desk/day": {
+      "get": {
+        "tags": [
+          "DailyCloseEndpoints"
+        ],
+        "operationId": "GetDeskDay",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaySummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -14449,6 +14510,135 @@
         },
         "description": "A customer. `AllowedSiteIds` empty means every site; `CreditLimit` is the sensitive field\n`sales.customers.credit-limit` (absent and listed in `maskedFields` for roles that may not read it)."
       },
+      "DayCloseResponse": {
+        "required": [
+          "id",
+          "closedAt",
+          "weighmaster",
+          "totals",
+          "totalsHash"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "weighmaster": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/DayTotals"
+          },
+          "totalsHash": {
+            "type": "string"
+          }
+        },
+        "description": "A day's close: who signed it and when, and the totals it signed."
+      },
+      "DaySummaryResponse": {
+        "required": [
+          "day",
+          "from",
+          "to",
+          "today",
+          "totals",
+          "totalsHash"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "totals": {
+            "description": "Count and net in whole kg, per product and per customer (null: walk-in sales); effectively reversed tickets apart.",
+            "$ref": "#/components/schemas/DayTotals"
+          },
+          "totalsHash": {
+            "type": "string",
+            "description": "The canonical JSON hash of DayTotals DaySummaryResponse.Totals, which the close record signs."
+          },
+          "close": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DayCloseResponse"
+              }
+            ]
+          }
+        },
+        "description": "A site's day: the instants it covers, the site's today, the server's totals and their hash, and its close once closed."
+      },
+      "DayTotals": {
+        "required": [
+          "tickets",
+          "reversed",
+          "netKg",
+          "products",
+          "customers"
+        ],
+        "type": "object",
+        "properties": {
+          "tickets": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "reversed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The day's tickets whose reversal is effective: they and their reversal weigh zero together.",
+            "format": "int32"
+          },
+          "netKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TotalLine"
+            }
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TotalLine"
+            }
+          }
+        },
+        "description": "A site's day as the close signs it (ADR-0051 §6): the tickets that count and their net in whole kg (integers, so the\nsigned JSON reads the same on every side), the tickets taken out by an effective reversal, and the lines per product\nand per customer, sorted so the totals hash the same wherever they are built."
+      },
       "DensityInput": {
         "required": [
           "bank",
@@ -20569,6 +20759,39 @@
           }
         }
       },
+      "TotalLine": {
+        "required": [
+          "tickets",
+          "netKg"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "tickets": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "netKg": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        },
+        "description": "One line of a day's totals: a product or a customer (null: walk-in sales), its tickets and their net in whole kg."
+      },
       "TruckInput": {
         "required": [
           "plate",
@@ -21253,6 +21476,9 @@
     },
     {
       "name": "ReversalEndpoints"
+    },
+    {
+      "name": "DailyCloseEndpoints"
     },
     {
       "name": "AssetsModule"

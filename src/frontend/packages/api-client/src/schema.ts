@@ -1732,6 +1732,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weighbridge/desk/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeskDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3174,6 +3190,51 @@ export interface components {
             changedAt: string;
             version: string;
             maskedFields?: null | string[];
+        };
+        /** @description A day's close: who signed it and when, and the totals it signed. */
+        DayCloseResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            closedAt: string;
+            /** Format: uuid */
+            weighmaster: string;
+            totals: components["schemas"]["DayTotals"];
+            totalsHash: string;
+        };
+        /** @description A site's day: the instants it covers, the site's today, the server's totals and their hash, and its close once closed. */
+        DaySummaryResponse: {
+            /** Format: date */
+            day: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** Format: date */
+            today: string;
+            /** @description Count and net in whole kg, per product and per customer (null: walk-in sales); effectively reversed tickets apart. */
+            totals: components["schemas"]["DayTotals"];
+            /** @description The canonical JSON hash of DayTotals DaySummaryResponse.Totals, which the close record signs. */
+            totalsHash: string;
+            close?: null | components["schemas"]["DayCloseResponse"];
+        };
+        /**
+         * @description A site's day as the close signs it (ADR-0051 §6): the tickets that count and their net in whole kg (integers, so the
+         *     signed JSON reads the same on every side), the tickets taken out by an effective reversal, and the lines per product
+         *     and per customer, sorted so the totals hash the same wherever they are built.
+         */
+        DayTotals: {
+            /** Format: int32 */
+            tickets: number | string;
+            /**
+             * Format: int32
+             * @description The day's tickets whose reversal is effective: they and their reversal weigh zero together.
+             */
+            reversed: number | string;
+            /** Format: int64 */
+            netKg: number | string;
+            products: components["schemas"]["TotalLine"][];
+            customers: components["schemas"]["TotalLine"][];
         };
         /** @description Densities as the API receives them (t/m³; moisture as a mass fraction). */
         DensityInput: {
@@ -4828,6 +4889,15 @@ export interface components {
         ToleranceInput: {
             /** Format: double */
             orderTolerancePercent: null | number | string;
+        };
+        /** @description One line of a day's totals: a product or a customer (null: walk-in sales), its tickets and their net in whole kg. */
+        TotalLine: {
+            /** Format: uuid */
+            id?: null | string;
+            /** Format: int32 */
+            tickets: number | string;
+            /** Format: int64 */
+            netKg: number | string;
         };
         /** @description A truck as the portal or an import sends it; the plate is given once, at registration. */
         TruckInput: {
@@ -11305,6 +11375,55 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeskDay: {
+        parameters: {
+            query: {
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaySummaryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
