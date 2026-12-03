@@ -73,7 +73,7 @@ async function numberingPolicy(browser: Browser, policy: string) {
   const save = form.getByRole("button", { name: "Enregistrer" });
   if (await save.isEnabled()) {
     await save.click();
-    await expect(admin.getByText("Numérotation enregistrée")).toBeVisible();
+    await expect(admin.getByText("Numérotation enregistrée").first()).toBeVisible();
   }
 
   await context.close();
