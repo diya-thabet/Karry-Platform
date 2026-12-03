@@ -364,7 +364,10 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   - `CompanyDays.DateOf` (Sales.Application) is the company-day rule shared by the price quote and the desk's prices.
   - Each source has a test in its own module (`ProductsAndPricesApiTests`, `TrucksApiTests`): the coverage gate is per assembly, and the Host test alone may not count.
 - **CodeScene on slice 2:** a row record with only primitive positional values (`CustomerSyncRow(Guid, string, string, string)`) counts as primitive obsession for the file; `required` init properties pass. Private helpers taking `(Guid, DateTimeOffset?)` were packed into a `DeskPull` record struct.
-- **Mistake (line endings):** Python `open(p, 'w')` on Windows writes CRLF; `dotnet format` then fails with ENDOFLINE. Write with `newline=''` (or use Edit), and count `` with `tr -cd '' | wc -c` (Git Bash `grep $''` missed them).
+- **Mistake (line endings):** Python `open(p, 'w')` on Windows writes CRLF; `dotnet format` then fails with ENDOFLINE. Write with `newline=''` (or use Edit), and count `
+` with `tr -cd '
+' | wc -c` (Git Bash `grep $'
+'` missed them).
 - **Mistake (git):** a background `git commit && git push` raced a branch switch (`index.lock`). Wait for a background git command before running another.
 - **Slice 3** (#340, ADR-0045 §6): `DeviceRecord.role`, `DeskHome` in `App.tsx`, `Desk.tsx` (plate search, truck card), Dexie v9, `searchTrucks`/`plateKey` in `@karry/offline`; `lastRefresh` reads the field collections only. Enter searches the current text when the list shown is for earlier keystrokes (the test caught the race).
 - **Slice 4** (#341, ADR-0045 §7): `PassOne.tsx` (form), `passOneRules.ts` (`weighedKg`, `passOneProblems`, `keepPassOne`, `openTrucks`), Dexie v10 `openTrucks`.
@@ -397,7 +400,11 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   - The first CI run found a real bug: the desk never reserved a number block in a browser. `reserveBlock` called `call.send(...)`, and the browser's `fetch` throws "Illegal invocation" when its `this` is another object (the error was caught as "failed"). The unit tests' `vi.fn` did not care; their `send` now throws as fetch does. Never call a stored `fetch` as a method.
   - The shared `sign()` helper drew off-screen when the pad was below the fold (the desk's long second pass): it scrolls the pad into view first.
   - The second run: a ticket signed online stayed "À envoyer". The sync timer only re-runs at the refresh interval when nothing was pending at the last sync, and the desk stays on one screen. `whenQueued` (uploads.ts) makes `ReferenceStatus` sync as soon as a command joins the outbox while online (field tablets too).
-- **Next:** the provisional number in the browser (TC-P3-WB-006: `provisional_allowed` set for the test); slice 7b, the server PDF from the desk (needs a device-authorized route or the weighmaster's user token: a server decision); then 10 (usability protocol).
+- **Slice 9b merged (#348).**
+- **Slice 10** (this branch): the desk's timing (ADR-0045 §15, TC-P3-WB-020). `deskTiming.ts`: `workClock` (begins at the first key in the plate field or an open truck chosen; stops when a pass is kept, signed or cancelled), the first pass's ms kept with the open truck (`firstPassMs`, passed into `keepPassOne`), the truck's time and online/offline on the print copy (`deskTime`); `deskTiming` gives the median against 90 s, online and offline apart, shown above the recent tickets. Nothing is sent to the server. The owner's session follows `docs/04-phases/phase-03-weighbridge-fuel-pilot/p3.5-usability-protocol.md`.
+  - A desk ticket's ID is a new UUIDv7 at signing, not the open truck's ID: find the open truck by its truck.
+  - Rewriting an open truck with `db.openTrucks.update` in jsdom (fake-indexeddb) emptied its photo's `Uint8Array`: write a value with the record when it is added rather than updating a record holding binary.
+- **Next:** the provisional number in the browser (TC-P3-WB-006: `provisional_allowed` set for the test); slice 7b, the server PDF from the desk (needs a device-authorized route or the weighmaster's user token: a server decision); the owner's usability session (protocol above).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

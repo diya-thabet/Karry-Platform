@@ -7,6 +7,7 @@ import { openTrucks } from "./passOneRules";
 import { PassOne, type PassOneEnvironment } from "./PassOne";
 import { PassTwo } from "./PassTwo";
 import { ticketNumberText } from "./deskTickets";
+import { noteTicketTime, workClock } from "./deskTiming";
 import { RecentTickets } from "./RecentTickets";
 import { PrintButtons } from "./TicketPrint";
 
@@ -135,20 +136,20 @@ function SignedNotice({ ticket }: { ticket: DeskTicketRecord }) {
 }
 
 /** The chosen truck and what comes next: its first pass, or (open already) its second pass. */
-function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone, onSigned }: {
-  environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: boolean; onWeigh: () => void; onDone: () => void;
-  onSigned: (ticket: DeskTicketRecord) => void;
+function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone }: {
+  environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: boolean; onWeigh: () => void;
+  onDone: { elapsed: () => number; kept: () => void; cancelled: () => void; signed: (ticket: DeskTicketRecord) => void };
 }) {
   const { t } = useTranslation();
   if (weighing && !open) {
-    return <PassOne environment={environment} truck={truck} onKept={onDone} onCancel={onDone} />;
+    return <PassOne environment={environment} truck={truck} elapsed={onDone.elapsed} onKept={onDone.kept} onCancel={onDone.cancelled} />;
   }
 
   return (
     <>
       <TruckCard truck={truck} />
       {open
-        ? <PassTwo key={open.id} environment={environment} open={open} truck={truck} onSigned={onSigned} />
+        ? <PassTwo key={open.id} environment={environment} open={open} truck={truck} onSigned={onDone.signed} />
         : (
             <Button onClick={onWeigh} className="min-h-16 text-xl">
               <Scale aria-hidden className="size-7" />
@@ -157,6 +158,23 @@ function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone, onSi
           )}
     </>
   );
+}
+
+/**
+ * The desk's clock (P3.5 slice 10, TC-P3-WB-020): `begin` at the first thing done for a truck; the first pass's time
+ * kept with the open truck, the truck's whole time on the ticket's print copy when it is signed.
+ */
+function useDeskClock(db: PassOneEnvironment["db"]) {
+  const [clock] = useState(() => workClock());
+  return {
+    begin: clock.begin,
+    elapsed: clock.elapsed,
+    stop: clock.stop,
+    signed: (ticket: DeskTicketRecord, open: OpenTruckRecord | undefined) => {
+      const time = { firstPassMs: open?.firstPassMs, secondPassMs: clock.stop(), online: navigator.onLine };
+      return noteTicketTime(db, ticket, time).catch(() => ticket);
+    },
+  };
 }
 
 /**
@@ -181,7 +199,16 @@ export function Desk({ who, lock, environment, status }: {
   const refresh = useCallback(() => { void openTrucks(db).then(setOpen); }, [db]);
   useEffect(refresh, [refresh]);
   const search = useCallback((text: string) => searchTrucks(db, text), [db]);
-  const select = (chosen: TruckRow | null, weigh: boolean) => { setTruck(chosen); setWeighing(weigh); };
+  const clock = useDeskClock(db);
+  const chosenOpen = truck ? open.find((o) => o.truckId === truck.id) : undefined;
+  const show = (chosen: TruckRow | null, weigh: boolean) => { setTruck(chosen); setWeighing(weigh); };
+  const select = (chosen: TruckRow | null, weigh: boolean) => { clock.begin(); show(chosen, weigh); };
+  const done = {
+    elapsed: clock.elapsed,
+    kept: () => { clock.stop(); setWeighing(false); refresh(); },
+    cancelled: () => { clock.stop(); setWeighing(false); refresh(); },
+    signed: (ticket: DeskTicketRecord) => { void clock.signed(ticket, chosenOpen).then(setSigned); show(null, false); refresh(); },
+  };
 
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col gap-6 p-4">
@@ -203,9 +230,8 @@ export function Desk({ who, lock, environment, status }: {
           {signed && <SignedNotice ticket={signed} />}
           <PlateSearch search={search} onSelect={select} />
           {truck && (
-            <ChosenTruck environment={environment} truck={truck} open={open.find((o) => o.truckId === truck.id)} weighing={weighing}
-              onWeigh={() => { setWeighing(true); }} onDone={() => { setWeighing(false); refresh(); }}
-              onSigned={(ticket) => { setSigned(ticket); select(null, false); refresh(); }} />
+            <ChosenTruck environment={environment} truck={truck} open={chosenOpen} weighing={weighing}
+              onWeigh={() => { setWeighing(true); }} onDone={done} />
           )}
         </main>
         <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">

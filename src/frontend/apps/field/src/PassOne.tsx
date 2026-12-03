@@ -64,7 +64,7 @@ export function IndicatorPhoto({ environment, photo, onPhoto }: { environment: P
  * typed with the weight field focused, the indicator photo. Kept on the desk; the truck is then open.
  */
 /** Keeping the pass: the problems shown once the weighmaster tried, and whether the truck was open already. */
-function useKeep(environment: PassOneEnvironment, truck: TruckRow, input: PassOneInput, onKept: () => void) {
+function useKeep(environment: PassOneEnvironment, truck: TruckRow, input: PassOneInput, kept: { elapsed: () => number; onKept: () => void }) {
   const [tried, setTried] = useState(false);
   const [refused, setRefused] = useState(false);
   const problems = passOneProblems(input);
@@ -74,9 +74,9 @@ function useKeep(environment: PassOneEnvironment, truck: TruckRow, input: PassOn
       return;
     }
 
-    const kept = await keepPassOne(environment.db, truck, input, { userId: environment.userId, at: new Date() });
-    if (kept) {
-      onKept();
+    const open = await keepPassOne(environment.db, truck, input, { userId: environment.userId, at: new Date(), firstPassMs: kept.elapsed() });
+    if (open) {
+      kept.onKept();
     } else {
       setRefused(true);
     }
@@ -105,16 +105,18 @@ function Parties({ db, input, shown, change }: {
   );
 }
 
-export function PassOne({ environment, truck, onKept, onCancel }: {
+export function PassOne({ environment, truck, elapsed, onKept, onCancel }: {
   environment: PassOneEnvironment;
   truck: TruckRow;
+  /** The weighmaster's time on this truck so far, in ms, kept with the pass (P3.5 slice 10, TC-P3-WB-020). */
+  elapsed: () => number;
   onKept: () => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
   const [input, setInput] = useState<PassOneInput>({ direction: "outbound", customerId: null, productId: null, weight: "", photo: null, driver: "" });
   const change = (values: Partial<PassOneInput>) => { setInput((current) => ({ ...current, ...values })); };
-  const { keep, refused, shown } = useKeep(environment, truck, input, onKept);
+  const { keep, refused, shown } = useKeep(environment, truck, input, { elapsed, onKept });
 
   return (
     <section aria-label={t("field.desk.passOne")} className="flex flex-col gap-4 rounded-xl border-[length:var(--karry-border-width)] border-primary bg-surface p-4">

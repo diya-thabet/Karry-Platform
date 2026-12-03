@@ -163,6 +163,8 @@ describe("weighbridge desk shell (P3.5 slice 3, ADR-0045 §1)", () => {
     expect(screen.queryByRole("button", { name: "Weigh: first pass" })).not.toBeInTheDocument();
     const [kept] = await env.db.openTrucks.toArray();
     expect(kept).toMatchObject({ truckId: "t1", direction: "outbound", customerId: null, productId: "p1", weighmasterId, firstPass: { kg: "14250" } });
+    // The weighmaster's time on the pass, from the first key in the plate field (slice 10, TC-P3-WB-020).
+    expect(kept?.firstPassMs).toEqual(expect.any(Number));
     const keptPhoto = kept?.firstPass.photo as Photo;
     expect([keptPhoto.capture, Array.from(keptPhoto.content)]).toEqual([photo.capture, [1, 2, 3]]);
   });
@@ -284,13 +286,13 @@ describe("weighbridge desk, price preview (P3.5 slice 5c, ADR-0045 §10)", () =>
 });
 
 describe("weighbridge desk, signing the ticket (P3.5 slice 6b, ADR-0045 §12)", () => {
-  async function ready(blocks: { id: string; first: number; last: number; next: number }[]) {
+  async function ready(blocks: { id: string; first: number; last: number; next: number }[], firstPassMs?: number) {
     const env = await desk("weighbridge");
     await env.db.device.update("this", { deviceId: "0197abcd-1234-7000-8000-0000000000d1" });
     await env.db.numbering.put({ id: "this", policy: "online_only", storedTareAllowed: false, blocks, provisionalNext: 1, refreshedAt: "2026-12-03T06:00:00Z" });
     await env.db.openTrucks.put({
       id: "o1", truckId: "t1", plate: "123 TU 4567", direction: "outbound", customerId: null, productId: "p1", driver: null,
-      firstPass: { kg: "14250", at: "2026-12-03T07:00:00.000Z", photo }, weighmasterId,
+      firstPass: { kg: "14250", at: "2026-12-03T07:00:00.000Z", photo }, weighmasterId, ...(firstPassMs === undefined ? {} : { firstPassMs }),
     });
     await unlocked(env);
     fireEvent.click(await within(await screen.findByRole("region", { name: "Trucks on their first pass" })).findByRole("button", { name: /^123 TU 4567/ }));
@@ -340,6 +342,23 @@ describe("weighbridge desk, signing the ticket (P3.5 slice 6b, ADR-0045 §12)", 
     const [copy] = await env.db.deskTickets.toArray();
     expect(copy).toMatchObject({ number: { number: 102 }, netKg: 24000, weighmaster: "Sami Trabelsi (PB-1)" });
     print.mockRestore();
+  });
+
+  it("measures the truck's time at the desk, both passes, and shows the median against 90 s (slice 10, TC-P3-WB-020)", async () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const { env, sign } = await ready([{ id: "b1", first: 101, last: 150, next: 102 }], 40_000);
+    now += 35_400;
+
+    fireEvent.click(sign);
+
+    const recent = await screen.findByRole("region", { name: "Tickets signed here" });
+    expect(await within(recent).findByText("75 s at the desk")).toBeInTheDocument();
+    const summary = within(recent).getByRole("group", { name: "Time at the desk" });
+    expect(within(summary).getByText("Trucks measured: 1 · median 75 s · 1 in 90 s or less")).toBeInTheDocument();
+    expect(within(summary).getByText("Online: median 75 s (1)")).toBeInTheDocument();
+    expect((await env.db.deskTickets.toArray())[0]?.deskTime).toEqual({ ms: 75_400, online: true });
+    clock.mockRestore();
   });
 
   it("takes the customer's or driver's signature before the weighmaster's, in the record and on the print (slice 8, §14)", async () => {

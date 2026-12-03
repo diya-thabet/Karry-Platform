@@ -144,6 +144,11 @@ export interface DeskTicketRecord {
   signedAt: string;
   /** Whether the customer or driver signed too (P3.5 slice 8); absent on copies kept before. */
   customerSigned?: boolean;
+  /**
+   * The weighmaster's time at the desk for this truck, in ms (P3.5 slice 10, TC-P3-WB-020): the first pass and the
+   * second, without the loading between them; and whether the desk was online at signing. Absent on copies kept before.
+   */
+  deskTime?: { ms: number; online: boolean };
 }
 
 /** What a field user may read on the desk's site (Identity `fieldAccess`): sensitive fields such as `sales.prices.unit-price`. */
@@ -167,6 +172,8 @@ export interface OpenTruckRecord {
   firstPass: { kg: string; at: string; photo: unknown };
   /** Who weighed it (the unlocked person). */
   weighmasterId: string;
+  /** The weighmaster's time at the desk on the first pass, in ms (P3.5 slice 10); absent when not measured. */
+  firstPassMs?: number;
 }
 
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
