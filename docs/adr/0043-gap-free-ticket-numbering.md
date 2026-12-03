@@ -47,6 +47,14 @@ SharedKernel), instead of FsCheck. It is `NumberingModelTests` in the Weighbridg
 - every number handed out is issued exactly once or voided, and each desk's numbers rise in its issue order;
 - renumbering out of order and a counter that hands a number out twice both make it fail.
 
+### 4. The administrator's page (as built, the portal)
+
+The company's administrator (`weighbridge.numbering.manage`) changes the numbering in the portal under Settings ›
+Ticket numbering: the policy (the default stays `online_only`, and the page says to keep it until the legal advice),
+whether a desk may issue on the stored tare, and the blocks of the company's desks with their site and desk. What an
+open block has left is voided there, with the reason. Each change is its own call on the version the form was filled
+from (If-Match): the policy, then the stored tare on the policy's new version. A change asks for a recent sign-in first.
+
 ## Consequences
 
 - No duplicate numbers by construction; gaps only as signed, explained void ranges.

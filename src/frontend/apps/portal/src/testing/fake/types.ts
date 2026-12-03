@@ -48,6 +48,8 @@ export type Truck = components["schemas"]["TruckResponse"];
 export type TruckInput = components["schemas"]["TruckInput"];
 export type Hauler = components["schemas"]["HaulerResponse"];
 export type HaulerInput = components["schemas"]["HaulerInput"];
+export type NumberBlock = components["schemas"]["NumberBlockResponse"];
+export type NumberingSettings = components["schemas"]["NumberingSettingsResponse"];
 
 export interface Sent {
   method: string;
@@ -92,6 +94,10 @@ export interface FakeApiOptions {
   trucks?: Truck[];
   /** Haulers of `GET /weighbridge/haulers` (default: none). */
   haulers?: Hauler[];
+  /** The company's ticket numbering (default: `online_only`, no stored tare, version `"1"`). */
+  numbering?: Partial<NumberingSettings>;
+  /** Number blocks of `GET /weighbridge/number-blocks`, newest first (default: none). */
+  numberBlocks?: NumberBlock[];
   /** Price list versions of `GET /sales/price-lists` (default: none). */
   priceLists?: PriceList[];
   /** Answers of `GET /sales/prices` by product ID; a product without one has no price (404 `sales.no_price`). */
