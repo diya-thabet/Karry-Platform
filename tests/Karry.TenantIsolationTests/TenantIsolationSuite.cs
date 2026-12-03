@@ -66,6 +66,8 @@ public sealed class IsolationHost : IAsyncLifetime
         ANumberBlock = await SeedNumberBlockAsync(A.Id, ASite);
         ATicket = await SeedTicketAsync(A.Id, ASite, ATruck);
         AReversal = await SeedReversalAsync(A.Id, ASite, ATicket);
+        // Weighbridge (P3.6): A's site's day closed; only its desk reads it.
+        await SeedCloseAsync(A.Id, ASite);
         // Assets (P1.13): a machine of A on its site, to read, change, move or dispose.
         AAsset = await SeedAssetAsync(A.Id, ASite, "Alphamachine");
         AMeter = await SeedMeterAsync(A.Id, AAsset);
@@ -413,6 +415,15 @@ public sealed class IsolationHost : IAsyncLifetime
                 requested_at, status)
             VALUES ($1, $2, $3, gen_random_uuid(), $4, 'Alphareversal', gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'sha256:a1a1a1a1', now(), 'Pending')
             """, tenant, site, ticket);
+
+    private Task<Guid> SeedCloseAsync(Guid tenant, Guid site) => InsertAsync(
+            """
+            INSERT INTO weighbridge.daily_closes (id, tenant_id, site_id, day, from_at, to_at, totals, totals_hash, weighmaster, device_id, envelope_id,
+                command_id, record_hash, closed_at)
+            VALUES ($1, $2, $3, '2026-12-01', '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z',
+                '{"tickets":1,"reversed":0,"netKg":24242,"products":[],"customers":[]}', 'sha256:a1close', gen_random_uuid(), gen_random_uuid(),
+                gen_random_uuid(), gen_random_uuid(), 'sha256:a1close', now())
+            """, tenant, site);
 
     private Task<Guid> SeedProductAsync(Guid tenant, Guid material, string name) => InsertAsync(
             """

@@ -79,7 +79,7 @@ public sealed partial class TicketIssuingTests
 
     private static async Task<JsonElement> DayAsync(Quarry quarry, DateOnly day)
     {
-        var response = await quarry.Desk.SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/days/{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+        var response = await quarry.Desk.SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/desk/day?day={day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         return await Json(response);
     }

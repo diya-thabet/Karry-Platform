@@ -8062,7 +8062,7 @@
         }
       }
     },
-    "/api/v1/weighbridge/days/{day}": {
+    "/api/v1/weighbridge/desk/day": {
       "get": {
         "tags": [
           "DailyCloseEndpoints"
@@ -8071,7 +8071,7 @@
         "parameters": [
           {
             "name": "day",
-            "in": "path",
+            "in": "query",
             "required": true,
             "schema": {
               "type": "string",
@@ -8092,6 +8092,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/problem+json": {
                 "schema": {

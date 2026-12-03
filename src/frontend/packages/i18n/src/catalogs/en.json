@@ -2088,6 +2088,7 @@
   "portal.tickets.flag.STORED_TARE": "Single pass on the registered tare",
   "portal.tickets.flag.RULE-WB-07": "Blocked customer served (override)",
   "portal.tickets.flag.SIGNER_NOT_ALLOWED": "Signed by someone not allowed on the site",
+  "portal.tickets.flag.AFTER_CLOSE": "Its day was closed before it reached the server",
   "portal.tickets.flag.ORDER_OVER_TOLERANCE": "Takes its order past the tolerance",
   "portal.tickets.flag.RULE-WB-01": "Tare far from the registered tare",
   "portal.tickets.flag.RULE-WB-02": "Net above the legal payload",

@@ -1732,7 +1732,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/weighbridge/days/{day}": {
+    "/api/v1/weighbridge/desk/day": {
         parameters: {
             query?: never;
             header?: never;
@@ -11386,11 +11386,11 @@ export interface operations {
     };
     GetDeskDay: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
+            query: {
                 day: string;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -11402,6 +11402,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DaySummaryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */

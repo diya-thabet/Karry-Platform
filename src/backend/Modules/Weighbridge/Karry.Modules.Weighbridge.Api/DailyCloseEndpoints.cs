@@ -20,16 +20,17 @@ internal static class DailyCloseEndpoints
 {
     public static void Map(IEndpointRouteBuilder endpoints)
     {
-        // The desk (an enrolled tablet or PC, signed request): its site comes from its device, never from the request.
-        endpoints.MapGet("/days/{day}", DayAsync)
+        // The desk (an enrolled tablet or PC, signed request): its own site's day, the site from its device, never from the request.
+        endpoints.MapGet("/desk/day", DayAsync)
             .RequireDevice()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetDeskDay");
     }
 
     private static async Task<Results<Ok<DaySummaryResponse>, ProblemHttpResult>> DayAsync(
-        DateOnly day, ClaimsPrincipal user, [FromServices] DayTotalsReading reading, CancellationToken cancellationToken)
+        [FromQuery] DateOnly day, ClaimsPrincipal user, [FromServices] DayTotalsReading reading, CancellationToken cancellationToken)
     {
         var summary = await reading.SummaryAsync(DeviceCaller.From(user)!.Value.SiteId, day, cancellationToken).ConfigureAwait(false);
         return summary.IsSuccess ? TypedResults.Ok(DaySummaryResponse.Of(summary.Value)) : summary.Error.ToProblem();
