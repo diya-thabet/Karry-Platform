@@ -4,6 +4,7 @@ export const sections = [
   { path: "/sites", key: "portal.nav.sites", group: "operations" },
   { path: "/assets", key: "portal.nav.assets", group: "operations" },
   { path: "/weighbridge", key: "portal.nav.weighbridge", group: "operations" },
+  { path: "/sales/orders", key: "portal.nav.orders", group: "operations" },
   { path: "/review", key: "portal.nav.review", group: "operations" },
   { path: "/audit", key: "portal.nav.audit", group: "administration" },
   { path: "/settings", key: "portal.nav.settings", group: "administration" },

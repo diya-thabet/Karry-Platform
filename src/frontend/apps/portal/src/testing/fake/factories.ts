@@ -1,4 +1,4 @@
-import type { Asset, AuditEntry, Checklist, ConversionInput, Customer, DensityInput, DensityVersion, Device, Hauler, Hold, IntegrityFlag, IntegrityRule, Material, Meter, Notice, OperatorTenant, PriceList, Product, ReviewItem, Role, ScaleTicket, ShiftEntry, TicketReversal, Site, SiteInput, Subscription, SupportSession, Truck, User } from "./types";
+import type { Asset, AuditEntry, Checklist, ConversionInput, Customer, DensityInput, DensityVersion, Device, Hauler, Hold, IntegrityFlag, IntegrityRule, Material, Meter, Notice, OperatorTenant, PriceList, Product, ReviewItem, Role, SalesOrder, ScaleTicket, ShiftEntry, TicketReversal, Site, SiteInput, Subscription, SupportSession, Truck, User } from "./types";
 
 const fields = { "probe.quote.unit-price": "masked" };
 
@@ -187,6 +187,15 @@ export function ticketReversal(overrides: Partial<TicketReversal> = {}): TicketR
     id: "0192f0c1-0000-7000-8000-00000000b001", ticketId: scaleTicket().id, siteId: site().id, reason: "Wrong product: G-4/8 was loaded",
     weighmaster: scaleTicket().weighmaster, requestedAt: "2026-12-03T09:00:00Z", status: "pending", decidedBy: null, decidedAt: null,
     declineReason: null, version: '"1"', ...overrides,
+  };
+}
+
+/** An open order of customer CLI-0042 at Carrière Nord: 100 t of the default product, 24 t delivered. */
+export function salesOrder(overrides: Partial<SalesOrder> = {}): SalesOrder {
+  return {
+    id: "0192f0c1-0000-7000-8000-00000000c001", customerId: customer().id, siteId: site().id, productId: product().id, quantity: 100, unit: "t",
+    deliverFrom: "2026-12-01", deliverTo: "2026-12-15", reference: "BC-118", status: "in_progress", cancelReason: null, delivered: 24, tickets: 1,
+    overTolerance: false, createdAt: "2026-12-01T08:00:00Z", changedAt: "2026-12-01T08:00:00Z", version: '"1"', ...overrides,
   };
 }
 
