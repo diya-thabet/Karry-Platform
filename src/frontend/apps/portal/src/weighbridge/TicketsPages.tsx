@@ -201,21 +201,30 @@ function ReversalCard({ ticketId, timeZone }: { ticketId: string; timeZone: stri
   );
 }
 
-/** Issues and downloads the ticket's PDF (ADR-0044 §5) on A5 or an 80 mm roll; each click is a new document with its QR. */
+/** A print of the ticket (ADR-0044 §5) or of its delivery note without the price (ADR-0051 §4), on A5 or an 80 mm roll. */
+interface Printed { document: "ticket" | "note"; format: "a5" | "80mm" }
+
+const printed: Printed[] = (["ticket", "note"] as const).flatMap((document) => (["a5", "80mm"] as const).map((format) => ({ document, format })));
+
+const pdfPaths = { ticket: "/api/v1/documents/scale-tickets/{ticketId}", note: "/api/v1/documents/delivery-notes/{ticketId}" } as const;
+
+const fileStart = { ticket: "ticket", note: "delivery-note" } as const;
+
+/** Issues and downloads the ticket's PDF or its delivery note; each click is a new document with its QR. */
 function TicketPdf({ ticket }: { ticket: Ticket }) {
   const { t, i18n } = useTranslation();
   const api = useApi();
   const { can } = useAccess();
   const toast = useToast();
   const issued = useMutation({
-    mutationFn: async (format: "a5" | "80mm") => (await api.GET("/api/v1/documents/scale-tickets/{ticketId}", {
+    mutationFn: async ({ document, format }: Printed) => (await api.GET(pdfPaths[document], {
       params: { path: { ticketId: ticket.id }, query: { format, language: i18n.language } },
       parseAs: "blob",
     })).data,
-    onSuccess: (pdf) => {
+    onSuccess: (pdf, { document }) => {
       if (pdf) {
-        saveFile(pdf, `ticket-${ticketNumber(ticket)}.pdf`);
-        toast({ status: "ok", title: t("portal.tickets.pdfIssued") });
+        saveFile(pdf, `${fileStart[document]}-${ticketNumber(ticket)}.pdf`);
+        toast({ status: "ok", title: t(`portal.tickets.issued.${document}`) });
       }
     },
   });
@@ -226,10 +235,11 @@ function TicketPdf({ ticket }: { ticket: Ticket }) {
 
   return (
     <div className="flex flex-wrap gap-2">
-      {(["a5", "80mm"] as const).map((format) => (
-        <Button key={format} variant="secondary" loading={issued.isPending && issued.variables === format} onClick={() => { issued.mutate(format); }}>
+      {printed.map((print) => (
+        <Button key={`${print.document}-${print.format}`} variant="secondary" loading={issued.isPending && issued.variables === print}
+          onClick={() => { issued.mutate(print); }}>
           <FileDown aria-hidden className="size-4" />
-          {t(`portal.tickets.pdf.${format}`)}
+          {t(`portal.tickets.pdf.${print.document}.${print.format}`)}
         </Button>
       ))}
     </div>

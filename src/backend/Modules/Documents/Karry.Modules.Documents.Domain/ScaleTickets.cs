@@ -13,11 +13,13 @@ public sealed record TicketLine(string Code, string Value);
 /// <summary>
 /// What a scale ticket's PDF says (ADR-0044, ADR-0040 §3), exactly as its reader sees it: the company, the site, the
 /// ticket's reference, and its lines in order. A line the reader's role may not see (the price) is absent or masked, so
-/// two readers may get two contents; each issued document is bound to its own. Its hash is printed under the QR.
+/// two readers may get two contents; each issued document is bound to its own. Its hash is printed under the QR. The
+/// same ticket's delivery note (ADR-0051 §4) is a content of its own type, so its hash is never a ticket's.
 /// </summary>
 public sealed record ScaleTicketContent(string Company, DocumentSite Site, string Reference, IReadOnlyList<TicketLine> Lines)
 {
-    public const string Type = DocumentEnvelope.ScaleTicket;
+    /// <summary><see cref="DocumentEnvelope.ScaleTicket"/>, or <see cref="DocumentEnvelope.DeliveryNote"/>.</summary>
+    public string Type { get; init; } = DocumentEnvelope.ScaleTicket;
 
     /// <summary>The content in its canonical form (RFC 8785): the same content always gives the same bytes.</summary>
     public byte[] Canonical() => JsonCanonicalizer.Canonicalize(JsonSerializer.Serialize(new

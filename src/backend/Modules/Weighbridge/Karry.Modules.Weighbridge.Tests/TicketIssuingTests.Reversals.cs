@@ -8,8 +8,11 @@ using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Weighbridge.Application;
+using Karry.Modules.Weighbridge.Contracts;
 using Karry.Modules.Weighbridge.Domain;
+using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Karry.Modules.Weighbridge.Tests;
@@ -154,6 +157,29 @@ public sealed partial class TicketIssuingTests
         (await DecideAsync(quarry, reversal, "countersign")).StatusCode.Should().Be(HttpStatusCode.OK);
         var undo = () => ExecuteAsync($"UPDATE weighbridge.ticket_reversals SET status = 'Pending', decided_at = NULL WHERE id = '{id}'");
         await undo.Should().ThrowAsync<PostgresException>().WithMessage("*decided once*");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-WB-02")]
+    public async Task Other_modules_read_whether_a_ticket_is_reversed_and_whether_its_customer_signed()
+    {
+        var (quarry, ticket) = await TicketAsync();
+        var declined = await RequestedAsync(quarry, ticket);
+        (await DecideAsync(quarry, declined, "decline", new { reason = "The ticket is right" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var afterDecline = await FactsAsync(quarry, ticket);
+        var reversal = await RequestedAsync(quarry, ticket);
+        var pending = await FactsAsync(quarry, ticket);
+        (await DecideAsync(quarry, reversal, "countersign")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (afterDecline?.Reversal, pending?.Reversal, (await FactsAsync(quarry, ticket))?.Reversal).Should().Be((null, "pending", "effective"));
+        afterDecline?.CustomerSigned.Should().BeFalse("nobody signed this ticket but the weighmaster");
+    }
+
+    private async Task<TicketFacts?> FactsAsync(Quarry quarry, ScaleTicket ticket)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(quarry.Tenant));
+        return await scope.ServiceProvider.GetRequiredService<ITicketFacts>().FindAsync(ticket.Id.Value, Ct);
     }
 
     /// <summary>A company with one ticket issued at its desk.</summary>

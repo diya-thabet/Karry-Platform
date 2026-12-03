@@ -55,6 +55,15 @@ public sealed record TicketFacts
     public required Guid EnvelopeId { get; init; }
 
     public required DateTimeOffset IssuedAt { get; init; }
+
+    /// <summary>Whether the customer or driver signed at the desk too (ADR-0045 §14).</summary>
+    public bool CustomerSigned { get; init; }
+
+    /// <summary>
+    /// The ticket's reversal (ADR-0051 §3): <c>pending</c> while a controller decides, <c>effective</c> once countersigned;
+    /// null when the ticket is not reversed (a declined reversal leaves it standing).
+    /// </summary>
+    public string? Reversal { get; init; }
 }
 
 /// <summary>The company's scale tickets for other modules, read in the caller's unit of work (RLS: the current company).</summary>

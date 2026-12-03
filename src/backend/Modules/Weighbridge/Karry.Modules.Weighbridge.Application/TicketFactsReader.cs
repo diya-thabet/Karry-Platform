@@ -3,8 +3,11 @@ using Karry.Modules.Weighbridge.Domain;
 
 namespace Karry.Modules.Weighbridge.Application;
 
-/// <summary>Scale tickets for other modules (a ticket's PDF), with the truck's plate; in the caller's unit of work (RLS).</summary>
-public sealed class TicketFactsReader(ITicketStore tickets, ITruckStore trucks) : ITicketFacts
+/// <summary>
+/// Scale tickets for other modules (a ticket's PDF, its delivery note), with the truck's plate and the ticket's open
+/// reversal; in the caller's unit of work (RLS).
+/// </summary>
+public sealed class TicketFactsReader(ITicketStore tickets, ITruckStore trucks, ITicketReversalStore reversals) : ITicketFacts
 {
     public async Task<TicketFacts?> FindAsync(Guid ticketId, CancellationToken cancellationToken)
     {
@@ -14,7 +17,14 @@ public sealed class TicketFactsReader(ITicketStore tickets, ITruckStore trucks) 
         }
 
         var truck = await trucks.FindAsync(new TruckId(ticket.Parties.TruckId), cancellationToken).ConfigureAwait(false);
-        return Facts(ticket, truck?.Plate ?? string.Empty);
+        return Facts(ticket, truck?.Plate ?? string.Empty) with { Reversal = await ReversalAsync(ticketId, cancellationToken).ConfigureAwait(false) };
+    }
+
+    /// <summary>The ticket's reversal pending or effective (one at most), as <c>pending</c> or <c>effective</c>; null when none.</summary>
+    private async Task<string?> ReversalAsync(Guid ticketId, CancellationToken cancellationToken)
+    {
+        var all = await reversals.ListAsync(new ReversalQuery { TicketId = ticketId, Take = 50 }, cancellationToken).ConfigureAwait(false);
+        return all.FirstOrDefault(r => r.Status != ReversalStatus.Declined)?.Status.ToString().ToLowerInvariant();
     }
 
     private static TicketFacts Facts(ScaleTicket ticket, string plate) => new()
@@ -41,6 +51,7 @@ public sealed class TicketFactsReader(ITicketStore tickets, ITruckStore trucks) 
         Weighmaster = ticket.Weighmaster,
         EnvelopeId = ticket.EnvelopeId,
         IssuedAt = ticket.IssuedAt,
+        CustomerSigned = ticket.Parties.CustomerSignature is not null,
     };
 
     private static TicketPassFacts Pass(Pass pass) => new(pass.Kg, pass.At, pass.Source == WeightSource.StoredTare ? "stored_tare" : "manual");
