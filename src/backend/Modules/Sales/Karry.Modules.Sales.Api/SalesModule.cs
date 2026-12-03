@@ -83,6 +83,7 @@ public sealed partial class SalesModule : IModule
 
         MapProducts(endpoints);
         MapPriceLists(endpoints);
+        MapOrders(endpoints);
     }
 
     private static async Task<Ok<CustomerListResponse>> ListCustomersAsync(

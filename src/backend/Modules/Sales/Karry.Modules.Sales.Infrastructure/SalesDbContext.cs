@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Karry.Modules.Sales.Infrastructure;
 
 /// <summary>
-/// Schema <c>sales</c> (tenant-owned, RLS): customers, products and price list versions (ADR-0042). Addresses, contacts and allowed sites are small lists,
+/// Schema <c>sales</c> (tenant-owned, RLS): customers, products, price list versions (ADR-0042), orders and the company's sales settings (ADR-0051). Addresses, contacts and allowed sites are small lists,
 /// always read and written whole with their customer: one JSON document each. The credit limit is stored as exact text
 /// ("1500.00 EUR"), never through a floating-point column.
 /// </summary>
@@ -26,6 +26,10 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : M
     public DbSet<Product> Products => Set<Product>();
 
     public DbSet<PriceList> PriceLists => Set<PriceList>();
+
+    public DbSet<SalesOrder> Orders => Set<SalesOrder>();
+
+    public DbSet<SalesSettings> Settings => Set<SalesSettings>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
@@ -86,6 +90,55 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : M
             list.Property(l => l.Version).IsRecordVersion();
             list.Ignore(l => l.DomainEvents);
             list.Ignore(l => l.AggregateKey);
+        });
+
+        MapOrders(modelBuilder);
+    }
+
+    /// <summary>Orders (ADR-0051 §5): the terms as plain columns, the quantity exact in its unit; never deleted.</summary>
+    private static void MapOrders(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<SalesOrder>(order =>
+        {
+            order.ToTable("orders", t =>
+            {
+                t.HasCheckConstraint("ck_orders_window", "deliver_to >= deliver_from");
+                t.HasCheckConstraint("ck_orders_quantity", "quantity > 0");
+                t.HasCheckConstraint("ck_orders_cancelled", "(status = 'Cancelled') = (cancel_reason IS NOT NULL)");
+            });
+            order.HasKey(o => o.Id);
+            order.Property(o => o.Id).HasConversion(id => id.Value, value => new SalesOrderId(value)).ValueGeneratedNever();
+            order.OwnsOne(o => o.Terms, terms =>
+            {
+                terms.Property(t => t.CustomerId).HasColumnName("customer_id");
+                terms.Property(t => t.SiteId).HasColumnName("site_id");
+                terms.Property(t => t.ProductId).HasColumnName("product_id");
+                terms.Property(t => t.Quantity).HasColumnName("quantity").HasPrecision(12, 3);
+                terms.Property(t => t.Unit).HasColumnName("unit").HasMaxLength(12);
+                terms.Property(t => t.DeliverFrom).HasColumnName("deliver_from");
+                terms.Property(t => t.DeliverTo).HasColumnName("deliver_to");
+                terms.Property(t => t.Reference).HasColumnName("reference").HasMaxLength(OrderRules.ReferenceMaxLength);
+                terms.HasIndex(t => new { t.SiteId, t.DeliverFrom });
+                terms.HasIndex(t => t.CustomerId);
+            });
+            order.Navigation(o => o.Terms).IsRequired();
+            order.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+            order.Property(o => o.CancelReason).HasMaxLength(OrderRules.ReasonMaxLength);
+            order.Property(o => o.Version).IsRecordVersion();
+            order.Ignore(o => o.DomainEvents);
+            order.Ignore(o => o.AggregateKey);
+        });
+
+        modelBuilder.Entity<SalesSettings>(settings =>
+        {
+            settings.ToTable("settings", t => t.HasCheckConstraint("ck_settings_tolerance", "order_tolerance_percent BETWEEN 0 AND 100"));
+            settings.HasKey(s => s.Id);
+            settings.Property(s => s.Id).HasConversion(id => id.Value, value => new SharedKernel.Tenancy.TenantId(value)).ValueGeneratedNever();
+            settings.HasIndex(s => s.TenantId).IsUnique();
+            settings.Property(s => s.OrderTolerancePercent).HasPrecision(4, 1);
+            settings.Property(s => s.Version).IsRecordVersion();
+            settings.Ignore(s => s.DomainEvents);
+            settings.Ignore(s => s.AggregateKey);
         });
     }
 

@@ -4,7 +4,7 @@ area: domain
 tags: [roles, permissions, rbac]
 source: "PHASES_DETAILED_PLAN.md §23"
 status: baseline
-last_updated: 2026-11-24
+last_updated: 2026-12-03
 ---
 
 # Default Role & Permission Matrix
@@ -65,6 +65,8 @@ The matrix above is the target for the whole product. In code it is the union of
 | `sales.products.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Products, price list versions and the price on a date (US-P3-SAL-02); unit prices are the sensitive field `sales.prices.unit-price` |
 | `sales.products.manage` | tenant | no | Tenant Admin, Commercial | Create, change, archive and restore products, each a sold material fraction with its sale unit (P3.1) |
 | `sales.prices.manage` | tenant | no | Tenant Admin, Commercial, Finance | Create price list versions, change or withdraw them before they come into force (P3.1) |
+| `sales.orders.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | See sales orders, their progress from the tickets and the over-delivery tolerance (P3.6) |
+| `sales.orders.manage` | tenant | no | Tenant Admin, Commercial | Create and change orders, mark them fulfilled, cancel them with a reason, set the tolerance (P3.6) |
 | `weighbridge.trucks.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Trucks and haulers (US-P3-SAL-04): the desk searches plates (P3.2) |
 | `weighbridge.trucks.manage` | tenant | no | Tenant Admin, Commercial, Weighmaster | Register and change trucks and haulers, archive and restore trucks; create an unknown truck at the desk, which is unverified and flagged (RULE-WB-09) |
 | `weighbridge.trucks.verify` | tenant | no | Tenant Admin, Commercial, Site Manager, Controller | Verify a truck created at the desk (closes its RULE-WB-09 flag); not the weighmaster's, so nobody clears their own flag |

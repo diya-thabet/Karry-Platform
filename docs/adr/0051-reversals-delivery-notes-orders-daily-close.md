@@ -113,6 +113,19 @@ a desk may call, an owner decision shared with slice 7b.
 - **Status:** an order becomes `in_progress` at its first ticket. Someone marks it `fulfilled` in the portal; the
   status never changes by itself, because a quarry often delivers a little past an order on purpose.
 
+*As built (P3.6 slice 7a):*
+
+- **Status:** the stored status is `open`, `fulfilled` or `cancelled`. `in_progress` is read, not stored: an open order
+  with a counted ticket.
+- **Unit:** an order's quantity is in the customer's invoicing basis when it is written (`t` or `m3-loose`). The order
+  keeps that unit, its customer and its site; changing them means cancelling and writing a new order.
+- **Progress:** Weighbridge gives it through its contract `IOrderProgress`: for each order, the count of tickets that
+  still count, their tonnes and their loose m³. Sales picks the order's unit. A ticket whose reversal is effective
+  counts for nothing.
+- **Tolerance:** `PUT /sales/settings/order-tolerance` sets it, in percent with one decimal, 0 to 100. It is ledgered,
+  and exactly at the tolerance is not past it.
+- **Permissions:** `sales.orders.read` and `sales.orders.manage`, both tenant-wide.
+
 ### 6. The daily close is signed at the desk, and later tickets of a closed day wait for a controller
 
 - **Closing the day:** the weighmaster closes a site's day at the desk, online, since the totals are the server's:

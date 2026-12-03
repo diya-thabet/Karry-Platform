@@ -347,6 +347,154 @@ namespace Karry.Modules.Sales.Infrastructure.Migrations
 
                     b.ToTable("products", "sales");
                 });
+
+            modelBuilder.Entity("Karry.Modules.Sales.Domain.SalesOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_orders");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_orders_tenant_id");
+
+                    b.ToTable("orders", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_orders_cancelled", "(status = 'Cancelled') = (cancel_reason IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_orders_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_orders_window", "deliver_to >= deliver_from");
+                        });
+                });
+
+            modelBuilder.Entity("Karry.Modules.Sales.Domain.SalesSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("OrderTolerancePercent")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("order_tolerance_percent");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settings");
+
+                    b.HasIndex("TenantId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_settings_tenant_id");
+
+                    b.ToTable("settings", "sales", t =>
+                        {
+                            t.HasCheckConstraint("ck_settings_tolerance", "order_tolerance_percent BETWEEN 0 AND 100");
+                        });
+                });
+
+            modelBuilder.Entity("Karry.Modules.Sales.Domain.SalesOrder", b =>
+                {
+                    b.OwnsOne("Karry.Modules.Sales.Domain.OrderTerms", "Terms", b1 =>
+                        {
+                            b1.Property<Guid>("SalesOrderId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<Guid>("CustomerId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("customer_id");
+
+                            b1.Property<DateOnly>("DeliverFrom")
+                                .HasColumnType("date")
+                                .HasColumnName("deliver_from");
+
+                            b1.Property<DateOnly>("DeliverTo")
+                                .HasColumnType("date")
+                                .HasColumnName("deliver_to");
+
+                            b1.Property<Guid>("ProductId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("product_id");
+
+                            b1.Property<decimal>("Quantity")
+                                .HasPrecision(12, 3)
+                                .HasColumnType("numeric(12,3)")
+                                .HasColumnName("quantity");
+
+                            b1.Property<string>("Reference")
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)")
+                                .HasColumnName("reference");
+
+                            b1.Property<Guid>("SiteId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("site_id");
+
+                            b1.Property<string>("Unit")
+                                .IsRequired()
+                                .HasMaxLength(12)
+                                .HasColumnType("character varying(12)")
+                                .HasColumnName("unit");
+
+                            b1.HasKey("SalesOrderId");
+
+                            b1.HasIndex("CustomerId")
+                                .HasDatabaseName("ix_orders_customer_id");
+
+                            b1.HasIndex("SiteId", "DeliverFrom")
+                                .HasDatabaseName("ix_orders_site_id_deliver_from");
+
+                            b1.ToTable("orders", "sales");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SalesOrderId")
+                                .HasConstraintName("fk_orders_orders_id");
+                        });
+
+                    b.Navigation("Terms")
+                        .IsRequired();
+                });
 #pragma warning restore 612, 618
         }
     }
