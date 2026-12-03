@@ -1,3 +1,4 @@
+using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Assets.Application;
 using Karry.Modules.Billing.Application;
@@ -5,8 +6,10 @@ using Karry.Modules.FieldOps.Application;
 using Karry.Modules.Identity.Application;
 using Karry.Modules.Materials.Application;
 using Karry.Modules.Organization.Application;
+using Karry.Modules.Sales.Application;
 using Karry.Modules.Tenancy.Application;
 using Karry.Modules.Tenancy.Contracts;
+using Karry.Modules.Weighbridge.Application;
 using Karry.SharedKernel.Tenancy;
 
 namespace Karry.Host;
@@ -137,6 +140,19 @@ internal static class DemoSeed
         ],
     };
 
+    /// <summary>
+    /// Demo weighbridge data (P3.5 slice 9a, the desk's browser tests): company B sells its 0/31.5 per tonne at CAR-KAK to
+    /// one customer, and two trucks come to its weighbridge. Prices and plates are invented.
+    /// </summary>
+    private static readonly Dictionary<string, (DemoSale Sale, TruckInput[] Trucks)> Weighbridge = new(StringComparer.Ordinal)
+    {
+        ["demo-carriere-b"] = (new DemoSale("CAR-KAK", "0/31.5", "XOF", 95_000m),
+        [
+            new TruckInput("RC-2741-B", HaulerId: null, new TareInput(14_250m, new DateOnly(2026, 1, 15), "weighed"), MaxPayloadKg: 26_000m, Axles: "3"),
+            new TruckInput("RC-3315-C", HaulerId: null, new TareInput(12_800m, new DateOnly(2026, 1, 15), "weighed"), MaxPayloadKg: 22_000m, Axles: "2+3"),
+        ]),
+    };
+
     /// <summary>A machine acquired on 1 March of its year, with its meters at the given values on that date.</summary>
     private static DemoAsset Machine(
         string site, string code, string name, string type, string make, string model, string? serial, string? plate, int year,
@@ -161,6 +177,21 @@ internal static class DemoSeed
         ("operator@karry.test", "Demo", "Operator"),
         ("e2e-operator@karry.test", "E2E", "Operator"),
     ];
+
+    /// <summary>The sales data and the trucks of a demo company's weighbridge, each through its module as a Tenant Admin named seed-demo.</summary>
+    private static async Task SeedWeighbridgeAsync(IServiceProvider services, TenantId tenant, (DemoSale Sale, TruckInput[] Trucks) desk, CancellationToken cancellationToken)
+    {
+        await using (var sales = services.CreateAsyncScope())
+        {
+            DemoCaller.ActAsTenantAdmin(sales.ServiceProvider, tenant);
+            var seeded = await sales.ServiceProvider.GetRequiredService<DemoSalesSeeder>().SeedAsync(desk.Sale, cancellationToken).ConfigureAwait(false);
+            Console.WriteLine($"{tenant}: {seeded} demo sales record(s) created");
+        }
+
+        await using var trucks = services.CreateAsyncScope();
+        var registered = await trucks.ServiceProvider.GetRequiredService<DemoTrucksSeeder>().SeedAsync(tenant, desk.Trucks, cancellationToken).ConfigureAwait(false);
+        Console.WriteLine($"{tenant}: {registered} demo truck(s) registered");
+    }
 
     public static async Task RunAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
@@ -241,6 +272,11 @@ internal static class DemoSeed
             {
                 var seeded = await checks.ServiceProvider.GetRequiredService<DemoChecklistsSeeder>().SeedAsync(new TenantId(result.Value.Id), cancellationToken).ConfigureAwait(false);
                 Console.WriteLine($"{tenant.Slug}: {seeded} demo pre-start checklist(s) published");
+            }
+
+            if (Weighbridge.TryGetValue(tenant.Slug, out var desk))
+            {
+                await SeedWeighbridgeAsync(services, new TenantId(result.Value.Id), desk, cancellationToken).ConfigureAwait(false);
             }
 
             var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
