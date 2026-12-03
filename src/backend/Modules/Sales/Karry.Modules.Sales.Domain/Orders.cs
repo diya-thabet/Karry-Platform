@@ -339,7 +339,13 @@ public sealed class SalesSettings : AggregateRoot<TenantId>, ITenantOwned
     /// </summary>
     public bool Exceeded(OrderTerms terms, decimal delivered)
     {
+        return delivered > Limit(terms);
+    }
+
+    /// <summary>The most an order may take before it is past its tolerance: the quantity and this percent more.</summary>
+    public decimal Limit(OrderTerms terms)
+    {
         ArgumentNullException.ThrowIfNull(terms);
-        return delivered > terms.Quantity * (1 + (OrderTolerancePercent / 100m));
+        return terms.Quantity * (1 + (OrderTolerancePercent / 100m));
     }
 }

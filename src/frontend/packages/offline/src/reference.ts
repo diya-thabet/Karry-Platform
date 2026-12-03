@@ -1,6 +1,6 @@
 import {
   collections, deskCollections, type AssetRow, type ChecklistTemplateRow, type Collection, type FieldUserRow, type KarryOfflineDb, type MaterialRow, type MeterRow, type MeterStateRow,
-  type NonWorkingDayRow, type NoticeRow, type ReviewOutcomeRow, type SafetyHoldRow, type ShiftPatternRow, type SiteRow, type StoredAsset, type TruckRow, type CustomerRow, type ProductRow, type PriceRow, type FieldAccessRow, type ReversalRow,
+  type NonWorkingDayRow, type NoticeRow, type ReviewOutcomeRow, type SafetyHoldRow, type ShiftPatternRow, type SiteRow, type StoredAsset, type TruckRow, type CustomerRow, type ProductRow, type PriceRow, type FieldAccessRow, type ReversalRow, type OrderRow,
 } from "./schema";
 
 interface Rows {
@@ -22,6 +22,7 @@ interface Rows {
   prices: PriceRow;
   fieldAccess: FieldAccessRow;
   reversals: ReversalRow;
+  orders: OrderRow;
 }
 
 /** One answer of `GET /api/v1/sync/changes` (ADR-0028 §5): rows to keep, IDs to drop, and where to continue. */

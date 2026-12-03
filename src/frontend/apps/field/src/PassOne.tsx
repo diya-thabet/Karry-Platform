@@ -1,12 +1,12 @@
 import { Suspense, useEffect, useState } from "react";
 import { Camera as CameraIcon, CircleCheck, RotateCcw, Scale } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
-import type { CustomerRow, KarryOfflineDb, ProductRow, TicketCorrection, TruckRow } from "@karry/offline";
+import type { CustomerRow, KarryOfflineDb, OrderRow, ProductRow, TicketCorrection, TruckRow } from "@karry/offline";
 import { Button, SelectField, TextField } from "@karry/ui";
 import type { Camera, Photo } from "./camera";
 import { PhotoCapture } from "./lazyParts";
 import { PartBoundary } from "./PartBoundary";
-import { keepPassOne, passOneProblems, type Direction, type PassOneInput } from "./passOneRules";
+import { changePassOne, keepPassOne, passOneProblems, type Direction, type PassOneInput } from "./passOneRules";
 
 /** What the first pass needs from the desk. */
 /** A weighing that corrects a reversed ticket (P3.6 slice 5): what it replaces, and the original's number as shown. */
@@ -25,13 +25,16 @@ export interface PassOneEnvironment {
 }
 
 const noCustomer = "none";
+const noOrder = "none";
 
-/** The customers who may load here and the active products, as the desk downloaded them. */
+interface Parties { customers: CustomerRow[]; products: ProductRow[]; orders: OrderRow[] }
+
+/** The customers who may load here, the active products and the site's open orders, as the desk downloaded them. */
 function useParties(db: KarryOfflineDb) {
-  const [parties, setParties] = useState<{ customers: CustomerRow[]; products: ProductRow[] }>({ customers: [], products: [] });
+  const [parties, setParties] = useState<Parties>({ customers: [], products: [], orders: [] });
   useEffect(() => {
-    void Promise.all([db.customers.orderBy("code").toArray(), db.products.orderBy("code").toArray()])
-      .then(([customers, products]) => { setParties({ customers, products }); });
+    void Promise.all([db.customers.orderBy("code").toArray(), db.products.orderBy("code").toArray(), db.orders.toArray()])
+      .then(([customers, products, orders]) => { setParties({ customers, products, orders }); });
   }, [db]);
   return parties;
 }
@@ -87,23 +90,44 @@ function useKeep(environment: PassOneEnvironment, truck: TruckRow, input: PassOn
   return { keep, refused, shown: tried ? problems : [] };
 }
 
-/** The customer (optional; a blocked one is marked) and the product of the pass. */
+/** The chosen customer's open orders (P3.6 slice 8): choosing one takes its product; none for a walk-in sale. */
+function OrderField({ parties, input, change }: { parties: Parties; input: PassOneInput; change: (values: Partial<PassOneInput>) => void }) {
+  const { t } = useTranslation();
+  const orders = parties.orders.filter((o) => o.customerId === input.customerId);
+  if (orders.length === 0) {
+    return null;
+  }
+
+  const product = (id: string) => parties.products.find((p) => p.id === id)?.code ?? "";
+  return (
+    <SelectField label={t("field.desk.order")} value={input.orderId ?? noOrder}
+      options={[{ value: noOrder, label: t("field.desk.noOrder") }, ...orders.map((o) => ({
+        value: o.id, label: `${o.reference ?? "—"} · ${product(o.productId)} · ${String(Number(o.quantity))} ${t(`field.desk.unit.${o.unit}`)}`,
+      }))]}
+      onValueChange={(value) => { change({ orderId: value === noOrder ? null : value }); }} />
+  );
+}
+
+/** The customer (optional; a blocked one is marked), their order (optional) and the product of the pass. */
 function Parties({ db, input, shown, change }: {
   db: KarryOfflineDb; input: PassOneInput; shown: string[]; change: (values: Partial<PassOneInput>) => void;
 }) {
   const { t } = useTranslation();
-  const { customers, products } = useParties(db);
+  const parties = useParties(db);
+  const { customers, products } = parties;
+  const changeParties = (values: Partial<PassOneInput>) => { change(changePassOne(input, values, parties.orders)); };
   return (
     <>
       <SelectField label={t("field.desk.customer")} value={input.customerId ?? noCustomer}
         options={[{ value: noCustomer, label: t("field.desk.noCustomer") }, ...customers.map((c) => ({
           value: c.id, label: `${c.code} · ${c.legalName}${c.blocked ? ` · ${t("field.desk.blocked")}` : ""}`,
         }))]}
-        onValueChange={(value) => { change({ customerId: value === noCustomer ? null : value }); }} />
+        onValueChange={(value) => { changeParties({ customerId: value === noCustomer ? null : value }); }} />
+      <OrderField parties={parties} input={input} change={changeParties} />
       <SelectField label={t("field.desk.product")} value={input.productId ?? undefined} placeholder={t("field.desk.pickProduct")}
         error={shown.includes("product") ? t("field.desk.productRequired") : undefined}
         options={products.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))}
-        onValueChange={(value) => { change({ productId: value }); }} />
+        onValueChange={(value) => { changeParties({ productId: value }); }} />
     </>
   );
 }

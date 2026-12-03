@@ -104,6 +104,9 @@ public sealed record TicketDraft
 
     /// <summary>The original and its effective reversal, when the ticket corrects one (checked by <see cref="TicketCorrections"/>).</summary>
     public TicketCorrection? Corrects { get; init; }
+
+    /// <summary>The order the ticket names, checked by <see cref="TicketOrders"/>; null for none.</summary>
+    public OrderLimit? Order { get; init; }
 }
 
 /// <summary>Where a ticket's facts come from in this module: its tickets, the trucks, the numbering (blocks, settings), and the closed days.</summary>
@@ -275,7 +278,12 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
         var afterClose = await stores.Closes.ClosedAtAsync(desk.SiteId, draft.Weighing.Second.At, cancellationToken).ConfigureAwait(false);
         var issue = new IssueContext
         {
-            StoredTareAllowed = settings?.StoredTareAllowed ?? false, CustomerBlocked = blocked, Override = draft.Override, SignerRefused = draft.SignerRefused, AfterClose = afterClose,
+            StoredTareAllowed = settings?.StoredTareAllowed ?? false,
+            CustomerBlocked = blocked,
+            Override = draft.Override,
+            SignerRefused = draft.SignerRefused,
+            AfterClose = afterClose,
+            Order = draft.Order,
         };
         return (issue, settings?.Policy ?? NumberingPolicy.OnlineOnly);
     }
