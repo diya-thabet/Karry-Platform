@@ -92,6 +92,16 @@ internal sealed class ReversalStore(WeighbridgeDbContext db) : ITicketReversalSt
         return true;
     }
 
+    public async Task<IReadOnlySet<ScaleTicketId>> EffectiveAmongAsync(IReadOnlyCollection<ScaleTicketId> tickets, CancellationToken cancellationToken)
+    {
+        var found = await db.Reversals.AsNoTracking()
+            .Where(r => r.Status == ReversalStatus.Effective && tickets.Contains(r.TicketId))
+            .Select(r => r.TicketId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return found.ToHashSet();
+    }
+
     public async Task<IReadOnlyList<WeighmasterReversals>> RatesAsync(Guid siteId, DateTimeOffset since, CancellationToken cancellationToken)
     {
         var rows = await db.Tickets.AsNoTracking()

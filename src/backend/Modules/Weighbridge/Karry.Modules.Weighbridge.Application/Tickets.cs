@@ -24,6 +24,9 @@ public interface ITicketStore
     /// <summary>Tickets of a site (or every site), newest first.</summary>
     Task<IReadOnlyList<ScaleTicket>> SearchAsync(TicketQuery query, CancellationToken cancellationToken);
 
+    /// <summary>The site's tickets whose second pass falls in <c>[from, to)</c>, oldest first.</summary>
+    Task<IReadOnlyList<ScaleTicket>> OfPeriodAsync(Guid siteId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+
     /// <summary>The order's tickets whose second pass falls in the day, oldest first.</summary>
     Task<IReadOnlyList<ScaleTicket>> OfOrderAsync(Guid orderId, SiteDay day, CancellationToken cancellationToken);
 

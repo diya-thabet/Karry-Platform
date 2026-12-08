@@ -12,6 +12,7 @@ public sealed class SalesDirectory(ICustomerStore customers, IProductStore produ
             ? new CustomerSummary(customer.Id.Value, customer.Code, customer.Status == CustomerStatus.Blocked, CustomerRules.BasisCode(customer.Basis))
             {
                 LegalName = customer.LegalName,
+                TaxId = customer.TaxId,
             }
             : null;
 

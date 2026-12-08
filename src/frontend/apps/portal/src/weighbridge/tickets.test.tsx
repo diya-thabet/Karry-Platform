@@ -1,6 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
+import { vi } from "vitest";
 import { signedInAuth } from "@karry/auth/testing";
 import { createI18n } from "@karry/i18n";
 import { App } from "../App";
@@ -141,5 +142,23 @@ describe("the day's close in the portal (P3.6 slice 9d, ADR-0051 §6)", () => {
 
     expect(await screen.findByRole("link", { name: "101" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Daily close" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the accounting export (US-P3-WB-06)", () => {
+  it("downloads the chosen period of the site", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:export");
+    URL.revokeObjectURL = vi.fn();
+    const api = setup();
+    await renderAt("/weighbridge", api);
+
+    const card = await screen.findByRole("region", { name: "Export for accounting" });
+    fireEvent.change(within(card).getByLabelText("First day"), { target: { value: "2026-12-01" } });
+    const results = await axe.run(card, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations).toEqual([]);
+    fireEvent.click(await within(card).findByRole("button", { name: "Download Excel" }));
+
+    expect(await screen.findByText("The export was downloaded.")).toBeInTheDocument();
+    expect(api.sent.some((call) => call.path === "/api/v1/weighbridge/tickets/export")).toBe(true);
   });
 });

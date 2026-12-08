@@ -1073,6 +1073,7 @@
       "karry.modules.weighbridge.infrastructure": {
         "type": "Project",
         "dependencies": {
+          "ClosedXML": "[0.105.1, )",
           "Karry.BuildingBlocks": "[1.0.0, )",
           "Karry.Modules.Weighbridge.Application": "[1.0.0, )",
           "Karry.Modules.Weighbridge.Domain": "[1.0.0, )"

@@ -438,7 +438,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - Slice 4 (branch `feat/p3.7-site-hours-rule`): RULE-WB-04 via `ISiteHours`.
 - Slice 5 (branch `feat/p3.7-reversal-rate-rule`): RULE-WB-06.
 - Slice 6 (branch `feat/p3.7-flagged-ticket-review`): broken rules go on the ticket's review item.
-- **Next:** P3.7 slice 7, the ticket export (CSV and Excel, TC-P3-WB-023): formula-injection escaping, masked columns absent, capped period.
+- Slice 7 (branch `feat/p3.7-ticket-export`): the accounting export. **P3.7 is then done.**
+- **Next:** P3.8, fuel storages, calibration and opening stock (`sub-phases.md`, ADR-0046).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 
