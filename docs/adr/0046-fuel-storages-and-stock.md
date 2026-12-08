@@ -3,7 +3,7 @@ title: "ADR-0046: Fuel storages and stock"
 area: adr
 tags: [adr, phase-3, p3-8, fuel, tanks, calibration, reconciliation]
 source: "Phase 3 sub-phase plan (sub-phases.md, P3.8), US-P3-FUEL-01, US-P3-FUEL-04"
-status: proposed
+status: accepted
 last_updated: 2026-11-27
 ---
 
@@ -11,7 +11,7 @@ last_updated: 2026-11-27
 
 > [Docs index](../README.md) › [ADRs](README.md) · [Phase 3 sub-phases](../04-phases/phase-03-weighbridge-fuel-pilot/sub-phases.md)
 
-- **Status:** Proposed (2026-11-27, P3.0)
+- **Status:** Accepted (proposed 2026-11-27 in P3.0; accepted 2026-12-08, P3.8 slice 1)
 - **Date:** 2026-11-27
 
 ## Context
@@ -41,6 +41,10 @@ than both 0.5 % (tenant setting) of that base and the dip uncertainty** (what on
 opening and at the closing level, added). A loss smaller than the dipstick can measure cannot be told from a reading
 error; flagging it would raise false alerts on quiet days. Found with the P3.0 golden data: a fixed 0.5 % flagged
 dipstick noise on light days.
+
+As built (P3.8 slice 1): `CalibrationTable` (Fuel domain) takes 2 to 2000 points, dips in 0.1 cm steps and litres to
+0.01 L, both strictly increasing; a reading rounds half to even, as the golden month's oracle does, and the table's
+first and last dips are in range.
 
 ## Consequences
 
