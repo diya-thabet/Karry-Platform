@@ -190,6 +190,12 @@ the case that passes: a photo with no capture record of the desk's camera, per w
 entries). It is a security rule and cannot be switched off. RULE-WB-07 raises the flag of a ticket issued on a blocked
 customer's override, with who allowed it and why.
 
+As built (P3.7 slice 3): RULE-WB-03 compares the second passes of a truck's outbound tickets, company-wide, against
+`minMinutes` (10, 1 to 240). A ticket whose reversal is effective was no trip, so a correction is not a quick return.
+The flag is on the later ticket and names the earlier one; a ticket that arrives late judges its neighbours again.
+Residual: a reversal countersigned after a flag was raised does not close it until the truck's departures are judged
+again; the controller settles it with the reversal as the reason.
+
 ## Security review (P2.7 close-out, 2026-11-20)
 
 | Threat | What P2.7 does | Evidence |

@@ -423,6 +423,17 @@ internal sealed class TicketStore(WeighbridgeDbContext db) : ITicketStore
             .ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<ScaleTicket>> DeparturesAsync(Guid truckId, DateTimeOffset at, TimeSpan within, CancellationToken cancellationToken)
+    {
+        var (from, to) = (at - within, at + within);
+        return await db.Tickets.AsNoTracking()
+            .Where(t => t.Parties.TruckId == truckId && t.Direction == TicketDirection.Outbound && t.SecondPass.At >= from && t.SecondPass.At <= to)
+            .Where(t => !db.Reversals.Any(r => r.TicketId == t.Id && r.Status == ReversalStatus.Effective))
+            .OrderBy(t => t.SecondPass.At).ThenBy(t => t.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<ScaleTicket>> SearchAsync(TicketQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);

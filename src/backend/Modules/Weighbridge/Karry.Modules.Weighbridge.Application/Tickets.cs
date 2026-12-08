@@ -27,6 +27,12 @@ public interface ITicketStore
     /// <summary>The order's tickets whose second pass falls in the day, oldest first.</summary>
     Task<IReadOnlyList<ScaleTicket>> OfOrderAsync(Guid orderId, SiteDay day, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The truck's departures with goods (outbound, by second pass) no farther than <paramref name="within"/> from
+    /// <paramref name="at"/>, oldest first; a ticket whose reversal is effective was no trip.
+    /// </summary>
+    Task<IReadOnlyList<ScaleTicket>> DeparturesAsync(Guid truckId, DateTimeOffset at, TimeSpan within, CancellationToken cancellationToken);
+
     /// <summary>The desk's open block holding <paramref name="number"/>, tracked so the ticket's save consumes it.</summary>
     Task<NumberBlock?> BlockOfAsync(Guid deviceId, long number, CancellationToken cancellationToken);
 

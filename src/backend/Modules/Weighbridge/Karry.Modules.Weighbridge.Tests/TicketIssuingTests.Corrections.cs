@@ -23,6 +23,7 @@ public sealed partial class TicketIssuingTests
         var ticket = await IssuedAsync(quarry, corrected);
 
         ticket.Corrects.Should().Be(new TicketCorrection { TicketId = original.Id.Value, ReversalId = reversal });
+        (await TicketFlagsAsync(quarry.Tenant)).Should().BeEmpty("the reversed ticket was no trip: the correction is not a quick return (RULE-WB-03)");
         var read = await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/tickets/{ticket.Id}", quarry.Office));
         (read.GetProperty("corrects").GetProperty("ticketId").GetGuid(), read.GetProperty("corrects").GetProperty("reversalId").GetGuid())
             .Should().Be((original.Id.Value, reversal));

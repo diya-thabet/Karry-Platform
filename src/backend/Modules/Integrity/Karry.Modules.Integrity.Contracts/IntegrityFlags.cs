@@ -63,6 +63,9 @@ public static class IntegrityRules
     /// <summary>A ticket's net above the truck's legal payload (US-P3-WB-04).</summary>
     public const string OverPayload = "RULE-WB-02";
 
+    /// <summary>The same truck leaves with goods again sooner than it can turn around (US-P3-WB-04).</summary>
+    public const string QuickReturn = "RULE-WB-03";
+
     /// <summary>A typed weight whose indicator photo was not taken with the desk's camera (US-P3-WB-04).</summary>
     public const string WeightWithoutCapture = "RULE-WB-05";
 

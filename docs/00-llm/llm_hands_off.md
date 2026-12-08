@@ -434,7 +434,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **P3.6 is done** (#366, #367). Owner inputs of `p3.6-plan.md` §4 are still open.
 - **P3.7** (`p3.7-plan.md`): slice 1, RULE-WB-01/02 (`TicketRuleJudging`, branch `feat/p3.7-weight-rules`).
 - Slice 2 (branch `feat/p3.7-override-photo-rules`): RULE-WB-05 (security) and 07. `SignedPayloads.HasCapture` is shared with FieldOps.
-- **Next:** P3.7 slice 3, RULE-WB-03 (turnaround); reversed and corrected tickets are not a second trip.
+- Slice 3 (branch `feat/p3.7-turnaround-rule`): RULE-WB-03.
+- **Next:** P3.7 slice 4, RULE-WB-04 (outside the site's shifts).
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

@@ -22,6 +22,17 @@ public static class TicketDetection
     /// <summary>RULE-WB-02: the net is above the truck's legal payload; a truck without one is not judged.</summary>
     public static bool OverPayload(decimal netKg, decimal? maxPayloadKg) => netKg > maxPayloadKg;
 
+    /// <summary>
+    /// RULE-WB-03: the departures that follow the one before them sooner than a truck can turn around, with the minutes
+    /// between. <paramref name="departures"/> are one truck's, oldest first.
+    /// </summary>
+    public static IEnumerable<(ScaleTicket Before, ScaleTicket After, int Minutes)> QuickReturns(IReadOnlyList<ScaleTicket> departures, decimal minMinutes)
+    {
+        ArgumentNullException.ThrowIfNull(departures);
+        return departures.Zip(departures.Skip(1), (before, after) => (before, after, (int)(after.SecondPass.At - before.SecondPass.At).TotalMinutes))
+            .Where(pair => (decimal)(pair.after.SecondPass.At - pair.before.SecondPass.At).TotalMinutes < minMinutes);
+    }
+
     /// <summary>The empty weighing: before loading when the truck leaves with goods, after unloading when it brings them.</summary>
     public static Pass EmptyPass(ScaleTicket ticket)
     {
