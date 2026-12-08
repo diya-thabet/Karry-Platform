@@ -430,7 +430,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **P3.6 slice 9b** is PR #363. **Slice 9c** (branch `feat/p3.6-close-pdf`): the close's PDF. Ticket and close documents now share `SubjectDocumentIssuer`. The portal part of the plan's slice 9 moved to a new **slice 9d**.
 - **Slice 9d** (branch `feat/p3.6-close-portal`): the close in the portal. Docker Desktop is at `%LOCALAPPDATA%\Programs\DockerDesktop` and is off by default: start it for database tests (a suite failing at 0 ms means it is off), then `docker desktop stop`. CodeScene's MCP server `codescene` is registered; its tools need a full restart of the app to appear.
 - **Slice 10a** (branch `feat/p3.6-order-day-note`): the delivery note of an order's day, server and portal.
-- **Next:** slice 10b, the demo's reversal flow in the browser (Playwright, CI only; countersigning needs `secondFactor()` and a controller who did not sign the ticket).
+- **Slice 10b** (branch `feat/p3.6-reversal-demo`): the demo's reversal flow in `weighbridge-desk.spec.ts`. This ends P3.6's slice plan.
+- **Next:** the next sub-phase after P3.6 in `sub-phases.md`. Owner inputs of `p3.6-plan.md` §4 are still open.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 
