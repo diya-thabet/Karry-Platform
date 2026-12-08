@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Integrity.Contracts;
+using Karry.Modules.Organization.Contracts;
 using Karry.Modules.Trust.Contracts;
 using Karry.Modules.Weighbridge.Domain;
 
@@ -11,7 +12,7 @@ namespace Karry.Modules.Weighbridge.Application;
 /// Judges an issued ticket against the weighbridge rules (US-P3-WB-04, ADR-0036 §3) in the upload's transaction, so the
 /// ticket and its flags commit together. The truck's registry is read as it is when the ticket arrives.
 /// </summary>
-public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, IIntegrityFlags integrity)
+public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, ISiteHours hours, IIntegrityFlags integrity)
 {
     public async Task JudgeAsync(ScaleTicket ticket, JsonElement payload, ISyncTransaction transaction, CancellationToken cancellationToken)
     {
@@ -20,6 +21,7 @@ public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, 
         var found = new List<(string Rule, Finding Finding)>();
         found.AddRange(UncapturedPhotos(ticket, payload));
         found.AddRange(Overridden(ticket));
+        found.AddRange(await OutOfHoursAsync(ticket, cancellationToken).ConfigureAwait(false));
         if (await trucks.FindAsync(new TruckId(ticket.Parties.TruckId), cancellationToken).ConfigureAwait(false) is { } truck)
         {
             found.AddRange(await WeightFindingsAsync(ticket, truck, cancellationToken).ConfigureAwait(false));
@@ -77,6 +79,25 @@ public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, 
                 yield return (IntegrityRules.WeightWithoutCapture, new Finding(part, [], [photo], details));
             }
         }
+    }
+
+    /// <summary>RULE-WB-04: the second pass, when the ticket is made, while the site was not working.</summary>
+    private async Task<IReadOnlyList<(string Rule, Finding Finding)>> OutOfHoursAsync(ScaleTicket ticket, CancellationToken cancellationToken)
+    {
+        var settings = await integrity.SettingsAsync(IntegrityRules.OutOfHours, cancellationToken).ConfigureAwait(false);
+        var margin = settings.Thresholds["hoursMarginMinutes"];
+        var at = ticket.SecondPass.At;
+        if (await hours.OpenAtAsync(ticket.SiteId, at, TimeSpan.FromMinutes((double)margin), cancellationToken).ConfigureAwait(false) is not false)
+        {
+            return [];
+        }
+
+        var details = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["at"] = at.ToString("O", CultureInfo.InvariantCulture),
+            ["margin"] = margin.ToString(CultureInfo.InvariantCulture),
+        };
+        return [(IntegrityRules.OutOfHours, new Finding("hours", [], [], details))];
     }
 
     /// <summary>RULE-WB-07: a blocked customer served on an override, with who allowed it and why.</summary>

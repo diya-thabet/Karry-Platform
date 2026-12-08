@@ -382,6 +382,13 @@ public static class ShiftCalendar
             ?? near.FirstOrDefault(s => s.StartsAt - EarlyStart <= instant && instant < s.StartsAt);
     }
 
+    /// <summary>Whether a shift runs at <paramref name="instant"/>, or starts or ends within <paramref name="margin"/> of it.</summary>
+    public static bool Covers(IReadOnlyList<ComputedShift> near, DateTimeOffset instant, TimeSpan margin)
+    {
+        ArgumentNullException.ThrowIfNull(near);
+        return near.Any(s => s.StartsAt - margin <= instant && instant < s.EndsAt + margin);
+    }
+
     private static DateTimeZone Zone(string timeZone) =>
         DateTimeZoneProviders.Tzdb.GetZoneOrNull(timeZone) ?? throw new ArgumentException($"Unknown time zone '{timeZone}'.", nameof(timeZone));
 }

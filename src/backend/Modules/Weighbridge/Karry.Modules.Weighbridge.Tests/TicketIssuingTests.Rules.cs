@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Weighbridge.Domain;
@@ -87,6 +88,27 @@ public sealed partial class TicketIssuingTests
         planted.Add($"{third["ticketId"]!.GetValue<string>()} RULE-WB-03");
 
         (await TicketFlagsAsync(quarry.Tenant)).Should().BeEquivalentTo(planted);
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-WB-04")]
+    [Trait("TestCase", "TC-P3-WB-011")]
+    public async Task A_ticket_made_while_the_site_is_not_working_is_flagged()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        var now = DateTimeOffset.UtcNow;
+        string Clock(int hoursFromNow) => now.AddHours(hoursFromNow).ToString("HH:mm", CultureInfo.InvariantCulture);
+
+        // The site's only shift starts six hours from now (the quarry is on UTC).
+        string[] week = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+        var shifts = new[] { new { code = "LATER", name = "Plus tard", start = Clock(6), end = Clock(8), days = week } };
+        (await SendAsync(HttpMethod.Put, $"/api/v1/organization/sites/{quarry.Site}/shift-patterns/{Today}", quarry.Office, new { shifts })).EnsureSuccessStatusCode();
+
+        var record = Record(quarry, TicketNumber.Final(block.First));
+        await IssuedAsync(quarry, record);
+
+        (await TicketFlagsAsync(quarry.Tenant)).Should().Equal($"{record["ticketId"]!.GetValue<string>()} RULE-WB-04");
     }
 
     private async Task<IReadOnlyList<string>> TicketFlagsAsync(Guid tenant)
