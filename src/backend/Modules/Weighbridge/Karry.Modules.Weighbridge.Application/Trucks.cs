@@ -64,6 +64,9 @@ public static class WeighbridgeRules
 
     /// <summary>The flag subject type of a truck.</summary>
     public const string TruckSubject = "truck";
+
+    /// <summary>The flag subject type of a scale ticket.</summary>
+    public const string TicketSubject = "scale_ticket";
 }
 
 public sealed record HaulerInput(string? Name, string? Phone, string? Status);

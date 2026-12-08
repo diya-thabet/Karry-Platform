@@ -431,7 +431,9 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 9d** (branch `feat/p3.6-close-portal`): the close in the portal. Docker Desktop is at `%LOCALAPPDATA%\Programs\DockerDesktop` and is off by default: start it for database tests (a suite failing at 0 ms means it is off), then `docker desktop stop`. CodeScene's MCP server `codescene` is registered; its tools need a full restart of the app to appear.
 - **Slice 10a** (branch `feat/p3.6-order-day-note`): the delivery note of an order's day, server and portal.
 - **Slice 10b** (branch `feat/p3.6-reversal-demo`): the demo's reversal flow in `weighbridge-desk.spec.ts`. This ends P3.6's slice plan.
-- **Next:** the next sub-phase after P3.6 in `sub-phases.md`. Owner inputs of `p3.6-plan.md` §4 are still open.
+- **P3.6 is done** (#366, #367). Owner inputs of `p3.6-plan.md` §4 are still open.
+- **P3.7** (`p3.7-plan.md`): slice 1, RULE-WB-01/02 (`TicketRuleJudging`, branch `feat/p3.7-weight-rules`).
+- **Next:** P3.7 slice 2, RULE-WB-05 and 07 as integrity flags.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

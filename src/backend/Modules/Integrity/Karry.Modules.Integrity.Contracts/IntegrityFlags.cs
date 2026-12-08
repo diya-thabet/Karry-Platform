@@ -57,6 +57,12 @@ public static class IntegrityRules
     /// <summary>A segment still open some time after its shift ended (US-P2-VER-08 AC2, ADR-0038 §5).</summary>
     public const string MissingEnd = "RULE-FO-08";
 
+    /// <summary>A ticket's empty weighing far from the truck's registered tare (US-P3-WB-04).</summary>
+    public const string TareDeviation = "RULE-WB-01";
+
+    /// <summary>A ticket's net above the truck's legal payload (US-P3-WB-04).</summary>
+    public const string OverPayload = "RULE-WB-02";
+
     /// <summary>A truck created at the desk for an unknown plate, open until someone verifies it (US-P3-SAL-04 AC2, P3.2).</summary>
     public const string UnverifiedTruck = "RULE-WB-09";
 

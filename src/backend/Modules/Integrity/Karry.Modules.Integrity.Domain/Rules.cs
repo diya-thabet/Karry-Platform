@@ -40,6 +40,10 @@ public static class RuleCatalog
         new("RULE-FO-10", "high", true, []),
         new("RULE-FO-11", "critical", true, []),
 
+        // P3.7: the weighbridge's rules on a ticket (US-P3-WB-04 AC1).
+        new("RULE-WB-01", "medium", false, [new("tolerancePercent", 3m, 0.5m, 50m, 1, "%")]),
+        new("RULE-WB-02", "high", false, []),
+
         // P3.2: a truck created at the desk for a plate nobody knew, until someone verifies it (US-P3-SAL-04 AC2).
         new("RULE-WB-09", "low", false, []),
     ];
