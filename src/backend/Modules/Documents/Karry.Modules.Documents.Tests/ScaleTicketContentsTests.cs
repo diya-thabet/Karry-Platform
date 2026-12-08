@@ -118,7 +118,41 @@ public sealed class ScaleTicketContentsTests
         (elsewhere.Error, unknown.Error).Should().Be((ScaleTicketContents.NotFound, ScaleTicketContents.NotFound));
     }
 
+    [Fact]
+    [Trait("Story", "US-P3-WB-05")]
+    [Trait("TestCase", "TC-P3-WB-022")]
+    public async Task A_daily_close_prints_the_signed_totals_per_product_and_customer_and_the_tickets_after_it_on_its_sites_only()
+    {
+        var close = world.AddClose(Site.Id, after: 1);
+
+        var report = (await CloseContents(Reader(Roles.SiteManager)).OfCloseAsync(close.Id, Ct)).Value;
+        var elsewhere = await CloseContents(Reader(Roles.SiteManager, Guid.CreateVersion7())).OfCloseAsync(close.Id, Ct);
+
+        report.Content.Lines.Should().Equal(
+            new TicketLine("closed_at", "2026-12-02 19:00"),
+            new TicketLine("weighmaster_signature", "signed"),
+            new TicketLine("tickets", "2"),
+            new TicketLine("net", "36480 kg"),
+            new TicketLine("tonnes", "36.480 t"),
+            new TicketLine("reversed", "1"),
+            new TicketLine("product_total", "Gravier 8/16 · 2 × 36480 kg"),
+            new TicketLine("walk_in_total", "1 × 10000 kg"),
+            new TicketLine("customer_total", "CLI-1 Bâtisseurs du Cap · 1 × 26480 kg"),
+            new TicketLine("after_close", "1"),
+            new TicketLine("totals_hash", close.TotalsHash));
+        (report.Content.Type, report.Content.Reference, report.CloseId, report.Day).Should().Be((DocumentEnvelope.DailyClose, "2026-12-02", close.Id, close.Day));
+        elsewhere.Error.Should().Be(DailyCloseContents.NotFound, "another site's close does not exist for this reader");
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private DailyCloseContents CloseContents(ICallerAccess reader)
+    {
+        var tenant = new TenantContext();
+        tenant.Set(Company);
+        var places = new Places();
+        return new DailyCloseContents(new CloseDocumentSources(world, world, places, places), reader, tenant);
+    }
 
     private ScaleTicketContents Contents(ICallerAccess reader)
     {

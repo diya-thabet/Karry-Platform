@@ -1813,6 +1813,7 @@
   "verify.type.shift_report": "Baara waati kibaru",
   "verify.type.scale_ticket": "Pɛsɛli tikɛ",
   "verify.type.delivery_note": "Dilanni sɛbɛn",
+  "verify.type.daily_close": "Don datugu",
   "verify.signature.signed": "A bolonɔ bɛ a la (kile {key})",
   "verify.signature.pending": "Bolonɔ bɛ makɔnɔ",
   "verify.pdf.title": "PDF suma",

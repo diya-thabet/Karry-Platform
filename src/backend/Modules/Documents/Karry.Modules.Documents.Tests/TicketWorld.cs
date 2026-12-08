@@ -8,7 +8,7 @@ using Karry.Modules.Weighbridge.Contracts;
 namespace Karry.Modules.Documents.Tests;
 
 /// <summary>What Weighbridge and Sales know of a ticket: the tickets by ID, the customers and products they name.</summary>
-public sealed class TicketWorld : ITicketFacts, ISalesDirectory
+public sealed class TicketWorld : ITicketFacts, ISalesDirectory, IDayCloseFacts
 {
     public static readonly Guid Customer = Guid.Parse("0192f0a1-0000-7000-8000-0000000000c1");
 
@@ -16,7 +16,36 @@ public sealed class TicketWorld : ITicketFacts, ISalesDirectory
 
     public ConcurrentDictionary<Guid, TicketFacts> Tickets { get; } = new();
 
+    public ConcurrentDictionary<Guid, DayCloseFacts> Closes { get; } = new();
+
     public Task<TicketFacts?> FindAsync(Guid ticketId, CancellationToken cancellationToken) => Task.FromResult(Tickets.GetValueOrDefault(ticketId));
+
+    Task<DayCloseFacts?> IDayCloseFacts.FindAsync(Guid closeId, CancellationToken cancellationToken) => Task.FromResult(Closes.GetValueOrDefault(closeId));
+
+    /// <summary>
+    /// The close of 2026-12-02 at <paramref name="site"/>, signed at 18:00 UTC: two tickets (26 480 kg of gravel for the
+    /// customer, 10 000 kg sold at the counter), one reversed apart, and <paramref name="after"/> tickets that came later.
+    /// </summary>
+    public DayCloseFacts AddClose(Guid site, int after = 0)
+    {
+        var close = new DayCloseFacts
+        {
+            Id = Guid.CreateVersion7(),
+            SiteId = site,
+            Day = new DateOnly(2026, 12, 2),
+            ClosedAt = new DateTimeOffset(2026, 12, 2, 18, 0, 0, TimeSpan.Zero),
+            Weighmaster = Guid.CreateVersion7(),
+            Tickets = 2,
+            Reversed = 1,
+            NetKg = 36_480,
+            Products = [new CloseLineFacts(Product, 2, 36_480)],
+            Customers = [new CloseLineFacts(null, 1, 10_000), new CloseLineFacts(Customer, 1, 26_480)],
+            TotalsHash = "sha256:" + new string('a', 64),
+            AfterClose = after,
+        };
+        Closes[close.Id] = close;
+        return close;
+    }
 
     public Task<CustomerSummary?> CustomerAsync(Guid customerId, CancellationToken cancellationToken) =>
         Task.FromResult<CustomerSummary?>(customerId == Customer ? new CustomerSummary(Customer, "CLI-1", false, "t") { LegalName = "Bâtisseurs du Cap" } : null);

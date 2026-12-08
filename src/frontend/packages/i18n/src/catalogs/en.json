@@ -1813,6 +1813,7 @@
   "verify.type.shift_report": "Shift report",
   "verify.type.scale_ticket": "Weighbridge ticket",
   "verify.type.delivery_note": "Delivery note",
+  "verify.type.daily_close": "Daily close",
   "verify.signature.signed": "Signed (key {key})",
   "verify.signature.pending": "Signature pending",
   "verify.pdf.title": "Compare a PDF",

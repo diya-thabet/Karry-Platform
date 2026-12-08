@@ -33,6 +33,14 @@ public static class ScaleTicketPdf
         ["weighmaster_signature"] = ("Peseur", "Weighmaster"),
         ["customer_signature"] = ("Client ou chauffeur", "Customer or driver"),
         ["reversal"] = ("Annulation", "Reversal"),
+        ["closed_at"] = ("Clôturé le", "Closed"),
+        ["tickets"] = ("Tickets", "Tickets"),
+        ["reversed"] = ("Tickets annulés", "Reversed tickets"),
+        ["product_total"] = ("Produit", "Product"),
+        ["customer_total"] = ("Client", "Customer"),
+        ["walk_in_total"] = ("Ventes au comptant", "Walk-in sales"),
+        ["after_close"] = ("Tickets après la clôture", "Tickets after the close"),
+        ["totals_hash"] = ("Empreinte des totaux", "Totals hash"),
     };
 
     /// <summary>A delivery note's coded values (<c>line:value</c>), as printed: who signed, and where a reversal of the ticket stands.</summary>
@@ -70,7 +78,7 @@ public static class ScaleTicketPdf
         var section = document.AddSection();
         Page(section.PageSetup, roll);
 
-        var title = section.AddParagraph($"{document.Info.Title} N° {content.Reference}");
+        var title = section.AddParagraph(Heading(document.Info.Title, content));
         title.Format.Font.Size = roll ? 11 : 14;
         title.Format.Font.Bold = true;
         section.AddParagraph(content.Company).Format.Font.Bold = true;
@@ -81,13 +89,19 @@ public static class ScaleTicketPdf
         return document;
     }
 
-    private static string Title(string type, bool english) => (type == DocumentEnvelope.DeliveryNote, english) switch
+    private static string Title(string type, bool english) => (type, english) switch
     {
-        (true, true) => "Delivery note",
-        (true, false) => "Bon de livraison",
-        (false, true) => "Weighbridge ticket",
+        (DocumentEnvelope.DeliveryNote, true) => "Delivery note",
+        (DocumentEnvelope.DeliveryNote, false) => "Bon de livraison",
+        (DocumentEnvelope.DailyClose, true) => "Daily close",
+        (DocumentEnvelope.DailyClose, false) => "Clôture journalière",
+        (_, true) => "Weighbridge ticket",
         _ => "Ticket de pesée",
     };
+
+    /// <summary>The first line: a ticket's or a note's number, a close's day.</summary>
+    private static string Heading(string title, ScaleTicketContent content) =>
+        content.Type == DocumentEnvelope.DailyClose ? $"{title} {content.Reference}" : $"{title} N° {content.Reference}";
 
     /// <summary>A5 portrait, or a strip 80 mm wide and long enough for a ticket.</summary>
     private static void Page(PageSetup page, bool roll)
@@ -133,7 +147,7 @@ public static class ScaleTicketPdf
         text.Format.Font.Size = roll ? 6 : 7;
         text.AddText($"{(english ? "Content hash" : "Empreinte du contenu")} : {hash}");
         text.AddLineBreak();
-        text.AddText($"{(english ? "Check this ticket" : "Vérifier ce ticket")} : {verification.GetLeftPart(UriPartial.Path)}");
+        text.AddText($"{(english ? "Check this document" : "Vérifier ce document")} : {verification.GetLeftPart(UriPartial.Path)}");
     }
 
     /// <summary>How the ticket is printed: its labels' language, and on a roll or a sheet.</summary>

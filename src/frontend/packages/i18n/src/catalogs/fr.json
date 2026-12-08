@@ -1813,6 +1813,7 @@
   "verify.type.shift_report": "Rapport de poste",
   "verify.type.scale_ticket": "Ticket de pesée",
   "verify.type.delivery_note": "Bon de livraison",
+  "verify.type.daily_close": "Clôture journalière",
   "verify.signature.signed": "Signé (clé {key})",
   "verify.signature.pending": "Signature en attente",
   "verify.pdf.title": "Comparer un PDF",

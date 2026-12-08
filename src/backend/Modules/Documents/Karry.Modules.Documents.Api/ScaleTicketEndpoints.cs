@@ -16,13 +16,19 @@ public sealed record TicketPdfRequest([FromRoute(Name = "ticketId")] Guid Ticket
 {
     public static readonly Error FormatInvalid = Error.Validation("documents.ticket_format_invalid", "The format is a5 or 80mm.");
 
-    public Result<TicketPrint> Print() => (Format ?? "a5") switch
+    public Result<TicketPrint> Print() => PrintOf(Format, Language);
+
+    /// <summary>The print asked for: <c>a5</c> (default) or <c>80mm</c>, in <c>fr</c> (default) or <c>en</c>.</summary>
+    public static Result<TicketPrint> PrintOf(string? format, string? language) => (format ?? "a5") switch
     {
-        "a5" => new TicketPrint(TicketLayout.A5, Language ?? "fr"),
-        "80mm" => new TicketPrint(TicketLayout.Roll80, Language ?? "fr"),
+        "a5" => new TicketPrint(TicketLayout.A5, language ?? "fr"),
+        "80mm" => new TicketPrint(TicketLayout.Roll80, language ?? "fr"),
         _ => FormatInvalid,
     };
 }
+
+/// <summary>A daily close's print: <c>format</c> <c>a5</c> (default) or <c>80mm</c>, <c>language</c> <c>fr</c> (default) or <c>en</c>.</summary>
+public sealed record ClosePdfRequest([FromRoute(Name = "closeId")] Guid CloseId, [FromQuery(Name = "format")] string? Format, [FromQuery(Name = "language")] string? Language);
 
 /// <summary>
 /// A scale ticket's PDF (ADR-0044, US-P3-WB-01 AC5) and its delivery note (ADR-0051 §4), under <c>/api/v1/documents</c>.
@@ -34,6 +40,7 @@ internal static class ScaleTicketEndpoints
     {
         Pdf(endpoints.MapGet("/scale-tickets/{ticketId:guid}", IssueAsync)).WithName("IssueScaleTicketPdf");
         Pdf(endpoints.MapGet("/delivery-notes/{ticketId:guid}", IssueNoteAsync)).WithName("IssueDeliveryNotePdf");
+        Pdf(endpoints.MapGet("/daily-closes/{closeId:guid}", IssueCloseAsync)).WithName("IssueDailyClosePdf");
     }
 
     private static RouteHandlerBuilder Pdf(RouteHandlerBuilder route) => route
@@ -56,6 +63,18 @@ internal static class ScaleTicketEndpoints
         [AsParameters] TicketPdfRequest request, HttpResponse response, [FromServices] ScaleTicketIssuing issuing, CancellationToken cancellationToken) =>
         PdfAsync(new PdfCall(request, DocumentEnvelope.ScaleTicket, "ticket"), response, issuing, cancellationToken);
 
+    /// <summary>
+    /// A daily close of the caller's sites as a PDF (ADR-0051 §6): the totals the weighmaster signed, the tickets that came
+    /// after it, a QR to its public verification; a new envelope each call (header <c>X-Karry-Envelope</c>).
+    /// </summary>
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> IssueCloseAsync(
+        [AsParameters] ClosePdfRequest request, HttpResponse response, [FromServices] DailyCloseIssuing issuing, CancellationToken cancellationToken)
+    {
+        var print = TicketPdfRequest.PrintOf(request.Format, request.Language);
+        var result = print.IsSuccess ? await issuing.IssueAsync(request.CloseId, print.Value, cancellationToken).ConfigureAwait(false) : print.Error;
+        return result.IsSuccess ? File(response, result.Value, $"daily-close-{request.CloseId:D}.pdf") : result.Error.ToProblem();
+    }
+
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> PdfAsync(
         PdfCall call, HttpResponse response, ScaleTicketIssuing issuing, CancellationToken cancellationToken)
     {
@@ -64,14 +83,15 @@ internal static class ScaleTicketEndpoints
         var result = print.IsSuccess
             ? await issuing.IssueAsync(request.TicketId, print.Value with { Document = document }, cancellationToken).ConfigureAwait(false)
             : print.Error;
-        if (!result.IsSuccess)
-        {
-            return result.Error.ToProblem();
-        }
+        return result.IsSuccess ? File(response, result.Value, $"{file}-{request.TicketId:D}.pdf") : result.Error.ToProblem();
+    }
 
-        response.Headers[DocumentsModule.EnvelopeHeader] = result.Value.EnvelopeId.ToString("D");
+    /// <summary>The issued PDF, never cached, with its envelope's ID in a header.</summary>
+    private static FileContentHttpResult File(HttpResponse response, IssuedDocument issued, string name)
+    {
+        response.Headers[DocumentsModule.EnvelopeHeader] = issued.EnvelopeId.ToString("D");
         response.Headers.CacheControl = "no-store";
-        return TypedResults.File(result.Value.Pdf, "application/pdf", $"{file}-{request.TicketId:D}.pdf");
+        return TypedResults.File(issued.Pdf, "application/pdf", name);
     }
 
     /// <summary>A print asked for: the request, which document of the ticket, and the file name's start.</summary>

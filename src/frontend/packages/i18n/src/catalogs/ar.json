@@ -1813,6 +1813,7 @@
   "verify.type.shift_report": "تقرير المناوبة",
   "verify.type.scale_ticket": "تذكرة الميزان",
   "verify.type.delivery_note": "إذن التسليم",
+  "verify.type.daily_close": "إقفال يومي",
   "verify.signature.signed": "موقّع (المفتاح {key})",
   "verify.signature.pending": "التوقيع قيد الانتظار",
   "verify.pdf.title": "مقارنة ملف PDF",

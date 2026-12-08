@@ -72,3 +72,46 @@ public interface ITicketFacts
     /// <summary>The ticket, or null when this company has none with this ID. The caller checks its own site scope.</summary>
     Task<TicketFacts?> FindAsync(Guid ticketId, CancellationToken cancellationToken);
 }
+
+/// <summary>One line of a closed day's totals: a product or a customer (null: walk-in sales), its tickets and their net in whole kg.</summary>
+public sealed record CloseLineFacts(Guid? Id, int Tickets, long NetKg);
+
+/// <summary>
+/// A site's daily close as other modules read it (its PDF, ADR-0051 §6): the day, when and by whom it was signed, the
+/// totals it signed (whole kg; effectively reversed tickets apart) with their hash, and the tickets of that day that
+/// came after it (flagged <c>AFTER_CLOSE</c>), which are never in its totals.
+/// </summary>
+public sealed record DayCloseFacts
+{
+    public required Guid Id { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required DateOnly Day { get; init; }
+
+    public required DateTimeOffset ClosedAt { get; init; }
+
+    public required Guid Weighmaster { get; init; }
+
+    public required int Tickets { get; init; }
+
+    public required int Reversed { get; init; }
+
+    public required long NetKg { get; init; }
+
+    public required IReadOnlyList<CloseLineFacts> Products { get; init; }
+
+    public required IReadOnlyList<CloseLineFacts> Customers { get; init; }
+
+    public required string TotalsHash { get; init; }
+
+    /// <summary>The tickets of the day issued after the close: kept and flagged for review, listed beside it.</summary>
+    public required int AfterClose { get; init; }
+}
+
+/// <summary>The company's daily closes for other modules, read in the caller's unit of work (RLS: the current company).</summary>
+public interface IDayCloseFacts
+{
+    /// <summary>The close, or null when this company has none with this ID. The caller checks its own site scope.</summary>
+    Task<DayCloseFacts?> FindAsync(Guid closeId, CancellationToken cancellationToken);
+}
