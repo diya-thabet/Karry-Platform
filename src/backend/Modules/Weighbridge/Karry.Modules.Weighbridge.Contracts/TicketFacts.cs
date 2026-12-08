@@ -66,11 +66,27 @@ public sealed record TicketFacts
     public string? Reversal { get; init; }
 }
 
+/// <summary>An order's day to read: the order, its site, and the day on the site's clock.</summary>
+public sealed record OrderDay
+{
+    public required Guid OrderId { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required DateOnly Day { get; init; }
+}
+
 /// <summary>The company's scale tickets for other modules, read in the caller's unit of work (RLS: the current company).</summary>
 public interface ITicketFacts
 {
     /// <summary>The ticket, or null when this company has none with this ID. The caller checks its own site scope.</summary>
     Task<TicketFacts?> FindAsync(Guid ticketId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The tickets of an order weighed (second pass) on that day at its site, oldest first; the same instants as a daily
+    /// close. Empty for an unknown site. The caller checks its own site scope.
+    /// </summary>
+    Task<IReadOnlyList<TicketFacts>> OfOrderDayAsync(OrderDay query, CancellationToken cancellationToken);
 }
 
 /// <summary>One line of a closed day's totals: a product or a customer (null: walk-in sales), its tickets and their net in whole kg.</summary>

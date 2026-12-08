@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
 import { createI18n } from "@karry/i18n";
+import { vi } from "vitest";
 import { App } from "../App";
 import { customer, fakeApi, product, salesOrder, site } from "../testing/fakeApi";
 import { progressPercent, quantityText } from "./orders";
@@ -117,5 +118,34 @@ describe("sales orders in the portal (P3.6 slice 7b)", () => {
 
     expect(await screen.findByText("Tolerance saved.")).toBeInTheDocument();
     expect(api.sent.find((call) => call.path === "/api/v1/sales/settings/order-tolerance")?.body).toEqual({ orderTolerancePercent: "12.5" });
+  });
+});
+
+describe("an order's delivery note of a day (P3.6 slice 10a)", () => {
+  const printer = [...reader, "documents.scale-tickets.read"];
+
+  it("downloads the chosen day's note, also for a fulfilled order", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:note");
+    URL.revokeObjectURL = vi.fn();
+    const api = setup(printer);
+    await renderAt("/sales/orders", api);
+    await choose("Status", /^Fulfilled$/);
+
+    fireEvent.click(within(await row("BC-090")).getByRole("button", { name: "Delivery note" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delivery note of order BC-090" });
+    fireEvent.change(within(dialog).getByLabelText("Day of delivery"), { target: { value: "2026-03-02" } });
+    const results = await axe.run(dialog, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations).toEqual([]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Note PDF (80 mm)" }));
+
+    expect(await screen.findByText("The delivery note was downloaded.")).toBeInTheDocument();
+    const sent = api.sent.find((call) => call.path === `/api/v1/documents/delivery-notes/orders/${done.id}`);
+    expect(sent).toBeDefined();
+  });
+
+  it("offers no note without the permission to print", async () => {
+    await renderAt("/sales/orders", setup(reader));
+
+    expect(within(await row("BC-118")).queryByRole("button")).not.toBeInTheDocument();
   });
 });

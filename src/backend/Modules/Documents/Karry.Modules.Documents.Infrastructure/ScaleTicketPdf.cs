@@ -41,6 +41,10 @@ public static class ScaleTicketPdf
         ["walk_in_total"] = ("Ventes au comptant", "Walk-in sales"),
         ["after_close"] = ("Tickets après la clôture", "Tickets after the close"),
         ["totals_hash"] = ("Empreinte des totaux", "Totals hash"),
+        ["load"] = ("Livraison", "Load"),
+        ["load_pending"] = ("Annulation demandée", "Reversal asked for"),
+        ["load_reversed"] = ("Annulée, non comptée", "Reversed, not counted"),
+        ["order_total"] = ("Total livré", "Total delivered"),
     };
 
     /// <summary>A delivery note's coded values (<c>line:value</c>), as printed: who signed, and where a reversal of the ticket stands.</summary>
@@ -95,13 +99,15 @@ public static class ScaleTicketPdf
         (DocumentEnvelope.DeliveryNote, false) => "Bon de livraison",
         (DocumentEnvelope.DailyClose, true) => "Daily close",
         (DocumentEnvelope.DailyClose, false) => "Clôture journalière",
+        (DocumentEnvelope.OrderNote, true) => "Daily delivery note",
+        (DocumentEnvelope.OrderNote, false) => "Bon de livraison du jour",
         (_, true) => "Weighbridge ticket",
         _ => "Ticket de pesée",
     };
 
-    /// <summary>The first line: a ticket's or a note's number, a close's day.</summary>
+    /// <summary>The first line: a ticket's or a note's number, or the day of a close or an order's note.</summary>
     private static string Heading(string title, ScaleTicketContent content) =>
-        content.Type == DocumentEnvelope.DailyClose ? $"{title} {content.Reference}" : $"{title} N° {content.Reference}";
+        content.Type is DocumentEnvelope.DailyClose or DocumentEnvelope.OrderNote ? $"{title} {content.Reference}" : $"{title} N° {content.Reference}";
 
     /// <summary>A5 portrait, or a strip 80 mm wide and long enough for a ticket.</summary>
     private static void Page(PageSetup page, bool roll)

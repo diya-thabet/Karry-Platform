@@ -413,6 +413,16 @@ internal sealed class TicketStore(WeighbridgeDbContext db) : ITicketStore
     public Task<ScaleTicket?> FindAsync(ScaleTicketId id, CancellationToken cancellationToken) =>
         db.Tickets.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<ScaleTicket>> OfOrderAsync(Guid orderId, SiteDay day, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+        return await db.Tickets.AsNoTracking()
+            .Where(t => t.Parties.OrderId == orderId && t.SiteId == day.SiteId && t.SecondPass.At >= day.From && t.SecondPass.At < day.To)
+            .OrderBy(t => t.SecondPass.At)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<ScaleTicket>> SearchAsync(TicketQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);

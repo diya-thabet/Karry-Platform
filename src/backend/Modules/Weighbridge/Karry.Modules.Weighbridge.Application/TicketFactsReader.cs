@@ -7,7 +7,7 @@ namespace Karry.Modules.Weighbridge.Application;
 /// Scale tickets for other modules (a ticket's PDF, its delivery note), with the truck's plate and the ticket's open
 /// reversal; in the caller's unit of work (RLS).
 /// </summary>
-public sealed class TicketFactsReader(ITicketStore tickets, ITruckStore trucks, ITicketReversalStore reversals) : ITicketFacts
+public sealed class TicketFactsReader(ITicketStore tickets, ITruckStore trucks, ITicketReversalStore reversals, SiteDays days) : ITicketFacts
 {
     public async Task<TicketFacts?> FindAsync(Guid ticketId, CancellationToken cancellationToken)
     {
@@ -16,8 +16,32 @@ public sealed class TicketFactsReader(ITicketStore tickets, ITruckStore trucks, 
             return null;
         }
 
+        return await ReadAsync(ticket, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<TicketFacts>> OfOrderDayAsync(OrderDay query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (await days.OfAsync(query.SiteId, query.Day, cancellationToken).ConfigureAwait(false) is not { } found)
+        {
+            return [];
+        }
+
+        var facts = new List<TicketFacts>();
+        foreach (var ticket in await tickets.OfOrderAsync(query.OrderId, found.Day, cancellationToken).ConfigureAwait(false))
+        {
+            facts.Add(await ReadAsync(ticket, cancellationToken).ConfigureAwait(false));
+        }
+
+        return facts;
+    }
+
+    /// <summary>The ticket's facts with its truck's plate and open reversal.</summary>
+    private async Task<TicketFacts> ReadAsync(ScaleTicket ticket, CancellationToken cancellationToken)
+    {
         var truck = await trucks.FindAsync(new TruckId(ticket.Parties.TruckId), cancellationToken).ConfigureAwait(false);
-        return Facts(ticket, truck?.Plate ?? string.Empty) with { Reversal = await ReversalAsync(ticketId, cancellationToken).ConfigureAwait(false) };
+        var reversal = await ReversalAsync(ticket.Id.Value, cancellationToken).ConfigureAwait(false);
+        return Facts(ticket, truck?.Plate ?? string.Empty) with { Reversal = reversal };
     }
 
     /// <summary>The ticket's reversal pending or effective (one at most), as <c>pending</c> or <c>effective</c>; null when none.</summary>
