@@ -72,6 +72,9 @@ public static class IntegrityRules
     /// <summary>A typed weight whose indicator photo was not taken with the desk's camera (US-P3-WB-04).</summary>
     public const string WeightWithoutCapture = "RULE-WB-05";
 
+    /// <summary>A weighmaster whose reversal rate is far above the site's usual (US-P3-WB-02 AC3, US-P3-WB-04).</summary>
+    public const string ReversalRate = "RULE-WB-06";
+
     /// <summary>A blocked customer served on an override (US-P3-WB-04).</summary>
     public const string BlockedCustomerOverride = "RULE-WB-07";
 

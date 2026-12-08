@@ -1,7 +1,9 @@
+using System.Data.Common;
 using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
 namespace Karry.Modules.Weighbridge.Infrastructure;
@@ -74,6 +76,32 @@ internal sealed class ReversalStore(WeighbridgeDbContext db) : ITicketReversalSt
     {
         db.Reversals.Add(reversal);
         return TrySaveAsync(cancellationToken);
+    }
+
+    public async Task<bool> TrySaveAsync(Func<DbConnection, DbTransaction, Task> alsoInTransaction, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(alsoInTransaction);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        if (!await TrySaveAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        await alsoInTransaction(db.Database.GetDbConnection(), transaction.GetDbTransaction()).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<WeighmasterReversals>> RatesAsync(Guid siteId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var rows = await db.Tickets.AsNoTracking()
+            .Where(t => t.SiteId == siteId && t.SecondPass.At >= since)
+            .Select(t => new { t.Weighmaster, Reversed = db.Reversals.Any(r => r.TicketId == t.Id && r.Status == ReversalStatus.Effective) })
+            .GroupBy(t => t.Weighmaster)
+            .Select(g => new { Weighmaster = g.Key, Tickets = g.Count(), Reversed = g.Sum(t => t.Reversed ? 1 : 0) })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return [.. rows.Select(r => new WeighmasterReversals(r.Weighmaster, r.Tickets, r.Reversed))];
     }
 
     public async Task<bool> TrySaveAsync(CancellationToken cancellationToken)

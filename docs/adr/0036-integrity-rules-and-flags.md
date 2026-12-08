@@ -200,6 +200,13 @@ As built (P3.7 slice 4): RULE-WB-04 judges a ticket's second pass against the si
 days (Organization's `ISiteHours`), widened by `hoursMarginMinutes` (30, 0 to 240) on both sides. A site without a
 shift pattern in force is not judged.
 
+As built (P3.7 slice 5): RULE-WB-06 is judged per site when a controller decides on a reversal there, in the decision's
+transaction (subject `site`, one finding per weighmaster). A weighmaster's rate is effective reversals over tickets of
+the last `windowDays` (30); it stands out above `medianFactor` (2) times the median of the site's weighmasters, with at
+least `minReversals` (3). Residual: a weighmaster alone on a site is the median and is never flagged, and a flag whose
+period has passed closes only at the site's next decision. The rates are read from tickets and reversals when asked;
+the dashboard (P3.12) reads the same.
+
 ## Security review (P2.7 close-out, 2026-11-20)
 
 | Threat | What P2.7 does | Evidence |

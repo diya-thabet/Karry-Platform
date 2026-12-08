@@ -86,6 +86,7 @@ public sealed class WeighbridgeHost : IAsyncLifetime
         // Ports of other modules Integrity asks (Identity, FieldOps, Notifications): nobody linked, nobody took part, notices dropped.
         builder.Services.AddSingleton<IReviewers>(new LinkedReviewers(FieldAccountOf));
         builder.Services.AddSingleton<IFieldSigners>(Signers);
+        builder.Services.AddSingleton<IUserNames, NoUserNames>();
         builder.Services.AddSingleton<IFlagParticipants, NoParticipants>();
         builder.Services.AddSingleton<Notifications.Contracts.INotices, NoNotices>();
         builder.Services.AddSingleton<Karry.BuildingBlocks.Devices.IDeviceDirectory>(Devices);
@@ -174,4 +175,14 @@ internal sealed class NoNotices : Notifications.Contracts.INotices
 {
     public Task PublishAsync(System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, Notifications.Contracts.Notice notice, CancellationToken cancellationToken) =>
         Task.CompletedTask;
+}
+
+/// <summary>The tests' weighmasters are no user of Identity: flags name nobody.</summary>
+internal sealed class NoUserNames : IUserNames
+{
+    public Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+    public Task<IReadOnlyDictionary<Guid, string>> ByIdAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
 }

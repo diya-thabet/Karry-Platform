@@ -46,6 +46,8 @@ public static class RuleCatalog
         new("RULE-WB-03", "high", false, [new("minMinutes", 10m, 1m, 240m, 0, "min")]),
         new("RULE-WB-04", "medium", false, [new("hoursMarginMinutes", 30m, 0m, 240m, 0, "min")]),
         new("RULE-WB-05", "high", true, []),
+        new("RULE-WB-06", "medium", false,
+            [new("medianFactor", 2m, 1m, 10m, 1, "×"), new("minReversals", 3m, 1m, 100m, 0, "n"), new("windowDays", 30m, 7m, 90m, 0, "d")]),
         new("RULE-WB-07", "medium", false, []),
 
         // P3.2: a truck created at the desk for a plate nobody knew, until someone verifies it (US-P3-SAL-04 AC2).

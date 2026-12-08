@@ -67,6 +67,9 @@ public static class WeighbridgeRules
 
     /// <summary>The flag subject type of a scale ticket.</summary>
     public const string TicketSubject = "scale_ticket";
+
+    /// <summary>The flag subject type of a site.</summary>
+    public const string SiteSubject = "site";
 }
 
 public sealed record HaulerInput(string? Name, string? Phone, string? Status);

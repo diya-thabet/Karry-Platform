@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Karry.BuildingBlocks.Authorization;
@@ -28,6 +29,15 @@ public interface ITicketReversalStore
 
     /// <summary>Saves a decision with its events; false when someone decided first.</summary>
     Task<bool> TrySaveAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves a decision with its events, then runs <paramref name="alsoInTransaction"/> in the same transaction (the
+    /// reversal rate's flags), all or nothing; false when someone decided first.
+    /// </summary>
+    Task<bool> TrySaveAsync(Func<DbConnection, DbTransaction, Task> alsoInTransaction, CancellationToken cancellationToken);
+
+    /// <summary>Per weighmaster of the site's tickets made since <paramref name="since"/>: how many, and how many reversed.</summary>
+    Task<IReadOnlyList<WeighmasterReversals>> RatesAsync(Guid siteId, DateTimeOffset since, CancellationToken cancellationToken);
 }
 
 /// <summary>Which reversals: of one site, one ticket, one status (null: any), at most <c>Take</c>.</summary>
@@ -43,7 +53,7 @@ public sealed record ReversalQuery
 }
 
 /// <summary>Where reversals and the tickets they reverse are kept.</summary>
-public sealed record ReversalStores(ITicketReversalStore Reversals, ITicketStore Tickets);
+public sealed record ReversalStores(ITicketReversalStore Reversals, ITicketStore Tickets, ReversalRateJudging Rates);
 
 /// <summary>
 /// The reversal record a weighmaster signs at the desk (ADR-0051 §1): its ID, the original ticket, and why. The envelope's
@@ -220,7 +230,9 @@ public sealed class ReversalDecisions(ReversalStores stores, ICallerAccess calle
             return refused;
         }
 
-        return await stores.Reversals.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? reversal : RecordVersions.Conflict;
+        var saved = await stores.Reversals.TrySaveAsync(
+            (connection, transaction) => stores.Rates.JudgeAsync(reversal.SiteId, connection, transaction, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return saved ? reversal : RecordVersions.Conflict;
     }
 
     /// <summary>The caller's linked field account; null for an office account, which signed nothing.</summary>

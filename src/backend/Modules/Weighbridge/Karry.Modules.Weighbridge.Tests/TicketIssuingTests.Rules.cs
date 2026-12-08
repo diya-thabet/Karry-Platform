@@ -111,6 +111,49 @@ public sealed partial class TicketIssuingTests
         (await TicketFlagsAsync(quarry.Tenant)).Should().Equal($"{record["ticketId"]!.GetValue<string>()} RULE-WB-04");
     }
 
+    [Fact]
+    [Trait("Story", "US-P3-WB-04")]
+    [Trait("TestCase", "TC-P3-WB-013")]
+    public async Task A_countersigned_reversal_flags_the_weighmaster_who_reverses_far_more_than_the_others()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host, size: 10);
+        var number = block.First;
+        foreach (var other in new[] { Guid.CreateVersion7(), Guid.CreateVersion7() })
+        {
+            await IssuedAsync(quarry with { Weighmaster = other }, Record(quarry, TicketNumber.Final(number++)));
+        }
+
+        var mistaken = new List<ScaleTicket>();
+        for (var i = 0; i < 3; i++)
+        {
+            mistaken.Add(await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(number++))));
+        }
+
+        await EffectiveAsync(quarry, mistaken[0]);
+        await EffectiveAsync(quarry, mistaken[1]);
+        (await SiteFlagsAsync(quarry.Tenant)).Should().BeEmpty("two reversals are under the fewest judged");
+        await EffectiveAsync(quarry, mistaken[2]);
+
+        (await SiteFlagsAsync(quarry.Tenant)).Should().Equal($"{quarry.Site} RULE-WB-06 {quarry.Weighmaster}");
+    }
+
+    private async Task<IReadOnlyList<string>> SiteFlagsAsync(Guid tenant)
+    {
+        await using var connection = new NpgsqlConnection(host.Database.Admin);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(
+            $"SELECT subject_id::text || ' ' || rule || ' ' || key FROM integrity.flags WHERE tenant_id = '{tenant}' AND subject_type = 'site' AND closed_at IS NULL", connection);
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        var flags = new List<string>();
+        while (await reader.ReadAsync(Ct))
+        {
+            flags.Add(reader.GetString(0));
+        }
+
+        return flags;
+    }
+
     private async Task<IReadOnlyList<string>> TicketFlagsAsync(Guid tenant)
     {
         await using var connection = new NpgsqlConnection(host.Database.Admin);
