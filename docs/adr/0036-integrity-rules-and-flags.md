@@ -185,6 +185,11 @@ weighing (first pass outbound, second inbound) differs from the truck's register
 truck's legal payload. Both read the registry as it is when the ticket arrives, so a ticket synced late is judged with
 a tare registered since. A flag never refuses a signed ticket.
 
+As built (P3.7 slice 2): a typed weight without its photo is still refused at issue (ADR-0044 §2), so RULE-WB-05 flags
+the case that passes: a photo with no capture record of the desk's camera, per weighing (as RULE-FO-05 does for shift
+entries). It is a security rule and cannot be switched off. RULE-WB-07 raises the flag of a ticket issued on a blocked
+customer's override, with who allowed it and why.
+
 ## Security review (P2.7 close-out, 2026-11-20)
 
 | Threat | What P2.7 does | Evidence |

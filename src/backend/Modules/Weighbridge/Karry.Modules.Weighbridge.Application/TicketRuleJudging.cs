@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text.Json;
 using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Integrity.Contracts;
+using Karry.Modules.Trust.Contracts;
 using Karry.Modules.Weighbridge.Domain;
 
 namespace Karry.Modules.Weighbridge.Application;
@@ -11,24 +13,50 @@ namespace Karry.Modules.Weighbridge.Application;
 /// </summary>
 public sealed class TicketRuleJudging(ITruckStore trucks, IIntegrityFlags integrity)
 {
-    public async Task JudgeAsync(ScaleTicket ticket, ISyncTransaction transaction, CancellationToken cancellationToken)
+    public async Task JudgeAsync(ScaleTicket ticket, JsonElement payload, ISyncTransaction transaction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ticket);
         ArgumentNullException.ThrowIfNull(transaction);
-        var truck = await trucks.FindAsync(new TruckId(ticket.Parties.TruckId), cancellationToken).ConfigureAwait(false);
-        if (truck is null)
+        var found = new List<(string Rule, Finding Finding)>();
+        found.AddRange(UncapturedPhotos(ticket, payload));
+        found.AddRange(Overridden(ticket));
+        if (await trucks.FindAsync(new TruckId(ticket.Parties.TruckId), cancellationToken).ConfigureAwait(false) is { } truck)
         {
-            return;
+            found.AddRange(await WeightFindingsAsync(ticket, truck, cancellationToken).ConfigureAwait(false));
         }
 
-        foreach (var (rule, finding) in await FindingsAsync(ticket, truck, cancellationToken).ConfigureAwait(false))
+        // One call per rule: it gives everything the rule finds on the ticket now.
+        foreach (var rule in found.GroupBy(f => f.Rule, f => f.Finding, StringComparer.Ordinal))
         {
-            await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(WeighbridgeRules.TicketSubject, ticket.Id.Value), rule,
-                ticket.SiteId, [finding], cancellationToken).ConfigureAwait(false);
+            await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(WeighbridgeRules.TicketSubject, ticket.Id.Value), rule.Key,
+                ticket.SiteId, [.. rule], cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task<IReadOnlyList<(string Rule, Finding Finding)>> FindingsAsync(ScaleTicket ticket, Truck truck, CancellationToken cancellationToken)
+    /// <summary>RULE-WB-05: a typed weight whose indicator photo has no capture record of the desk's camera.</summary>
+    private static IEnumerable<(string, Finding)> UncapturedPhotos(ScaleTicket ticket, JsonElement payload)
+    {
+        foreach (var (part, pass) in new[] { ("first", ticket.FirstPass), ("second", ticket.SecondPass) })
+        {
+            if (pass is { Source: WeightSource.Manual, PhotoSha256: { } photo } && !SignedPayloads.HasCapture(payload, photo))
+            {
+                var details = new Dictionary<string, string>(StringComparer.Ordinal) { ["part"] = part };
+                yield return (IntegrityRules.WeightWithoutCapture, new Finding(part, [], [photo], details));
+            }
+        }
+    }
+
+    /// <summary>RULE-WB-07: a blocked customer served on an override, with who allowed it and why.</summary>
+    private static IEnumerable<(string, Finding)> Overridden(ScaleTicket ticket)
+    {
+        if (ticket is { Override: { } given, Parties.CustomerId: { } customer } && ticket.Flags.Contains(TicketFlags.BlockedCustomerOverride))
+        {
+            var details = new Dictionary<string, string>(StringComparer.Ordinal) { ["by"] = given.By, ["reason"] = given.Reason };
+            yield return (IntegrityRules.BlockedCustomerOverride, new Finding("override", [new FlagSubject("customer", customer)], [], details));
+        }
+    }
+
+    private async Task<IReadOnlyList<(string Rule, Finding Finding)>> WeightFindingsAsync(ScaleTicket ticket, Truck truck, CancellationToken cancellationToken)
     {
         var found = new List<(string, Finding)>();
         var settings = await integrity.SettingsAsync(IntegrityRules.TareDeviation, cancellationToken).ConfigureAwait(false);

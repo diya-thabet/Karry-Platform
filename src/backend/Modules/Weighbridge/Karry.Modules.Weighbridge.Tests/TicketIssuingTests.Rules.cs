@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Weighbridge.Domain;
 using Npgsql;
 
@@ -9,19 +10,25 @@ public sealed partial class TicketIssuingTests
 {
     [Fact]
     [Trait("Story", "US-P3-WB-04")]
-    public async Task A_day_of_tickets_raises_exactly_the_planted_weight_flags()
+    public async Task A_day_of_tickets_raises_exactly_the_planted_flags()
     {
         var quarry = await QuarryAsync(Basis.Tonnes);
         var limited = await CreatedAsync("/api/v1/weighbridge/trucks", quarry.Office,
             new { plate = "200 TU 25", tare = new { kg = 12_000m, on = Today, method = "weighed" }, maxPayloadKg = 25_000m });
-        var block = await quarry.ReserveAsync(host);
+        var block = await quarry.ReserveAsync(host, size: 10);
         var planted = new List<string>();
 
         async Task WeighAsync(long number, Action<JsonObject> change, params string[] rules)
         {
             var record = Record(quarry, TicketNumber.Final(number));
             change(record);
-            await IssuedAsync(quarry, record);
+            var signed = Signed(quarry, record);
+            if (rules.Contains("RULE-WB-05"))
+            {
+                signed.Remove("captures");
+            }
+
+            (await HandleAsync(quarry, signed)).Should().NotBeOfType<HandlerOutcome.Rejected>();
             planted.AddRange(rules.Select(rule => $"{record["ticketId"]!.GetValue<string>()} {rule}"));
         }
 
@@ -45,6 +52,11 @@ public sealed partial class TicketIssuingTests
             },
             "RULE-WB-01",
             "RULE-WB-02");
+
+        // A photo from elsewhere than the desk's camera, then a blocked customer served on an override.
+        await WeighAsync(block.First + 5, _ => { }, "RULE-WB-05", "RULE-WB-05");
+        (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{quarry.Customer}/block", quarry.Office, new { reason = "Impayés" })).EnsureSuccessStatusCode();
+        await WeighAsync(block.First + 6, r => r["override"] = new JsonObject { ["by"] = "site-manager-1", ["reason"] = "Paid in cash" }, "RULE-WB-07");
 
         (await TicketFlagsAsync(quarry.Tenant)).Should().BeEquivalentTo(planted);
     }

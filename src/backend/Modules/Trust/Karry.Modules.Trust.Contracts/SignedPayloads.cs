@@ -27,6 +27,33 @@ public static class SignedPayloads
     /// <summary>The photos' capture records the tablet signs with the command (ADR-0032 §5); kept with the command as received.</summary>
     public const string CapturesMember = "captures";
 
+    /// <summary>
+    /// Whether the command's capture records, written by the app's camera, name the photo: its <c>sha256:</c> reference
+    /// against a record's bare hex.
+    /// </summary>
+    public static bool HasCapture(JsonElement payload, string photo)
+    {
+        ArgumentNullException.ThrowIfNull(photo);
+        if (!photo.StartsWith("sha256:", StringComparison.Ordinal) || payload.ValueKind != JsonValueKind.Object)
+        {
+            return false;
+        }
+
+        var hex = photo["sha256:".Length..];
+        return payload.TryGetProperty(CapturesMember, out var captures) && captures.ValueKind == JsonValueKind.Array
+            && captures.EnumerateArray().Any(capture => NamesHash(capture, hex));
+    }
+
+    private static bool NamesHash(JsonElement capture, string hex)
+    {
+        if (capture.ValueKind != JsonValueKind.Object || !capture.TryGetProperty("sha256", out var sha))
+        {
+            return false;
+        }
+
+        return sha.ValueKind == JsonValueKind.String && string.Equals(sha.GetString(), hex, StringComparison.Ordinal);
+    }
+
     /// <summary>The tablet's clock as it knew it when signing, <c>{"offsetMs": server − tablet}</c> (ADR-0031 §6); optional.</summary>
     public const string ClockMember = "clock";
 

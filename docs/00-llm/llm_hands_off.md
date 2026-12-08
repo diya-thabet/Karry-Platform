@@ -433,7 +433,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 10b** (branch `feat/p3.6-reversal-demo`): the demo's reversal flow in `weighbridge-desk.spec.ts`. This ends P3.6's slice plan.
 - **P3.6 is done** (#366, #367). Owner inputs of `p3.6-plan.md` §4 are still open.
 - **P3.7** (`p3.7-plan.md`): slice 1, RULE-WB-01/02 (`TicketRuleJudging`, branch `feat/p3.7-weight-rules`).
-- **Next:** P3.7 slice 2, RULE-WB-05 and 07 as integrity flags.
+- Slice 2 (branch `feat/p3.7-override-photo-rules`): RULE-WB-05 (security) and 07. `SignedPayloads.HasCapture` is shared with FieldOps.
+- **Next:** P3.7 slice 3, RULE-WB-03 (turnaround); reversed and corrected tickets are not a second trip.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

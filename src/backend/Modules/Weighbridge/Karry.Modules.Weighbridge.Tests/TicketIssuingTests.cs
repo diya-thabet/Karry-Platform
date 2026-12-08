@@ -358,6 +358,16 @@ public sealed partial class TicketIssuingTests(WeighbridgeHost host) : IClassFix
         ["photo"] = "sha256:" + new string('a', 64),
     };
 
+    private static readonly string[] PassMembers = ["firstPass", "secondPass"];
+
+    /// <summary>The camera's records of the passes' photos, as the desk sends them beside the signed record.</summary>
+    private static JsonArray CapturesOf(JsonObject record) =>
+        [.. PassMembers
+            .Select(pass => record[pass]?["photo"]?.GetValue<string>())
+            .OfType<string>()
+            .Distinct()
+            .Select(photo => (JsonNode)new JsonObject { ["sha256"] = photo["sha256:".Length..] })];
+
     /// <summary>The record with its envelope v1, signed with the desk's key, as the desk sends it.</summary>
     private static JsonObject Signed(Quarry quarry, JsonObject record, string type = TicketRecord.Type, string idMember = "ticketId")
     {
@@ -373,7 +383,9 @@ public sealed partial class TicketIssuingTests(WeighbridgeHost host) : IClassFix
             ["signer"] = new JsonObject { ["userId"] = quarry.Weighmaster.ToString(), ["role"] = "weighmaster", ["deviceId"] = quarry.Desk.Id.ToString() },
             ["context"] = new JsonObject { ["deviceTime"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture), ["appVersion"] = "1.0.0" },
         };
-        return new JsonObject { ["record"] = record.DeepClone(), ["envelope"] = envelope, ["deviceSignature"] = quarry.Desk.SignEnvelope(envelope) };
+        var signed = new JsonObject { ["record"] = record.DeepClone(), ["envelope"] = envelope, ["deviceSignature"] = quarry.Desk.SignEnvelope(envelope) };
+        signed["captures"] = CapturesOf(record);
+        return signed;
     }
 
     private enum Basis
@@ -395,9 +407,9 @@ public sealed partial class TicketIssuingTests(WeighbridgeHost host) : IClassFix
 
         public Guid Weighmaster { get; init; } = Guid.CreateVersion7();
 
-        public async Task<(long First, long Last)> ReserveAsync(WeighbridgeHost on)
+        public async Task<(long First, long Last)> ReserveAsync(WeighbridgeHost on, int size = 5)
         {
-            var response = await Desk.SendAsync(HttpMethod.Post, "/api/v1/weighbridge/number-blocks", new { size = 5 });
+            var response = await Desk.SendAsync(HttpMethod.Post, "/api/v1/weighbridge/number-blocks", new { size });
             var block = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement;
             return (block.GetProperty("first").GetInt64(), block.GetProperty("last").GetInt64());
         }
