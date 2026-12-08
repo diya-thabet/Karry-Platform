@@ -43,7 +43,7 @@ public static class RuleCatalog
         // P3.7: the weighbridge's rules on a ticket (US-P3-WB-04 AC1).
         new("RULE-WB-01", "medium", false, [new("tolerancePercent", 3m, 0.5m, 50m, 1, "%")]),
         new("RULE-WB-02", "high", false, []),
-        new("RULE-WB-03", "high", false, [new("minMinutes", 10m, 1m, 240m, 0, "min")]),
+        new("RULE-WB-03", "high", false, [new("minMinutes", 20m, 1m, 240m, 0, "min")]),
         new("RULE-WB-04", "medium", false, [new("hoursMarginMinutes", 30m, 0m, 240m, 0, "min")]),
         new("RULE-WB-05", "high", true, []),
         new("RULE-WB-06", "medium", false,

@@ -70,7 +70,7 @@ public sealed partial class TicketIssuingTests
 
         // One truck gone three times: the late middle ticket makes the last one follow it, five minutes after.
         var shuttle = (await TruckAsync(14_250m)).ToString();
-        var left = DateTimeOffset.UtcNow.AddMinutes(-20);
+        var left = DateTimeOffset.UtcNow.AddMinutes(-40);
 
         void LeaveAt(JsonObject record, int minutes)
         {
@@ -82,9 +82,9 @@ public sealed partial class TicketIssuingTests
         (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{quarry.Customer}/unblock", quarry.Office, new { })).EnsureSuccessStatusCode();
         await WeighAsync(block.First + 7, r => LeaveAt(r, 0));
         var third = Record(quarry, TicketNumber.Final(block.First + 8));
-        LeaveAt(third, 15);
+        LeaveAt(third, 30);
         await IssuedAsync(quarry, third);
-        await WeighAsync(block.First + 9, r => LeaveAt(r, 10));
+        await WeighAsync(block.First + 9, r => LeaveAt(r, 25));
         planted.Add($"{third["ticketId"]!.GetValue<string>()} RULE-WB-03");
 
         (await TicketFlagsAsync(quarry.Tenant)).Should().BeEquivalentTo(planted);
