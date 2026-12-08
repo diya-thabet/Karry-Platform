@@ -113,6 +113,28 @@ public sealed class ScaleTicketIssuingTests(DocumentsHost host) : IClassFixture<
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-03")]
+    public async Task An_orders_note_is_its_own_document_ledgered_with_the_order_and_verified_as_such()
+    {
+        var tenant = await ProvisionAsync();
+        var order = host.Tickets.AddOrder(Site());
+
+        using var response = await PrintAsync(new Print(tenant, order.Id, "a5&day=2026-12-02") { Path = "delivery-notes/orders" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var envelope = Guid.Parse(response.Headers.GetValues(DocumentsModule.EnvelopeHeader).Single());
+        var pdfHash = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(await response.Content.ReadAsByteArrayAsync(Ct)));
+        (await RowAsync($"SELECT type || '|' || subject_id || '|' || reference FROM documents.envelopes WHERE id = '{envelope}'"))
+            .Should().Be($"order_delivery_note|{order.Id}|2026-12-02");
+        var ledger = JsonDocument.Parse(await RowAsync(
+            $"SELECT payload FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'documents.order_delivery_note_issued.v1'")).RootElement;
+        ledger.GetProperty("orderId").GetGuid().Should().Be(order.Id);
+        var address = host.TicketRenderer.Addresses.Single(a => a.AbsolutePath.EndsWith(envelope.ToString("D"), StringComparison.Ordinal));
+        var verified = await VerifyAsync(envelope, address.Fragment.TrimStart('#'), pdfHash);
+        (verified.GetProperty("type").GetString(), verified.GetProperty("pdfMatches").GetBoolean()).Should().Be(("order_delivery_note", true));
+    }
+
+    [Fact]
     public async Task An_unknown_ticket_is_not_found_and_an_unknown_format_is_refused()
     {
         var tenant = await ProvisionAsync();

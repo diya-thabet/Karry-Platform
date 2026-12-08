@@ -3,7 +3,9 @@ import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, Card, DataTable, Dialog, EmptyState, PageHeader, SelectField, StatusChip, TextAreaField, TextField, useToast } from "@karry/ui";
 import { useAccess, useCurrentTenant } from "../app/api";
 import { todayIn, useSites } from "../sites/api";
+import { TicketPdfPermission } from "../weighbridge/tickets";
 import { useCustomers, useProducts } from "./api";
+import { OrderNoteDialog } from "./OrderNoteDialog";
 import {
   orderChip, OrdersManagePermission, orderStatuses, progressPercent, quantityText, useChangeOrder, useCloseOrder, useCreateOrder, useOrders,
   useSalesSettings, useSetTolerance, type OrderFilter, type OrderInput, type SalesOrder,
@@ -50,10 +52,22 @@ function Progress({ order }: { order: SalesOrder }) {
   );
 }
 
-type Action = "change" | "fulfil" | "cancel";
+type Action = "change" | "fulfil" | "cancel" | "note";
+
+/** What can be done with an order: its day's delivery note, and what a manager may still change. */
+function OrderActions({ order, choose }: { order: SalesOrder; choose: (action: Action) => void }) {
+  const { t } = useTranslation();
+  const { can } = useAccess();
+  return (
+    <div className="flex flex-wrap gap-2">
+      {can(TicketPdfPermission) && <Button variant="secondary" onClick={() => { choose("note"); }}>{t("portal.orders.note.action")}</Button>}
+      <ManageActions order={order} choose={choose} />
+    </div>
+  );
+}
 
 /** The actions on an open order, for a person who manages orders. */
-function OrderActions({ order, choose }: { order: SalesOrder; choose: (action: Action) => void }) {
+function ManageActions({ order, choose }: { order: SalesOrder; choose: (action: Action) => void }) {
   const { t } = useTranslation();
   const { can } = useAccess();
   if (!isOpen(order) || !can(OrdersManagePermission)) {
@@ -61,11 +75,11 @@ function OrderActions({ order, choose }: { order: SalesOrder; choose: (action: A
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <>
       {(["change", "fulfil", "cancel"] as const).map((action) => (
         <Button key={action} variant="secondary" onClick={() => { choose(action); }}>{t(`portal.orders.${action}`)}</Button>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -311,6 +325,11 @@ interface Acting { order: SalesOrder; action: Action }
 
 /** The dialog of the chosen action. */
 function ActionDialog({ acting, onClose }: { acting: Acting; onClose: () => void }) {
+  const names = useNames();
+  if (acting.action === "note") {
+    return <OrderNoteDialog order={acting.order} name={orderName(acting.order, names.customer(acting.order.customerId))} onClose={onClose} />;
+  }
+
   return acting.action === "change"
     ? <ChangeDialog order={acting.order} onClose={onClose} />
     : <CloseDialog order={acting.order} action={acting.action} onClose={onClose} />;

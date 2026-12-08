@@ -1,8 +1,11 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Sync;
+using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
+using Karry.SharedKernel.Tenancy;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Karry.Modules.Weighbridge.Tests;
 
@@ -70,6 +73,38 @@ public sealed partial class TicketIssuingTests
             new HandlerOutcome.Rejected(TicketOrders.OrderMismatch.Code, false),
             new HandlerOutcome.Rejected(TicketOrders.OrderCancelled.Code, false));
         (await HandleAsync(quarry, Signed(quarry, Record(quarry, TicketNumber.Final(block.First))))).Should().BeOfType<HandlerOutcome.Accepted>("a refused ticket consumed no number");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-WB-03")]
+    public async Task An_orders_day_is_read_by_the_second_pass_on_the_sites_clock_midnight_belonging_to_the_new_day()
+    {
+        var quarry = await QuarryAsync(Basis.Tonnes);
+        var block = await quarry.ReserveAsync(host);
+        var order = await OrderAsync(quarry, new OrderFor { Quantity = 500m });
+        // The first pass was yesterday; the day of a load is its second pass's.
+        var midnight = new DateTimeOffset(DateTimeOffset.UtcNow.UtcDateTime.Date, TimeSpan.Zero); // the test sites keep UTC
+        var record = Naming(Record(quarry, TicketNumber.Final(block.First)), order);
+        record["firstPass"] = Pass(14_250, midnight.AddMinutes(-20));
+        record["secondPass"] = Pass(40_730, midnight);
+        var outcome = await HandleAsync(quarry, Signed(quarry, record));
+        outcome.Should().NotBeOfType<HandlerOutcome.Rejected>($"the ticket is kept: {outcome}");
+        var today = DateOnly.FromDateTime(midnight.UtcDateTime);
+
+        var yesterdays = await OrderDayAsync(quarry, order, today.AddDays(-1));
+        var todays = await OrderDayAsync(quarry, order, today);
+
+        yesterdays.Should().BeEmpty("a day ends before the next one's midnight");
+        todays.Select(t => t.Number).Should().Equal([(long)block.First]);
+    }
+
+    /// <summary>The order's day as Documents reads it, in the quarry's company.</summary>
+    private async Task<IReadOnlyList<Contracts.TicketFacts>> OrderDayAsync(Quarry quarry, Guid order, DateOnly day)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(quarry.Tenant));
+        var query = new Contracts.OrderDay { OrderId = order, SiteId = quarry.Site, Day = day };
+        return await scope.ServiceProvider.GetRequiredService<Contracts.ITicketFacts>().OfOrderDayAsync(query, Ct);
     }
 
     private static JsonObject Naming(JsonObject record, Guid order)

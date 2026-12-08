@@ -188,7 +188,7 @@ public sealed class ScaleTicketContents(TicketDocumentSources sources, ICallerAc
     }
 
     /// <summary>The site's time zone, UTC when the site or its zone is unknown.</summary>
-    private static DateTimeZone ZoneOf(string? timeZone) =>
+    internal static DateTimeZone ZoneOf(string? timeZone) =>
         timeZone is null ? DateTimeZone.Utc : DateTimeZoneProviders.Tzdb.GetZoneOrNull(timeZone) ?? DateTimeZone.Utc;
 
     private static string Pass(TicketRow row, TicketPassFacts pass) =>
