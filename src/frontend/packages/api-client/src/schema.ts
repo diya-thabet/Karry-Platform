@@ -1748,6 +1748,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/weighbridge/daily-closes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDailyClose"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3217,6 +3233,10 @@ export interface components {
             weighmaster: string;
             totals: components["schemas"]["DayTotals"];
             totalsHash: string;
+        };
+        /** @description A site's day as the portal asks for it: its close, or null while it is open. */
+        DayClosedResponse: {
+            close?: null | components["schemas"]["DayCloseResponse"];
         };
         /** @description A site's day: the instants it covers, the site's today, the server's totals and their hash, and its close once closed. */
         DaySummaryResponse: {
@@ -11440,6 +11460,38 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDailyClose: {
+        parameters: {
+            query: {
+                siteId: string;
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayClosedResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

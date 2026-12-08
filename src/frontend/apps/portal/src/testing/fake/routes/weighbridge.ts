@@ -150,12 +150,16 @@ function ticketMatches(url: URL) {
 /** The company's scale tickets (P3.4) and their PDF. */
 function ticketRoutes(s: FakeState): Route[] {
   return [
+    on("GET", new RegExp(`${base}/daily-closes$`), ({ url }) => {
+      const found = s.closes.find((c) => c.siteId === url.searchParams.get("siteId") && c.day === url.searchParams.get("day"));
+      return json(200, { close: found?.close ?? null });
+    }),
     on("GET", new RegExp(`${base}/tickets$`), ({ url }) => json(200, { items: s.tickets.filter(ticketMatches(url)) })),
     on("GET", new RegExp(`${base}/tickets/([^/]+)$`), (_, [id = ""]) => {
       const found = s.tickets.find((t) => t.id === id);
       return found ? json(200, found) : problem(404, "weighbridge.ticket_not_found");
     }),
-    on("GET", /^\/api\/v1\/documents\/(scale-tickets|delivery-notes)\/[^/]+$/, () => file([0x25, 0x50, 0x44, 0x46], "application/pdf")),
+    on("GET", /^\/api\/v1\/documents\/(scale-tickets|delivery-notes|daily-closes)\/[^/]+$/, () => file([0x25, 0x50, 0x44, 0x46], "application/pdf")),
   ];
 }
 

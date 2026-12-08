@@ -8123,6 +8123,56 @@
         }
       }
     },
+    "/api/v1/weighbridge/daily-closes": {
+      "get": {
+        "tags": [
+          "DailyCloseEndpoints"
+        ],
+        "operationId": "GetDailyClose",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayClosedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -14598,6 +14648,22 @@
           }
         },
         "description": "A day's close: who signed it and when, and the totals it signed."
+      },
+      "DayClosedResponse": {
+        "type": "object",
+        "properties": {
+          "close": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DayCloseResponse"
+              }
+            ]
+          }
+        },
+        "description": "A site's day as the portal asks for it: its close, or null while it is open."
       },
       "DaySummaryResponse": {
         "required": [

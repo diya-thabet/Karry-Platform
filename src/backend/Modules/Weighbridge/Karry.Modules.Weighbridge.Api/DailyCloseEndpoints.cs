@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Karry.BuildingBlocks.Api;
+using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Devices;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Weighbridge.Application;
@@ -27,6 +28,19 @@ internal static class DailyCloseEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetDeskDay");
+
+        // The portal: a site's day, closed or not.
+        endpoints.MapGet("/daily-closes", OfDayAsync)
+            .RequirePermission(WeighbridgePermissions.TicketsRead)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .WithName("GetDailyClose");
+    }
+
+    private static async Task<Ok<DayClosedResponse>> OfDayAsync(
+        [FromQuery] Guid siteId, [FromQuery] DateOnly day, [FromServices] DayCloseReading reading, CancellationToken cancellationToken)
+    {
+        var close = await reading.OfDayAsync(siteId, day, cancellationToken).ConfigureAwait(false);
+        return TypedResults.Ok(new DayClosedResponse { Close = close is null ? null : DayCloseResponse.From(close) });
     }
 
     private static async Task<Results<Ok<DaySummaryResponse>, ProblemHttpResult>> DayAsync(
@@ -70,6 +84,12 @@ public sealed record DaySummaryResponse
             Close = summary.Close is { } close ? DayCloseResponse.From(close) : null,
         };
     }
+}
+
+/// <summary>A site's day as the portal asks for it: its close, or null while it is open.</summary>
+public sealed record DayClosedResponse
+{
+    public DayCloseResponse? Close { get; init; }
 }
 
 /// <summary>A day's close: who signed it and when, and the totals it signed.</summary>

@@ -37,6 +37,9 @@ public sealed partial class TicketIssuingTests
 
         var close = CloseRecord(day, read);
         (await HandleAsync(quarry, Signed(quarry, close, DailyCloseRecord.Type, "closeId"), CloseDay.Name)).Should().BeOfType<HandlerOutcome.Accepted>();
+        var portal = await Json(await SendAsync(HttpMethod.Get, PortalClose(quarry.Site, day), quarry.Office));
+        portal.GetProperty("close").GetProperty("totals").GetProperty("netKg").GetInt64().Should().Be(52_960, "the portal reads the day's close");
+        (await Json(await SendAsync(HttpMethod.Get, PortalClose(quarry.Site, day.AddDays(-1)), quarry.Office))).GetProperty("close").ValueKind.Should().Be(JsonValueKind.Null);
         (await DayAsync(quarry, day)).GetProperty("close").GetProperty("totalsHash").GetString().Should().Be(read.GetProperty("totalsHash").GetString());
         (await ScalarAsync($"SELECT string_agg(event_type, ',') FROM audit.ledger_entries WHERE tenant_id = '{quarry.Tenant}' AND event_type LIKE 'weighbridge.day%'"))
             .Should().Be("weighbridge.day_closed.v1");
@@ -87,6 +90,9 @@ public sealed partial class TicketIssuingTests
             CloseDay.Invalid);
         (await DayAsync(quarry, day)).GetProperty("close").ValueKind.Should().Be(JsonValueKind.Null);
     }
+
+    private static string PortalClose(Guid site, DateOnly day) =>
+        $"/api/v1/weighbridge/daily-closes?siteId={site}&day={day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
 
     /// <summary>The site's day of a ticket's second pass (the test sites keep UTC).</summary>
     private static DateOnly DayOf(ScaleTicket ticket) => DateOnly.FromDateTime(ticket.SecondPass.At.UtcDateTime);

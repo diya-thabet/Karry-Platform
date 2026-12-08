@@ -136,6 +136,15 @@ public sealed record DailyCloseRecord
     }
 }
 
+/// <summary>The portal's read of a day's close (ADR-0051 §6): only of the reader's sites; another site's day reads as not closed.</summary>
+public sealed class DayCloseReading(IDailyCloseStore closes, Karry.BuildingBlocks.Authorization.ICallerAccess caller)
+{
+    public async Task<DailyClose?> OfDayAsync(Guid siteId, DateOnly day, CancellationToken cancellationToken) =>
+        caller.Current.ScopeOf(WeighbridgePermissions.TicketsRead).CoversSite(siteId)
+            ? await closes.OfDayAsync(siteId, day, cancellationToken).ConfigureAwait(false)
+            : null;
+}
+
 /// <summary>What closing a day reads and writes: the day's totals, the closes, and the signed record's evidence.</summary>
 public sealed record DayCloseServices(DayTotalsReading Reading, IDailyCloseStore Closes, ITicketStore Tickets, TicketEvidence Evidence);
 

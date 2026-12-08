@@ -428,7 +428,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **#362 (slice 9a):** its first CI run failed `authorization`: a new device endpoint (`GetDeskDay`) must be added to `DeviceOnly` in `EndpointAuthorizationTests` with its reason. Run `tests/Karry.AuthorizationTests` locally after adding any endpoint.
 - **P3.6 slice 9b** (branch `feat/p3.6-desk-close`, stacked on 9a): `closeDay.ts` (`readDay`, `signClose`, `namedLines`, `localDay`) and `DayClose.tsx` in the desk's side column; refusal codes in `refusals.ts`. No push is needed: `whenQueued` sends a command as soon as it joins the outbox. A desk test that signs needs a UUID `deviceId` (the default `d1` fails envelope signing).
 - **P3.6 slice 9b** is PR #363. **Slice 9c** (branch `feat/p3.6-close-pdf`): the close's PDF. Ticket and close documents now share `SubjectDocumentIssuer`. The portal part of the plan's slice 9 moved to a new **slice 9d**.
-- **Next:** slice 9d, the portal's view of a day's close (print it; list tickets and reversals that came after); then slice 10.
+- **Slice 9d** (branch `feat/p3.6-close-portal`): the close in the portal. Docker Desktop is at `%LOCALAPPDATA%\Programs\DockerDesktop` and is off by default: start it for database tests (a suite failing at 0 ms means it is off), then `docker desktop stop`. CodeScene's MCP server `codescene` is registered; its tools need a full restart of the app to appear.
+- **Next:** slice 10, the delivery note per order and day, and the demo's reversal flow in the browser.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

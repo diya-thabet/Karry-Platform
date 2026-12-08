@@ -10,6 +10,7 @@ import { useCustomers, useProducts } from "../sales/api";
 import { todayIn, useSites, type Site } from "../sites/api";
 import { Trail } from "../shell/Trail";
 import { useTrucks } from "./api";
+import { DayCloseCard } from "./DayCloseCard";
 import { reversalChip, reversedTickets, useReversals, type Reversal } from "./reversals";
 import { dayTotals, TicketPdfPermission, ticketNumber, useTicket, useTickets, type Ticket } from "./tickets";
 
@@ -107,6 +108,7 @@ export function TicketsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("portal.tickets.title")} description={t("portal.tickets.description")} actions={<ReversalsLink />} />
+      <DayCloseCard filter={{ ...filter, timeZone }} reversals={reversals.data ?? []} />
       <Card>
         <div className="flex flex-col gap-4">
           <Filters sites={active} filter={filter} change={(next) => { setChosen((current) => ({ ...current, ...next })); }} />
