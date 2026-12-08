@@ -205,6 +205,7 @@ public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, Tic
             return new HandlerOutcome.Rejected(issued.Error.Code, Retryable: false);
         }
 
+        await checks.JudgeAsync(issued.Value, transaction, cancellationToken).ConfigureAwait(false);
         await evidence.SubmitAsync(transaction, issued.Value, signed.PayloadHash, cancellationToken).ConfigureAwait(false);
         return Outcome(issued.Value);
     }

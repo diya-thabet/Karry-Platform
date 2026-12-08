@@ -80,6 +80,8 @@ const explained: Record<string, readonly string[]> = {
   "RULE-FO-09": ["part", "reason"],
   "RULE-FO-10": ["validMinutes"],
   "RULE-FO-11": ["cause"],
+  "RULE-WB-01": ["plate", "measured", "registered", "percent", "tolerance"],
+  "RULE-WB-02": ["plate", "net", "payload"],
 };
 
 /**
@@ -121,6 +123,10 @@ export function flagExplanation(t: TFunction, flag: IntegrityFlag): string {
       return t("portal.integrity.flag.RULE-FO-10", { minutes: n("validMinutes") });
     case "RULE-FO-11":
       return t("portal.integrity.flag.RULE-FO-11", { cause: d.cause ?? "" });
+    case "RULE-WB-01":
+      return t("portal.integrity.flag.RULE-WB-01", { plate: d.plate ?? "", measured: n("measured"), registered: n("registered"), percent: n("percent"), tolerance: n("tolerance") });
+    case "RULE-WB-02":
+      return t("portal.integrity.flag.RULE-WB-02", { plate: d.plate ?? "", net: n("net"), payload: n("payload") });
     default:
       return t("portal.integrity.flag.RULE-FO-07", { type: d.type ?? "" });
   }

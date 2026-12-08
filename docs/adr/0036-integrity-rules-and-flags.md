@@ -178,6 +178,13 @@ operator signed no checklist of that machine in the 60 minutes before (`Checklis
 the starts it covers (kept offline, uploaded later) weighs them again in its own transaction, which closes their flags.
 A version published after a start is not held against it.
 
+As built (P3.7 slice 1, the weighbridge's weight rules): Weighbridge judges each ticket as it arrives
+(`TicketRuleJudging`, subject `scale_ticket`, linked to the truck), in the upload's transaction. RULE-WB-01: the empty
+weighing (first pass outbound, second inbound) differs from the truck's registered tare by more than
+`tolerancePercent` (3, 0.5 to 50); a pass taken from the registered tare is not judged. RULE-WB-02: the net exceeds the
+truck's legal payload. Both read the registry as it is when the ticket arrives, so a ticket synced late is judged with
+a tare registered since. A flag never refuses a signed ticket.
+
 ## Security review (P2.7 close-out, 2026-11-20)
 
 | Threat | What P2.7 does | Evidence |
