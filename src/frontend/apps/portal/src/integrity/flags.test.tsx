@@ -138,6 +138,8 @@ describe("what a flag found, in words (US-P2-INT-01 AC2)", () => {
       "Truck 123 TU 4567 carried 26,480 kg net, above its legal payload of 25,000 kg."],
     [{ rule: "RULE-WB-03", details: { minutes: "5", minimum: "10" } }, "This truck left with goods again 5 minutes after its previous departure (minimum 10)."],
     [{ rule: "RULE-WB-05", details: { part: "second" } }, "The indicator photo of the second weighing was not taken with the desk's camera."],
+    [{ rule: "RULE-WB-06", details: { name: "A. Camara", reversed: "6", tickets: "40", median: "2.5", days: "30" } },
+      "A. Camara had 6 of 40 tickets reversed in 30 days; the site's median is 2.5 %."],
     [{ rule: "RULE-WB-07", details: { by: "A. Diallo", reason: "Paid in cash" } }, "A blocked customer was served, allowed by A. Diallo: Paid in cash."],
     [{ rule: "RULE-FO-11", details: { cause: "unsettled_48h" } }, "A continuity gap on this meter was left unsettled for more than 48 hours."],
     [{ rule: "RULE-FO-02", details: { meterKind: "hours" } },

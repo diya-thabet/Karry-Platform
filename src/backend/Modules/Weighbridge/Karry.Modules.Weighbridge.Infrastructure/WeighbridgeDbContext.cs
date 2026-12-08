@@ -518,6 +518,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketCorrections>();
         services.AddScoped<TicketOrders>();
         services.AddScoped<TicketRuleJudging>();
+        services.AddScoped<ReversalRateJudging>();
         services.AddScoped<TicketChecks>();
         services.AddScoped<Karry.Modules.Verification.Contracts.IReviewableRecords, TicketReviewRecords>();
         services.AddSyncCommandHandler<IssueTicket>(IssueTicket.Name);

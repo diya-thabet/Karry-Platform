@@ -436,7 +436,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - Slice 2 (branch `feat/p3.7-override-photo-rules`): RULE-WB-05 (security) and 07. `SignedPayloads.HasCapture` is shared with FieldOps.
 - Slice 3 (branch `feat/p3.7-turnaround-rule`): RULE-WB-03.
 - Slice 4 (branch `feat/p3.7-site-hours-rule`): RULE-WB-04 via `ISiteHours`.
-- **Next:** P3.7 slice 5, the reversal rate per weighmaster and RULE-WB-06.
+- Slice 5 (branch `feat/p3.7-reversal-rate-rule`): RULE-WB-06.
+- **Next:** P3.7 slice 6, the review policy for flagged tickets.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

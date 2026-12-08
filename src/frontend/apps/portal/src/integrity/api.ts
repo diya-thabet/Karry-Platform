@@ -85,6 +85,7 @@ const explained: Record<string, readonly string[]> = {
   "RULE-WB-03": ["minutes", "minimum"],
   "RULE-WB-04": ["at", "margin"],
   "RULE-WB-05": ["part"],
+  "RULE-WB-06": ["name", "reversed", "tickets", "median", "days"],
   "RULE-WB-07": ["by", "reason"],
 };
 
@@ -137,6 +138,8 @@ export function flagExplanation(t: TFunction, flag: IntegrityFlag): string {
       return t("portal.integrity.flag.RULE-WB-04", { at: new Date(d.at ?? 0), margin: n("margin") });
     case "RULE-WB-05":
       return t("portal.integrity.flag.RULE-WB-05", { part: d.part ?? "" });
+    case "RULE-WB-06":
+      return t("portal.integrity.flag.RULE-WB-06", { name: d.name ?? "", reversed: n("reversed"), tickets: n("tickets"), median: n("median"), days: n("days") });
     case "RULE-WB-07":
       return t("portal.integrity.flag.RULE-WB-07", { by: d.by ?? "", reason: d.reason ?? "" });
     default:
