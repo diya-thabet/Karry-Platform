@@ -796,6 +796,7 @@
           "Karry.Modules.Documents.Api": "[1.0.0, )",
           "Karry.Modules.FieldOps.Api": "[1.0.0, )",
           "Karry.Modules.Flags.Api": "[1.0.0, )",
+          "Karry.Modules.Fuel.Api": "[1.0.0, )",
           "Karry.Modules.Identity.Api": "[1.0.0, )",
           "Karry.Modules.Imports.Api": "[1.0.0, )",
           "Karry.Modules.Integrity.Api": "[1.0.0, )",
@@ -1012,6 +1013,12 @@
           "Karry.BuildingBlocks": "[1.0.0, )",
           "Karry.Modules.Flags.Application": "[1.0.0, )",
           "Karry.Modules.Flags.Domain": "[1.0.0, )"
+        }
+      },
+      "karry.modules.fuel.api": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.BuildingBlocks": "[1.0.0, )"
         }
       },
       "karry.modules.identity.api": {

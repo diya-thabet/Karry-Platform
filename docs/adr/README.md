@@ -102,7 +102,7 @@ Added in Phase 2 sub-phase P2.0 (they shape P2.1–P2.3; proposed, accepted when
 | [0043](0043-gap-free-ticket-numbering.md) | Gap-free ticket numbering, offline (Phase 3, P3.3) | Proposed |
 | [0044](0044-scale-ticket.md) | Scale ticket (Phase 3, P3.4) | Proposed |
 | [0045](0045-weighbridge-desk.md) | Weighbridge desk (Phase 3, P3.5) | Proposed |
-| [0046](0046-fuel-storages-and-stock.md) | Fuel storages and stock (Phase 3, P3.8) | Proposed |
+| [0046](0046-fuel-storages-and-stock.md) | Fuel storages and stock (Phase 3, P3.8) | Accepted |
 | [0047](0047-fuel-analytics.md) | Fuel analytics: consumption, baselines, anomalies (Phase 3, P3.11) | Proposed |
 | [0048](0048-integrity-cases-and-dashboards.md) | Integrity cases and dashboards (Phase 3, P3.12) | Proposed |
 | [0049](0049-sms-and-whatsapp.md) | SMS and WhatsApp channels (Phase 3, P3.14) | Proposed |

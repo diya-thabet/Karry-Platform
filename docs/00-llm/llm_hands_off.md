@@ -439,7 +439,9 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - Slice 5 (branch `feat/p3.7-reversal-rate-rule`): RULE-WB-06.
 - Slice 6 (branch `feat/p3.7-flagged-ticket-review`): broken rules go on the ticket's review item.
 - Slice 7 (branch `feat/p3.7-ticket-export`): the accounting export. **P3.7 is then done.**
-- **Next:** P3.8, fuel storages, calibration and opening stock (`sub-phases.md`, ADR-0046).
+- **P3.7 is done** (#368 to #375).
+- **P3.8** (`p3.8-plan.md`): slice 1, the `Fuel` module and `CalibrationTable` (branch `feat/p3.8-fuel-storages`).
+- **Next:** slice 2, storages and calibration versions (permissions `fuel.*`, RLS, CSV import). `tools/new-module.sh` fails on `dotnet sln add` on Windows: add the projects to `Karry.slnx` by hand.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 

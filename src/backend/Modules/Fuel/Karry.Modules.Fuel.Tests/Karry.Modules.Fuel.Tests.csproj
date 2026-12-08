@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unit and integration tests of the Fuel module (test settings come from Directory.Build.props). -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Karry.Modules.Fuel.Api/Karry.Modules.Fuel.Api.csproj" />
+    <ProjectReference Include="../Karry.Modules.Fuel.Domain/Karry.Modules.Fuel.Domain.csproj" />
+    <ProjectReference Include="../../../../../tests/Karry.Testing/Karry.Testing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+  </ItemGroup>
+</Project>

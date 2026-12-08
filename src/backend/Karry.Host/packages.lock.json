@@ -442,6 +442,12 @@
           "Karry.Modules.Flags.Domain": "[1.0.0, )"
         }
       },
+      "karry.modules.fuel.api": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.BuildingBlocks": "[1.0.0, )"
+        }
+      },
       "karry.modules.identity.api": {
         "type": "Project",
         "dependencies": {

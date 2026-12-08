@@ -44,6 +44,9 @@
     <Project Path="src/backend/Modules/Flags/Karry.Modules.Flags.Contracts/Karry.Modules.Flags.Contracts.csproj" />
     <Project Path="src/backend/Modules/Flags/Karry.Modules.Flags.Domain/Karry.Modules.Flags.Domain.csproj" />
     <Project Path="src/backend/Modules/Flags/Karry.Modules.Flags.Infrastructure/Karry.Modules.Flags.Infrastructure.csproj" />
+    <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Api/Karry.Modules.Fuel.Api.csproj" />
+    <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Contracts/Karry.Modules.Fuel.Contracts.csproj" />
+    <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Domain/Karry.Modules.Fuel.Domain.csproj" />
     <Project Path="src/backend/Modules/Identity/Karry.Modules.Identity.Api/Karry.Modules.Identity.Api.csproj" />
     <Project Path="src/backend/Modules/Identity/Karry.Modules.Identity.Application/Karry.Modules.Identity.Application.csproj" />
     <Project Path="src/backend/Modules/Identity/Karry.Modules.Identity.Contracts/Karry.Modules.Identity.Contracts.csproj" />
@@ -95,6 +98,7 @@
     <Project Path="src/backend/Modules/Billing/Karry.Modules.Billing.Tests/Karry.Modules.Billing.Tests.csproj" />
     <Project Path="src/backend/Modules/Documents/Karry.Modules.Documents.Tests/Karry.Modules.Documents.Tests.csproj" />
     <Project Path="src/backend/Modules/FieldOps/Karry.Modules.FieldOps.Tests/Karry.Modules.FieldOps.Tests.csproj" />
+    <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Tests/Karry.Modules.Fuel.Tests.csproj" />
     <Project Path="src/backend/Modules/Integrity/Karry.Modules.Integrity.Tests/Karry.Modules.Integrity.Tests.csproj" />
     <Project Path="src/backend/Modules/Notifications/Karry.Modules.Notifications.Tests/Karry.Modules.Notifications.Tests.csproj" />
     <Project Path="src/backend/Modules/Verification/Karry.Modules.Verification.Tests/Karry.Modules.Verification.Tests.csproj" />
