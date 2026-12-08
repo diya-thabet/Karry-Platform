@@ -51,6 +51,7 @@ export type HaulerInput = components["schemas"]["HaulerInput"];
 export type NumberBlock = components["schemas"]["NumberBlockResponse"];
 export type ScaleTicket = components["schemas"]["TicketResponse"];
 export type TicketReversal = components["schemas"]["ReversalResponse"];
+export interface DayCloseOfSite { siteId: string; day: string; close: components["schemas"]["DayCloseResponse"] }
 export type SalesOrder = components["schemas"]["OrderResponse"];
 export type NumberingSettings = components["schemas"]["NumberingSettingsResponse"];
 
@@ -103,6 +104,8 @@ export interface FakeApiOptions {
   tickets?: ScaleTicket[];
   /** Ticket reversals of `GET /weighbridge/reversals`, newest first (default: none). */
   reversals?: TicketReversal[];
+  /** Closed days of `GET /weighbridge/daily-closes` (default: none closed). */
+  closes?: DayCloseOfSite[];
   /** Sales orders of `GET /sales/orders` (default: none). */
   orders?: SalesOrder[];
   /** The company's over-delivery tolerance of orders, in percent (default 10). */

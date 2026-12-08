@@ -43,6 +43,7 @@ function records(options: FakeApiOptions) {
     numberBlocks: [...(options.numberBlocks ?? [])],
     tickets: [...(options.tickets ?? [])],
     reversals: [...(options.reversals ?? [])],
+    closes: [...(options.closes ?? [])],
     orders: [...(options.orders ?? [])],
     salesSettings: { orderTolerancePercent: options.orderTolerancePercent ?? 10 },
     priceLists: [...(options.priceLists ?? [])],

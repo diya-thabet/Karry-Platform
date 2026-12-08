@@ -507,6 +507,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<IDailyCloseStore, DailyCloseStore>();
         services.AddScoped<SiteDays>();
         services.AddScoped<DayTotalsReading>();
+        services.AddScoped<DayCloseReading>();
         services.AddScoped<DayCloseServices>();
         services.AddSyncCommandHandler<CloseDay>(CloseDay.Name);
         services.AddScoped<Karry.BuildingBlocks.Sync.ISyncSource, ReversalsSync>();

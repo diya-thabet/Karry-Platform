@@ -195,8 +195,13 @@ a desk may call, an owner decision shared with slice 7b.
   its QR like a ticket.
 - **Later tickets:** counted when the PDF is made (the day's tickets now, less those the close counted), through
   Weighbridge's `IDayCloseFacts`.
-- **Still to come (slice 9d):** the portal's view of a day's close, with its print, and the tickets and reversals that
-  came after it.
+*As built (P3.6 slice 9d, the portal):*
+
+- **Reading:** `GET /weighbridge/daily-closes?siteId&day` (`weighbridge.tickets.read`) answers the close of a site's day,
+  or none; a site outside the reader's reads as not closed.
+- **Shown:** the tickets page shows a closed day's signed count and tonnes, its PDF (A5 or 80 mm), the tickets that
+  arrived after it (`AFTER_CLOSE`) and the reversals that took effect after it. These two lists are read from the
+  day's tickets and the site's reversals, never stored in the close.
 
 ## Consequences
 

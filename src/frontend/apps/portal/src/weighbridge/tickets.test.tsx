@@ -110,3 +110,36 @@ describe("the company's scale tickets (P3.6 slice 1)", () => {
     expect(await screen.findByText("This page does not exist.")).toBeInTheDocument();
   });
 });
+
+describe("the day's close in the portal (P3.6 slice 9d, ADR-0051 §6)", () => {
+  const totals = { tickets: 1, reversed: 0, netKg: 24000, products: [], customers: [] };
+  const close = { id: "0192f0c1-0000-7000-8000-00000000c105", closedAt: "2026-12-03T17:00:00Z", weighmaster: "w1", totals, totalsHash: "sha256:abc" };
+  const late = scaleTicket({ id: "0192f0c1-0000-7000-8000-00000000a009", number: 109, issuedAt: "2026-12-03T10:00:00Z", flags: ["AFTER_CLOSE"] });
+  const closedDay = () => fakeApi({
+    permissions: reader, sites: [nord], customers: [customer(), other], products: [product()], trucks: [truck()],
+    tickets: [late, ...tickets], closes: [{ siteId: nord.id, day: "2026-12-03", close }],
+  });
+
+  it("shows a closed day's signed totals, the tickets that came after, and prints its PDF", async () => {
+    const api = closedDay();
+    await renderAt("/weighbridge", api);
+    await day("2026-12-03");
+
+    const card = await screen.findByRole("region", { name: "Daily close" });
+    expect(card).toHaveTextContent("Signed totals: 1 ticket, 24.000 t");
+    expect(await within(card).findByRole("link", { name: "109" })).toBeInTheDocument();
+    expect(within(card).queryByRole("link", { name: "103" })).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Close PDF (A5)" }));
+    expect(await screen.findByText("The daily close was downloaded.")).toBeInTheDocument();
+    const results = await axe.run(card, { rules: { "color-contrast": { enabled: false } } });
+    expect(results.violations).toEqual([]);
+  });
+
+  it("shows nothing for a day still open", async () => {
+    await renderAt("/weighbridge", closedDay());
+    await day("2026-12-02");
+
+    expect(await screen.findByRole("link", { name: "101" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Daily close" })).not.toBeInTheDocument();
+  });
+});
