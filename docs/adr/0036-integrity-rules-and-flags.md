@@ -196,6 +196,10 @@ The flag is on the later ticket and names the earlier one; a ticket that arrives
 Residual: a reversal countersigned after a flag was raised does not close it until the truck's departures are judged
 again; the controller settles it with the reversal as the reason.
 
+As built (P3.7 slice 4): RULE-WB-04 judges a ticket's second pass against the site's shift patterns and non-working
+days (Organization's `ISiteHours`), widened by `hoursMarginMinutes` (30, 0 to 240) on both sides. A site without a
+shift pattern in force is not judged.
+
 ## Security review (P2.7 close-out, 2026-11-20)
 
 | Threat | What P2.7 does | Evidence |

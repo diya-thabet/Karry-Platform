@@ -146,6 +146,11 @@ describe("what a flag found, in words (US-P2-INT-01 AC2)", () => {
     expect(await explain(flag)).toBe(words);
   });
 
+  it("says when a ticket was made outside the site's shifts, on the reader's clock (RULE-WB-04)", async () => {
+    expect(await explain({ rule: "RULE-WB-04", details: { at: "2026-03-02T12:00:00Z", margin: "30" } }))
+      .toMatch(/^The ticket was made on .+2026 at .+, outside the site's shifts/u);
+  });
+
   it.each([
     ["re-evaluated", "No longer holds after a new check"],
     ["settled:meter_replaced", "Settled: meter replaced"],

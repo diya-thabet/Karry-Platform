@@ -66,6 +66,9 @@ public static class IntegrityRules
     /// <summary>The same truck leaves with goods again sooner than it can turn around (US-P3-WB-04).</summary>
     public const string QuickReturn = "RULE-WB-03";
 
+    /// <summary>A ticket made while the site was not working (US-P3-WB-04).</summary>
+    public const string OutOfHours = "RULE-WB-04";
+
     /// <summary>A typed weight whose indicator photo was not taken with the desk's camera (US-P3-WB-04).</summary>
     public const string WeightWithoutCapture = "RULE-WB-05";
 
