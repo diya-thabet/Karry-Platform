@@ -2152,6 +2152,8 @@
   "portal.tickets.flag.ORDER_OVER_TOLERANCE": "Takes its order past the tolerance",
   "portal.tickets.flag.RULE-WB-01": "Tare far from the registered tare",
   "portal.tickets.flag.RULE-WB-02": "Net above the legal payload",
+  "portal.tickets.flag.RULE-WB-03": "Left again too soon",
+  "portal.tickets.flag.RULE-WB-04": "Outside the site's hours",
   "portal.tickets.flag.RULE-WB-05": "Typed weight without the indicator photo",
   "portal.nav.orders": "Orders",
   "portal.orders.title": "Sales orders",

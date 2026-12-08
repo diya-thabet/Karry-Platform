@@ -88,6 +88,10 @@ public sealed partial class TicketIssuingTests
         planted.Add($"{third["ticketId"]!.GetValue<string>()} RULE-WB-03");
 
         (await TicketFlagsAsync(quarry.Tenant)).Should().BeEquivalentTo(planted);
+
+        // US-P3-WB-04 AC2: each rule a ticket broke as it arrived is on its review item too (not the quick return a late
+        // ticket found on another one).
+        (await ReviewFlagsAsync(quarry.Tenant)).Should().Contain(planted.Where(p => !p.EndsWith("RULE-WB-03", StringComparison.Ordinal)).Distinct());
     }
 
     [Fact]
@@ -136,6 +140,22 @@ public sealed partial class TicketIssuingTests
         await EffectiveAsync(quarry, mistaken[2]);
 
         (await SiteFlagsAsync(quarry.Tenant)).Should().Equal($"{quarry.Site} RULE-WB-06 {quarry.Weighmaster}");
+    }
+
+    private async Task<IReadOnlyList<string>> ReviewFlagsAsync(Guid tenant)
+    {
+        await using var connection = new NpgsqlConnection(host.Database.Admin);
+        await connection.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(
+            $"SELECT record_id::text || ' ' || flag FROM verification.review_items, jsonb_array_elements_text(flags) AS flag WHERE tenant_id = '{tenant}'", connection);
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        var flags = new List<string>();
+        while (await reader.ReadAsync(Ct))
+        {
+            flags.Add(reader.GetString(0));
+        }
+
+        return flags;
     }
 
     private async Task<IReadOnlyList<string>> SiteFlagsAsync(Guid tenant)

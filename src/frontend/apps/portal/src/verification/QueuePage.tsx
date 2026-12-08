@@ -10,7 +10,7 @@ import { useSiteNames } from "../assets/api";
 import { ItemsReviewPermission } from "./decisions";
 import { EntryPhoto } from "./EntryPhoto";
 import { ReviewDrawer } from "./ReviewDrawer";
-import { entryFlags, flagKey, queueKey, queueSize, useFieldAccountWarning, useMachineCodes, useReviewQueue, type QueueFilters, type QueueRow } from "./queue";
+import { entryFlags, ticketFlags, flagKey, queueKey, queueSize, useFieldAccountWarning, useMachineCodes, useReviewQueue, type QueueFilters, type QueueRow } from "./queue";
 import { moved, shortcutOf } from "./shortcuts";
 
 const any = "any";
@@ -139,7 +139,7 @@ export function QueuePage() {
         <SelectField label={t("portal.review.site")} value={filters.siteId || any} onValueChange={(value) => { setFilters({ ...filters, siteId: value === any ? "" : value }); }}
           options={[{ value: any, label: t("portal.review.anySite") }, ...sites.map((site) => ({ value: site.id, label: site.name }))]} />
         <SelectField label={t("portal.review.flag")} value={filters.flag || any} onValueChange={(value) => { setFilters({ ...filters, flag: value === any ? "" : value }); }}
-          options={[{ value: any, label: t("portal.review.anyFlag") }, ...entryFlags.map((flag) => ({ value: flag, label: t(`portal.review.flag.${flag}`) }))]} />
+          options={[{ value: any, label: t("portal.review.anyFlag") }, ...[...entryFlags, ...ticketFlags].map((flag) => ({ value: flag, label: t(flagKey(flag) ?? flag) }))]} />
         <Checkbox label={t("portal.review.overdueOnly")} checked={filters.overdue} onChange={(event) => { setFilters({ ...filters, overdue: event.target.checked }); }} />
       </div>
       {canReview && rows.some(unflagged) && (

@@ -14,7 +14,8 @@ namespace Karry.Modules.Weighbridge.Application;
 /// </summary>
 public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, ISiteHours hours, IIntegrityFlags integrity)
 {
-    public async Task JudgeAsync(ScaleTicket ticket, JsonElement payload, ISyncTransaction transaction, CancellationToken cancellationToken)
+    /// <summary>The rules the ticket was flagged by, for its review (US-P3-WB-04 AC2); a switched-off rule is none.</summary>
+    public async Task<IReadOnlyList<string>> JudgeAsync(ScaleTicket ticket, JsonElement payload, ISyncTransaction transaction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ticket);
         ArgumentNullException.ThrowIfNull(transaction);
@@ -27,31 +28,53 @@ public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, 
             found.AddRange(await WeightFindingsAsync(ticket, truck, cancellationToken).ConfigureAwait(false));
         }
 
+        var raised = new List<string>();
         // One call per rule: it gives everything the rule finds on the ticket now.
         foreach (var rule in found.GroupBy(f => f.Rule, f => f.Finding, StringComparer.Ordinal))
         {
             await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(WeighbridgeRules.TicketSubject, ticket.Id.Value), rule.Key,
                 ticket.SiteId, [.. rule], cancellationToken).ConfigureAwait(false);
+            raised.Add(rule.Key);
         }
 
-        await JudgeTurnaroundAsync(ticket, transaction, cancellationToken).ConfigureAwait(false);
+        if (await JudgeTurnaroundAsync(ticket, transaction, cancellationToken).ConfigureAwait(false))
+        {
+            raised.Add(IntegrityRules.QuickReturn);
+        }
+
+        return await RunningAsync(raised, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<string>> RunningAsync(IReadOnlyList<string> rules, CancellationToken cancellationToken)
+    {
+        var running = new List<string>();
+        foreach (var rule in rules)
+        {
+            if ((await integrity.SettingsAsync(rule, cancellationToken).ConfigureAwait(false)).Enabled)
+            {
+                running.Add(rule);
+            }
+        }
+
+        return running;
     }
 
     /// <summary>
     /// RULE-WB-03 over the truck's departures around the ticket's: a ticket that arrives late is also the one before
     /// others already kept, so each of them is judged again.
     /// </summary>
-    private async Task JudgeTurnaroundAsync(ScaleTicket ticket, ISyncTransaction transaction, CancellationToken cancellationToken)
+    private async Task<bool> JudgeTurnaroundAsync(ScaleTicket ticket, ISyncTransaction transaction, CancellationToken cancellationToken)
     {
         if (ticket.Direction != TicketDirection.Outbound)
         {
-            return;
+            return false;
         }
 
         var settings = await integrity.SettingsAsync(IntegrityRules.QuickReturn, cancellationToken).ConfigureAwait(false);
         var minimum = settings.Thresholds["minMinutes"];
         var within = TimeSpan.FromMinutes((double)minimum);
         var departures = await tickets.DeparturesAsync(ticket.Parties.TruckId, ticket.SecondPass.At, within, cancellationToken).ConfigureAwait(false);
+        var late = false;
         foreach (var (before, after, minutes) in TicketDetection.QuickReturns(departures, minimum))
         {
             if (before.Id == ticket.Id || after.Id == ticket.Id)
@@ -64,8 +87,11 @@ public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, 
                 var finding = new Finding(before.Id.Value.ToString(), [new FlagSubject(WeighbridgeRules.TicketSubject, before.Id.Value)], [], details);
                 await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(WeighbridgeRules.TicketSubject, after.Id.Value),
                     IntegrityRules.QuickReturn, after.SiteId, [finding], cancellationToken).ConfigureAwait(false);
+                late |= after.Id == ticket.Id;
             }
         }
+
+        return late;
     }
 
     /// <summary>RULE-WB-05: a typed weight whose indicator photo has no capture record of the desk's camera.</summary>

@@ -33,8 +33,18 @@ export const queueSize = 50;
 /** The flag codes an entry can carry (ADR-0034 §6), in the order the filter lists them. */
 export const entryFlags = ["RULE-FO-01", "RULE-FO-02", "OVERLAP", "END_BEFORE_START", "SHIFT_OUTSIDE_PATTERN", "ASSET_NOT_ON_SITE", "ASSET_UNSAFE"] as const;
 
+/** The flags a scale ticket can carry (ADR-0044, US-P3-WB-04), worded as on the ticket's page. */
+export const ticketFlags = [
+  "STORED_TARE", "SIGNER_NOT_ALLOWED", "AFTER_CLOSE", "ORDER_OVER_TOLERANCE",
+  "RULE-WB-01", "RULE-WB-02", "RULE-WB-03", "RULE-WB-04", "RULE-WB-05", "RULE-WB-07",
+] as const;
+
 /** The words of a flag code, a key of the portal catalogue; an unknown code shows as it is. */
 export function flagKey(code: string): string | null {
+  if ((ticketFlags as readonly string[]).includes(code)) {
+    return `portal.tickets.flag.${code}`;
+  }
+
   return (entryFlags as readonly string[]).includes(code) ? `portal.review.flag.${code}` : null;
 }
 

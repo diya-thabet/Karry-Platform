@@ -205,8 +205,8 @@ public sealed class IssueTicket(TicketIssuing issuing, ITicketStore tickets, Tic
             return new HandlerOutcome.Rejected(issued.Error.Code, Retryable: false);
         }
 
-        await checks.JudgeAsync(issued.Value, command.Payload, transaction, cancellationToken).ConfigureAwait(false);
-        await evidence.SubmitAsync(transaction, issued.Value, signed.PayloadHash, cancellationToken).ConfigureAwait(false);
+        var rules = await checks.JudgeAsync(issued.Value, command.Payload, transaction, cancellationToken).ConfigureAwait(false);
+        await evidence.SubmitAsync(transaction, new TicketForReview(issued.Value, signed.PayloadHash, rules), cancellationToken).ConfigureAwait(false);
         return Outcome(issued.Value);
     }
 
