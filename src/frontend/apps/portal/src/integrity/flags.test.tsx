@@ -136,6 +136,7 @@ describe("what a flag found, in words (US-P2-INT-01 AC2)", () => {
       "Truck 123 TU 4567 weighed 15,000 kg empty, 5.3 % from its registered tare of 14,250 kg (tolerance 3 %)."],
     [{ rule: "RULE-WB-02", details: { plate: "123 TU 4567", net: "26480", payload: "25000" } },
       "Truck 123 TU 4567 carried 26,480 kg net, above its legal payload of 25,000 kg."],
+    [{ rule: "RULE-WB-03", details: { minutes: "5", minimum: "10" } }, "This truck left with goods again 5 minutes after its previous departure (minimum 10)."],
     [{ rule: "RULE-WB-05", details: { part: "second" } }, "The indicator photo of the second weighing was not taken with the desk's camera."],
     [{ rule: "RULE-WB-07", details: { by: "A. Diallo", reason: "Paid in cash" } }, "A blocked customer was served, allowed by A. Diallo: Paid in cash."],
     [{ rule: "RULE-FO-11", details: { cause: "unsettled_48h" } }, "A continuity gap on this meter was left unsettled for more than 48 hours."],

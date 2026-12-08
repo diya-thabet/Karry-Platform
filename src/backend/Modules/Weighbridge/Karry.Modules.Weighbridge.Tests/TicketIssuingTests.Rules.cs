@@ -13,15 +13,24 @@ public sealed partial class TicketIssuingTests
     public async Task A_day_of_tickets_raises_exactly_the_planted_flags()
     {
         var quarry = await QuarryAsync(Basis.Tonnes);
-        var limited = await CreatedAsync("/api/v1/weighbridge/trucks", quarry.Office,
-            new { plate = "200 TU 25", tare = new { kg = 12_000m, on = Today, method = "weighed" }, maxPayloadKg = 25_000m });
-        var block = await quarry.ReserveAsync(host, size: 10);
+        var plates = 0;
+
+        // A truck per case: two departures of one truck minutes apart are themselves an anomaly (RULE-WB-03).
+        Task<Guid> TruckAsync(decimal tareKg, decimal? payloadKg = null) => CreatedAsync("/api/v1/weighbridge/trucks", quarry.Office,
+            new { plate = $"200 TU {++plates}", tare = new { kg = tareKg, on = Today, method = "weighed" }, maxPayloadKg = payloadKg });
+        var block = await quarry.ReserveAsync(host, size: 20);
         var planted = new List<string>();
 
         async Task WeighAsync(long number, Action<JsonObject> change, params string[] rules)
         {
             var record = Record(quarry, TicketNumber.Final(number));
+            record["truckId"] = (await TruckAsync(14_250m)).ToString();
             change(record);
+            if (record["truckId"]!.GetValue<string>() == "limited")
+            {
+                record["truckId"] = (await TruckAsync(12_000m, 25_000m)).ToString();
+            }
+
             var signed = Signed(quarry, record);
             if (rules.Contains("RULE-WB-05"))
             {
@@ -34,7 +43,7 @@ public sealed partial class TicketIssuingTests
 
         void Load(JsonObject record, long first, long second)
         {
-            record["truckId"] = limited.ToString();
+            record["truckId"] = "limited";
             record["firstPass"]!["kg"] = first;
             record["secondPass"]!["kg"] = second;
         }
@@ -57,6 +66,25 @@ public sealed partial class TicketIssuingTests
         await WeighAsync(block.First + 5, _ => { }, "RULE-WB-05", "RULE-WB-05");
         (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{quarry.Customer}/block", quarry.Office, new { reason = "Impayés" })).EnsureSuccessStatusCode();
         await WeighAsync(block.First + 6, r => r["override"] = new JsonObject { ["by"] = "site-manager-1", ["reason"] = "Paid in cash" }, "RULE-WB-07");
+
+        // One truck gone three times: the late middle ticket makes the last one follow it, five minutes after.
+        var shuttle = (await TruckAsync(14_250m)).ToString();
+        var left = DateTimeOffset.UtcNow.AddMinutes(-20);
+
+        void LeaveAt(JsonObject record, int minutes)
+        {
+            record["truckId"] = shuttle;
+            record["firstPass"] = Pass(14_250, left.AddMinutes(minutes - 2));
+            record["secondPass"] = Pass(40_730, left.AddMinutes(minutes));
+        }
+
+        (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{quarry.Customer}/unblock", quarry.Office, new { })).EnsureSuccessStatusCode();
+        await WeighAsync(block.First + 7, r => LeaveAt(r, 0));
+        var third = Record(quarry, TicketNumber.Final(block.First + 8));
+        LeaveAt(third, 15);
+        await IssuedAsync(quarry, third);
+        await WeighAsync(block.First + 9, r => LeaveAt(r, 10));
+        planted.Add($"{third["ticketId"]!.GetValue<string>()} RULE-WB-03");
 
         (await TicketFlagsAsync(quarry.Tenant)).Should().BeEquivalentTo(planted);
     }

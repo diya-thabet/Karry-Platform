@@ -11,7 +11,7 @@ namespace Karry.Modules.Weighbridge.Application;
 /// Judges an issued ticket against the weighbridge rules (US-P3-WB-04, ADR-0036 §3) in the upload's transaction, so the
 /// ticket and its flags commit together. The truck's registry is read as it is when the ticket arrives.
 /// </summary>
-public sealed class TicketRuleJudging(ITruckStore trucks, IIntegrityFlags integrity)
+public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, IIntegrityFlags integrity)
 {
     public async Task JudgeAsync(ScaleTicket ticket, JsonElement payload, ISyncTransaction transaction, CancellationToken cancellationToken)
     {
@@ -30,6 +30,39 @@ public sealed class TicketRuleJudging(ITruckStore trucks, IIntegrityFlags integr
         {
             await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(WeighbridgeRules.TicketSubject, ticket.Id.Value), rule.Key,
                 ticket.SiteId, [.. rule], cancellationToken).ConfigureAwait(false);
+        }
+
+        await JudgeTurnaroundAsync(ticket, transaction, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// RULE-WB-03 over the truck's departures around the ticket's: a ticket that arrives late is also the one before
+    /// others already kept, so each of them is judged again.
+    /// </summary>
+    private async Task JudgeTurnaroundAsync(ScaleTicket ticket, ISyncTransaction transaction, CancellationToken cancellationToken)
+    {
+        if (ticket.Direction != TicketDirection.Outbound)
+        {
+            return;
+        }
+
+        var settings = await integrity.SettingsAsync(IntegrityRules.QuickReturn, cancellationToken).ConfigureAwait(false);
+        var minimum = settings.Thresholds["minMinutes"];
+        var within = TimeSpan.FromMinutes((double)minimum);
+        var departures = await tickets.DeparturesAsync(ticket.Parties.TruckId, ticket.SecondPass.At, within, cancellationToken).ConfigureAwait(false);
+        foreach (var (before, after, minutes) in TicketDetection.QuickReturns(departures, minimum))
+        {
+            if (before.Id == ticket.Id || after.Id == ticket.Id)
+            {
+                var details = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["minutes"] = minutes.ToString(CultureInfo.InvariantCulture),
+                    ["minimum"] = minimum.ToString(CultureInfo.InvariantCulture),
+                };
+                var finding = new Finding(before.Id.Value.ToString(), [new FlagSubject(WeighbridgeRules.TicketSubject, before.Id.Value)], [], details);
+                await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(WeighbridgeRules.TicketSubject, after.Id.Value),
+                    IntegrityRules.QuickReturn, after.SiteId, [finding], cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
