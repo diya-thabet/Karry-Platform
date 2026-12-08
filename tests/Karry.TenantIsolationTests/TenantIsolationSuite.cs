@@ -67,7 +67,7 @@ public sealed class IsolationHost : IAsyncLifetime
         ATicket = await SeedTicketAsync(A.Id, ASite, ATruck);
         AReversal = await SeedReversalAsync(A.Id, ASite, ATicket);
         // Weighbridge (P3.6): A's site's day closed; only its desk reads it.
-        await SeedCloseAsync(A.Id, ASite);
+        AClose = await SeedCloseAsync(A.Id, ASite);
         // Assets (P1.13): a machine of A on its site, to read, change, move or dispose.
         AAsset = await SeedAssetAsync(A.Id, ASite, "Alphamachine");
         AMeter = await SeedMeterAsync(A.Id, AAsset);
@@ -156,6 +156,9 @@ public sealed class IsolationHost : IAsyncLifetime
 
     /// <summary>A pending reversal of A's ticket (reason <c>Alphareversal</c>), to read, countersign or decline.</summary>
     public Guid AReversal { get; private set; }
+
+    /// <summary>A daily close of A (P3.6 slice 9): its PDF is never B's.</summary>
+    public Guid AClose { get; private set; }
 
     /// <summary>Date of tenant A's future pattern version and non-working day (their names, <c>Alphashift</c> and <c>Alphaday</c>, are markers).</summary>
     public const string AShiftDate = "2099-01-01";
@@ -735,6 +738,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         ["blockId"] = host.ANumberBlock.ToString(),
         ["ticketId"] = host.ATicket.ToString(),
         ["reversalId"] = host.AReversal.ToString(),
+        ["closeId"] = host.AClose.ToString(),
         ["assetId"] = host.AAsset.ToString(),
         ["meterId"] = host.AMeter.ToString(),
         ["importId"] = host.AImport.ToString(),

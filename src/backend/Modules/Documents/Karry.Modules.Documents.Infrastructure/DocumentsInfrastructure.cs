@@ -63,6 +63,7 @@ public static class DocumentsInfrastructure
         services.AddScoped<ScaleTicketContents>();
         services.AddSingleton<IScaleTicketRenderer, ScaleTicketRenderer>();
         services.AddScoped<DocumentOutput>();
+        services.AddScoped<SubjectDocumentIssuer>();
         services.AddScoped<ScaleTicketIssuing>();
         services.AddScoped<CloseDocumentSources>();
         services.AddScoped<DailyCloseContents>();

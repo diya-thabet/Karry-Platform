@@ -186,7 +186,17 @@ a desk may call, an owner decision shared with slice 7b.
 - **Sending:** the command joins the outbox like any other, and the outbox sends a new command at once. The panel follows
   it: sending, then the day closed (read again from the server), or the refusal explained. The weighmaster reads the
   day again after `close_totals_changed`.
-- **Still to come:** the close's PDF, and the portal's listing of later tickets and reversals beside the close.
+*As built (P3.6 slice 9c, the close's PDF):*
+
+- **Document:** `GET /documents/daily-closes/{closeId}` (A5 or 80 mm, `documents.scale-tickets.read`, the reader's sites
+  only) prints the signed totals in kg and tonnes, per product and per customer, the reversed tickets apart, the totals
+  hash, and how many tickets of the day came after the close. No price.
+- **Envelope:** each print is a `daily_close` envelope, ledgered as `documents.daily_close_issued.v1`, verifiable from
+  its QR like a ticket.
+- **Later tickets:** counted when the PDF is made (the day's tickets now, less those the close counted), through
+  Weighbridge's `IDayCloseFacts`.
+- **Still to come (slice 9d):** the portal's view of a day's close, with its print, and the tickets and reversals that
+  came after it.
 
 ## Consequences
 

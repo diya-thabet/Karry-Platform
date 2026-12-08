@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Documents.Domain;
@@ -7,7 +6,6 @@ using Karry.Modules.Organization.Contracts;
 using Karry.Modules.Sales.Contracts;
 using Karry.Modules.Tenancy.Contracts;
 using Karry.Modules.Weighbridge.Contracts;
-using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Results;
 using NodaTime;
 
@@ -113,41 +111,19 @@ public sealed class DailyCloseContents(CloseDocumentSources sources, ICallerAcce
     private static string Text(long value) => value.ToString(CultureInfo.InvariantCulture);
 }
 
-/// <summary>
-/// Issues a daily close's PDF (ADR-0051 §6, ADR-0040 §3): the content, a new envelope with a fresh token, the PDF with
-/// the content hash and the QR, then the envelope saved with its ledger entry. Each print is a new envelope.
-/// </summary>
-public sealed class DailyCloseIssuing(DailyCloseContents contents, DocumentOutput output, ITenantContext tenant, TimeProvider clock)
+/// <summary>Issues a daily close's PDF (ADR-0051 §6): its content, then <see cref="SubjectDocumentIssuer"/>.</summary>
+public sealed class DailyCloseIssuing(DailyCloseContents contents, SubjectDocumentIssuer issuer)
 {
     public async Task<Result<IssuedDocument>> IssueAsync(Guid closeId, TicketPrint print, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(print);
         var report = await contents.OfCloseAsync(closeId, cancellationToken).ConfigureAwait(false);
         if (!report.IsSuccess)
         {
             return report.Error;
         }
 
-        var company = tenant.Current ?? throw new InvalidOperationException("A document belongs to a company.");
-        var id = EntityId.New<DocumentEnvelopeId>(clock);
-        var token = DocumentEnvelope.NewToken();
         var (content, close, site, day) = report.Value;
-        var pdf = output.Renderer.Render(content, output.Options.Value.VerificationFor(id.Value, token), print with { Document = DocumentEnvelope.DailyClose });
-        var pdfHash = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(pdf));
-        output.Store.Add(DocumentEnvelope.IssueDailyClose(clock, company, new TicketDocument
-        {
-            Id = id,
-            SiteId = site,
-            TicketId = close,
-            Reference = content.Reference,
-            Day = day,
-            ContentHash = content.Hash(),
-            PdfHash = pdfHash,
-            Token = token,
-            IssuedBy = output.Caller.Subject,
-            Type = DocumentEnvelope.DailyClose,
-        }));
-        await output.Store.SaveAsync(cancellationToken).ConfigureAwait(false);
-        return new IssuedDocument(id.Value, pdf, content.Hash(), pdfHash);
+        var document = new SubjectDocument { Content = content, SubjectId = close, SiteId = site, Day = day };
+        return await issuer.IssueAsync(document, print, cancellationToken).ConfigureAwait(false);
     }
 }
