@@ -93,6 +93,13 @@ note says whether the customer signed and whether the ticket is reversed (Weighb
 (direction, pass source) are translated by the renderer. The desk does not print it yet: that needs a server PDF route
 a desk may call, an owner decision shared with slice 7b.
 
+*As built (P3.6 slice 10a, the note of an order's day):* `GET /documents/delivery-notes/orders/{orderId}?day` issues a
+signed, ledgered `order_delivery_note` envelope, under the ticket-print permission and the order's site scope. The day
+is the site's own. It lists each load (number, time, truck, quantity, whether the customer signed), says when a load is
+reversed or its reversal awaits the controller, and totals every load but those with an effective reversal. A day
+without a load is refused (`documents.order_note_empty`). The portal prints it from the orders page, for open and closed
+orders alike.
+
 ### 5. Sales orders are Sales', and the ticket names one
 
 - **The order (Sales):**

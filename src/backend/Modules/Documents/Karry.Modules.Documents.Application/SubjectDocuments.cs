@@ -5,7 +5,7 @@ using Karry.SharedKernel.Identity;
 
 namespace Karry.Modules.Documents.Application;
 
-/// <summary>A document about one record (a ticket or a daily close) ready to issue: its content, the record, its site and day.</summary>
+/// <summary>A document about one record (a ticket, a daily close or an order's day) ready to issue: its content, the record, its site and day.</summary>
 public sealed record SubjectDocument
 {
     public required ScaleTicketContent Content { get; init; }
@@ -46,9 +46,12 @@ public sealed class SubjectDocumentIssuer(DocumentOutput output, ITenantContext 
             IssuedBy = output.Caller.Subject,
             Type = content.Type,
         };
-        output.Store.Add(content.Type == DocumentEnvelope.DailyClose
-            ? DocumentEnvelope.IssueDailyClose(clock, company, issued)
-            : DocumentEnvelope.IssueScaleTicket(clock, company, issued));
+        output.Store.Add(content.Type switch
+        {
+            DocumentEnvelope.DailyClose => DocumentEnvelope.IssueDailyClose(clock, company, issued),
+            DocumentEnvelope.OrderNote => DocumentEnvelope.IssueOrderNote(clock, company, issued),
+            _ => DocumentEnvelope.IssueScaleTicket(clock, company, issued),
+        });
         await output.Store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return new IssuedDocument(id.Value, pdf, content.Hash(), pdfHash);
     }

@@ -53,7 +53,32 @@ public sealed class TicketWorld : ITicketFacts, ISalesDirectory, IDayCloseFacts
     public Task<ProductSummary?> ProductAsync(Guid productId, CancellationToken cancellationToken) =>
         Task.FromResult<ProductSummary?>(productId == Product ? new ProductSummary(Product, "Gravier 8/16", Guid.CreateVersion7(), "t") : null);
 
-    public Task<OrderSummary?> OrderAsync(Guid orderId, CancellationToken cancellationToken) => Task.FromResult<OrderSummary?>(null);
+    public ConcurrentDictionary<Guid, OrderSummary> Orders { get; } = new();
+
+    /// <summary>The loads of each order's day, as Weighbridge would read them.</summary>
+    public ConcurrentDictionary<(Guid Order, DateOnly Day), IReadOnlyList<TicketFacts>> Loads { get; } = new();
+
+    public Task<OrderSummary?> OrderAsync(Guid orderId, CancellationToken cancellationToken) => Task.FromResult(Orders.GetValueOrDefault(orderId));
+
+    public Task<IReadOnlyList<TicketFacts>> OfOrderDayAsync(OrderDay query, CancellationToken cancellationToken) =>
+        Task.FromResult(Loads.GetValueOrDefault((query.OrderId, query.Day)) ?? []);
+
+    /// <summary>
+    /// An order of the customer at <paramref name="site"/> with three loads on 2026-12-02: one delivered and signed by the
+    /// customer, one whose reversal is effective, one whose reversal is asked for: 26.48 t, 20 t and 10 t.
+    /// </summary>
+    public OrderSummary AddOrder(Guid site)
+    {
+        var order = new OrderSummary { Id = Guid.CreateVersion7(), CustomerId = Customer, SiteId = site, ProductId = Product, Unit = "t", Limit = 100m };
+        Orders[order.Id] = order;
+        Loads[(order.Id, new DateOnly(2026, 12, 2))] =
+        [
+            Add(site, 4301) with { CustomerSigned = true },
+            Add(site, 4302) with { Reversal = "effective", Tonnes = 20m },
+            Add(site, 4303) with { Reversal = "pending", Tonnes = 10m },
+        ];
+        return order;
+    }
 
     /// <summary>
     /// An outbound ticket of <paramref name="site"/>: 14 250 kg then 40 730 kg at 07:10 and 07:30 UTC on 2026-12-02,

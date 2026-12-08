@@ -144,7 +144,48 @@ public sealed class ScaleTicketContentsTests
         elsewhere.Error.Should().Be(DailyCloseContents.NotFound, "another site's close does not exist for this reader");
     }
 
+    [Fact]
+    [Trait("Story", "US-P3-WB-03")]
+    public async Task An_orders_note_lists_the_days_loads_without_a_price_and_leaves_an_effectively_reversed_one_out_of_the_total()
+    {
+        var order = world.AddOrder(Site.Id);
+        var asked = new OrderNoteRequest(order.Id, new DateOnly(2026, 12, 2));
+
+        var note = (await Notes(Reader(Roles.Weighmaster)).OfOrderAsync(asked, Ct)).Value;
+
+        note.Content.Lines.Should().Equal(
+            new TicketLine("customer", "CLI-1 Bâtisseurs du Cap"),
+            new TicketLine("product", "Gravier 8/16"),
+            new TicketLine("load", "4301 · 08:30 · 123 TU 4567 · 26.480 t · ✓"),
+            new TicketLine("load_reversed", "4302 · 08:30 · 123 TU 4567 · 20.000 t"),
+            new TicketLine("load_pending", "4303 · 08:30 · 123 TU 4567 · 10.000 t"),
+            new TicketLine("order_total", "36.480 t"),
+            new TicketLine("weighmaster_signature", "signed"));
+        (note.Content.Type, note.Content.Reference, note.SubjectId).Should().Be((DocumentEnvelope.OrderNote, "2026-12-02", order.Id));
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-WB-03")]
+    public async Task An_orders_note_is_not_found_from_another_site_or_for_a_day_without_a_load()
+    {
+        var order = world.AddOrder(Site.Id);
+        var day = new DateOnly(2026, 12, 2);
+
+        var elsewhere = await Notes(Reader(Roles.Weighmaster, Guid.CreateVersion7())).OfOrderAsync(new OrderNoteRequest(order.Id, day), Ct);
+        var quiet = await Notes(Reader(Roles.Weighmaster)).OfOrderAsync(new OrderNoteRequest(order.Id, day.AddDays(1)), Ct);
+
+        (elsewhere.Error, quiet.Error).Should().Be((OrderNoteContents.NotFound, OrderNoteContents.NoDelivery));
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private OrderNoteContents Notes(ICallerAccess reader)
+    {
+        var tenant = new TenantContext();
+        tenant.Set(Company);
+        var places = new Places();
+        return new OrderNoteContents(new TicketDocumentSources(world, world, places, places), reader, tenant);
+    }
 
     private DailyCloseContents CloseContents(ICallerAccess reader)
     {

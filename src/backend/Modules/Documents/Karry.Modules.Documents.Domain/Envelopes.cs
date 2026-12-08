@@ -95,6 +95,26 @@ public sealed record DailyCloseDocumentIssued : DomainEvent
     public string? IssuedBy { get; init; }
 }
 
+/// <summary>An order's delivery note of a day was issued (ADR-0051 §4): its hashes are in the ledger from then on.</summary>
+[EventType("documents.order_delivery_note_issued.v1")]
+[AuditSubject("document", nameof(EnvelopeId), Site = nameof(SiteId))]
+public sealed record OrderNoteIssued : DomainEvent
+{
+    public required Guid EnvelopeId { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required Guid OrderId { get; init; }
+
+    public required DateOnly Day { get; init; }
+
+    public required string ContentHash { get; init; }
+
+    public required string PdfHash { get; init; }
+
+    public string? IssuedBy { get; init; }
+}
+
 /// <summary>The server signed an issued document's envelope (ADR-0040 §3): ledgered with the key version.</summary>
 [EventType("documents.envelope_signed.v1")]
 [AuditSubject("document", nameof(EnvelopeId), Site = nameof(SiteId))]
@@ -116,6 +136,9 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
 
     /// <summary>A site's daily close (ADR-0051 §6): the totals the weighmaster signed at the desk.</summary>
     public const string DailyClose = "daily_close";
+
+    /// <summary>An order's delivery note of a day (ADR-0051 §4): its loads and their total, without a price.</summary>
+    public const string OrderNote = "order_delivery_note";
 
     private DocumentEnvelope(DocumentEnvelopeId id)
         : base(id)
@@ -262,6 +285,32 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
             EnvelopeId = document.Id.Value,
             SiteId = document.SiteId,
             CloseId = document.TicketId,
+            Day = document.Day,
+            ContentHash = document.ContentHash,
+            PdfHash = document.PdfHash,
+            IssuedBy = document.IssuedBy,
+            OccurredAt = envelope.IssuedAt,
+        });
+        return envelope;
+    }
+
+    /// <summary>An order's delivery note of a day (ADR-0051 §4): a new envelope for each issue, ledgered with both hashes and the order.</summary>
+    public static DocumentEnvelope IssueOrderNote(TimeProvider clock, TenantId tenant, TicketDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(document.Token);
+        if (document.Type != OrderNote)
+        {
+            throw new ArgumentException($"An order's note is a {OrderNote}.", nameof(document));
+        }
+
+        var envelope = OfSubject(clock, tenant, document);
+        envelope.Raise(new OrderNoteIssued
+        {
+            EnvelopeId = document.Id.Value,
+            SiteId = document.SiteId,
+            OrderId = document.TicketId,
             Day = document.Day,
             ContentHash = document.ContentHash,
             PdfHash = document.PdfHash,

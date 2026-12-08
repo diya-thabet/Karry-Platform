@@ -68,6 +68,8 @@ public static class DocumentsInfrastructure
         services.AddScoped<CloseDocumentSources>();
         services.AddScoped<DailyCloseContents>();
         services.AddScoped<DailyCloseIssuing>();
+        services.AddScoped<OrderNoteContents>();
+        services.AddScoped<OrderNoteIssuing>();
         return services;
     }
 }
