@@ -2152,6 +2152,8 @@
   "portal.tickets.flag.ORDER_OVER_TOLERANCE": "تجعل طلبيتها تتجاوز الهامش المسموح",
   "portal.tickets.flag.RULE-WB-01": "الفارغ بعيد عن الفارغ المسجل",
   "portal.tickets.flag.RULE-WB-02": "الصافي أعلى من الحمولة القانونية",
+  "portal.tickets.flag.RULE-WB-03": "غادرت من جديد قبل الأوان",
+  "portal.tickets.flag.RULE-WB-04": "خارج ساعات عمل الموقع",
   "portal.tickets.flag.RULE-WB-05": "وزن مُدخل دون صورة المؤشر",
   "portal.nav.orders": "الطلبيات",
   "portal.orders.title": "طلبيات العملاء",

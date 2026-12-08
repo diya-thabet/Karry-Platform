@@ -207,6 +207,10 @@ least `minReversals` (3). Residual: a weighmaster alone on a site is the median 
 period has passed closes only at the site's next decision. The rates are read from tickets and reversals when asked;
 the dashboard (P3.12) reads the same.
 
+As built (P3.7 slice 6): the rules a ticket breaks as it arrives are put on its review item beside the ticket's own
+flags, so Verification treats it as flagged and never approves it automatically (US-P3-WB-04 AC2). A switched-off rule
+is not added. A flag raised on an earlier ticket by a late one (RULE-WB-03) stays on the integrity list only.
+
 ## Security review (P2.7 close-out, 2026-11-20)
 
 | Threat | What P2.7 does | Evidence |

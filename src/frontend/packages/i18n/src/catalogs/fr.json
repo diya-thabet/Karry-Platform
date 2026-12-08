@@ -2152,6 +2152,8 @@
   "portal.tickets.flag.ORDER_OVER_TOLERANCE": "Fait dépasser sa commande au-delà de la tolérance",
   "portal.tickets.flag.RULE-WB-01": "Tare éloignée de la tare enregistrée",
   "portal.tickets.flag.RULE-WB-02": "Net au-dessus de la charge utile légale",
+  "portal.tickets.flag.RULE-WB-03": "Reparti trop tôt",
+  "portal.tickets.flag.RULE-WB-04": "Hors des heures du site",
   "portal.tickets.flag.RULE-WB-05": "Poids saisi sans photo de l’indicateur",
   "portal.nav.orders": "Commandes",
   "portal.orders.title": "Commandes clients",
