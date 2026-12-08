@@ -3,8 +3,12 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Sync;
+using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Weighbridge.Application;
+using Karry.Modules.Weighbridge.Contracts;
 using Karry.Modules.Weighbridge.Domain;
+using Karry.SharedKernel.Tenancy;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Karry.Modules.Weighbridge.Tests;
 
@@ -46,6 +50,16 @@ public sealed partial class TicketIssuingTests
         outcome.Should().BeEquivalentTo(new HandlerOutcome.Conflict(Guid.Parse(lateId), [TicketFlags.AfterClose]), "a signed sale is never lost");
         (await ScalarAsync($"SELECT flags::text FROM verification.review_items WHERE record_id = '{lateId}'")).Should().Contain(TicketFlags.AfterClose);
         (await DayAsync(quarry, day)).GetProperty("close").GetProperty("totals").GetProperty("tickets").GetInt32().Should().Be(2, "the close keeps what was signed");
+        var facts = await CloseFactsAsync(quarry, Guid.Parse(close["closeId"]!.GetValue<string>()));
+        (facts!.Tickets, facts.NetKg, facts.AfterClose, facts.Day).Should().Be((2, 52_960L, 1, day), "the late ticket is listed beside the close, never in it");
+    }
+
+    /// <summary>The close as Documents reads it, in the quarry's company.</summary>
+    private async Task<DayCloseFacts?> CloseFactsAsync(Quarry quarry, Guid closeId)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(quarry.Tenant));
+        return await scope.ServiceProvider.GetRequiredService<IDayCloseFacts>().FindAsync(closeId, Ct);
     }
 
     [Fact]

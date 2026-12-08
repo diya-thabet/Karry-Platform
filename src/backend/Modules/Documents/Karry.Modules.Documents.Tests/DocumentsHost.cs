@@ -77,6 +77,7 @@ public sealed class DocumentsHost : IAsyncLifetime
         builder.Services.AddSingleton<Karry.Modules.Documents.Application.IShiftReportRenderer>(Renderer);
         builder.Services.AddSingleton<Karry.Modules.Documents.Application.SignDocuments>();
         builder.Services.AddSingleton<Karry.Modules.Weighbridge.Contracts.ITicketFacts>(Tickets);
+        builder.Services.AddSingleton<Karry.Modules.Weighbridge.Contracts.IDayCloseFacts>(Tickets);
         builder.Services.AddSingleton<Karry.Modules.Sales.Contracts.ISalesDirectory>(Tickets);
         builder.Services.AddSingleton<Karry.Modules.Documents.Application.IScaleTicketRenderer>(TicketRenderer);
         app = builder.Build();

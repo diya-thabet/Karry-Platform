@@ -1813,6 +1813,7 @@
   "verify.type.shift_report": "ߓߊ߯ߙߊ ߥߊ߯ߕߌ ߞߌߓߊߙߎ",
   "verify.type.scale_ticket": "ߔߍߛߍߟߌ ߕߌߞߍ",
   "verify.type.delivery_note": "ߘߌߟߊ߲ߣߌ ߛߍߓߍ߲",
+  "verify.type.daily_close": "ߘߏ߲ ߘߊߕߎߜ߭ߎ",
   "verify.signature.signed": "ߊ ߓߏߟߏߣߐ ߓߍ ߊ ߟߊ (ߞߌߟߋ {key})",
   "verify.signature.pending": "ߓߏߟߏߣߐ ߓߍ ߡߊߞߐߣߐ",
   "verify.pdf.title": "PDF ߛߎߡߊ",

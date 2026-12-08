@@ -86,6 +86,33 @@ public sealed class ScaleTicketIssuingTests(DocumentsHost host) : IClassFixture<
     }
 
     [Fact]
+    [Trait("Story", "US-P3-WB-05")]
+    [Trait("TestCase", "TC-P3-WB-022")]
+    public async Task A_daily_close_is_printed_as_its_own_document_ledgered_and_verified_as_a_close()
+    {
+        var tenant = await ProvisionAsync();
+        var close = host.Tickets.AddClose(Site());
+
+        using var response = await PrintAsync(new Print(tenant, close.Id, "a5") { Path = "daily-closes" });
+        using var unknown = await PrintAsync(new Print(tenant, Guid.CreateVersion7(), "a5") { Path = "daily-closes" });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentDisposition!.FileName.Should().Be($"daily-close-{close.Id:D}.pdf");
+        var envelope = Guid.Parse(response.Headers.GetValues(DocumentsModule.EnvelopeHeader).Single());
+        var pdfHash = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(await response.Content.ReadAsByteArrayAsync(Ct)));
+        (await RowAsync($"SELECT type || '|' || subject_id || '|' || reference || '|' || shift_date FROM documents.envelopes WHERE id = '{envelope}'"))
+            .Should().Be($"daily_close|{close.Id}|2026-12-02|2026-12-02");
+        var ledger = JsonDocument.Parse(await RowAsync(
+            $"SELECT payload FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'documents.daily_close_issued.v1'")).RootElement;
+        (ledger.GetProperty("closeId").GetGuid(), ledger.GetProperty("pdfHash").GetString()).Should().Be((close.Id, pdfHash));
+        var address = host.TicketRenderer.Addresses.Single(a => a.AbsolutePath.EndsWith(envelope.ToString("D"), StringComparison.Ordinal));
+        var verified = await VerifyAsync(envelope, address.Fragment.TrimStart('#'), pdfHash);
+        (verified.GetProperty("type").GetString(), verified.GetProperty("reference").GetString(), verified.GetProperty("pdfMatches").GetBoolean())
+            .Should().Be(("daily_close", "2026-12-02", true));
+    }
+
+    [Fact]
     public async Task An_unknown_ticket_is_not_found_and_an_unknown_format_is_refused()
     {
         var tenant = await ProvisionAsync();

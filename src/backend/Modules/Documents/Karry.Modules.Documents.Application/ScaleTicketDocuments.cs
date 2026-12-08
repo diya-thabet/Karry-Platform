@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Documents.Domain;
@@ -8,7 +7,6 @@ using Karry.Modules.Sales.Contracts;
 using Karry.Modules.Tenancy.Contracts;
 using Karry.Modules.Weighbridge.Contracts;
 using Karry.SharedKernel.Authorization;
-using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Results;
 using Microsoft.Extensions.Options;
 using NodaTime;
@@ -206,12 +204,8 @@ public sealed class ScaleTicketContents(TicketDocumentSources sources, ICallerAc
 /// <summary>Where an issued document goes and how it is made: the envelopes, the renderer, the settings, the issuer.</summary>
 public sealed record DocumentOutput(IDocumentEnvelopeStore Store, IScaleTicketRenderer Renderer, IOptions<DocumentsOptions> Options, ICallerAccess Caller);
 
-/// <summary>
-/// Issues a scale ticket's PDF (ADR-0044, ADR-0040 §3): the reader's content, a new envelope with a fresh token, the PDF
-/// with the content hash and the QR, then the envelope saved with its ledger entry (both hashes and the ticket). Each
-/// print is a new envelope; the Workers add the server's signature later, as for a shift report.
-/// </summary>
-public sealed class ScaleTicketIssuing(ScaleTicketContents contents, DocumentOutput output, ITenantContext tenant, TimeProvider clock)
+/// <summary>Issues a scale ticket's PDF or its delivery note (ADR-0044, ADR-0051 §4): the reader's content, then <see cref="SubjectDocumentIssuer"/>.</summary>
+public sealed class ScaleTicketIssuing(ScaleTicketContents contents, SubjectDocumentIssuer issuer)
 {
     public async Task<Result<IssuedDocument>> IssueAsync(Guid ticketId, TicketPrint print, CancellationToken cancellationToken)
     {
@@ -222,26 +216,8 @@ public sealed class ScaleTicketIssuing(ScaleTicketContents contents, DocumentOut
             return report.Error;
         }
 
-        var company = tenant.Current ?? throw new InvalidOperationException("A document belongs to a company.");
-        var id = EntityId.New<DocumentEnvelopeId>(clock);
-        var token = DocumentEnvelope.NewToken();
         var (content, ticket, site, day) = report.Value;
-        var pdf = output.Renderer.Render(content, output.Options.Value.VerificationFor(id.Value, token), print);
-        var pdfHash = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(pdf));
-        output.Store.Add(DocumentEnvelope.IssueScaleTicket(clock, company, new TicketDocument
-        {
-            Id = id,
-            SiteId = site,
-            TicketId = ticket,
-            Reference = content.Reference,
-            Day = day,
-            ContentHash = content.Hash(),
-            PdfHash = pdfHash,
-            Token = token,
-            IssuedBy = output.Caller.Subject,
-            Type = print.Document,
-        }));
-        await output.Store.SaveAsync(cancellationToken).ConfigureAwait(false);
-        return new IssuedDocument(id.Value, pdf, content.Hash(), pdfHash);
+        var document = new SubjectDocument { Content = content, SubjectId = ticket, SiteId = site, Day = day };
+        return await issuer.IssueAsync(document, print, cancellationToken).ConfigureAwait(false);
     }
 }

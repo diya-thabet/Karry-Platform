@@ -492,6 +492,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketReading>();
         services.AddScoped<Karry.Modules.Weighbridge.Contracts.ITicketFacts, TicketFactsReader>();
         services.AddScoped<Karry.Modules.Weighbridge.Contracts.IOrderProgress, OrderProgressReader>();
+        services.AddScoped<Karry.Modules.Weighbridge.Contracts.IDayCloseFacts, DayCloseFactsReader>();
         services.AddScoped<TicketEvidence>();
         services.AddScoped<TicketCorrections>();
         services.AddScoped<TicketOrders>();

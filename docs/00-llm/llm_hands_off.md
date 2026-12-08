@@ -427,7 +427,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **P3.6 slice 8 merged (#361).** Slice 9 is split: 9a the server (branch `feat/p3.6-daily-close`), 9b the desk's close, 9c the close's PDF and the portal. In 9a the totals are whole kg, because a decimal like `52.960` could be written differently by the desk's JSON and change the signed hash. A close keeps its day's UTC instants, so `AFTER_CLOSE` is a range check at issue. The desk's read is `GET /desk/day?day=`: a route parameter on a device-only endpoint fails the isolation suite, which expects 403/404 and gets 401, and an exemption there is a security decision. `ScalarAsync` in the Weighbridge tests returns `as string`, so a `count(*)` comes back null: use `string_agg`.
 - **#362 (slice 9a):** its first CI run failed `authorization`: a new device endpoint (`GetDeskDay`) must be added to `DeviceOnly` in `EndpointAuthorizationTests` with its reason. Run `tests/Karry.AuthorizationTests` locally after adding any endpoint.
 - **P3.6 slice 9b** (branch `feat/p3.6-desk-close`, stacked on 9a): `closeDay.ts` (`readDay`, `signClose`, `namedLines`, `localDay`) and `DayClose.tsx` in the desk's side column; refusal codes in `refusals.ts`. No push is needed: `whenQueued` sends a command as soon as it joins the outbox. A desk test that signs needs a UUID `deviceId` (the default `d1` fails envelope signing).
-- **Next:** slice 9c, the close's PDF (Documents) and the portal's listing of later tickets and reversals beside the close; then slice 10.
+- **P3.6 slice 9b** is PR #363. **Slice 9c** (branch `feat/p3.6-close-pdf`): the close's PDF. Ticket and close documents now share `SubjectDocumentIssuer`. The portal part of the plan's slice 9 moved to a new **slice 9d**.
+- **Next:** slice 9d, the portal's view of a day's close (print it; list tickets and reversals that came after); then slice 10.
 
 ### 2026-12-02 (evening) — P3.4 scale tickets: slices 1–3c (agent)
 
