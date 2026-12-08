@@ -97,20 +97,7 @@ public static class AuditCsv
         return string.Join("\n", changes.Select(c => $"{c.Path}: {c.Before?.ToJsonString() ?? "null"} → {c.After?.ToJsonString() ?? "null"}"));
     }
 
-    public static string Cell(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
-
-        if (value[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
-        {
-            value = "'" + value;
-        }
-
-        return value.IndexOfAny([Separator, '"', '\r', '\n', ',']) >= 0 ? $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"" : value;
-    }
+    public static string Cell(string? value) => BuildingBlocks.Api.CsvText.Cell(value);
 
     private static string Line(IEnumerable<string?> cells) => string.Join(Separator, cells.Select(Cell)) + "\r\n";
 }

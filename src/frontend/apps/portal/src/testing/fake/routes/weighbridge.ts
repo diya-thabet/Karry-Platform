@@ -155,6 +155,7 @@ function ticketRoutes(s: FakeState): Route[] {
       return json(200, { close: found?.close ?? null });
     }),
     on("GET", new RegExp(`${base}/tickets$`), ({ url }) => json(200, { items: s.tickets.filter(ticketMatches(url)) })),
+    on("GET", new RegExp(`${base}/tickets/export$`), () => file([0x74], "text/csv")),
     on("GET", new RegExp(`${base}/tickets/([^/]+)$`), (_, [id = ""]) => {
       const found = s.tickets.find((t) => t.id === id);
       return found ? json(200, found) : problem(404, "weighbridge.ticket_not_found");

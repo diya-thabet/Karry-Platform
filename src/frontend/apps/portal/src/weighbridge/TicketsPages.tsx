@@ -11,6 +11,7 @@ import { todayIn, useSites, type Site } from "../sites/api";
 import { Trail } from "../shell/Trail";
 import { useTrucks } from "./api";
 import { DayCloseCard } from "./DayCloseCard";
+import { TicketExportCard } from "./TicketExportCard";
 import { reversalChip, reversedTickets, useReversals, type Reversal } from "./reversals";
 import { dayTotals, TicketPdfPermission, ticketNumber, useTicket, useTickets, type Ticket } from "./tickets";
 
@@ -141,6 +142,7 @@ export function TicketsPage() {
           />
         </div>
       </Card>
+      <TicketExportCard siteId={filter.siteId} today={todayIn(timeZone)} />
     </div>
   );
 }

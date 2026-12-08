@@ -163,6 +163,7 @@ const explained = new Set([
   "weighbridge.numbering_policy_invalid",
   "weighbridge.ticket_not_found",
   "weighbridge.reversal_own",
+  "weighbridge.export_period_invalid",
   "documents.order_note_empty",
   "sales.order_closed",
   "sales.order_parties_fixed",

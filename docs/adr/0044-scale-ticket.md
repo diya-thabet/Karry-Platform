@@ -96,6 +96,12 @@ Against the card's threats (T-ticket-tamper, T-05 replay, T-08 repudiation) and 
 Residual: the signer's role is not checked against "weighmaster" (anyone with a role on the site may sign at a desk);
 RULE-WB-06 and the ticket review policy (P3.7) watch the pattern.
 
+As built (P3.7 slice 7, the accounting export, US-P3-WB-06): `GET /weighbridge/tickets/export?siteId&from&to&format`
+(`weighbridge.tickets.read` on the site) gives the site's tickets of those days on the site's clock (at most 92), by
+second pass, as CSV (`;`, UTF-8 with a byte order mark, decimals with a point) or Excel. An effectively reversed ticket
+has a second line with the quantity and amount negated, so the totals are what was delivered. Without read access to
+unit prices on the site, the price, amount and currency columns are absent. Text cells cannot run as formulas.
+
 ## Consequences
 
 - A ticket can be verified by anyone from its QR (ADR-0040's public page).

@@ -20,6 +20,13 @@ internal static class TicketEndpoints
             .RequirePermission(WeighbridgePermissions.TicketsRead)
             .WithName("ListScaleTickets");
 
+        endpoints.MapGet("/tickets/export", ExportAsync)
+            .RequirePermission(WeighbridgePermissions.TicketsRead)
+            .Produces(StatusCodes.Status200OK, contentType: CsvText.ContentType, additionalContentTypes: XlsxContentType)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("ExportScaleTickets");
+
         endpoints.MapGet("/tickets/{ticketId:guid}", GetAsync)
             .RequirePermission(WeighbridgePermissions.TicketsRead)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -37,12 +44,49 @@ internal static class TicketEndpoints
         return TypedResults.Ok(new TicketListResponse([.. found.Select(TicketResponse.From)]));
     }
 
+    private const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    /// <summary>
+    /// The site's tickets of <c>from</c> to <c>to</c> (dates on the site's clock, both included, at most 92 days) for
+    /// accounting, as <c>format</c> <c>csv</c> (the default) or <c>xlsx</c>.
+    /// </summary>
+    private static async Task<IResult> ExportAsync(
+        [AsParameters] TicketExportQuery query, [FromServices] TicketExporting exporting, [FromServices] ITicketWorkbook workbook, CancellationToken cancellationToken)
+    {
+        var table = await exporting.TableAsync(new TicketExportRequest(query.SiteId, query.From, query.To), cancellationToken).ConfigureAwait(false);
+        if (!table.IsSuccess)
+        {
+            return table.Error.ToProblem();
+        }
+
+        var name = $"tickets-{query.From:yyyy-MM-dd}-{query.To:yyyy-MM-dd}";
+        return query.Format == "xlsx"
+            ? TypedResults.File(workbook.Write(table.Value), XlsxContentType, $"{name}.xlsx")
+            : TypedResults.File(TicketExporting.Csv(table.Value), CsvText.ContentType, $"{name}.csv");
+    }
+
     private static async Task<Results<Ok<TicketResponse>, ProblemHttpResult>> GetAsync(
         Guid ticketId, [FromServices] TicketReading tickets, CancellationToken cancellationToken)
     {
         var result = await tickets.GetAsync(new ScaleTicketId(ticketId), cancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(TicketResponse.From(result.Value)) : result.Error.ToProblem();
     }
+}
+
+/// <summary>Which tickets to export, from the query string; each is checked after the site, so nullable.</summary>
+internal sealed record TicketExportQuery
+{
+    [FromQuery(Name = "siteId")]
+    public Guid? SiteId { get; init; }
+
+    [FromQuery(Name = "from")]
+    public DateOnly? From { get; init; }
+
+    [FromQuery(Name = "to")]
+    public DateOnly? To { get; init; }
+
+    [FromQuery(Name = "format")]
+    public string? Format { get; init; }
 }
 
 /// <summary>The ticket list's filters, from the query string.</summary>

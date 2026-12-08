@@ -36,6 +36,9 @@ public interface ITicketReversalStore
     /// </summary>
     Task<bool> TrySaveAsync(Func<DbConnection, DbTransaction, Task> alsoInTransaction, CancellationToken cancellationToken);
 
+    /// <summary>Which of the tickets have an effective reversal.</summary>
+    Task<IReadOnlySet<ScaleTicketId>> EffectiveAmongAsync(IReadOnlyCollection<ScaleTicketId> tickets, CancellationToken cancellationToken);
+
     /// <summary>Per weighmaster of the site's tickets made since <paramref name="since"/>: how many, and how many reversed.</summary>
     Task<IReadOnlyList<WeighmasterReversals>> RatesAsync(Guid siteId, DateTimeOffset since, CancellationToken cancellationToken);
 }

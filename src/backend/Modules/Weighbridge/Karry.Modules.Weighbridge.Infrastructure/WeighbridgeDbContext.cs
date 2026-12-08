@@ -423,6 +423,13 @@ internal sealed class TicketStore(WeighbridgeDbContext db) : ITicketStore
             .ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<ScaleTicket>> OfPeriodAsync(Guid siteId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
+        await db.Tickets.AsNoTracking()
+            .Where(t => t.SiteId == siteId && t.SecondPass.At >= from && t.SecondPass.At < to)
+            .OrderBy(t => t.SecondPass.At).ThenBy(t => t.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
     public async Task<IReadOnlyList<ScaleTicket>> DeparturesAsync(Guid truckId, DateTimeOffset at, TimeSpan within, CancellationToken cancellationToken)
     {
         var (from, to) = (at - within, at + within);
@@ -519,6 +526,9 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketOrders>();
         services.AddScoped<TicketRuleJudging>();
         services.AddScoped<ReversalRateJudging>();
+        services.AddScoped<ExportSources>();
+        services.AddScoped<TicketExporting>();
+        services.AddSingleton<ITicketWorkbook, TicketWorkbook>();
         services.AddScoped<TicketChecks>();
         services.AddScoped<Karry.Modules.Verification.Contracts.IReviewableRecords, TicketReviewRecords>();
         services.AddSyncCommandHandler<IssueTicket>(IssueTicket.Name);

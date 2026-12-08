@@ -8,6 +8,9 @@ public sealed record CustomerSummary(Guid Id, string Code, bool Blocked, string 
 {
     /// <summary>The customer's legal name, as a ticket prints it.</summary>
     public string LegalName { get; init; } = string.Empty;
+
+    /// <summary>The customer's tax number, for accounting exports; null when none is recorded.</summary>
+    public string? TaxId { get; init; }
 }
 
 /// <summary>A product as the weighbridge sees it: the material fraction it sells (whose densities convert) and its sale unit.</summary>
