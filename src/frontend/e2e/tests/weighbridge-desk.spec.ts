@@ -34,6 +34,11 @@ async function photograph(desk: Page) {
 async function firstPass(desk: Page, plate: string, customer: RegExp) {
   await desk.getByLabel(/^Immatriculation/).fill(plate.slice(3, 7));
   await desk.getByLabel(/^Immatriculation/).press("Enter");
+  await weighEmpty(desk, plate, customer);
+}
+
+/** The first pass of the truck already chosen. */
+async function weighEmpty(desk: Page, plate: string, customer: RegExp) {
   const pass = desk.getByRole("region", { name: "Première pesée" });
   await pass.getByLabel(/^Poids affiché par l’indicateur/).fill("14300");
   await pass.getByRole("combobox", { name: "Client" }).click();
@@ -77,6 +82,42 @@ async function numberingPolicy(browser: Browser, policy: string) {
   }
 
   await context.close();
+}
+
+/** The open truck weighed loaded and its ticket signed; the ticket's number as the desk announces it. */
+async function signSecondPass(desk: Page, plate: string): Promise<string> {
+  const pass = await secondPass(desk, plate);
+  await pass.getByRole("button", { name: "Signer le ticket" }).click();
+  // The earlier ticket's notice may still be showing: the newest is the last.
+  const notice = desk.getByText(/^Ticket \d+ signé\./u).last();
+  await expect(notice).toBeVisible();
+  return /\d+/u.exec((await notice.textContent()) ?? "")?.[0] ?? "";
+}
+
+/** The controller of company B in their own browser, signed in with a second factor. */
+async function controllerAt(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ locale: "fr-FR" });
+  const controller = await context.newPage();
+  await controller.goto(`${portal("demo-carriere-b")}/weighbridge/reversals`);
+  const username = "controller@demo-carriere-b.karry.test";
+  await signIn(controller, username);
+  await secondFactor(controller, username);
+  return controller;
+}
+
+/**
+ * The tonnes of CAR-KAK's tickets of today, as the portal totals them once ticket `number` shows its reversal `state`
+ * (the totals leave out reversed tickets only after the reversals are read).
+ */
+async function dayTonnes(controller: Page, number: string, state: string): Promise<number> {
+  await controller.goto(`${portal("demo-carriere-b")}/weighbridge`);
+  await controller.getByRole("combobox", { name: "Site" }).click();
+  await controller.getByRole("option", { name: /Kakoulima/u }).click();
+  const row = controller.getByRole("row").filter({ has: controller.getByRole("link", { name: number, exact: true }) });
+  await expect(row).toContainText(state);
+  const totals = controller.getByRole("status").filter({ hasText: / tickets · / });
+  const shown = /·(.*)t$/u.exec((await totals.textContent()) ?? "")?.[1] ?? "";
+  return Number(shown.replace(/\s/gu, "").replace(",", "."));
 }
 
 test.describe("the weighbridge desk (P3.5, US-P3-WB-01, ADR-0045)", () => {
@@ -128,6 +169,43 @@ test.describe("the weighbridge desk (P3.5, US-P3-WB-01, ADR-0045)", () => {
 
     await context.setOffline(false);
     await expect(recent.getByText("Enregistré par le serveur")).toBeVisible({ timeout: 120_000 });
+    await context.close();
+  });
+
+  test("TC-P3-WB-005 and the demo's reversal: reversed at the desk, countersigned in the portal, weighed again, and the pair weighs nothing", async ({ browser, page }) => {
+    test.setTimeout(420_000);
+    const context = await browser.newContext({ locale: "fr-FR", permissions: ["camera"] });
+    const desk = await enrolledTablet(context, await enrollmentCode(page, "Pont-bascule"));
+    await firstPass(desk, "RC-2741-B", /^CLI-001 · /u);
+    const wrong = await signSecondPass(desk, "RC-2741-B");
+    const recent = desk.getByRole("region", { name: "Tickets signés ici" });
+    await expect(recent.getByText("Enregistré par le serveur")).toBeVisible({ timeout: 120_000 });
+
+    const reason = `Mauvais client ${String(Date.now())}`;
+    await recent.getByRole("button", { name: "Annuler le ticket" }).click();
+    await recent.getByLabel(/^Pourquoi ce ticket est-il faux/u).fill(reason);
+    await recent.getByRole("button", { name: "Signer l'annulation" }).click();
+    await expect(recent.getByText("Annulation reçue : un contrôleur décide")).toBeVisible({ timeout: 120_000 });
+
+    const controller = await controllerAt(browser);
+    const pending = await dayTonnes(controller, wrong, "En attente d'un contrôleur");
+    await controller.goto(`${portal("demo-carriere-b")}/weighbridge/reversals`);
+    await controller.getByRole("row").filter({ hasText: reason }).getByRole("button", { name: "Contresigner" }).click();
+    await controller.getByRole("dialog", { name: `Contresigner l'annulation du ticket n° ${wrong} ?` }).getByRole("button", { name: "Contresigner" }).click();
+    await expect(controller.getByText("Annulation contresignée : le ticket ne compte plus").first()).toBeVisible();
+    expect(await dayTonnes(controller, wrong, "Annulé")).toBeCloseTo(pending - 24, 3);
+
+    // Coming back online makes the desk pull, so it learns of the decision without waiting for its next turn.
+    await context.setOffline(true);
+    await context.setOffline(false);
+    await recent.getByRole("button", { name: "Peser le ticket rectificatif" }).click({ timeout: 120_000 });
+    await expect(desk.getByText(`Ticket rectificatif du ticket ${wrong}`, { exact: false })).toBeVisible();
+    await weighEmpty(desk, "RC-2741-B", /^CLI-001 · /u);
+    await signSecondPass(desk, "RC-2741-B");
+    await expect(recent.getByText("Enregistré par le serveur")).toHaveCount(2, { timeout: 120_000 });
+    expect(await dayTonnes(controller, wrong, "Annulé")).toBeCloseTo(pending, 3);
+
+    await controller.context().close();
     await context.close();
   });
 
