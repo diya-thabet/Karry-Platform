@@ -177,6 +177,15 @@ a desk may call, an owner decision shared with slice 7b.
   `weighbridge.day_closed.v1`.
 - **Later tickets:** a ticket whose second pass falls on a closed day is issued and flagged `AFTER_CLOSE`; the close keeps
   the totals it signed.
+*As built (P3.6 slice 9b, the desk):*
+
+- **Reading:** a **Daily close** panel reads a day only online; offline it says so and signs nothing, since a close
+  is checked against the server's totals of the moment.
+- **Signing:** the record carries the totals exactly as the server sent them, with their hash, so the server recomputes
+  the same hash. The desk names the lines from its own data (products and customers), only for display.
+- **Sending:** the command joins the outbox like any other, and the outbox sends a new command at once. The panel follows
+  it: sending, then the day closed (read again from the server), or the refusal explained. The weighmaster reads the
+  day again after `close_totals_changed`.
 - **Still to come:** the close's PDF, and the portal's listing of later tickets and reversals beside the close.
 
 ## Consequences

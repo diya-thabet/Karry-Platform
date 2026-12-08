@@ -571,3 +571,81 @@ describe("weighbridge desk, orders (P3.6 slice 8, ADR-0051 §5)", () => {
     expect((await env.db.deskTickets.toArray())[0]).toMatchObject({ orderId: "or1", flags: ["ORDER_OVER_TOLERANCE"] });
   });
 });
+
+describe("weighbridge desk, the daily close (P3.6 slice 9b, ADR-0051 §6)", () => {
+  const totals = {
+    tickets: 2, reversed: 1, netKg: 34_000,
+    products: [{ id: "p1", tickets: 2, netKg: 34_000 }],
+    customers: [{ id: null, tickets: 1, netKg: 10_000 }, { id: "c1", tickets: 1, netKg: 24_000 }],
+  };
+  const day = { day: "2026-12-02", from: "2026-12-02T00:00:00Z", to: "2026-12-03T00:00:00Z", today: "2026-12-03", totals, totalsHash: "sha256:abc", close: null };
+  const closed = { ...day, close: { id: "x1", closedAt: "2026-12-03T06:00:00Z", weighmaster: weighmasterId, totals, totalsHash: "sha256:abc" } };
+
+  /** The server as the desk reaches it: the day as `answers` say, one after the other (the last kept), or offline. */
+  function server(...answers: unknown[]) {
+    const fetch = vi.fn((url: string) => {
+      if (!url.startsWith("/api/v1/weighbridge/desk/day?day=")) {
+        return Promise.reject(new TypeError("offline"));
+      }
+
+      const answer = answers.length > 1 ? answers.shift() : answers[0];
+      return answer === undefined ? Promise.reject(new TypeError("offline")) : Promise.resolve(new Response(JSON.stringify(answer), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  }
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  async function closing() {
+    const env = await desk("weighbridge");
+    await env.db.device.update("this", { deviceId: "0197abcd-1234-7000-8000-0000000000d1" });
+    await unlocked(env);
+    const panel = await screen.findByRole("region", { name: "Daily close" });
+    fireEvent.change(within(panel).getByLabelText("Day"), { target: { value: "2026-12-02" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Read the day's totals" }));
+    return { env, panel };
+  }
+
+  it("reads the day online, shows the server's totals named from the desk's data, signs them and shows the day closed", async () => {
+    const fetch = server(day, closed);
+    const { env, panel } = await closing();
+
+    expect(await within(panel).findByText("2 tickets, 34,000 kg net")).toBeInTheDocument();
+    expect(within(panel).getByText("1 reversed ticket not counted")).toBeInTheDocument();
+    expect(await within(panel).findByText("Grave 0/31.5")).toBeInTheDocument();
+    expect(within(panel).getByText("Walk-in sales")).toBeInTheDocument();
+    expect(within(panel).getByText("Bâtisseurs du Cap")).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: "Sign the close" }));
+
+    expect(await within(panel).findByText("Sending the close…")).toBeInTheDocument();
+    const [command] = await env.db.outbox.toArray();
+    expect(command).toMatchObject({ type: "weighbridge.day.close.v1" });
+    expect((command?.payload as { record: { day: string; totals: unknown; totalsHash: string } }).record).toMatchObject({ day: "2026-12-02", totals, totalsHash: "sha256:abc" });
+    await env.db.outbox.update(command?.commandId ?? "", { status: "confirmed" });
+
+    expect(await within(panel).findByText(/^Closed on/)).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("says when the totals changed since they were read, so the weighmaster reads them again", async () => {
+    server(day);
+    const { env, panel } = await closing();
+    fireEvent.click(await within(panel).findByRole("button", { name: "Sign the close" }));
+    await waitFor(async () => { expect(await env.db.outbox.count()).toBe(1); });
+    const [command] = await env.db.outbox.toArray();
+
+    await env.db.outbox.update(command?.commandId ?? "", { status: "rejected", code: "weighbridge.close_totals_changed" });
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("The day's tickets changed since its totals were read");
+  });
+
+  it("signs nothing offline: the day's totals are read on the server", async () => {
+    server();
+    const { env, panel } = await closing();
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent("connect the desk");
+    expect(within(panel).queryByRole("button", { name: "Sign the close" })).toBeNull();
+    expect(await env.db.outbox.count()).toBe(0);
+  });
+});

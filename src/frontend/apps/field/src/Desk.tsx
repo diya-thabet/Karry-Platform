@@ -11,6 +11,7 @@ import { noteTicketTime, workClock } from "./deskTiming";
 import { RecentTickets } from "./RecentTickets";
 import type { CorrectTicket } from "./TicketReversal";
 import { PrintButtons } from "./TicketPrint";
+import { DayClose } from "./DayClose";
 
 /** Finds the desk's trucks by any part of the plate (`searchTrucks` over the tablet's data). */
 export type TruckSearch = (text: string) => Promise<TruckRow[]>;
@@ -207,6 +208,7 @@ export function Desk({ who, lock, environment, status }: {
 }) {
   const { t } = useTranslation();
   const { db } = environment;
+  const [signing] = useState(() => ({ db, userId: environment.userId, appVersion: environment.appVersion }));
   const [truck, setTruck] = useState<TruckRow | null>(null);
   const [weighing, setWeighing] = useState(false);
   const [correcting, setCorrecting] = useState<Correcting | null>(null);
@@ -253,7 +255,8 @@ export function Desk({ who, lock, environment, status }: {
         </main>
         <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">
           <OpenTrucks open={open} onSelect={(truckId) => { void db.trucks.get(truckId).then((found) => { select(found ?? null, false); }); }} />
-          <RecentTickets signing={{ db, userId: environment.userId, appVersion: environment.appVersion }} onCorrect={correct} />
+          <RecentTickets signing={signing} onCorrect={correct} />
+          <DayClose signing={signing} />
           {status}
         </aside>
       </div>
