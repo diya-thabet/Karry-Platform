@@ -50,22 +50,46 @@ public sealed class TicketExporting(ExportSources sources, SiteDays days, ITicke
         ArgumentNullException.ThrowIfNull(request);
 
         // The site first: outside the caller's sites it does not exist, whatever the request says.
-        if (request.SiteId is not { } siteId || !caller.Current.ScopeOf(WeighbridgePermissions.TicketsRead).CoversSite(siteId)
-            || await sources.Sites.FindAsync(siteId, cancellationToken).ConfigureAwait(false) is not { } site)
+        if (await SiteAsync(request.SiteId, cancellationToken).ConfigureAwait(false) is not { } site)
         {
             return SiteDays.SiteUnknown;
         }
 
-        if (request is not { From: { } from, To: { } to } || to < from || to.DayNumber - from.DayNumber >= MaxDays)
+        return PeriodOf(request) is { } period
+            ? await TableOfAsync(site, period, cancellationToken).ConfigureAwait(false)
+            : PeriodInvalid;
+    }
+
+    /// <summary>The site, when it exists and the caller reads its tickets.</summary>
+    private async Task<SiteSummary?> SiteAsync(Guid? siteId, CancellationToken cancellationToken)
+    {
+        if (siteId is not { } id || !caller.Current.ScopeOf(WeighbridgePermissions.TicketsRead).CoversSite(id))
         {
-            return PeriodInvalid;
+            return null;
         }
 
-        var first = (await days.OfAsync(siteId, from, cancellationToken).ConfigureAwait(false))!.Value.Day;
-        var last = (await days.OfAsync(siteId, to, cancellationToken).ConfigureAwait(false))!.Value.Day;
-        var tickets = await sources.Tickets.OfPeriodAsync(siteId, first.From, last.To, cancellationToken).ConfigureAwait(false);
+        return await sources.Sites.FindAsync(id, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The first and last day asked, when they make a period an export covers.</summary>
+    private static (DateOnly From, DateOnly To)? PeriodOf(TicketExportRequest request)
+    {
+        if (request is not { From: { } from, To: { } to })
+        {
+            return null;
+        }
+
+        var length = to.DayNumber - from.DayNumber;
+        return length is >= 0 and < MaxDays ? (from, to) : null;
+    }
+
+    private async Task<ExportTable> TableOfAsync(SiteSummary site, (DateOnly From, DateOnly To) period, CancellationToken cancellationToken)
+    {
+        var first = (await days.OfAsync(site.Id, period.From, cancellationToken).ConfigureAwait(false))!.Value.Day;
+        var last = (await days.OfAsync(site.Id, period.To, cancellationToken).ConfigureAwait(false))!.Value.Day;
+        var tickets = await sources.Tickets.OfPeriodAsync(site.Id, first.From, last.To, cancellationToken).ConfigureAwait(false);
         var reversed = await reversals.EffectiveAmongAsync([.. tickets.Select(t => t.Id)], cancellationToken).ConfigureAwait(false);
-        var prices = caller.Current.FieldAccessFor(PriceField, siteId) >= FieldAccess.Read;
+        var prices = caller.Current.FieldAccessFor(PriceField, site.Id) >= FieldAccess.Read;
         var zone = DateTimeZoneProviders.Tzdb.GetZoneOrNull(site.TimeZone) ?? DateTimeZone.Utc;
         var names = new Names(sources, cancellationToken);
         var rows = new List<IReadOnlyList<object?>>();
