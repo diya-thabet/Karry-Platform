@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Sales.Contracts;
 using Karry.Modules.Weighbridge.Contracts;
@@ -66,8 +67,8 @@ public sealed class TicketOrders(ISalesDirectory sales, IOrderProgress progress)
 public sealed class TicketChecks(TicketCorrections corrections, TicketOrders orders, TicketRuleJudging rules)
 {
     /// <summary>The weighbridge rules on the ticket just issued (US-P3-WB-04): they flag, they never refuse.</summary>
-    public Task JudgeAsync(ScaleTicket ticket, ISyncTransaction transaction, CancellationToken cancellationToken) =>
-        rules.JudgeAsync(ticket, transaction, cancellationToken);
+    public Task JudgeAsync(ScaleTicket ticket, JsonElement payload, ISyncTransaction transaction, CancellationToken cancellationToken) =>
+        rules.JudgeAsync(ticket, payload, transaction, cancellationToken);
 
     /// <summary>The order's limit (null for none), or why the ticket is refused for good.</summary>
     public async Task<Result<OrderLimit?>> CheckAsync(Guid siteId, TicketRecord record, CancellationToken cancellationToken)

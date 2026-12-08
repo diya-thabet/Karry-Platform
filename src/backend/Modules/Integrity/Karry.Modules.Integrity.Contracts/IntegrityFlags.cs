@@ -63,6 +63,12 @@ public static class IntegrityRules
     /// <summary>A ticket's net above the truck's legal payload (US-P3-WB-04).</summary>
     public const string OverPayload = "RULE-WB-02";
 
+    /// <summary>A typed weight whose indicator photo was not taken with the desk's camera (US-P3-WB-04).</summary>
+    public const string WeightWithoutCapture = "RULE-WB-05";
+
+    /// <summary>A blocked customer served on an override (US-P3-WB-04).</summary>
+    public const string BlockedCustomerOverride = "RULE-WB-07";
+
     /// <summary>A truck created at the desk for an unknown plate, open until someone verifies it (US-P3-SAL-04 AC2, P3.2).</summary>
     public const string UnverifiedTruck = "RULE-WB-09";
 

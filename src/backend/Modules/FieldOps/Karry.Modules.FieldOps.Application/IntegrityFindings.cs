@@ -196,7 +196,7 @@ public static class IntegrityFindings
         ArgumentNullException.ThrowIfNull(transaction);
         var subject = new FlagSubject(SignedFact, envelopeId);
         FlagSubject[] entry = [new FlagSubject(ShiftEntry, rootId)];
-        var captured = HasCapture(payload, photo);
+        var captured = Trust.Contracts.SignedPayloads.HasCapture(payload, photo);
         await integrity.SyncAsync(transaction.Connection, transaction.Transaction, subject, IntegrityRules.PhotoWithoutCapture, siteId,
             captured ? [] : [new Finding(part, entry, [photo], new Dictionary<string, string>(StringComparer.Ordinal) { ["part"] = part })], cancellationToken).ConfigureAwait(false);
 
@@ -215,40 +215,6 @@ public static class IntegrityFindings
                 }),
             ],
             cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>Whether the command's capture records name the photo (<c>sha256:</c> reference against the records' bare hex).</summary>
-    public static bool HasCapture(JsonElement payload, string photo)
-    {
-        if (CapturesOf(payload) is not { } captures || !photo.StartsWith("sha256:", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        var hex = photo["sha256:".Length..];
-        return captures.EnumerateArray().Any(c => NamesHash(c, hex));
-    }
-
-    /// <summary>The payload's capture records, when it has an array of them.</summary>
-    private static JsonElement? CapturesOf(JsonElement payload)
-    {
-        if (payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty(SignedRecord.CapturesMember, out var captures))
-        {
-            return null;
-        }
-
-        return captures.ValueKind == JsonValueKind.Array ? captures : null;
-    }
-
-    /// <summary>A capture record whose <c>sha256</c> is this bare hex.</summary>
-    private static bool NamesHash(JsonElement capture, string hex)
-    {
-        if (capture.ValueKind != JsonValueKind.Object || !capture.TryGetProperty("sha256", out var sha))
-        {
-            return false;
-        }
-
-        return sha.ValueKind == JsonValueKind.String && string.Equals(sha.GetString(), hex, StringComparison.Ordinal);
     }
 
     /// <summary>
