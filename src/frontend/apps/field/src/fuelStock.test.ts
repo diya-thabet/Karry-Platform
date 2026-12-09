@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { openOfflineDb, type KarryOfflineDb } from "@karry/offline";
-import { estimateLitres, localDay } from "./fuelStock";
+import { estimateLitres, litresBetween, localDay } from "./fuelStock";
 
 describe("the site's calendar day", () => {
   it("is the date in the site's zone, not in UTC", () => {
@@ -32,5 +32,11 @@ describe("the tablet's estimate of a dip", () => {
   it("says when there is no table yet, or the dip is off it", async () => {
     expect(await estimateLitres(db, { ...input("2026-12-09T12:00:00Z"), storageId: "other" })).toEqual({ none: "no_table" });
     expect(await estimateLitres(db, input("2026-12-09T12:00:00Z", 1001))).toEqual({ none: "out_of_table" });
+  });
+});
+
+describe("the litres that went in between two dips", () => {
+  it.each([["1000.00", "5800.50", "4800.50"], ["0.00", "0.01", "0.01"], ["500.00", "495.25", "-4.75"], ["10.00", "10.00", "0.00"]])("from %s to %s is %s, exactly", (before, after, difference) => {
+    expect(litresBetween(before, after)).toBe(difference);
   });
 });

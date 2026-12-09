@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Droplets, Fuel } from "lucide-react";
+import { ArrowLeft, Droplets, Fuel, Truck } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import type { FuelStorageRow } from "@karry/offline";
 import { Button } from "@karry/ui";
+import { FuelDelivery } from "./FuelDelivery";
 import { FuelDip } from "./FuelDip";
 import type { FormEnvironment } from "./StartShift";
 
-type Action = "dip";
+type Action = "dip" | "delivery";
+
+/** What the hub has signed, for the home's notice. */
+export type FuelSaved = "dip" | "delivery";
 
 function StorageButton({ storage, onChoose }: { storage: FuelStorageRow; onChoose: () => void }) {
   return (
@@ -54,28 +58,44 @@ function StorageList({ storages, onChoose }: { storages: FuelStorageRow[] | null
   return <>{storages.map((row) => <StorageButton key={row.id} storage={row} onChoose={() => { onChoose(row); }} />)}</>;
 }
 
-/** What the tablet can sign on a chosen storage (the dip so far). */
+/** What the tablet can sign on a chosen storage (the dip and the delivery so far). */
 function ActionList({ onChoose }: { onChoose: (action: Action) => void }) {
   const { t } = useTranslation();
   return (
-    <Button block onClick={() => { onChoose("dip"); }} className="min-h-20 text-xl">
-      <Droplets aria-hidden className="size-8" />
-      {t("field.fuel.action.dip")}
-    </Button>
+    <>
+      <Button block onClick={() => { onChoose("dip"); }} className="min-h-20 text-xl">
+        <Droplets aria-hidden className="size-8" />
+        {t("field.fuel.action.dip")}
+      </Button>
+      <Button block onClick={() => { onChoose("delivery"); }} className="min-h-20 text-xl">
+        <Truck aria-hidden className="size-8" />
+        {t("field.fuel.action.delivery")}
+      </Button>
+    </>
   );
+}
+
+/** The screen of an action on a storage; null when none is chosen. */
+function ActionScreen({ environment, chosen, done }: { environment: FormEnvironment; chosen: { storage: FuelStorageRow; action: Action | null }; done: { onDone: (saved: FuelSaved) => void; onCancel: () => void } }) {
+  const { storage, action } = chosen;
+  if (action === "dip") {
+    return <FuelDip environment={environment} storage={storage} onDone={() => { done.onDone("dip"); }} onCancel={done.onCancel} />;
+  }
+
+  return action === "delivery" ? <FuelDelivery environment={environment} storage={storage} onDone={() => { done.onDone("delivery"); }} onCancel={done.onCancel} /> : null;
 }
 
 /**
  * The fuel entry of the field home (US-P3-FUEL-01): the site's tanks and bowsers as the tablet keeps them, then what to
  * record on the chosen one. Only what the tablet can sign is offered: no button that does nothing (UX-16).
  */
-export function FuelHub({ environment, onDone, onBack }: { environment: FormEnvironment; onDone: () => void; onBack: () => void }) {
+export function FuelHub({ environment, onDone, onBack }: { environment: FormEnvironment; onDone: (saved: FuelSaved) => void; onBack: () => void }) {
   const { t } = useTranslation();
   const storages = useStorages(environment);
   const [chosen, setChosen] = useState<{ storage: FuelStorageRow; action: Action | null } | null>(null);
 
-  if (chosen?.action === "dip") {
-    return <FuelDip environment={environment} storage={chosen.storage} onDone={onDone} onCancel={() => { setChosen({ storage: chosen.storage, action: null }); }} />;
+  if (chosen?.action) {
+    return <ActionScreen environment={environment} chosen={chosen} done={{ onDone, onCancel: () => { setChosen({ storage: chosen.storage, action: null }); } }} />;
   }
 
   return (

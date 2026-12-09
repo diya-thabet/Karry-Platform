@@ -1,61 +1,18 @@
-import { Suspense, useEffect, useState } from "react";
-import { ArrowLeft, Camera as CameraIcon, CircleCheck, RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Camera as CameraIcon, CircleCheck, RotateCcw } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import { uuidv7, type FuelStorageRow } from "@karry/offline";
 import { Button, TextField } from "@karry/ui";
 import type { Photo } from "./camera";
 import { dipCommand, dipMm, dipRecord, dipRecordType } from "./fuelRecords";
-import { estimateLitres, type Estimate } from "./fuelStock";
-import { PhotoCapture, preloadParts } from "./lazyParts";
-import { PartBoundary } from "./PartBoundary";
+import { EstimateLine, FuelHeader, PhotoStep, StorageCard } from "./FuelParts";
+import type { Estimate } from "./fuelStock";
+import { preloadParts } from "./lazyParts";
 import { signFuel } from "./signFuel";
 import type { FormEnvironment } from "./StartShift";
+import { useEstimate } from "./useEstimate";
 
 type Step = "form" | "capture" | "review";
-
-/** The tablet's estimate of the dip being typed, from the table in force on the site's day; null until there is a dip to read. */
-function useEstimate(environment: FormEnvironment, storageId: string, mm: number | undefined): Estimate | null {
-  const { db, device } = environment;
-  const now = environment.now ?? (() => new Date());
-  const [estimate, setEstimate] = useState<Estimate | null>(null);
-  useEffect(() => {
-    if (mm === undefined) {
-      return;
-    }
-
-    let active = true;
-    void db.sites.get(device.siteId).then((site) => estimateLitres(db, { storageId, timeZone: site?.timeZone ?? "UTC", dipMm: mm, at: now() })).then((read) => {
-      if (active) {
-        setEstimate(read);
-      }
-    });
-    return () => { active = false; };
-    // The estimate follows the typed dip; the clock is not a reason to read again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db, device.siteId, storageId, mm]);
-  // Nothing to read while the typed dip is not a measure: the last estimate is not shown for it.
-  return mm === undefined ? null : estimate;
-}
-
-function EstimateLine({ estimate }: { estimate: Estimate }) {
-  const { t } = useTranslation();
-  if ("litres" in estimate) {
-    return <p role="status" className="text-xl font-semibold">{t("field.fuel.dip.estimate", { litres: Number(estimate.litres) })}</p>;
-  }
-
-  return <p role="note" className="rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-3 font-medium">{t(estimate.none === "no_table" ? "field.fuel.dip.noTable" : "field.fuel.dip.outOfTable")}</p>;
-}
-
-function PhotoStep({ environment, onPhoto, onCancel }: { environment: FormEnvironment; onPhoto: (photo: Photo) => void; onCancel: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <PartBoundary fallback={<p role="alert" className="font-medium text-danger">{t("field.start.partMissing")}</p>}>
-      <Suspense fallback={<p>{t("field.start.loading")}</p>}>
-        <PhotoCapture camera={environment.camera} take={environment.take} label={t("field.fuel.dip.photo")} onPhoto={onPhoto} onCancel={onCancel} />
-      </Suspense>
-    </PartBoundary>
-  );
-}
 
 /** What the attendant has given the form: the typed centimetres and the photo of the dipstick. */
 interface DipInput { cm: string; photo: Photo | null }
@@ -81,17 +38,6 @@ async function signDip(environment: FormEnvironment, storage: FuelStorageRow, in
   } catch {
     return false;
   }
-}
-
-function StorageCard({ storage }: { storage: FuelStorageRow }) {
-  const { t } = useTranslation();
-  return (
-    <section aria-label={t("field.fuel.storage")} className="flex flex-col gap-1 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-4">
-      <p className="font-mono text-2xl font-bold">{storage.code}</p>
-      <p className="text-lg">{storage.name}</p>
-      <p>{t("field.fuel.capacity", { litres: storage.capacityLitres })}</p>
-    </section>
-  );
 }
 
 interface FormStepProps {
@@ -180,15 +126,9 @@ export function FuelDip({ environment, storage, onDone, onCancel }: { environmen
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 p-4">
-      <header className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" onClick={onCancel} aria-label={t("field.fuel.dip.cancel")}>
-          <ArrowLeft aria-hidden className="size-6 rtl:-scale-x-100" />
-        </Button>
-        <h1 className="flex-1 text-3xl font-bold">{t("field.fuel.dip.title")}</h1>
-        <p className="font-semibold">{t("field.unlock.user", { name: session.name, employeeId: session.employeeId })}</p>
-      </header>
+      <FuelHeader title={t("field.fuel.dip.title")} session={session} back={{ label: t("field.fuel.dip.cancel"), onBack: onCancel }} />
       <StorageCard storage={storage} />
-      {step === "capture" && <PhotoStep environment={environment} onPhoto={(photo) => { setInput({ ...input, photo }); setStep("form"); }} onCancel={() => { setStep("form"); }} />}
+      {step === "capture" && <PhotoStep environment={environment} label={t("field.fuel.dip.photo")} onPhoto={(photo) => { setInput({ ...input, photo }); setStep("form"); }} onCancel={() => { setStep("form"); }} />}
       {step === "form" && <FormStep input={input} mm={mm} estimate={estimate} onType={(cm) => { setInput({ ...input, cm }); }} onCapture={() => { setStep("capture"); }} onReview={() => { setStep("review"); }} />}
       {step === "review" && (
         <ReviewStep storage={storage} cm={input.cm} estimate={estimate} signer={{ name: session.name, at: now() }} state={state} onSign={() => { void sign(); }} onBack={() => { setStep("form"); }} />

@@ -1,4 +1,5 @@
 import { calibrationInForce, litresAt, type KarryOfflineDb } from "@karry/offline";
+import { decimalUnits } from "./fuelRecords";
 
 /** The date (`YYYY-MM-DD`) it is in a time zone at that instant: the site's calendar day, as the server reads the table in force. */
 export function localDay(timeZone: string, at: Date): string {
@@ -20,4 +21,11 @@ export async function estimateLitres(db: KarryOfflineDb, input: EstimateInput): 
 
   const litres = litresAt(table.points, input.dipMm);
   return litres === null ? { none: "out_of_table" } : { litres };
+}
+
+/** `after` minus `before`, both litres to 0.01 as the tablet reads them, as litres to 0.01 (negative when the level fell); no float is made. */
+export function litresBetween(before: string, after: string): string {
+  const hundredths = (decimalUnits(after, 2) ?? 0n) - (decimalUnits(before, 2) ?? 0n);
+  const digits = (hundredths < 0n ? -hundredths : hundredths).toString().padStart(3, "0");
+  return `${hundredths < 0n ? "-" : ""}${digits.slice(0, -2)}.${digits.slice(-2)}`;
 }

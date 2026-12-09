@@ -118,7 +118,7 @@ function HomeHeader({ who, lock }: { who: string; lock: () => void }) {
 }
 
 /** What the last form saved: a start or an end. */
-const savedTexts = { started: "field.start.saved", ended: "field.end.saved", dip: "field.fuel.dip.saved" } as const;
+const savedTexts = { started: "field.start.saved", ended: "field.end.saved", dip: "field.fuel.dip.saved", delivery: "field.fuel.delivery.saved" } as const;
 
 function SavedNotice({ saved }: { saved: keyof typeof savedTexts }) {
   const { t } = useTranslation();
@@ -181,7 +181,7 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
   const { t } = useTranslation();
   const [finding, setFinding] = useState(false);
   const [form, setForm] = useState<"start" | "end" | "history" | "fuel" | null>(null);
-  const [saved, setSaved] = useState<"started" | "ended" | "dip" | null>(null);
+  const [saved, setSaved] = useState<keyof typeof savedTexts | null>(null);
   // The operator's running segment, looked up again whenever a form closes (US-P2-FO-04 AC1 "My active shift").
   const [active, setActive] = useState<ActiveShift | null>(null);
   const find = useCallback((text: string) => findMachine(environment.db, text), [environment.db]);
@@ -211,7 +211,7 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
   }
 
   if (form === "fuel") {
-    return <FuelHub environment={forms} onDone={() => { setForm(null); setSaved("dip"); }} onBack={() => { setForm(null); }} />;
+    return <FuelHub environment={forms} onDone={(done) => { setForm(null); setSaved(done); }} onBack={() => { setForm(null); }} />;
   }
 
   if (form === "history") {

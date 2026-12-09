@@ -122,3 +122,70 @@ describe("the fuel entry of the field home (US-P3-FUEL-01)", () => {
     expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
   });
 });
+
+async function chooseDelivery() {
+  fireEvent.click(await screen.findByRole("button", { name: /T-01/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Recevoir une livraison" }));
+  await screen.findByRole("heading", { name: "Livraison de carburant" });
+}
+
+async function photograph(button: string, done: string) {
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  fireEvent.loadedData(await screen.findByLabelText("Caméra : cadrez ce qu’il faut photographier"));
+  fireEvent.click(await screen.findByRole("button", { name: "Prendre la photo" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Garder cette photo" }));
+  await screen.findByText(done);
+}
+
+function typeDelivery(values: Record<string, string>) {
+  for (const [label, value] of Object.entries(values)) {
+    fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } });
+  }
+}
+
+describe("a delivery on the tablet (US-P3-FUEL-02)", () => {
+  it("TC-P3-FUEL-014: offline, the note and both dips are typed, compared, photographed and signed into the outbox", async () => {
+    const { db, device } = await tablet();
+    const { onDone } = await open(db, device);
+
+    await chooseDelivery();
+    expect(screen.getByRole("button", { name: "Vérifier et signer" })).toBeDisabled();
+    typeDelivery({ Fournisseur: " Agil ", "Numéro du bon": "BL-2041", "Litres commandés": "5 000", "Litres livrés": "4 800,5", "avant la livraison": "10", "après la livraison": "57,9" });
+    await photograph("Photographier le bon de livraison", "Photo du bon prise");
+    expect(await screen.findByText(/Les jauges disent 479 L entrés ; le bon dit 4 800,5 L/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Vérifier et signer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Signer la livraison" }));
+
+    await vi.waitFor(() => { expect(onDone).toHaveBeenCalledWith("delivery"); });
+    const [command] = await db.outbox.toArray();
+    expect(command?.type).toBe("fuel.delivery.record.v1");
+    expect(command?.payload).toMatchObject({
+      record: { storageId: storage, supplier: "Agil", noteNumber: "BL-2041", orderedLitres: 5000, deliveredLitres: 4800.5, dipBeforeMm: 100, dipAfterMm: 579 },
+      envelope: { recordType: "fuel.delivery" },
+    });
+  });
+
+  it("marks a figure the record cannot take, and waits for the note photo", async () => {
+    const { db, device } = await tablet();
+    await open(db, device);
+
+    await chooseDelivery();
+    typeDelivery({ Fournisseur: "Agil", "Numéro du bon": "7", "Litres commandés": "0", "Litres livrés": "0,5", "avant la livraison": "10", "après la livraison": "57,9" });
+    expect(await screen.findByText("Cette valeur n’est pas acceptée : vérifiez le chiffre et ses décimales.")).toBeInTheDocument();
+    typeDelivery({ "Litres livrés": "1" });
+    expect(screen.getByRole("button", { name: "Vérifier et signer" }), "no note photo yet").toBeDisabled();
+  });
+});
+
+describe("the delivery screen in every language", () => {
+  it.each(["fr", "en", "ar", "emk", "nqo"] as const)("has no serious accessibility violation in %s", async (language) => {
+    const { db, device } = await tablet();
+    const { i18n } = await open(db, device, language);
+    fireEvent.click(await screen.findByRole("button", { name: /T-01/ }));
+    fireEvent.click(await screen.findByRole("button", { name: i18n.t("field.fuel.action.delivery") }));
+    await screen.findByRole("heading", { level: 1, name: i18n.t("field.fuel.delivery.title") });
+
+    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+  });
+});
