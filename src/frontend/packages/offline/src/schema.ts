@@ -40,7 +40,13 @@ export interface AssetRow {
   make: string | null; model: string | null; serialNumber: string | null; plate: string | null;
   /** The code printed on the machine's QR label, null before a label exists. */
   labelCode: string | null;
+  /** What the machine's own fuel tank holds, in litres (450.5), null when unknown (P3.9: a refuel above it is flagged). */
+  fuelTankLitres?: number | null;
 }
+/** A tank or bowser of the site (P3.9, Fuel `fuelStorages`): lower-case `kind` (`tank`, `bowser`) and `product` (`diesel`, `petrol`, `adblue`). Active ones only. */
+export interface FuelStorageRow { id: string; code: string; kind: string; product: string; name: string; capacityLitres: number }
+/** A storage's calibration table (P3.9, Fuel `fuelCalibrations`): points as `[dipCm, litres]` strings, so decimals are exact. */
+export interface FuelCalibrationRow { id: string; storageId: string; number: number; effectiveFrom: string; points: [string, string][] }
 export interface MeterRow { id: string; assetId: string; kind: string; unit: string; status: string }
 export interface MaterialRow { id: string; code: string; name: string; kind: string }
 export interface FieldUserRow { id: string; employeeId: string; name: string; pin: PinVerifier | null }
@@ -219,7 +225,7 @@ export interface OpenTruckRecord {
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
 export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess", "reversals", "orders"] as const;
 
-export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices"] as const;
+export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices", "fuelStorages", "fuelCalibrations"] as const;
 export type Collection = (typeof collections)[number] | (typeof deskCollections)[number];
 
 export interface SyncStateRecord {
@@ -311,6 +317,8 @@ export type KarryOfflineDb = Dexie & {
   safetyHolds: EntityTable<SafetyHoldRow, "id">;
   reviewOutcomes: EntityTable<ReviewOutcomeRow, "id">;
   notices: EntityTable<NoticeRow, "id">;
+  fuelStorages: EntityTable<FuelStorageRow, "id">;
+  fuelCalibrations: EntityTable<FuelCalibrationRow, "id">;
   trucks: EntityTable<TruckRow, "id">;
   customers: EntityTable<CustomerRow, "id">;
   products: EntityTable<ProductRow, "id">;
@@ -330,7 +338,7 @@ export type KarryOfflineDb = Dexie & {
 };
 
 /**
- * Opens the tablet's database, schema v15 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 to v13 the weighbridge desk's data, open trucks, field access, numbering and print copies of P3.5; v14 the reversals and v15 the sales orders of P3.6). Indexes serve the offline screens: machines by code, label
+ * Opens the tablet's database, schema v16 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 to v13 the weighbridge desk's data, open trucks, field access, numbering and print copies of P3.5; v14 the reversals and v15 the sales orders of P3.6; v16 the fuel storages and their calibration tables of P3.9). Indexes serve the offline screens: machines by code, label
  * code, site and words (multi-entry); users by employee ID; meters by machine; the outbox by sequence.
  */
 export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
@@ -410,6 +418,11 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
   db.version(15).stores({
     orders: "id, customerId",
     deskTickets: "id, signedAt, orderId",
+  });
+  // v16 (P3.9): the site's active tanks and bowsers and their calibration tables, filled by the next pull (a snapshot: the new collections make the tablet's sync state incomplete).
+  db.version(16).stores({
+    fuelStorages: "id, siteId",
+    fuelCalibrations: "id, storageId",
   });
   return db;
 }
