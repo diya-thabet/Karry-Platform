@@ -86,6 +86,12 @@ and the note's `delivered_litres` as the supplier's claim; RULE-FUEL-01 (the var
 from these columns. Flags as for a dip, plus `DELIVERY_NOT_MEASURABLE` when either dip could not be read. Append-only
 `fuel.deliveries`; the portal lists them at `GET /fuel/storages/{id}/deliveries`.
 
+As built (P3.9 slice 4): a machine's own fuel tank capacity lives on the asset, not in Fuel (`assets.assets.fuel_tank_litres`,
+numeric(7,1), null = unknown): `PUT /assets/{id}/fuel-tank {capacityLitres}` (more than 0, at most 10 000 L, to 0.1 L; null
+clears; asset registry permission; a disposed asset keeps its tank), ledgered as `assets.asset_fuel_tank_changed.v1`, shown
+as `fuelTankLitres` on the asset and in the tablet's asset row. The refuel's rule (RULE-FUEL-02) reads it. A portal control
+to set it comes with the tablet slice.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)

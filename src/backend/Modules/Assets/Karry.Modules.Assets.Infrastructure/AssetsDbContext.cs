@@ -44,6 +44,7 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
             asset.Property(a => a.Model).HasMaxLength(AssetRules.MakeMaxLength);
             asset.Property(a => a.SerialNumber).HasMaxLength(AssetRules.SerialMaxLength);
             asset.Property(a => a.Plate).HasMaxLength(AssetRules.PlateMaxLength);
+            asset.Property(a => a.FuelTankLitres).HasPrecision(7, 1);
             asset.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
             asset.Property(a => a.Version).IsRecordVersion();
             asset.HasIndex(a => new { a.TenantId, a.SiteId });

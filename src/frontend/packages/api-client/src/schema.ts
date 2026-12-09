@@ -2004,6 +2004,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{assetId}/fuel-tank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetAssetFuelTank"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/{assetId}/status": {
         parameters: {
             query?: never;
@@ -3019,6 +3035,11 @@ export interface components {
             /** Format: date */
             acquiredOn: null | string;
         };
+        /** @description The machine's own fuel tank, in litres; null says it has none or it is unknown. */
+        AssetFuelTankRequest: {
+            /** Format: double */
+            capacityLitres: null | number | string;
+        };
         /**
          * @description A new asset on a site; it starts `active`. `Meters` null gives it its type's default meters from 0, installed
          *     on the acquisition date (else today); an empty list gives it none.
@@ -3086,6 +3107,11 @@ export interface components {
             /** Format: date-time */
             disposedAt: null | string;
             version: string;
+            /**
+             * Format: double
+             * @description What the machine's own fuel tank holds, in litres; null when unknown.
+             */
+            fuelTankLitres?: null | number | string;
         };
         /** @description `Status`: active, in-repair, idle or disposed. */
         AssetStatusRequest: {
@@ -12633,6 +12659,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AssetMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAssetFuelTank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetFuelTankRequest"];
             };
         };
         responses: {

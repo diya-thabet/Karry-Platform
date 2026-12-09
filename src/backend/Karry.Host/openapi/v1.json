@@ -9332,6 +9332,87 @@
         }
       }
     },
+    "/api/v1/assets/{assetId}/fuel-tank": {
+      "put": {
+        "tags": [
+          "AssetsModule"
+        ],
+        "operationId": "SetAssetFuelTank",
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetFuelTankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/{assetId}/status": {
       "post": {
         "tags": [
@@ -13905,6 +13986,24 @@
         },
         "description": "New details of an asset (the code never changes; the site and status have their own operations)."
       },
+      "AssetFuelTankRequest": {
+        "required": [
+          "capacityLitres"
+        ],
+        "type": "object",
+        "properties": {
+          "capacityLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "The machine's own fuel tank, in litres; null says it has none or it is unknown."
+      },
       "AssetInput": {
         "required": [
           "code",
@@ -14179,6 +14278,16 @@
           },
           "version": {
             "type": "string"
+          },
+          "fuelTankLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "What the machine's own fuel tank holds, in litres; null when unknown.",
+            "format": "double"
           }
         },
         "description": "An asset; `Sites` lists its arrivals at sites, oldest first (each stay lasts until the next). `Label` is\nwhat its QR label encodes (`KRY1:` and a random token), for the field app to match a scan offline."
