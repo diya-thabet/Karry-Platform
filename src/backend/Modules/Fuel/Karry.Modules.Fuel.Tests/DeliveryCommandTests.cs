@@ -16,7 +16,7 @@ public sealed class DeliveryCommandTests(FuelHost host) : IClassFixture<FuelHost
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
 
     [Fact]
-    [Trait("TestCase", "TC-P3-FUEL-011")]
+    [Trait("TestCase", "TC-P3-FUEL-020")]
     public async Task A_signed_delivery_keeps_the_note_and_the_litres_the_dips_measured_and_sent_again_stores_nothing_new()
     {
         var yard = await FuelYard.CreateAsync(host);

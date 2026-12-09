@@ -42,6 +42,10 @@ same record without a second record, a second command, or a change to how Trust 
 - The one place that reads payloads grows by one optional member and one method; handlers of one signature are unchanged.
 - A third signer is not supported; it would be another ADR.
 - The portal shows both signers from the record's two envelopes.
+- Accepted limits (P3.9 security review): the tablet's one key signs both envelopes, so what tells the two people apart is
+  the signer each envelope names, which the second person proves on the tablet with their own PIN (the server's, or the
+  tablet's own check within the offline window). A tablet handed to someone else after the receiver's unlock is trusted to be
+  in the two people's hands; the attendant as receiver, or a person who may not sign, is flagged, never refused.
 
 ## Alternatives considered
 

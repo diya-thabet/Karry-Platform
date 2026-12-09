@@ -13,7 +13,7 @@ namespace Karry.Modules.Fuel.Tests;
 public sealed class DispenseCommandTests(FuelHost host) : IClassFixture<FuelHost>
 {
     [Fact]
-    [Trait("TestCase", "TC-P3-FUEL-013")]
+    [Trait("TestCase", "TC-P3-FUEL-011")]
     public async Task A_refuel_signed_by_two_people_is_stored_with_both_and_sent_again_stores_nothing_new()
     {
         var yard = await FuelYard.CreateAsync(host);
