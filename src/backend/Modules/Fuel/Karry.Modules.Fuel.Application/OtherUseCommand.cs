@@ -110,13 +110,13 @@ public interface IOtherUseStore
 }
 
 /// <summary>
-/// <c>fuel.other-use.record.v1</c> (US-P3-FUEL-05, ADR-0046): an attendant's signed other use with its reason. Kept with
+/// <c>fuel.other_use.record.v1</c> (US-P3-FUEL-05, ADR-0046): an attendant's signed other use with its reason. Kept with
 /// flags (a storage of another site, a signer no longer allowed), never refused for a business reason; it stands until
 /// a site manager decides on it in the portal.
 /// </summary>
 public sealed class RecordOtherUse(IOtherUseStore uses, IStorageStore storages, FuelEvidence evidence, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
 {
-    public const string Name = "fuel.other-use.record.v1";
+    public const string Name = "fuel.other_use.record.v1";
 
     public static readonly HandlerOutcome.Rejected Invalid = new("fuel.other_use_invalid", Retryable: false);
 

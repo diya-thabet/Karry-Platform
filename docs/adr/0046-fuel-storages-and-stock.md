@@ -100,7 +100,7 @@ Stored with flags, never refused: `LITRES_OVER_TANK` (RULE-FUEL-02: more than 10
 tolerance is a constant (`DispenseRules.TankTolerance`) until P3.10 makes it a setting. The meter against the shift
 entries (RULE-FUEL-03) is P3.10's. Append-only `fuel.dispenses`; the portal lists them at `GET /fuel/storages/{id}/dispenses`.
 
-As built (P3.9 slice 7): `fuel.other-use.record.v1` carries a `fuel.other_use` record signed by the attendant: storage, kind
+As built (P3.9 slice 7): `fuel.other_use.record.v1` (underscore: the upload accepts letters, digits, dots and underscores in a command type) carries a `fuel.other_use` record signed by the attendant: storage, kind
 (`generator`, `external-vehicle`, `sale`), who it went to (at most 100 characters), litres (at most 50 000), a reason of 10 to
 500 characters, the totalizer before and after with their photos. Stored with the storage and signer flags; pending until
 decided. **The approval is Fuel's own, not the review queue:** the queue (ADR-0037) corrects versioned records and asks their
