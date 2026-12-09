@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { Camera as CameraIcon, CircleCheck, RotateCcw } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import { uuidv7, type FuelStorageRow } from "@karry/offline";
 import { Button, TextField } from "@karry/ui";
 import type { Photo } from "./camera";
-import { EstimateLine, FuelHeader, PhotoStep, StorageCard } from "./FuelParts";
+import { EstimateLine, FuelHeader, PhotoButton, PhotoStep, StorageCard } from "./FuelParts";
 import { amount, deliveryCommand, deliveryRecord, deliveryRecordType, dipMm, limits, type DeliveryForm } from "./fuelRecords";
 import { litresBetween, type Estimate } from "./fuelStock";
 import { preloadParts } from "./lazyParts";
@@ -81,19 +80,6 @@ function DipFields(props: FieldsProps) {
       <TextField label={t("field.fuel.delivery.dipBeforeCm")} description={t("field.fuel.dip.valueHelp")} inputMode="decimal" autoComplete="off" value={fields.dipBeforeCm} error={errorOf("dipBeforeCm")} onChange={(e) => { onType("dipBeforeCm", e.target.value); }} className="text-xl" />
       <TextField label={t("field.fuel.delivery.dipAfterCm")} inputMode="decimal" autoComplete="off" value={fields.dipAfterCm} error={errorOf("dipAfterCm")} onChange={(e) => { onType("dipAfterCm", e.target.value); }} className="text-xl" />
       <TextField label={t("field.fuel.delivery.temperatureC")} inputMode="decimal" autoComplete="off" value={fields.temperatureC} error={errorOf("temperatureC")} onChange={(e) => { onType("temperatureC", e.target.value); }} className="text-xl" />
-    </>
-  );
-}
-
-function PhotoButton({ taken, takeLabel, takenLabel, onClick }: { taken: boolean; takeLabel: string; takenLabel: string; onClick: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <Button block variant={taken ? "secondary" : "primary"} onClick={onClick} className="min-h-16 text-xl">
-        {taken ? <RotateCcw aria-hidden className="size-6" /> : <CameraIcon aria-hidden className="size-6" />}
-        {taken ? t("field.fuel.retakePhoto") : takeLabel}
-      </Button>
-      {taken && <p className="flex items-center gap-2 font-medium text-success"><CircleCheck aria-hidden className="size-5" />{takenLabel}</p>}
     </>
   );
 }

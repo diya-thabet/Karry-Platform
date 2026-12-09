@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Camera as CameraIcon, CircleCheck, RotateCcw } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import type { FuelStorageRow } from "@karry/offline";
 import { Button } from "@karry/ui";
@@ -51,5 +51,19 @@ export function FuelHeader({ title, session, back }: { title: string; session: F
       <h1 className="flex-1 text-3xl font-bold">{title}</h1>
       <p className="font-semibold">{t("field.unlock.user", { name: session.name, employeeId: session.employeeId })}</p>
     </header>
+  );
+}
+
+/** A photo to take: the button (or the retake) and, once taken, the confirmation. */
+export function PhotoButton({ taken, takeLabel, takenLabel, onClick }: { taken: boolean; takeLabel: string; takenLabel: string; onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Button block variant={taken ? "secondary" : "primary"} onClick={onClick} className="min-h-16 text-xl">
+        {taken ? <RotateCcw aria-hidden className="size-6" /> : <CameraIcon aria-hidden className="size-6" />}
+        {taken ? t("field.fuel.retakePhoto") : takeLabel}
+      </Button>
+      {taken && <p className="flex items-center gap-2 font-medium text-success"><CircleCheck aria-hidden className="size-5" />{takenLabel}</p>}
+    </>
   );
 }

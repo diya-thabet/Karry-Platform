@@ -2385,5 +2385,19 @@
   "field.fuel.receiver.title": "Ta-kɛla ߓߏߟߏߣߐ",
   "field.fuel.receiver.intro": "ߡߐߜ߭ߐ min ߓߍ ߞߊߓߎߙߊ߲ߕߌ ߕߊ߸ ߏ ߓߍ ߓߏߟߏߣߐ ߞߍ ߦߊ߲߸ ߊ ߦߍߙߍ ߓߊ߯ߙߊߞߍߟߊ ߖߊߕߋߘߋ߲ ߣߌ ߊ PIN ߣߊ.",
   "field.fuel.receiver.sign": "ߓߏߟߏߣߐ ߞߍ ta-kɛla ߦߋ",
-  "field.fuel.receiver.samePerson": "Ta-kɛla ߡߊ߲ ߞߊ߲ ߞߊ ߞߍ ߔߐ߲ߔߎ ߓߊ߯ߙߊߞߍߟߊ ߦߍߙߍ ߦߋ."
+  "field.fuel.receiver.samePerson": "Ta-kɛla ߡߊ߲ ߞߊ߲ ߞߊ ߞߍ ߔߐ߲ߔߎ ߓߊ߯ߙߊߞߍߟߊ ߦߍߙߍ ߦߋ.",
+  "field.fuel.action.otherUse": "ߞߊߓߎߙߊ߲ߕߌ ߘߐ ߢߐߜ߭ߐ߲ ߣߊ",
+  "field.fuel.otherUse.title": "ߞߊߓߎߙߊ߲ߕߌ min ߘߌߙߊ ߘߐ ߢߐߜ߭ߐ߲ ߡߊ",
+  "field.fuel.otherUse.cancel": "ߘߊߓߌߟߊ",
+  "field.fuel.otherUse.approval": "ߛߌߕߍ ߞߎ߲ߕߌߜ߭ߌ ߞߊ ߞߊ߲ ߞߊ ߣߌ߲ ߞߊߓߎߙߊ߲ߕߌ ߓߊ߯ߙߊ ߛߍߡߍ߲ߕߌߦߊ ߛߊߣߌ ߊ ߞߊ ߖߊߕߋ.",
+  "field.fuel.otherUse.kindLegend": "ߖߐ߲ ߥߊߟߌߡߊ ߡߎ߲ ߓߍ ߞߊߓߎߙߊ߲ߕߌ ߕߊ",
+  "field.fuel.otherUse.kind.generator": "ߖߋߣߍߙߊߕߋߙߌ",
+  "field.fuel.otherUse.kind.externalVehicle": "ߥߏߕߏߙߏ min ߕߍ ߓߊ߯ߙߊߘߊ ߕߊ ߦߋ",
+  "field.fuel.otherUse.kind.sale": "ߝߋ߯ߙߋ ߡߐߜ߭ߐ ߥߍߙߍ ߡߊ",
+  "field.fuel.otherUse.counterparty": "ߊ ߕߊߢߐߜ߭ߐ߲ (ߡߐߜ߭ߐ߸ ߓߊ߯ߙߊߘߊ ߥߊߟߌߡߊ ߡߊߛߌ߲)",
+  "field.fuel.otherUse.reason": "ߛߊߓߊߓߎ",
+  "field.fuel.otherUse.reasonHelp": "ߘߊߢߍ ߕߊ߲ ߞߊ ߓߐ: ߊ ߝߐ ߡߎ߲ ߣߊ ߞߊߓߎߙߊ߲ߕߌ ߌ߲ ߘߌߙߊ.",
+  "field.fuel.otherUse.sign": "ߓߏߟߏߣߐ ߞߍ",
+  "field.fuel.otherUse.failed": "ߛߍߓߍ߲ ߡߊ ߛߋ ߞߊ ߡߊߙߊ ߕߊߓߊߟߌ ߞߊ߲. ߊ ߞߍ ߞߏߞߎߙߊ.",
+  "field.fuel.otherUse.saved": "ߓߏߟߏߣߐ ߞߍߙߊ߸ ߊ ߡߊߙߊߙߊ ߕߊߓߊߟߌ ߞߊ߲؛ ߊ ߓߍ ߕߊ߯ ߛߋߙߌߝ߭ߍߙߌ ߝߍ ߙߋߖ߭ߏ ߞߍߕߐ߸ ߏ ߞߐ ߊ ߓߍ ߛߌߕߍ ߞߎ߲ߕߌߜ߭ߌ ߡߊߞߐߣߐ."
 }

@@ -2385,5 +2385,19 @@
   "field.fuel.receiver.title": "Signature du receveur",
   "field.fuel.receiver.intro": "La personne qui reçoit le carburant signe ici, avec son propre identifiant et son code PIN.",
   "field.fuel.receiver.sign": "Signer comme receveur",
-  "field.fuel.receiver.samePerson": "Le receveur doit être une autre personne que le pompiste."
+  "field.fuel.receiver.samePerson": "Le receveur doit être une autre personne que le pompiste.",
+  "field.fuel.action.otherUse": "Carburant pour autre chose",
+  "field.fuel.otherUse.title": "Carburant donné à autre chose",
+  "field.fuel.otherUse.cancel": "Annuler",
+  "field.fuel.otherUse.approval": "Un chef de site doit approuver cet usage de carburant avant qu’il soit considéré comme réglé.",
+  "field.fuel.otherUse.kindLegend": "Qui ou quoi reçoit le carburant",
+  "field.fuel.otherUse.kind.generator": "Un groupe électrogène",
+  "field.fuel.otherUse.kind.externalVehicle": "Un véhicule qui n’est pas à l’entreprise",
+  "field.fuel.otherUse.kind.sale": "Une vente à un tiers",
+  "field.fuel.otherUse.counterparty": "Nom de qui le reçoit (personne, entreprise ou équipement)",
+  "field.fuel.otherUse.reason": "Motif",
+  "field.fuel.otherUse.reasonHelp": "Au moins 10 caractères : dites pourquoi ce carburant est donné.",
+  "field.fuel.otherUse.sign": "Signer",
+  "field.fuel.otherUse.failed": "L’enregistrement n’a pas pu être gardé sur la tablette. Réessayez.",
+  "field.fuel.otherUse.saved": "Signé et gardé sur la tablette ; il part vers le serveur dès que le réseau est là, puis attend un chef de site."
 }

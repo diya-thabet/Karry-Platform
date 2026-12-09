@@ -2385,5 +2385,19 @@
   "field.fuel.receiver.title": "توقيع المستلم",
   "field.fuel.receiver.intro": "الشخص الذي يستلم الوقود يوقّع هنا برقمه الوظيفي ورمزه السري الخاصين به.",
   "field.fuel.receiver.sign": "التوقيع كمستلم",
-  "field.fuel.receiver.samePerson": "يجب أن يكون المستلم شخصا آخر غير عامل المضخة."
+  "field.fuel.receiver.samePerson": "يجب أن يكون المستلم شخصا آخر غير عامل المضخة.",
+  "field.fuel.action.otherUse": "وقود لغرض آخر",
+  "field.fuel.otherUse.title": "وقود لغير الآلات",
+  "field.fuel.otherUse.cancel": "إلغاء",
+  "field.fuel.otherUse.approval": "يجب أن يوافق مدير الموقع على هذا الاستخدام للوقود قبل اعتباره مسوّى.",
+  "field.fuel.otherUse.kindLegend": "من أو ما الذي يتلقى الوقود",
+  "field.fuel.otherUse.kind.generator": "مولّد كهربائي",
+  "field.fuel.otherUse.kind.externalVehicle": "مركبة لا تخص الشركة",
+  "field.fuel.otherUse.kind.sale": "بيع لطرف ثالث",
+  "field.fuel.otherUse.counterparty": "اسم المستلم (شخص أو شركة أو معدّة)",
+  "field.fuel.otherUse.reason": "السبب",
+  "field.fuel.otherUse.reasonHelp": "10 أحرف على الأقل: اذكر سبب إعطاء هذا الوقود.",
+  "field.fuel.otherUse.sign": "توقيع",
+  "field.fuel.otherUse.failed": "تعذّر حفظ السجل على الجهاز اللوحي. حاول مرة أخرى.",
+  "field.fuel.otherUse.saved": "تم التوقيع والحفظ على الجهاز اللوحي؛ يُرسل إلى الخادم عند توفر الشبكة ثم ينتظر مدير الموقع."
 }

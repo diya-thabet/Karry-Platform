@@ -2385,5 +2385,19 @@
   "field.fuel.receiver.title": "Receiver's signature",
   "field.fuel.receiver.intro": "The person who receives the fuel signs here, with their own employee ID and PIN.",
   "field.fuel.receiver.sign": "Sign as receiver",
-  "field.fuel.receiver.samePerson": "The receiver must be someone other than the attendant."
+  "field.fuel.receiver.samePerson": "The receiver must be someone other than the attendant.",
+  "field.fuel.action.otherUse": "Fuel for something else",
+  "field.fuel.otherUse.title": "Fuel for something else",
+  "field.fuel.otherUse.cancel": "Cancel",
+  "field.fuel.otherUse.approval": "A site manager must approve this use of fuel before it counts as settled.",
+  "field.fuel.otherUse.kindLegend": "Who or what gets the fuel",
+  "field.fuel.otherUse.kind.generator": "A generator",
+  "field.fuel.otherUse.kind.externalVehicle": "A vehicle that is not the company's",
+  "field.fuel.otherUse.kind.sale": "A sale to a third party",
+  "field.fuel.otherUse.counterparty": "Name of who gets it (person, company or equipment)",
+  "field.fuel.otherUse.reason": "Reason",
+  "field.fuel.otherUse.reasonHelp": "At least 10 characters: say why this fuel is given.",
+  "field.fuel.otherUse.sign": "Sign",
+  "field.fuel.otherUse.failed": "The record could not be saved on the tablet. Try again.",
+  "field.fuel.otherUse.saved": "Signed and kept on the tablet; it goes to the server when the network is there, then waits for a site manager."
 }
