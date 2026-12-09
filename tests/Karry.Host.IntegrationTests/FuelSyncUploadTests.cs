@@ -133,6 +133,8 @@ public sealed class FuelSyncUploadTests(SyncHost host) : IClassFixture<SyncHost>
             ["recordId"] = record[idMember]!.GetValue<string>(),
             ["recordVersion"] = 1,
             ["payloadHash"] = SignatureEnvelopes.PayloadHash(document.RootElement),
+            ["evidence"] = new JsonArray([.. record.Select(m => m.Value?.GetValueKind() == JsonValueKind.String ? m.Value.GetValue<string>() : null).OfType<string>()
+                .Where(v => v.StartsWith("sha256:", StringComparison.Ordinal)).Distinct().Select(v => (JsonNode)JsonValue.Create(v)!)]),
             ["signer"] = new JsonObject { ["userId"] = signer.ToString(), ["role"] = "operator", ["deviceId"] = tablet.Id.ToString() },
             ["context"] = new JsonObject { ["deviceTime"] = "2026-12-09T10:02:11.250+00:00", ["appVersion"] = "1.4.0" },
         };

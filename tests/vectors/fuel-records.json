@@ -1,0 +1,763 @@
+{
+  "description": "The fuel records a tablet signs (P3.9 slice 8b, ADR-0046): `typed` is what the attendant typed (texts, comma decimals, spaces in thousands), `record` the record built from it, member for member as the server's strict readers take it. `refused` are typed forms the tablet refuses, with the first field it marks; `invalidRecords` are records the server's readers refuse. The field app's fuelRecords.test.ts builds `record` from `typed`; Fuel FuelRecordVectorsTests reads each `record` with the strict readers. Hand-curated: change it with a record's shape, on both sides.",
+  "cases": [
+    {
+      "name": "a dip typed in cm with a comma",
+      "kind": "dip",
+      "typed": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipCm": "42,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "record": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipMm": 425,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photo": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "the longest dip",
+      "kind": "dip",
+      "typed": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d002",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipCm": "2000",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "record": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d002",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipMm": 20000,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photo": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "a delivery typed with spaces and commas, temperature and meter photo",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Agil ",
+        "noteNumber": "BL-2041 ",
+        "orderedLitres": "5 000,00",
+        "deliveredLitres": "4 800,5",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "57,9",
+        "temperatureC": "18,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "Agil",
+        "noteNumber": "BL-2041",
+        "orderedLitres": 5000,
+        "deliveredLitres": 4800.5,
+        "dipBeforeMm": 100,
+        "dipAfterMm": 579,
+        "temperatureC": 18.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhoto": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhoto": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    {
+      "name": "a delivery with no temperature and no meter photo, the least litres",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e002",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "STIR",
+        "noteNumber": "7",
+        "orderedLitres": "0",
+        "deliveredLitres": "1",
+        "dipBeforeCm": "0",
+        "dipAfterCm": "0,1",
+        "temperatureC": "",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": null
+      },
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e002",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "STIR",
+        "noteNumber": "7",
+        "orderedLitres": 0,
+        "deliveredLitres": 1,
+        "dipBeforeMm": 0,
+        "dipAfterMm": 1,
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhoto": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    },
+    {
+      "name": "a refuel with the machine's meter and its photo",
+      "kind": "dispense",
+      "typed": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": "120,25",
+        "totalizerBefore": "5 000",
+        "totalizerAfter": "5120,25",
+        "meter": {
+          "meterId": "0197abcd-0000-7000-8000-00000000a003",
+          "reading": "1234,5"
+        },
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhotoSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhotoSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhotoSha256": "3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "record": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": 120.25,
+        "totalizerBefore": 5000,
+        "totalizerAfter": 5120.25,
+        "meterId": "0197abcd-0000-7000-8000-00000000a003",
+        "meterReading": 1234.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhoto": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhoto": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhoto": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      }
+    },
+    {
+      "name": "a refuel with no meter",
+      "kind": "dispense",
+      "typed": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f002",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": "50000",
+        "totalizerBefore": "0",
+        "totalizerAfter": "999999999",
+        "meter": null,
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhotoSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhotoSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhotoSha256": null
+      },
+      "record": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f002",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": 50000,
+        "totalizerBefore": 0,
+        "totalizerAfter": 999999999,
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhoto": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhoto": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    },
+    {
+      "name": "fuel sold to a neighbour",
+      "kind": "otherUse",
+      "typed": {
+        "otherUseId": "0197abcd-0000-7000-8000-00000000b001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "kind": "sale",
+        "counterparty": " Entreprise Ben Ali ",
+        "litres": "40",
+        "reason": " Dépannage d'un voisin en panne sèche ",
+        "totalizerBefore": "7000",
+        "totalizerAfter": "7040",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoBeforeSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "photoAfterSha256": "5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "record": {
+        "otherUseId": "0197abcd-0000-7000-8000-00000000b001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "kind": "sale",
+        "counterparty": "Entreprise Ben Ali",
+        "litres": 40,
+        "reason": "Dépannage d'un voisin en panne sèche",
+        "totalizerBefore": 7000,
+        "totalizerAfter": 7040,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoBefore": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+        "photoAfter": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      }
+    }
+  ],
+  "refused": [
+    {
+      "name": "a dip with two decimals",
+      "kind": "dip",
+      "typed": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipCm": "42,55",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "field": "dipCm"
+    },
+    {
+      "name": "a negative dip",
+      "kind": "dip",
+      "typed": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipCm": "-1",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "field": "dipCm"
+    },
+    {
+      "name": "a dip over 2000 cm",
+      "kind": "dip",
+      "typed": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipCm": "2000,1",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "field": "dipCm"
+    },
+    {
+      "name": "a dip that is not a number",
+      "kind": "dip",
+      "typed": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipCm": "abc",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "field": "dipCm"
+    },
+    {
+      "name": "no supplier",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "   ",
+        "noteNumber": "BL-2041 ",
+        "orderedLitres": "5 000,00",
+        "deliveredLitres": "4 800,5",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "57,9",
+        "temperatureC": "18,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "field": "supplier"
+    },
+    {
+      "name": "a note number of 41 characters",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Agil ",
+        "noteNumber": "99999999999999999999999999999999999999999",
+        "orderedLitres": "5 000,00",
+        "deliveredLitres": "4 800,5",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "57,9",
+        "temperatureC": "18,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "field": "noteNumber"
+    },
+    {
+      "name": "nothing delivered",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Agil ",
+        "noteNumber": "BL-2041 ",
+        "orderedLitres": "5 000,00",
+        "deliveredLitres": "0",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "57,9",
+        "temperatureC": "18,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "field": "deliveredLitres"
+    },
+    {
+      "name": "a thousandth of a litre",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Agil ",
+        "noteNumber": "BL-2041 ",
+        "orderedLitres": "5 000,00",
+        "deliveredLitres": "10,001",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "57,9",
+        "temperatureC": "18,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "field": "deliveredLitres"
+    },
+    {
+      "name": "more than a million litres ordered",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Agil ",
+        "noteNumber": "BL-2041 ",
+        "orderedLitres": "1000000,01",
+        "deliveredLitres": "4 800,5",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "57,9",
+        "temperatureC": "18,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "field": "orderedLitres"
+    },
+    {
+      "name": "a fuel at 81 degrees",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Agil ",
+        "noteNumber": "BL-2041 ",
+        "orderedLitres": "5 000,00",
+        "deliveredLitres": "4 800,5",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "57,9",
+        "temperatureC": "81",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "field": "temperatureC"
+    },
+    {
+      "name": "a dip after that is not a number",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Agil ",
+        "noteNumber": "BL-2041 ",
+        "orderedLitres": "5 000,00",
+        "deliveredLitres": "4 800,5",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "x",
+        "temperatureC": "18,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "field": "dipAfterCm"
+    },
+    {
+      "name": "over 50 000 litres in one refuel",
+      "kind": "dispense",
+      "typed": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": "50000,01",
+        "totalizerBefore": "5 000",
+        "totalizerAfter": "5120,25",
+        "meter": {
+          "meterId": "0197abcd-0000-7000-8000-00000000a003",
+          "reading": "1234,5"
+        },
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhotoSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhotoSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhotoSha256": "3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "field": "litres"
+    },
+    {
+      "name": "a negative totalizer",
+      "kind": "dispense",
+      "typed": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": "120,25",
+        "totalizerBefore": "-1",
+        "totalizerAfter": "5120,25",
+        "meter": {
+          "meterId": "0197abcd-0000-7000-8000-00000000a003",
+          "reading": "1234,5"
+        },
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhotoSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhotoSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhotoSha256": "3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "field": "totalizerBefore"
+    },
+    {
+      "name": "a meter reading that is not a number",
+      "kind": "dispense",
+      "typed": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": "120,25",
+        "totalizerBefore": "5 000",
+        "totalizerAfter": "5120,25",
+        "meter": {
+          "meterId": "0197abcd-0000-7000-8000-00000000a003",
+          "reading": "x"
+        },
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhotoSha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhotoSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhotoSha256": "3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "field": "meterReading"
+    },
+    {
+      "name": "a kind that is not offered",
+      "kind": "otherUse",
+      "typed": {
+        "otherUseId": "0197abcd-0000-7000-8000-00000000b001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "kind": "tractor",
+        "counterparty": " Entreprise Ben Ali ",
+        "litres": "40",
+        "reason": " Dépannage d'un voisin en panne sèche ",
+        "totalizerBefore": "7000",
+        "totalizerAfter": "7040",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoBeforeSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "photoAfterSha256": "5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "field": "kind"
+    },
+    {
+      "name": "a reason of nine characters",
+      "kind": "otherUse",
+      "typed": {
+        "otherUseId": "0197abcd-0000-7000-8000-00000000b001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "kind": "sale",
+        "counterparty": " Entreprise Ben Ali ",
+        "litres": "40",
+        "reason": "123456789",
+        "totalizerBefore": "7000",
+        "totalizerAfter": "7040",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoBeforeSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "photoAfterSha256": "5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "field": "reason"
+    },
+    {
+      "name": "no one named",
+      "kind": "otherUse",
+      "typed": {
+        "otherUseId": "0197abcd-0000-7000-8000-00000000b001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "kind": "sale",
+        "counterparty": " ",
+        "litres": "40",
+        "reason": " Dépannage d'un voisin en panne sèche ",
+        "totalizerBefore": "7000",
+        "totalizerAfter": "7040",
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoBeforeSha256": "4444444444444444444444444444444444444444444444444444444444444444",
+        "photoAfterSha256": "5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "field": "counterparty"
+    },
+    {
+      "name": "less than a litre delivered",
+      "kind": "delivery",
+      "typed": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Agil ",
+        "noteNumber": "BL-2041 ",
+        "orderedLitres": "5 000,00",
+        "deliveredLitres": "0,5",
+        "dipBeforeCm": "10",
+        "dipAfterCm": "57,9",
+        "temperatureC": "18,5",
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhotoSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhotoSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "field": "deliveredLitres"
+    }
+  ],
+  "invalidRecords": [
+    {
+      "name": "a dip with litres",
+      "kind": "dip",
+      "record": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipMm": 425,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photo": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "litres": 425
+      }
+    },
+    {
+      "name": "a dip over 20 000 mm",
+      "kind": "dip",
+      "record": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipMm": 20001,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photo": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "a dip photo that is not a hash",
+      "kind": "dip",
+      "record": {
+        "dipId": "0197abcd-0000-7000-8000-00000000d001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "dipMm": 425,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photo": "nope"
+      }
+    },
+    {
+      "name": "a delivery with no supplier",
+      "kind": "delivery",
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " ",
+        "noteNumber": "BL-2041",
+        "orderedLitres": 5000,
+        "deliveredLitres": 4800.5,
+        "dipBeforeMm": 100,
+        "dipAfterMm": 579,
+        "temperatureC": 18.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhoto": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhoto": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    {
+      "name": "a thousandth of a litre delivered",
+      "kind": "delivery",
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "Agil",
+        "noteNumber": "BL-2041",
+        "orderedLitres": 5000,
+        "deliveredLitres": 10.001,
+        "dipBeforeMm": 100,
+        "dipAfterMm": 579,
+        "temperatureC": 18.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhoto": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhoto": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    {
+      "name": "a delivery of nothing",
+      "kind": "delivery",
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "Agil",
+        "noteNumber": "BL-2041",
+        "orderedLitres": 5000,
+        "deliveredLitres": 0,
+        "dipBeforeMm": 100,
+        "dipAfterMm": 579,
+        "temperatureC": 18.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhoto": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhoto": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    {
+      "name": "a delivery at 81 degrees",
+      "kind": "delivery",
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "Agil",
+        "noteNumber": "BL-2041",
+        "orderedLitres": 5000,
+        "deliveredLitres": 4800.5,
+        "dipBeforeMm": 100,
+        "dipAfterMm": 579,
+        "temperatureC": 81,
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhoto": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhoto": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    {
+      "name": "a refuel with a meter and no reading",
+      "kind": "dispense",
+      "record": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": 120.25,
+        "totalizerBefore": 5000,
+        "totalizerAfter": 5120.25,
+        "meterId": "0197abcd-0000-7000-8000-00000000a003",
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhoto": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhoto": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhoto": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      }
+    },
+    {
+      "name": "a refuel with a reading and no meter",
+      "kind": "dispense",
+      "record": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": 120.25,
+        "totalizerBefore": 5000,
+        "totalizerAfter": 5120.25,
+        "meterReading": 1234.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhoto": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhoto": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhoto": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      }
+    },
+    {
+      "name": "a refuel that names its receiver",
+      "kind": "dispense",
+      "record": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": 120.25,
+        "totalizerBefore": 5000,
+        "totalizerAfter": 5120.25,
+        "meterId": "0197abcd-0000-7000-8000-00000000a003",
+        "meterReading": 1234.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhoto": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhoto": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhoto": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "receiver": "me"
+      }
+    },
+    {
+      "name": "a refuel of 0 litres",
+      "kind": "dispense",
+      "record": {
+        "dispenseId": "0197abcd-0000-7000-8000-00000000f001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "assetId": "0197abcd-0000-7000-8000-00000000a002",
+        "litres": 0,
+        "totalizerBefore": 5000,
+        "totalizerAfter": 5120.25,
+        "meterId": "0197abcd-0000-7000-8000-00000000a003",
+        "meterReading": 1234.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "totalizerBeforePhoto": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "totalizerAfterPhoto": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "meterPhoto": "sha256:3333333333333333333333333333333333333333333333333333333333333333"
+      }
+    },
+    {
+      "name": "an other use of an unknown kind",
+      "kind": "otherUse",
+      "record": {
+        "otherUseId": "0197abcd-0000-7000-8000-00000000b001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "kind": "tractor",
+        "counterparty": "Entreprise Ben Ali",
+        "litres": 40,
+        "reason": "Dépannage d'un voisin en panne sèche",
+        "totalizerBefore": 7000,
+        "totalizerAfter": 7040,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoBefore": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+        "photoAfter": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      }
+    },
+    {
+      "name": "an other use with a short reason",
+      "kind": "otherUse",
+      "record": {
+        "otherUseId": "0197abcd-0000-7000-8000-00000000b001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "kind": "sale",
+        "counterparty": "Entreprise Ben Ali",
+        "litres": 40,
+        "reason": "short",
+        "totalizerBefore": 7000,
+        "totalizerAfter": 7040,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoBefore": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+        "photoAfter": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      }
+    },
+    {
+      "name": "an other use already approved",
+      "kind": "otherUse",
+      "record": {
+        "otherUseId": "0197abcd-0000-7000-8000-00000000b001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "kind": "sale",
+        "counterparty": "Entreprise Ben Ali",
+        "litres": 40,
+        "reason": "Dépannage d'un voisin en panne sèche",
+        "totalizerBefore": 7000,
+        "totalizerAfter": 7040,
+        "at": "2026-12-09T07:15:30.250Z",
+        "photoBefore": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+        "photoAfter": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+        "approved": true
+      }
+    },
+    {
+      "name": "half a litre delivered",
+      "kind": "delivery",
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e001",
+        "storageId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "Agil",
+        "noteNumber": "BL-2041",
+        "orderedLitres": 5000,
+        "deliveredLitres": 0.5,
+        "dipBeforeMm": 100,
+        "dipAfterMm": 579,
+        "temperatureC": 18.5,
+        "at": "2026-12-09T07:15:30.250Z",
+        "notePhoto": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "meterPhoto": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  ]
+}
