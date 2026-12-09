@@ -1956,6 +1956,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/storages/{storageId}/other-uses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFuelOtherUses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fuel/other-uses/{otherUseId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DecideFuelOtherUse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3540,6 +3572,11 @@ export interface components {
             products: components["schemas"]["TotalLine"][];
             customers: components["schemas"]["TotalLine"][];
         };
+        /** @description What a site manager decides: `approve` or `decline`, and a note (a decline needs one). */
+        DecisionInput: {
+            decision: null | string;
+            note: null | string;
+        };
         /** @description Newest first. */
         DeliveryListResponse: {
             items: components["schemas"]["DeliveryResponse"][];
@@ -4446,6 +4483,34 @@ export interface components {
             /** Format: date-time */
             changedAt: string;
             version: string;
+        };
+        /** @description The decision on an other use: `approved` or `declined`, who decided, when, and the note. */
+        OtherUseDecisionResponse: {
+            verdict: string;
+            note: null | string;
+            decidedBy: null | string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        /** @description Newest first. */
+        OtherUseListResponse: {
+            items: components["schemas"]["OtherUseResponse"][];
+        };
+        /** @description An other use with the reason it was signed with; `Decision` is null while it is pending. */
+        OtherUseResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            kind: string;
+            counterparty: string;
+            /** Format: double */
+            litres: number | string;
+            reason: string;
+            flags: string[];
+            /** Format: uuid */
+            signerId: string;
+            decision?: null | components["schemas"]["OtherUseDecisionResponse"];
         };
         /** @description A weighing: `Kg` (whole kg), when, `Source` (manual or stored_tare), the indicator photo reference. */
         PassResponse: {
@@ -12509,6 +12574,99 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListFuelOtherUses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtherUseListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DecideFuelOtherUse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                otherUseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtherUseResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

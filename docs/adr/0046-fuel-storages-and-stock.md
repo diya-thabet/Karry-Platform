@@ -100,6 +100,18 @@ Stored with flags, never refused: `LITRES_OVER_TANK` (RULE-FUEL-02: more than 10
 tolerance is a constant (`DispenseRules.TankTolerance`) until P3.10 makes it a setting. The meter against the shift
 entries (RULE-FUEL-03) is P3.10's. Append-only `fuel.dispenses`; the portal lists them at `GET /fuel/storages/{id}/dispenses`.
 
+As built (P3.9 slice 7): `fuel.other-use.record.v1` carries a `fuel.other_use` record signed by the attendant: storage, kind
+(`generator`, `external-vehicle`, `sale`), who it went to (at most 100 characters), litres (at most 50 000), a reason of 10 to
+500 characters, the totalizer before and after with their photos. Stored with the storage and signer flags; pending until
+decided. **The approval is Fuel's own, not the review queue:** the queue (ADR-0037) corrects versioned records and asks their
+module for `IReviewableRecords`; an other use has no versions to correct, only a yes or a no. `POST /fuel/other-uses/{id}/decision
+{decision: approve|decline, note}` needs `fuel.other-use.approve` (site scope: tenant admin, site manager), a recent sign-in and an
+idempotency key; a decline needs a note of 10 to 500 characters; it is made once (`fuel.other_use_decided`, 409), by a person other
+than the one who gave the fuel out (the caller's linked field account, as for a reversal: `fuel.approver_is_signer`, 403), and is
+ledgered (`fuel.other_use_decided.v1`) with the other use. Both tables are append-only (`fuel.other_uses`, `fuel.other_use_decisions`).
+The litres leave the stock whether or not the use is approved; the decision is oversight, shown in the portal at
+`GET /fuel/storages/{id}/other-uses` and flagged to a controller by P3.10.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)

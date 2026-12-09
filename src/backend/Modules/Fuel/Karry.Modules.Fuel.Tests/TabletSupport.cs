@@ -48,6 +48,17 @@ public sealed class TestAssets : Karry.Modules.Assets.Contracts.IAssetDirectory
     public Task<Karry.Modules.Assets.Contracts.AssetSummary?> FindAsync(Guid assetId, CancellationToken cancellationToken) => Task.FromResult(machines.GetValueOrDefault(assetId));
 }
 
+/// <summary>Office accounts linked to a field account (Identity's answer for separation of duties), by subject.</summary>
+public sealed class TestReviewers : Karry.Modules.Identity.Contracts.IReviewers
+{
+    private readonly ConcurrentDictionary<string, Guid> links = new();
+
+    public void Link(string subject, Guid fieldAccount) => links[subject] = fieldAccount;
+
+    public Task<Guid?> FieldAccountOfAsync(string subject, CancellationToken cancellationToken) =>
+        Task.FromResult(links.TryGetValue(subject, out var field) ? field : (Guid?)null);
+}
+
 /// <summary>Everyone may sign on every site, except the people a test turns away (deactivated, say).</summary>
 public sealed class TestSigners : IFieldSigners
 {

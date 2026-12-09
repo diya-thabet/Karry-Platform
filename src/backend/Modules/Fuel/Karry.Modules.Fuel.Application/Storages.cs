@@ -27,6 +27,9 @@ public static class FuelPermissions
     /// <summary>Declare the opening stock of a storage (US-P3-FUEL-01 AC2), after a recent sign-in.</summary>
     public const string StockOpen = "fuel.stock.open";
 
+    /// <summary>Decide on the fuel given to something that is not a machine (US-P3-FUEL-05), after a recent sign-in.</summary>
+    public const string OtherUseApprove = "fuel.other-use.approve";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(StoragesRead, ScopeKind.Site, privileged: false,
@@ -35,6 +38,7 @@ public static class FuelPermissions
         new(StoragesManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager),
         new(CalibrationsManage, ScopeKind.Site, privileged: true, Roles.TenantAdmin),
         new(StockOpen, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
+        new(OtherUseApprove, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager),
     ];
 }
 

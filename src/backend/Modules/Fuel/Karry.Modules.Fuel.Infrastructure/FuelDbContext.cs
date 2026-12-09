@@ -24,6 +24,10 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
 
     public DbSet<FuelDispense> Dispenses => Set<FuelDispense>();
 
+    public DbSet<FuelOtherUse> OtherUses => Set<FuelOtherUse>();
+
+    public DbSet<OtherUseDecision> OtherUseDecisions => Set<OtherUseDecision>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -134,6 +138,40 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
             dispense.Property(d => d.Flags).HasColumnType("jsonb").HasConversion(FlagsJson.Converter, FlagsJson.Comparer);
             dispense.Ignore(d => d.DomainEvents);
             dispense.Ignore(d => d.AggregateKey);
+        });
+        modelBuilder.Entity<FuelOtherUse>(use =>
+        {
+            use.ToTable("other_uses", t => t.HasCheckConstraint("ck_other_uses_values", "litres > 0 AND totalizer_before >= 0 AND totalizer_after >= 0"));
+            use.HasKey(u => u.Id);
+            use.Property(u => u.Id).HasConversion(id => id.Value, value => new OtherUseId(value)).ValueGeneratedNever();
+            use.Property(u => u.StorageId).HasConversion(id => id.Value, value => new StorageId(value));
+            use.HasOne<FuelStorage>().WithMany().HasForeignKey(u => u.StorageId).OnDelete(DeleteBehavior.Restrict);
+            use.HasIndex(u => new { u.TenantId, u.StorageId, u.At });
+            use.Property(u => u.Kind).HasConversion<string>().HasMaxLength(20);
+            use.Property(u => u.Counterparty).HasMaxLength(OtherUseRules.MaxCounterparty);
+            use.Property(u => u.Reason).HasMaxLength(OtherUseRules.MaxReason);
+            use.Property(u => u.Litres).HasPrecision(12, 2);
+            use.Property(u => u.TotalizerBefore).HasPrecision(12, 2);
+            use.Property(u => u.TotalizerAfter).HasPrecision(12, 2);
+            use.Property(u => u.PhotoBefore).HasMaxLength(71);
+            use.Property(u => u.PhotoAfter).HasMaxLength(71);
+            use.Property(u => u.RecordHash).HasMaxLength(71);
+            use.Property(u => u.Flags).HasColumnType("jsonb").HasConversion(FlagsJson.Converter, FlagsJson.Comparer);
+            use.Ignore(u => u.DomainEvents);
+            use.Ignore(u => u.AggregateKey);
+        });
+        modelBuilder.Entity<OtherUseDecision>(decision =>
+        {
+            decision.ToTable("other_use_decisions");
+            decision.HasKey(d => d.Id);
+            decision.Property(d => d.Id).HasConversion(id => id.Value, value => new OtherUseId(value)).ValueGeneratedNever().HasColumnName("other_use_id");
+            decision.HasOne<FuelOtherUse>().WithOne().HasForeignKey<OtherUseDecision>(d => d.Id).OnDelete(DeleteBehavior.Restrict);
+            decision.Property(d => d.StorageId).HasConversion(id => id.Value, value => new StorageId(value));
+            decision.Property(d => d.Verdict).HasConversion<string>().HasMaxLength(20);
+            decision.Property(d => d.Note).HasMaxLength(OtherUseRules.MaxReason);
+            decision.Property(d => d.DecidedBy).HasMaxLength(200);
+            decision.Ignore(d => d.DomainEvents);
+            decision.Ignore(d => d.AggregateKey);
         });
     }
 }

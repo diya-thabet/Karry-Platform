@@ -49,6 +49,9 @@ public sealed class FuelHost : IAsyncLifetime
     /// <summary>Who may sign on a site (no Identity module here): everyone but the people a test turns away.</summary>
     public TestSigners Signers { get; } = new();
 
+    /// <summary>Office accounts linked to field accounts (no Identity module here).</summary>
+    public TestReviewers Reviewers { get; } = new();
+
     /// <summary>The machines (no Assets module here).</summary>
     public TestAssets Assets { get; } = new();
 
@@ -80,6 +83,7 @@ public sealed class FuelHost : IAsyncLifetime
         builder.Services.AddSingleton<Karry.BuildingBlocks.Devices.IDeviceDirectory>(Devices);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IFieldSigners>(Signers);
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IAssetDirectory>(Assets);
+        builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IReviewers>(Reviewers);
         var roles = new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Attendant] = DefaultRoles.FuelAttendant };
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, roles, SiteOf);
         app = builder.Build();
