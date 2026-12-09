@@ -282,7 +282,7 @@ describe("field home (US-P1-OFF-01/05/06, TC-P1-PLT-015)", () => {
     expect(await screen.findByRole("button", { name: "Commencer mon poste" })).toBeEnabled();
     const nav = await screen.findByRole("navigation", { name: "Actions terrain" });
     const actions = within(nav).getAllByRole("button");
-    expect(actions.map((b) => b.textContent)).toEqual(["CarburantBientôt disponible", "ProductionBientôt disponible", "Signaler un problèmeBientôt disponible"]);
+    expect(actions.map((b) => b.textContent)).toEqual(["ProductionBientôt disponible", "Signaler un problèmeBientôt disponible"]);
     for (const action of actions) {
       expect(action).toBeDisabled();
     }
@@ -418,6 +418,7 @@ describe("every screen (TC-P1-OFF-007, OFF-05)", () => {
     ["lock", () => enrolled(), "Déverrouiller la tablette"],
     ["home", () => enrolled({ persisted: Promise.resolve(false) }), "Karry Terrain"],
     ["machine finder", () => enrolled(), "Trouver une machine"],
+    ["fuel", () => enrolled(), "Carburant"],
   ] as const;
 
   /** Opens the screen as a person would reach it. */
@@ -429,6 +430,10 @@ describe("every screen (TC-P1-OFF-007, OFF-05)", () => {
     const i18n = await renderHome(env, options);
     if (name === "machine finder") {
       fireEvent.click(screen.getByRole("button", { name: i18n.t("field.machines.open") }));
+    }
+
+    if (name === "fuel") {
+      fireEvent.click(screen.getByRole("button", { name: i18n.t("field.action.fuel") }));
     }
 
     return i18n;
