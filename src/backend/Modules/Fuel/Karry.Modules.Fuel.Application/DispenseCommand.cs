@@ -125,31 +125,50 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
     public async Task<HandlerOutcome> HandleAsync(VerifiedCommand command, ISyncTransaction transaction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (!command.Payload.TryGetProperty("record", out var json) || DispenseRecord.Read(json) is not { } record)
-        {
-            return Invalid;
-        }
-
-        var (first, second, problem) = SignedFuel.BindCo(command.Payload, new SignedRecordKey(DispenseRecord.Type, record.DispenseId, 1), Invalid);
-        if (first is null || second is null)
+        var (signed, problem) = Bind(command);
+        if (signed is null)
         {
             return problem!;
         }
 
         await dispenses.JoinAsync(transaction, cancellationToken).ConfigureAwait(false);
-        if (await dispenses.FindAsync(new DispenseId(record.DispenseId), cancellationToken).ConfigureAwait(false) is { } stored)
+        if (await ReplayAsync(signed, cancellationToken).ConfigureAwait(false) is { } replay)
         {
-            return stored.EnvelopeId == first.EnvelopeId ? new HandlerOutcome.Accepted(stored.Id.Value) : DispenseExists;
+            return replay;
         }
 
-        var storage = await storages.FindAsync(new StorageId(record.StorageId), cancellationToken).ConfigureAwait(false);
+        var storage = await storages.FindAsync(new StorageId(signed.Record.StorageId), cancellationToken).ConfigureAwait(false);
         if (storage is null)
         {
             return RecordDip.StorageUnknown;
         }
 
-        var refused = await evidence.RecordBothAsync(command, transaction, (first, second), cancellationToken).ConfigureAwait(false);
-        return refused ?? await StoredAsync(new CoSigned(record, first, second), command, storage, cancellationToken).ConfigureAwait(false);
+        var refused = await evidence.RecordBothAsync(command, transaction, (signed.First, signed.Second), cancellationToken).ConfigureAwait(false);
+        return refused ?? await StoredAsync(signed, command, storage, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The record and both its envelopes, bound to each other; a final rejection when any is not right.</summary>
+    private static (CoSigned? Signed, HandlerOutcome.Rejected? Problem) Bind(VerifiedCommand command)
+    {
+        if (!command.Payload.TryGetProperty("record", out var json) || DispenseRecord.Read(json) is not { } record)
+        {
+            return (null, Invalid);
+        }
+
+        var (first, second, problem) = SignedFuel.BindCo(command.Payload, new SignedRecordKey(DispenseRecord.Type, record.DispenseId, 1), Invalid);
+        return first is null || second is null ? (null, problem) : (new CoSigned(record, first, second), null);
+    }
+
+    /// <summary>A refuel already stored: accepted again when it is the same envelope, refused when another record has the ID; null when new.</summary>
+    private async Task<HandlerOutcome?> ReplayAsync(CoSigned signed, CancellationToken cancellationToken)
+    {
+        var stored = await dispenses.FindAsync(new DispenseId(signed.Record.DispenseId), cancellationToken).ConfigureAwait(false);
+        if (stored is null)
+        {
+            return null;
+        }
+
+        return stored.EnvelopeId == signed.First.EnvelopeId ? new HandlerOutcome.Accepted(stored.Id.Value) : DispenseExists;
     }
 
     private async Task<HandlerOutcome> StoredAsync(CoSigned signed, VerifiedCommand command, FuelStorage storage, CancellationToken cancellationToken)
