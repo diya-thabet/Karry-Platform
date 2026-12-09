@@ -57,7 +57,7 @@ public sealed class OtherUseOperations(IOtherUseStore store, StorageOperations s
             return verdict.Error;
         }
 
-        var decision = OtherUseDecision.Decide(caller.Clock, caller.Tenant, use, new DecisionDraft { Verdict = verdict.Value, Note = input.Note }, caller.Subject);
+        var decision = OtherUseDecision.Decide(caller.Clock, caller.Tenant, use, new DecisionDraft { Verdict = verdict.Value, Note = input.Note, Actor = caller.Subject });
         if (!decision.IsSuccess)
         {
             return decision.Error;

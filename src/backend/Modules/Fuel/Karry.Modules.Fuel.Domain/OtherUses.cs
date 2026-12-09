@@ -251,6 +251,9 @@ public sealed record DecisionDraft
     public required OtherUseVerdict Verdict { get; init; }
 
     public string? Note { get; init; }
+
+    /// <summary>Who decided (the caller's subject).</summary>
+    public string? Actor { get; init; }
 }
 
 /// <summary>A site manager's decision on one other use, made once (US-P3-FUEL-05 AC1): after a recent sign-in, under their name. Never changed or deleted.</summary>
@@ -282,7 +285,7 @@ public sealed class OtherUseDecision : AggregateRoot<OtherUseId>, ITenantOwned
 
     public DateTimeOffset DecidedAt { get; private set; }
 
-    public static Result<OtherUseDecision> Decide(TimeProvider clock, TenantId tenant, FuelOtherUse use, DecisionDraft draft, string? actor)
+    public static Result<OtherUseDecision> Decide(TimeProvider clock, TenantId tenant, FuelOtherUse use, DecisionDraft draft)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(use);
@@ -300,7 +303,7 @@ public sealed class OtherUseDecision : AggregateRoot<OtherUseId>, ITenantOwned
             SiteId = use.SiteId,
             Verdict = draft.Verdict,
             Note = note.Value,
-            DecidedBy = actor,
+            DecidedBy = draft.Actor,
             DecidedAt = at,
         };
         decision.Raise(new OtherUseDecided
@@ -309,7 +312,7 @@ public sealed class OtherUseDecision : AggregateRoot<OtherUseId>, ITenantOwned
             SiteId = use.SiteId,
             OtherUseId = use.Id.Value,
             Verdict = draft.Verdict == OtherUseVerdict.Approved ? "approved" : "declined",
-            Actor = actor,
+            Actor = draft.Actor,
             OccurredAt = at,
         });
         return decision;
