@@ -1844,6 +1844,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/storages/{storageId}/calibrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFuelCalibrations"];
+        put?: never;
+        post: operations["AddFuelCalibration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fuel/storages/{storageId}/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetFuelCalibration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fuel/storages/{storageId}/litres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadFuelDip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3082,6 +3130,40 @@ export interface components {
             batchId: string;
             items: components["schemas"]["ReviewItemResponse"][];
         };
+        /** @description A new table as the API receives it: the CSV text and the day it starts (the site's today when not said). */
+        CalibrationInput: {
+            /** Format: date */
+            effectiveFrom?: null | string;
+            csv?: null | string;
+        };
+        CalibrationListResponse: {
+            items: components["schemas"]["CalibrationSummary"][];
+        };
+        /** @description One point of a calibration table: the fuel's height on the dipstick and the litres the tank then holds. */
+        CalibrationPoint: {
+            /** Format: double */
+            dipCm?: number | string;
+            /** Format: double */
+            litres?: number | string;
+        };
+        /** @description One version with its points (dip in cm, litres). */
+        CalibrationResponse: {
+            /** Format: int32 */
+            number: number | string;
+            /** Format: date */
+            effectiveFrom: string;
+            points: components["schemas"]["CalibrationPoint"][];
+        };
+        /** @description A version in short; `InForce` marks the one read today. */
+        CalibrationSummary: {
+            /** Format: int32 */
+            number: number | string;
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: int32 */
+            points: number | string;
+            inForce: boolean;
+        };
         CancelOrderInput: {
             reason: null | string;
         };
@@ -3461,6 +3543,15 @@ export interface components {
             autoLockMinutes: number | string;
             /** Format: int32 */
             offlineSessionHours: number | string;
+        };
+        /** @description What a dip reads, from which version of the table. */
+        DipReading: {
+            /** Format: double */
+            dipCm: number | string;
+            /** Format: double */
+            litres: number | string;
+            /** Format: int32 */
+            calibrationNumber: number | string;
         };
         /** @description The server's signature of a verified document, once the Workers signed it. */
         DocumentSignature: {
@@ -11891,6 +11982,166 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListFuelCalibrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddFuelCalibration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalibrationInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetFuelCalibration: {
+        parameters: {
+            query?: {
+                on?: string;
+            };
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReadFuelDip: {
+        parameters: {
+            query?: {
+                dipCm?: number | string;
+                on?: string;
+            };
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DipReading"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

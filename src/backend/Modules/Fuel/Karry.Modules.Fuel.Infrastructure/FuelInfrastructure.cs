@@ -17,6 +17,8 @@ public static class FuelInfrastructure
         services.AddScoped<IStorageStore, StorageStore>();
         services.AddScoped<FuelCaller>();
         services.AddScoped<StorageOperations>();
+        services.AddScoped<ICalibrationStore, CalibrationStore>();
+        services.AddScoped<CalibrationOperations>();
         return services;
     }
 }

@@ -51,6 +51,13 @@ product on that site); name, capacity and meter change. `fuel.storages.read` and
 manage is held by the tenant admin and the site manager, and needs no second factor. A storage is archived, never
 deleted.
 
+As built (P3.8 slice 2b): calibration versions are their own append-only table (`fuel.calibrations`, trigger and revoked
+grants). A storage's first version may start on any day; a later one starts on the site's today or after, so no past day
+is read differently; of two starting the same day the newer wins. Adding one is `fuel.calibrations.manage`: privileged,
+tenant admin only. The CSV is two columns (dip cm, litres); with `;` or tabs a decimal comma and thousands spaces are
+read, with commas the numbers use a dot; a value that is too precise is refused, never rounded. The table's top is not
+checked against the storage's capacity.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)

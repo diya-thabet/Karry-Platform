@@ -14,6 +14,8 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
 
     public DbSet<FuelStorage> Storages => Set<FuelStorage>();
 
+    public DbSet<CalibrationVersion> Calibrations => Set<CalibrationVersion>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -36,6 +38,18 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
             storage.Ignore(s => s.Details);
             storage.Ignore(s => s.DomainEvents);
             storage.Ignore(s => s.AggregateKey);
+        });
+        modelBuilder.Entity<CalibrationVersion>(version =>
+        {
+            version.ToTable("calibrations", t => t.HasCheckConstraint("ck_calibrations_number", "number > 0"));
+            version.HasKey(v => v.Id);
+            version.Property(v => v.Id).HasConversion(id => id.Value, value => new CalibrationId(value)).ValueGeneratedNever();
+            version.Property(v => v.StorageId).HasConversion(id => id.Value, value => new StorageId(value));
+            version.HasOne<FuelStorage>().WithMany().HasForeignKey(v => v.StorageId).OnDelete(DeleteBehavior.Restrict);
+            version.HasIndex(v => new { v.TenantId, v.StorageId, v.Number }).IsUnique();
+            version.Property(v => v.Points).HasColumnType("jsonb").HasConversion(PointsJson.Converter, PointsJson.Comparer);
+            version.Ignore(v => v.DomainEvents);
+            version.Ignore(v => v.AggregateKey);
         });
     }
 }
