@@ -9,6 +9,8 @@
     <ProjectReference Include="../Karry.Modules.Fuel.Contracts/Karry.Modules.Fuel.Contracts.csproj" />
     <!-- A storage stands on a site of the company. -->
     <ProjectReference Include="../../Organization/Karry.Modules.Organization.Contracts/Karry.Modules.Organization.Contracts.csproj" />
+    <!-- A refuel names a machine and its tank. -->
+    <ProjectReference Include="../../Assets/Karry.Modules.Assets.Contracts/Karry.Modules.Assets.Contracts.csproj" />
     <!-- Signed dips: the envelope Trust records and who may sign on a site. -->
     <ProjectReference Include="../../Trust/Karry.Modules.Trust.Contracts/Karry.Modules.Trust.Contracts.csproj" />
     <ProjectReference Include="../../Identity/Karry.Modules.Identity.Contracts/Karry.Modules.Identity.Contracts.csproj" />

@@ -86,6 +86,11 @@ public sealed class FuelEvidence(IEnvelopeRecorder envelopes, IFieldSigners sign
         return flags;
     }
 
+    /// <summary>Both envelopes of a co-signed record, the first signer's then the second's; a final rejection when Trust refuses either.</summary>
+    public async Task<HandlerOutcome.Rejected?> RecordBothAsync(VerifiedCommand command, ISyncTransaction transaction, (SignedFuel First, SignedFuel Second) both, CancellationToken cancellationToken) =>
+        await RecordAsync(command, transaction, both.First.Payload, cancellationToken).ConfigureAwait(false)
+        ?? await RecordAsync(command, transaction, both.Second.Payload, cancellationToken).ConfigureAwait(false);
+
     /// <summary>The envelope with the device's signature; a final rejection when Trust refuses it.</summary>
     public async Task<HandlerOutcome.Rejected?> RecordAsync(VerifiedCommand command, ISyncTransaction transaction, SignedPayload payload, CancellationToken cancellationToken)
     {
