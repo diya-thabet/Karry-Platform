@@ -73,6 +73,11 @@ on the site (`SIGNER_NOT_ALLOWED`) are stored with those flags and returned as a
 the wrong shape (extra members such as litres, a dip over 20 000 mm, a bad photo hash), an envelope bound to another
 record, an unknown storage, an ID reused with another envelope. The same command again is accepted without a new row.
 
+As built (P3.9 slice 2): the tablet pulls two collections, `fuelStorages` (the site's active tanks and bowsers: id, code,
+kind, product, name, capacity) and `fuelCalibrations` (id, storage, number, effective-from date, points as string pairs).
+An archived or moved storage, and its tables, come as removes. Tables never change, so they ride with their storage's
+first appearance or when added. The tablet shows litres at once; the server stays the reader of record.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)
