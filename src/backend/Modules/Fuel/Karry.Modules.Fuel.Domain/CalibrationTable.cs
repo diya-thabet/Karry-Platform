@@ -72,6 +72,27 @@ public sealed class CalibrationTable
         return Math.Round(litres, 2, MidpointRounding.ToEven);
     }
 
+    /// <summary>
+    /// What one 0.1 cm step of the dipstick is worth in litres at this level (the step up, or down at the top of the table):
+    /// the least a dip can tell apart there, so a difference smaller than this is a reading, not a loss (ADR-0046 §3).
+    /// </summary>
+    public Result<decimal> StepLitresAt(decimal dipCm)
+    {
+        var here = LitresAt(dipCm);
+        if (!here.IsSuccess)
+        {
+            return here.Error;
+        }
+
+        var neighbour = LitresAt(dipCm + 0.1m);
+        if (!neighbour.IsSuccess)
+        {
+            neighbour = LitresAt(dipCm - 0.1m);
+        }
+
+        return neighbour.IsSuccess ? Math.Abs(neighbour.Value - here.Value) : neighbour.Error;
+    }
+
     private static bool IsPoint(CalibrationPoint point) => IsDip(point.DipCm) && IsVolume(point.Litres);
 
     private static bool IsDip(decimal cm) => cm is >= 0 and <= MaxDipCm && decimal.Round(cm, 1) == cm;
