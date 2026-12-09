@@ -15,7 +15,7 @@ namespace Karry.Modules.Fuel.Tests;
 public sealed class OtherUseTests(FuelHost host) : IClassFixture<FuelHost>
 {
     [Fact]
-    [Trait("TestCase", "TC-P3-FUEL-014")]
+    [Trait("TestCase", "TC-P3-FUEL-012")]
     public async Task An_other_use_stands_pending_until_a_site_manager_approves_it_once()
     {
         var yard = await FuelYard.CreateAsync(host);

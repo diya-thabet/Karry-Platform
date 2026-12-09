@@ -97,7 +97,7 @@ describe("the fuel entry of the field home (US-P3-FUEL-01)", () => {
     expect(onBack).toHaveBeenCalled();
   });
 
-  it("TC-P3-FUEL-013: offline, a dip is typed with a comma, estimated from the table, photographed and signed into the outbox", async () => {
+  it("TC-P3-FUEL-021: offline, a dip is typed with a comma, estimated from the table, photographed and signed into the outbox", async () => {
     const { db, device } = await tablet();
     const { onDone } = await open(db, device);
 
@@ -170,7 +170,7 @@ function typeDelivery(values: Record<string, string>) {
 }
 
 describe("a delivery on the tablet (US-P3-FUEL-02)", () => {
-  it("TC-P3-FUEL-014: offline, the note and both dips are typed, compared, photographed and signed into the outbox", async () => {
+  it("TC-P3-FUEL-022: offline, the note and both dips are typed, compared, photographed and signed into the outbox", async () => {
     const { db, device } = await tablet();
     const { onDone } = await open(db, device);
 
@@ -241,7 +241,7 @@ async function fillRefuel() {
 }
 
 describe("a refuel signed by two people on the tablet (US-P3-FUEL-03, ADR-0052)", () => {
-  it("TC-P3-FUEL-015: offline, the attendant signs, the receiver unlocks with their own PIN, and one command carries both signatures", async () => {
+  it("TC-P3-FUEL-011: offline, the attendant signs, the receiver unlocks with their own PIN, and one command carries both signatures", async () => {
     const { db, device } = await tablet();
     const { onDone, i18n } = await open(db, device);
 
@@ -337,7 +337,7 @@ describe("fuel for something else (US-P3-FUEL-05)", () => {
     await photograph("Photographier le totalisateur après", "Photo du totalisateur après prise");
   }
 
-  it("TC-P3-FUEL-016: offline, who gets the fuel and why are typed, both photos taken, and one signed command waits for the site manager", async () => {
+  it("TC-P3-FUEL-012: offline, who gets the fuel and why are typed, both photos taken, and one signed command waits for the site manager", async () => {
     const { db, device } = await tablet();
     const { onDone } = await open(db, device);
 
