@@ -21,27 +21,29 @@ function litresText(hundredths: bigint): string {
   return `${text.slice(0, -2)}.${text.slice(-2)}`;
 }
 
+interface Row { mm: bigint; cents: bigint }
+
+/** The two points of the table around a dip (the dip may be on either), or null outside the table. */
+function segmentAround(rows: Row[], dip: bigint): [Row, Row] | null {
+  const index = rows.findIndex((row, i) => i > 0 && row.mm >= dip);
+  const low = rows[index - 1];
+  const high = rows[index];
+  return low !== undefined && high !== undefined && dip >= low.mm ? [low, high] : null;
+}
+
 /**
  * The litres a dip reads in a calibration table (ADR-0046 §2): linear between the two points around it, exact decimals,
  * rounded to 0.01 L half to even, as the server reads it (the vectors of tests/vectors/fuel-litres.json). A dip is whole
  * millimetres, as signed. Null outside the table. This is the tablet's estimate; the server stays the reader of record.
  */
 export function litresAt(points: readonly Point[], dipMm: number): string | null {
-  const rows = points.map(([cm, litres]) => ({ mm: scaled(cm, 1), cents: scaled(litres, 2) }));
   const dip = BigInt(dipMm);
-  const first = rows[0];
-  const last = rows[rows.length - 1];
-  if (first === undefined || last === undefined || dip < first.mm || dip > last.mm) {
+  const segment = segmentAround(points.map(([cm, litres]) => ({ mm: scaled(cm, 1), cents: scaled(litres, 2) })), dip);
+  if (segment === null) {
     return null;
   }
 
-  let upper = 1;
-  while ((rows[upper]?.mm ?? dip) < dip) {
-    upper++;
-  }
-
-  const low = rows[upper - 1] ?? first;
-  const high = rows[upper] ?? first;
+  const [low, high] = segment;
   return litresText(low.cents + roundHalfEven((dip - low.mm) * (high.cents - low.cents), high.mm - low.mm));
 }
 
