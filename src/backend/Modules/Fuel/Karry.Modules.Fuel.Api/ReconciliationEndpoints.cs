@@ -22,12 +22,7 @@ internal static class ReconciliationEndpoints
 
     private static async Task<Results<Ok<ReconciliationReport>, ProblemHttpResult>> ReadAsync([AsParameters] ReconciliationCall call, DateOnly? from = null, DateOnly? to = null)
     {
-        if (from is null)
-        {
-            return ReconciliationOperations.PeriodInvalid.ToProblem();
-        }
-
-        var report = await call.Reconciliations.ReportAsync(call.Id, from.Value, to ?? from.Value, call.Context.RequestAborted).ConfigureAwait(false);
+        var report = await call.Reconciliations.ReportAsync(call.Id, from, to, call.Context.RequestAborted).ConfigureAwait(false);
         return report.IsSuccess ? TypedResults.Ok(report.Value) : report.Error.ToProblem();
     }
 }

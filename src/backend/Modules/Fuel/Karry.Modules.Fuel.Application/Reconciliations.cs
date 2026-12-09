@@ -103,20 +103,33 @@ public sealed class ReconciliationOperations(StorageOperations storages, StockRe
 
     public static readonly Error PeriodInvalid = Error.Validation("fuel.period_invalid", $"Choose a period of 1 to {MaxDays} days, from the earlier day to the later.");
 
-    public async Task<Result<ReconciliationReport>> ReportAsync(StorageId id, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    /// <summary>The storage is looked for first (one of another company is not found), then the period is checked; no end day means the start day.</summary>
+    public async Task<Result<ReconciliationReport>> ReportAsync(StorageId id, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
     {
-        if (to < from || to.DayNumber - from.DayNumber >= MaxDays)
-        {
-            return PeriodInvalid;
-        }
-
         var storage = await storages.GetAsync(id, cancellationToken).ConfigureAwait(false);
         if (!storage.IsSuccess)
         {
             return storage.Error;
         }
 
-        var zone = await readings.ZoneOfAsync(storage.Value, cancellationToken).ConfigureAwait(false);
+        if (from is not { } start)
+        {
+            return PeriodInvalid;
+        }
+
+        var end = to ?? start;
+        if (end < start || end.DayNumber - start.DayNumber >= MaxDays)
+        {
+            return PeriodInvalid;
+        }
+
+        return await ReconcileAsync(storage.Value, start, end, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<Result<ReconciliationReport>> ReconcileAsync(FuelStorage storage, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var id = storage.Id;
+        var zone = await readings.ZoneOfAsync(storage, cancellationToken).ConfigureAwait(false);
         var opening = await readings.LatestBeforeAsync(id, zone, SiteDay.StartOf(from, zone), cancellationToken).ConfigureAwait(false);
         var closing = await readings.LatestBeforeAsync(id, zone, SiteDay.StartOf(to.AddDays(1), zone), cancellationToken).ConfigureAwait(false);
         var report = new ReconciliationReport { StorageId = id.Value, From = from, To = to, Status = "reconciled", Opening = opening, Closing = closing };
