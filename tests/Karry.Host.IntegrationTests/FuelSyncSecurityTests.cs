@@ -14,8 +14,22 @@ namespace Karry.Host.IntegrationTests;
 [Trait("Story", "US-P3-FUEL-03")]
 public sealed class FuelSyncSecurityTests(SyncHost host) : IClassFixture<SyncHost>
 {
-    private sealed record Scene(TestTablet Tablet, TestTablet Other, Guid Operator, Guid Receiver, Guid Machine, Guid Storage, DateTimeOffset At)
+    private sealed record Scene
     {
+        public required TestTablet Tablet { get; init; }
+
+        public required TestTablet Other { get; init; }
+
+        public required Guid Operator { get; init; }
+
+        public required Guid Receiver { get; init; }
+
+        public required Guid Machine { get; init; }
+
+        public required Guid Storage { get; init; }
+
+        public required DateTimeOffset At { get; init; }
+
         public required string Admin { get; init; }
     }
 
@@ -25,7 +39,17 @@ public sealed class FuelSyncSecurityTests(SyncHost host) : IClassFixture<SyncHos
         var storage = await StorageWithTableAsync(host, host.Admin(company), company.North);
         var tablets = (await host.TabletAsync(company), await host.TabletAsync(company));
         host.Clock.Advance(TimeSpan.FromMinutes(30));
-        return new Scene(tablets.Item1, tablets.Item2, company.Operator, company.Roaming, company.Excavator, storage, host.Clock.GetUtcNow().AddMinutes(-2)) { Admin = host.Admin(company) };
+        return new Scene
+        {
+            Tablet = tablets.Item1,
+            Other = tablets.Item2,
+            Operator = company.Operator,
+            Receiver = company.Roaming,
+            Machine = company.Excavator,
+            Storage = storage,
+            At = host.Clock.GetUtcNow().AddMinutes(-2),
+            Admin = host.Admin(company),
+        };
     }
 
     /// <summary>What the server answered for the one command: its status, its code and its flags.</summary>
