@@ -105,8 +105,12 @@ const litresOf = (estimate: Estimate | null): string | null => (estimate !== nul
 function Comparison({ before, after, delivered }: { before: Estimate | null; after: Estimate | null; delivered: string }) {
   const { t } = useTranslation();
   const [low, high] = [litresOf(before), litresOf(after)];
+  if (low === null || high === null) {
+    return null;
+  }
+
   const note = amount(delivered, { min: 0, max: limits.maxDeliveryLitres });
-  if (low === null || high === null || note === undefined) {
+  if (note === undefined) {
     return null;
   }
 
