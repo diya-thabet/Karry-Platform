@@ -136,6 +136,64 @@ function ReviewStep({ machine, fields, signer, onBack, onNext }: { machine: Stor
   );
 }
 
+interface Screen { environment: FormEnvironment; storage: FuelStorageRow; machine: StoredAsset; onDone: () => void; onCancel: () => void }
+
+interface Draft { fields: DispenseFields; photos: DispensePhotos; step: Step; capture: Capture | null }
+
+/** The part of the screen the refuel is at: the camera, the form, the review or the receiver's signature. */
+function Steps({ screen, draft, set }: { screen: Screen; draft: Draft; set: (next: Partial<Draft>) => void }) {
+  const { t } = useTranslation();
+  const { environment, storage, machine } = screen;
+  const now = environment.now ?? (() => new Date());
+  const meter = useMeter(environment, machine);
+  const { fields, photos } = draft;
+  const target = { storage, machine, meter };
+  const built = dispenseRecord(dispenseFormOf({ id: "", target, fields, photos, at: now() }));
+  const refused = "refused" in built ? built.refused : null;
+  const receive = async (receiver: { userId: string }) => {
+    const saved = await signDispense(environment, { target, fields, photos, receiverId: receiver.userId });
+    if (saved) {
+      screen.onDone();
+    }
+
+    return saved;
+  };
+
+  if (draft.capture !== null) {
+    const which = draft.capture;
+    return <PhotoStep environment={environment} label={t(`field.fuel.dispense.photo.${which}`)} onPhoto={(photo: Photo) => { set({ photos: { ...photos, [which]: photo }, capture: null }); }} onCancel={() => { set({ capture: null }); }} />;
+  }
+
+  if (draft.step === "form") {
+    return (
+      <FormStep machine={machine} fields={fields} refused={refused} unit={meter?.unit ?? null} photos={photos} ready={refused === null && photos.before !== null && photos.after !== null}
+        onType={(name, value) => { set({ fields: { ...fields, [name]: value } }); }} onPhoto={(capture) => { set({ capture }); }} onReview={() => { set({ step: "review" }); }} />
+    );
+  }
+
+  if (draft.step === "review") {
+    return <ReviewStep machine={machine} fields={fields} signer={{ name: environment.session.name, at: now() }} onBack={() => { set({ step: "form" }); }} onNext={() => { set({ step: "receiver" }); }} />;
+  }
+
+  return <ReceiverStep environment={environment} summary={<Summary machine={machine} fields={fields} />} onReceiver={receive} onBack={() => { set({ step: "review" }); }} />;
+}
+
+/** The refuel of a chosen machine: the header, the storage and machine, and the step the refuel is at. */
+function RefuelScreen(screen: Screen) {
+  const { t } = useTranslation();
+  const { environment, storage, machine } = screen;
+  const [draft, setDraft] = useState<Draft>({ fields: emptyDispenseFields, photos: { before: null, after: null, meter: null }, step: "form", capture: null });
+  useEffect(() => { preloadParts(); }, []);
+  return (
+    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 p-4">
+      <FuelHeader title={t("field.fuel.dispense.title")} session={environment.session} back={{ label: t("field.fuel.dispense.cancel"), onBack: screen.onCancel }} />
+      <StorageCard storage={storage} />
+      <p className="font-mono text-xl font-bold">{machine.code} <span className="font-sans font-medium">{machine.name}</span></p>
+      <Steps screen={screen} draft={draft} set={(next) => { setDraft({ ...draft, ...next }); }} />
+    </div>
+  );
+}
+
 /**
  * A refuel of a machine from a tank or bowser (US-P3-FUEL-03, ADR-0046, ADR-0052): the machine, the litres, the
  * dispenser's totalizer before and after with their photos, the machine's meter if it has one; the attendant signs, then
@@ -144,51 +202,16 @@ function ReviewStep({ machine, fields, signer, onBack, onNext }: { machine: Stor
  */
 export function FuelDispense({ environment, storage, onDone, onCancel }: { environment: FormEnvironment; storage: FuelStorageRow; onDone: () => void; onCancel: () => void }) {
   const { t } = useTranslation();
-  const { session } = environment;
-  const now = environment.now ?? (() => new Date());
   const [machine, setMachine] = useState<StoredAsset | null>(null);
-  const [fields, setFields] = useState<DispenseFields>(emptyDispenseFields);
-  const [photos, setPhotos] = useState<DispensePhotos>({ before: null, after: null, meter: null });
-  const [step, setStep] = useState<Step>("form");
-  const [capture, setCapture] = useState<Capture | null>(null);
-  const meter = useMeter(environment, machine);
   // A stable function: the finder looks the machines up again whenever it changes, and would drop the one chosen.
   const find = useCallback((text: string) => findMachine(environment.db, text), [environment.db]);
-  useEffect(() => { preloadParts(); }, []);
-
   if (machine === null) {
+    const { session } = environment;
     return (
       <MachineFinder find={find} scanner={environment.scanner} onBack={onCancel} onChoose={setMachine} title={t("field.fuel.dispense.title")}
         who={t("field.unlock.user", { name: session.name, employeeId: session.employeeId })} />
     );
   }
 
-  const target = { storage, machine, meter };
-  const built = dispenseRecord(dispenseFormOf({ id: "", target, fields, photos, at: now() }));
-  const refused = "refused" in built ? built.refused : null;
-  const receive = async (receiver: { userId: string }) => {
-    const saved = await signDispense(environment, { target, fields, photos, receiverId: receiver.userId });
-    if (saved) {
-      onDone();
-    }
-
-    return saved;
-  };
-
-  return (
-    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 p-4">
-      <FuelHeader title={t("field.fuel.dispense.title")} session={session} back={{ label: t("field.fuel.dispense.cancel"), onBack: onCancel }} />
-      <StorageCard storage={storage} />
-      <p className="font-mono text-xl font-bold">{machine.code} <span className="font-sans font-medium">{machine.name}</span></p>
-      {capture !== null && (
-        <PhotoStep environment={environment} label={t(`field.fuel.dispense.photo.${capture}`)} onPhoto={(photo: Photo) => { setPhotos({ ...photos, [capture]: photo }); setCapture(null); }} onCancel={() => { setCapture(null); }} />
-      )}
-      {capture === null && step === "form" && (
-        <FormStep machine={machine} fields={fields} refused={refused} unit={meter?.unit ?? null} photos={photos} ready={refused === null && photos.before !== null && photos.after !== null}
-          onType={(name, value) => { setFields({ ...fields, [name]: value }); }} onPhoto={setCapture} onReview={() => { setStep("review"); }} />
-      )}
-      {step === "review" && <ReviewStep machine={machine} fields={fields} signer={{ name: session.name, at: now() }} onBack={() => { setStep("form"); }} onNext={() => { setStep("receiver"); }} />}
-      {step === "receiver" && <ReceiverStep environment={environment} summary={<Summary machine={machine} fields={fields} />} onReceiver={receive} onBack={() => { setStep("review"); }} />}
-    </div>
-  );
+  return <RefuelScreen environment={environment} storage={storage} machine={machine} onDone={onDone} onCancel={onCancel} />;
 }
