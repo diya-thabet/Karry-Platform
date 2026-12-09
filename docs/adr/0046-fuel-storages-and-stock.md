@@ -73,6 +73,25 @@ on the site (`SIGNER_NOT_ALLOWED`) are stored with those flags and returned as a
 the wrong shape (extra members such as litres, a dip over 20 000 mm, a bad photo hash), an envelope bound to another
 record, an unknown storage, an ID reused with another envelope. The same command again is accepted without a new row.
 
+As built (P3.9 slice 2): the tablet pulls two collections, `fuelStorages` (the site's active tanks and bowsers: id, code,
+kind, product, name, capacity) and `fuelCalibrations` (id, storage, number, effective-from date, points as string pairs).
+An archived or moved storage, and its tables, come as removes. Tables never change, so they ride with their storage's
+first appearance or when added. The tablet shows litres at once; the server stays the reader of record.
+
+As built (P3.9 slice 3): `fuel.delivery.record.v1` carries a signed `fuel.delivery` record: supplier, note number, ordered
+and delivered litres (to 0.01 L, at most 1 000 000), the dips before and after in whole mm, an optional temperature
+(−30 to 80 °C), the time, and the photos of the note and (optionally) the supplier's meter. The server reads both dips
+with the one table in force when it was made and stores each, the difference as `measured_litres` (what really went in),
+and the note's `delivered_litres` as the supplier's claim; RULE-FUEL-01 (the variance and its tolerance) is P3.10's, computed
+from these columns. Flags as for a dip, plus `DELIVERY_NOT_MEASURABLE` when either dip could not be read. Append-only
+`fuel.deliveries`; the portal lists them at `GET /fuel/storages/{id}/deliveries`.
+
+As built (P3.9 slice 4): a machine's own fuel tank capacity lives on the asset, not in Fuel (`assets.assets.fuel_tank_litres`,
+numeric(7,1), null = unknown): `PUT /assets/{id}/fuel-tank {capacityLitres}` (more than 0, at most 10 000 L, to 0.1 L; null
+clears; asset registry permission; a disposed asset keeps its tank), ledgered as `assets.asset_fuel_tank_changed.v1`, shown
+as `fuelTankLitres` on the asset and in the tablet's asset row. The refuel's rule (RULE-FUEL-02) reads it. A portal control
+to set it comes with the tablet slice.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)

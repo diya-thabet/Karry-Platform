@@ -446,6 +446,9 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   Slice 3: the opening stock, declared after a fresh sign-in. 3 merged (#379).
   Slice 4: portal screens (`apps/portal/src/fuel`). **P3.8 complete; next P3.9** (fuel records on the tablet; storages need an `ISyncSource`).
   P3.9 slice 1: signed tank dip `fuel.dip.record.v1` (litres read server-side, flagged never refused), portal list `GET /fuel/storages/{id}/dips`. Next: slice 2 (storages and tables as an `ISyncSource`; run the Host suite).
+  P3.9 slice 2: `FuelSync` (`fuelStorages`, `fuelCalibrations`) pushes the site's storages and tables to tablets. Next: slice 3 `fuel.delivery.v1`.
+  P3.9 slice 3: signed delivery `fuel.delivery.record.v1` (note + dips before/after; litres read server-side; `fuel.deliveries` append-only; portal list). Next: slice 4 (Assets: machine tank capacity).
+  P3.9 slice 4: `assets.assets.fuel_tank_litres` + `PUT /assets/{id}/fuel-tank`, in the asset row for tablets. Portal control still to build (slice 8). Next: slice 5 (Trust: two signatures on one record, needs an ADR).
   For the owner: only the tenant admin (second factor) adds a calibration table; say if site managers should too.
   For the owner: confirm a site manager may manage storages without a second factor, and that a bowser never changes site.
   A module layer joins `Karry.slnx` only in the PR that gives it code (the coverage gate counts an empty project as 0 %).

@@ -145,6 +145,11 @@ namespace Karry.Modules.Assets.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("disposed_at");
 
+                    b.Property<decimal?>("FuelTankLitres")
+                        .HasPrecision(7, 1)
+                        .HasColumnType("numeric(7,1)")
+                        .HasColumnName("fuel_tank_litres");
+
                     b.Property<string>("LabelToken")
                         .IsRequired()
                         .HasMaxLength(26)

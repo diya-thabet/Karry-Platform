@@ -58,12 +58,33 @@ public sealed partial record DipRecord
     private static partial Regex EvidenceHash();
 }
 
+/// <summary>A signed record on its way in: the storage it is about, the command that brought it and its signed envelope.</summary>
+public sealed record SignedAt(FuelStorage Storage, VerifiedCommand Command, SignedFuel Fuel);
+
 /// <summary>What a signed fuel record leaves beside itself in the upload's transaction: its envelope, checked and stored by Trust.</summary>
 public sealed class FuelEvidence(IEnvelopeRecorder envelopes, IFieldSigners signers, ITenantContext tenant)
 {
     /// <summary>Whether the signer may not sign on the tablet's site now (Identity: a field user with a role there).</summary>
     public async Task<bool> SignerRefusedAsync(Guid signer, Guid siteId, CancellationToken cancellationToken) =>
         await signers.RefusalAsync(signer, siteId, cancellationToken).ConfigureAwait(false) is not null;
+
+    /// <summary>What is off about where and by whom a record came: a storage of another site, a signer no longer allowed there.</summary>
+    public async Task<IReadOnlyList<string>> CircumstanceFlagsAsync(SignedAt call, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        var flags = new List<string>();
+        if (call.Storage.SiteId != call.Command.SiteId)
+        {
+            flags.Add(DipFlags.NotOnSite);
+        }
+
+        if (await SignerRefusedAsync(call.Fuel.Signer, call.Command.SiteId, cancellationToken).ConfigureAwait(false))
+        {
+            flags.Add(DipFlags.SignerNotAllowed);
+        }
+
+        return flags;
+    }
 
     /// <summary>The envelope with the device's signature; a final rejection when Trust refuses it.</summary>
     public async Task<HandlerOutcome.Rejected?> RecordAsync(VerifiedCommand command, ISyncTransaction transaction, SignedPayload payload, CancellationToken cancellationToken)
@@ -91,24 +112,50 @@ public interface IDipStore
     Task AddAsync(FuelDip dip, CancellationToken cancellationToken);
 }
 
-/// <summary>Reads a dip in litres with the table in force on the site's day of the reading; no table, or a dip outside it, is flagged.</summary>
+/// <summary>Reads dips in litres with the table in force on the site's day of the reading; no table, or a dip outside it, is flagged.</summary>
 public sealed class DipLitres(ICalibrationStore calibrations, Organization.Contracts.ISiteDirectory sites)
 {
     public async Task<DipLitresRead> ReadAsync(DipMeasure measure, Guid siteId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(measure);
-        var versions = await calibrations.ListAsync(measure.StorageId, cancellationToken).ConfigureAwait(false);
-        var site = await sites.FindAsync(siteId, cancellationToken).ConfigureAwait(false);
-        var day = SiteDay.Of(measure.At, site?.TimeZone);
-        if (CalibrationVersion.InForce(versions, day) is not { } version)
+        var version = await InForceAsync(measure.StorageId, measure.At, siteId, cancellationToken).ConfigureAwait(false);
+        if (version is null)
         {
             return new DipLitresRead { Flags = [DipFlags.NoCalibration] };
         }
 
-        var litres = CalibrationTable.From(version.Points).Value.LitresAt(measure.DipMm / 10m);
-        return litres.IsSuccess
-            ? new DipLitresRead { Litres = litres.Value, CalibrationNumber = version.Number }
-            : new DipLitresRead { CalibrationNumber = version.Number, Flags = [DipFlags.OutOfRange] };
+        var litres = LitresOf(version, measure.DipMm);
+        return litres is null
+            ? new DipLitresRead { CalibrationNumber = version.Number, Flags = [DipFlags.OutOfRange] }
+            : new DipLitresRead { Litres = litres, CalibrationNumber = version.Number };
+    }
+
+    /// <summary>Both dips of a delivery, read with the one table in force when it was made.</summary>
+    public async Task<DeliveryLitresRead> ReadAsync(DeliveryMeasure measure, Guid siteId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(measure);
+        var version = await InForceAsync(measure.StorageId, measure.At, siteId, cancellationToken).ConfigureAwait(false);
+        if (version is null)
+        {
+            return new DeliveryLitresRead { Flags = [DipFlags.NoCalibration, DeliveryFlags.NotMeasurable] };
+        }
+
+        var (before, after) = (LitresOf(version, measure.DipBeforeMm), LitresOf(version, measure.DipAfterMm));
+        var flags = before is null || after is null ? new[] { DipFlags.OutOfRange, DeliveryFlags.NotMeasurable } : [];
+        return new DeliveryLitresRead { LitresBefore = before, LitresAfter = after, CalibrationNumber = version.Number, Flags = flags };
+    }
+
+    private async Task<CalibrationVersion?> InForceAsync(StorageId storage, DateTimeOffset at, Guid siteId, CancellationToken cancellationToken)
+    {
+        var versions = await calibrations.ListAsync(storage, cancellationToken).ConfigureAwait(false);
+        var site = await sites.FindAsync(siteId, cancellationToken).ConfigureAwait(false);
+        return CalibrationVersion.InForce(versions, SiteDay.Of(at, site?.TimeZone));
+    }
+
+    private static decimal? LitresOf(CalibrationVersion version, int dipMm)
+    {
+        var litres = CalibrationTable.From(version.Points).Value.LitresAt(dipMm / 10m);
+        return litres.IsSuccess ? litres.Value : null;
     }
 }
 
@@ -123,8 +170,6 @@ public sealed class RecordDip(IDipStore dips, IStorageStore storages, FuelEviden
     public const string Name = "fuel.dip.record.v1";
 
     public static readonly HandlerOutcome.Rejected Invalid = new("fuel.dip_invalid", Retryable: false);
-
-    public static readonly HandlerOutcome.Rejected EnvelopeMismatch = new("fuel.envelope_mismatch", Retryable: false);
 
     /// <summary>Another signed record already has this dip's ID.</summary>
     public static readonly HandlerOutcome.Rejected DipExists = new("fuel.dip_exists", Retryable: false);
@@ -167,53 +212,36 @@ public sealed class RecordDip(IDipStore dips, IStorageStore storages, FuelEviden
             return (null, Invalid);
         }
 
-        var (signed, problem) = SignedPayloads.Read(payload, new SignedRecordKey(DipRecord.Type, record.DipId, 1));
-        return problem switch
-        {
-            SignedPayloadProblem.None => (new SignedDip(record, signed!), null),
-            SignedPayloadProblem.EnvelopeMismatch => (null, EnvelopeMismatch),
-            _ => (null, Invalid),
-        };
+        var (signed, problem) = SignedFuel.Bind(payload, new SignedRecordKey(DipRecord.Type, record.DipId, 1), Invalid);
+        return signed is null ? (null, problem) : (new SignedDip(record, signed), null);
     }
 
     private async Task<HandlerOutcome> StoredAsync(SignedDip signed, VerifiedCommand command, FuelStorage storage, CancellationToken cancellationToken)
     {
         var measure = signed.Record.Measure();
         var read = await litres.ReadAsync(measure, command.SiteId, cancellationToken).ConfigureAwait(false);
-        var flags = new List<string>(read.Flags);
-        if (storage.SiteId != command.SiteId)
+        var flags = await evidence.CircumstanceFlagsAsync(new SignedAt(storage, command, signed.Fuel), cancellationToken).ConfigureAwait(false);
+        var entry = new DipEntry
         {
-            flags.Add(DipFlags.NotOnSite);
-        }
-
-        if (await evidence.SignerRefusedAsync(signed.Signer, command.SiteId, cancellationToken).ConfigureAwait(false))
-        {
-            flags.Add(DipFlags.SignerNotAllowed);
-        }
-
-        var provenance = new DipProvenance
-        {
-            SiteId = command.SiteId,
-            SignerId = signed.Signer,
-            DeviceId = command.DeviceId,
-            EnvelopeId = signed.EnvelopeId,
-            CommandId = command.CommandId,
-            RecordHash = signed.PayloadHash,
+            Id = new DipId(signed.Record.DipId),
+            Measure = measure,
+            Read = read with { Flags = [.. read.Flags, .. flags] },
+            Provenance = signed.Fuel.ProvenanceOf(command),
         };
-        var entry = new DipEntry { Id = new DipId(signed.Record.DipId), Measure = measure, Read = read with { Flags = flags }, Provenance = provenance };
         var dip = FuelDip.Record(clock, tenant.Current ?? throw new InvalidOperationException("A sync command is handled in its tenant."), entry);
         await dips.AddAsync(dip, cancellationToken).ConfigureAwait(false);
-        return flags.Count == 0 ? new HandlerOutcome.Accepted(dip.Id.Value) : new HandlerOutcome.Conflict(dip.Id.Value, flags);
+        return dip.Flags.Count == 0 ? new HandlerOutcome.Accepted(dip.Id.Value) : new HandlerOutcome.Conflict(dip.Id.Value, dip.Flags);
     }
 
-    /// <summary>A dip record with its signed payload; the envelope's members are read once Trust's rules are known to hold.</summary>
-    private sealed record SignedDip(DipRecord Record, SignedPayload Payload)
+    /// <summary>A dip record with the envelope it is bound to.</summary>
+    private sealed record SignedDip(DipRecord Record, SignedFuel Fuel)
     {
-        public Guid EnvelopeId =>
-            Payload.Envelope.TryGetProperty("envelopeId", out var id) && Guid.TryParse(id.GetString(), out var parsed) ? parsed : Guid.Empty;
+        public SignedPayload Payload => Fuel.Payload;
 
-        public string PayloadHash => Payload.Envelope.GetProperty("payloadHash").GetString()!;
+        public Guid EnvelopeId => Fuel.EnvelopeId;
 
-        public Guid Signer => Guid.Parse(Payload.Envelope.GetProperty("signer").GetProperty("userId").GetString()!);
+        public string PayloadHash => Fuel.PayloadHash;
+
+        public Guid Signer => Fuel.Signer;
     }
 }

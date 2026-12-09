@@ -6,7 +6,11 @@ namespace Karry.Modules.Assets.Infrastructure;
 
 /// <summary>A machine as the field app keeps it (<c>@karry/offline</c> <c>AssetRow</c>): <see cref="LabelCode"/> is what its QR label encodes.</summary>
 public sealed record AssetSyncRow(
-    Guid Id, string Code, string Name, string Type, Guid SiteId, string Status, string? Make, string? Model, string? SerialNumber, string? Plate, string LabelCode);
+    Guid Id, string Code, string Name, string Type, Guid SiteId, string Status, string? Make, string? Model, string? SerialNumber, string? Plate, string LabelCode)
+{
+    /// <summary>The machine's own fuel tank in litres; null when unknown.</summary>
+    public decimal? FuelTankLitres { get; init; }
+}
 
 public sealed record MeterSyncRow(Guid Id, Guid AssetId, string Kind, string Unit, string Status);
 
@@ -45,7 +49,8 @@ internal sealed class AssetsSync(AssetsDbContext db) : ISyncSource
     }
 
     private static AssetSyncRow Row(Asset a) => new(
-        a.Id.Value, a.Code, a.Name, a.Type, a.SiteId, AssetRules.StatusCode(a.Status), a.Make, a.Model, a.SerialNumber, a.Plate, AssetLabels.Text(a.LabelToken));
+        a.Id.Value, a.Code, a.Name, a.Type, a.SiteId, AssetRules.StatusCode(a.Status), a.Make, a.Model, a.SerialNumber, a.Plate, AssetLabels.Text(a.LabelToken))
+    { FuelTankLitres = a.FuelTankLitres };
 
     private static MeterSyncRow Row(Meter m) => new(m.Id.Value, m.AssetId.Value, AssetRules.MeterKindCode(m.Kind), MeterRules.UnitCode(m.Kind), MeterRules.StatusCode(m.Status));
 }

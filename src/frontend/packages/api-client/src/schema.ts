@@ -1924,6 +1924,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/storages/{storageId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFuelDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -1982,6 +1998,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["MoveAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{assetId}/fuel-tank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetAssetFuelTank"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3003,6 +3035,11 @@ export interface components {
             /** Format: date */
             acquiredOn: null | string;
         };
+        /** @description The machine's own fuel tank, in litres; null says it has none or it is unknown. */
+        AssetFuelTankRequest: {
+            /** Format: double */
+            capacityLitres: null | number | string;
+        };
         /**
          * @description A new asset on a site; it starts `active`. `Meters` null gives it its type's default meters from 0, installed
          *     on the acquisition date (else today); an empty list gives it none.
@@ -3070,6 +3107,11 @@ export interface components {
             /** Format: date-time */
             disposedAt: null | string;
             version: string;
+            /**
+             * Format: double
+             * @description What the machine's own fuel tank holds, in litres; null when unknown.
+             */
+            fuelTankLitres?: null | number | string;
         };
         /** @description `Status`: active, in-repair, idle or disposed. */
         AssetStatusRequest: {
@@ -3481,6 +3523,32 @@ export interface components {
             netKg: number | string;
             products: components["schemas"]["TotalLine"][];
             customers: components["schemas"]["TotalLine"][];
+        };
+        /** @description Newest first. */
+        DeliveryListResponse: {
+            items: components["schemas"]["DeliveryResponse"][];
+        };
+        /** @description A delivery as the supplier's note and the dips tell it: `DeliveredLitres` is the note's, `MeasuredLitres` the dips' difference. */
+        DeliveryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            supplier: string;
+            noteNumber: string;
+            /** Format: double */
+            orderedLitres: number | string;
+            /** Format: double */
+            deliveredLitres: number | string;
+            /** Format: double */
+            measuredLitres?: null | number | string;
+            /** Format: double */
+            temperatureC?: null | number | string;
+            /** Format: int32 */
+            calibrationNumber?: null | number | string;
+            flags: string[];
+            /** Format: uuid */
+            signerId: string;
         };
         /** @description Densities as the API receives them (t/m³; moisture as a mass fraction). */
         DensityInput: {
@@ -12346,6 +12414,37 @@ export interface operations {
             };
         };
     };
+    ListFuelDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListAssetTypes: {
         parameters: {
             query?: never;
@@ -12560,6 +12659,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AssetMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetAssetFuelTank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetFuelTankRequest"];
             };
         };
         responses: {

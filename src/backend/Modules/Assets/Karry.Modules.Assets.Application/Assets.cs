@@ -337,6 +337,21 @@ public sealed class AssetOperations(
         return await SaveAsync(asset.Value, asset.Value.SetStatus(company.Clock, parsed.Value, caller.Subject), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>The machine's fuel tank capacity in litres (null clears it), for the refuel's check (P3.9).</summary>
+    public async Task<Result<Asset>> SetFuelTankAsync(AssetId id, decimal? litres, CancellationToken cancellationToken)
+    {
+        var asset = await ManagedAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!asset.IsSuccess)
+        {
+            return asset;
+        }
+
+        var tank = AssetRules.FuelTank(litres);
+        return tank.IsSuccess
+            ? await SaveAsync(asset.Value, asset.Value.SetFuelTank(company.Clock, tank.Value, caller.Subject), cancellationToken).ConfigureAwait(false)
+            : tank.Error;
+    }
+
     /// <summary>Today on the company's clock (its settings' time zone).</summary>
     public Task<DateOnly> TodayAsync(CancellationToken cancellationToken) => company.TodayAsync(cancellationToken);
 

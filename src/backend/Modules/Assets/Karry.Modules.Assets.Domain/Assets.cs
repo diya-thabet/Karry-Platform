@@ -80,6 +80,11 @@ public sealed record AssetLabelReissued(Guid AssetId, string Code, string? Actor
 [AuditSubject("asset", nameof(AssetId))]
 public sealed record AssetPhotoChanged(Guid AssetId, string Code, string? Sha256, string? Actor) : DomainEvent;
 
+/// <summary>The asset's fuel tank capacity in litres changed (null: it has none).</summary>
+[EventType("assets.asset_fuel_tank_changed.v1")]
+[AuditSubject("asset", nameof(AssetId))]
+public sealed record AssetFuelTankChanged(Guid AssetId, string Code, decimal? From, decimal? To, string? Actor) : DomainEvent;
+
 [EventType("assets.asset_status_changed.v1")]
 [AuditSubject("asset", nameof(AssetId))]
 public sealed record AssetStatusChanged(Guid AssetId, string Code, string From, string To, string? Actor) : DomainEvent;
@@ -152,6 +157,9 @@ public sealed class Asset : AggregateRoot<AssetId>, ITenantOwned
     public DateTimeOffset ChangedAt { get; private set; }
 
     public DateTimeOffset? DisposedAt { get; private set; }
+
+    /// <summary>What the machine's own fuel tank holds, in litres; null when unknown. A refuel above it is flagged (RULE-FUEL-02).</summary>
+    public decimal? FuelTankLitres { get; private set; }
 
     /// <summary>The record version (PostgreSQL <c>xmin</c>): changes with every save; a form sends it back as <c>If-Match</c> (H-C1).</summary>
     public uint Version { get; private set; }
@@ -251,6 +259,27 @@ public sealed class Asset : AggregateRoot<AssetId>, ITenantOwned
         return true;
     }
 
+    /// <summary>The fuel tank becomes <paramref name="litres"/> (null: unknown); false when unchanged. A disposed asset keeps its tank.</summary>
+    public Result<bool> SetFuelTank(TimeProvider clock, decimal? litres, string? actor)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (Status == AssetStatus.Disposed)
+        {
+            return AssetRules.Disposed;
+        }
+
+        if (litres == FuelTankLitres)
+        {
+            return false;
+        }
+
+        var from = FuelTankLitres;
+        FuelTankLitres = litres;
+        ChangedAt = clock.GetUtcNow();
+        Raise(new AssetFuelTankChanged(Id.Value, Code, from, litres, actor) { OccurredAt = ChangedAt });
+        return true;
+    }
+
     /// <summary>New status; false when unchanged. Leaving <see cref="AssetStatus.Disposed"/> counts the asset again.</summary>
     public bool SetStatus(TimeProvider clock, AssetStatus status, string? actor)
     {
@@ -304,6 +333,12 @@ public static partial class AssetRules
 
     public static readonly Error StatusInvalid = Error.Validation("assets.status_invalid", "The status is active, in-repair, idle or disposed.");
 
+    /// <summary>The most a machine's fuel tank holds (the biggest haul trucks carry about 5 000 L).</summary>
+    public const decimal FuelTankMaxLitres = 10_000m;
+
+    public static readonly Error FuelTankInvalid = Error.Validation(
+        "assets.fuel_tank_invalid", $"A fuel tank holds more than 0 and at most {FuelTankMaxLitres:0} litres, to 0.1 L.");
+
     public static readonly Error Disposed = Error.Conflict("assets.asset_disposed", "A disposed asset keeps its details; bring it back into use first.");
 
     public static Error TextTooLong(string field, int max) =>
@@ -315,6 +350,13 @@ public static partial class AssetRules
     public static Error AcquiredOnInvalid(DateOnly today) =>
         Error.Validation("assets.acquired_on_invalid", $"The acquisition date is from {FirstYear}-01-01 to today.")
             .With("today", today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>The tank capacity (litres); null clears it.</summary>
+    public static Result<decimal?> FuelTank(decimal? litres)
+    {
+        var valid = litres is not { } l || (l is > 0 and <= FuelTankMaxLitres && decimal.Round(l, 1) == l);
+        return valid ? litres : FuelTankInvalid;
+    }
 
     public static Result<string> Code(string? code)
     {
