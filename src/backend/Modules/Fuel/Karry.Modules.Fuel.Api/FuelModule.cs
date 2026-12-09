@@ -75,6 +75,7 @@ public sealed class FuelModule : IModule
             .WithName("RestoreFuelStorage");
 
         CalibrationEndpoints.Map(endpoints);
+        OpeningStockEndpoints.Map(endpoints);
     }
 
     private static async Task<Ok<StorageListResponse>> ListAsync(

@@ -16,6 +16,8 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
 
     public DbSet<CalibrationVersion> Calibrations => Set<CalibrationVersion>();
 
+    public DbSet<OpeningStock> OpeningStocks => Set<OpeningStock>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -50,6 +52,22 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
             version.Property(v => v.Points).HasColumnType("jsonb").HasConversion(PointsJson.Converter, PointsJson.Comparer);
             version.Ignore(v => v.DomainEvents);
             version.Ignore(v => v.AggregateKey);
+        });
+        modelBuilder.Entity<OpeningStock>(opening =>
+        {
+            opening.ToTable("opening_stocks", t => t.HasCheckConstraint("ck_opening_stocks_values", "number > 0 AND litres >= 0"));
+            opening.HasKey(o => o.Id);
+            opening.Property(o => o.Id).HasConversion(id => id.Value, value => new OpeningStockId(value)).ValueGeneratedNever();
+            opening.Property(o => o.StorageId).HasConversion(id => id.Value, value => new StorageId(value));
+            opening.HasOne<FuelStorage>().WithMany().HasForeignKey(o => o.StorageId).OnDelete(DeleteBehavior.Restrict);
+            opening.HasIndex(o => new { o.TenantId, o.StorageId, o.Number }).IsUnique();
+            opening.Property(o => o.On).HasColumnName("measured_on");
+            opening.Property(o => o.DipCm).HasPrecision(6, 1);
+            opening.Property(o => o.Litres).HasPrecision(12, 2);
+            opening.Property(o => o.Reason).HasMaxLength(OpeningStock.ReasonMaxLength);
+            opening.Property(o => o.RecordedBy).HasMaxLength(255);
+            opening.Ignore(o => o.DomainEvents);
+            opening.Ignore(o => o.AggregateKey);
         });
     }
 }

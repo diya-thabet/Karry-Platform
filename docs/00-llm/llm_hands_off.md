@@ -442,7 +442,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **P3.7 is done** (#368 to #375).
 - **P3.8** (`p3.8-plan.md`): slice 1, the `Fuel` module and `CalibrationTable` (merged, #376).
   Slice 2a: tanks and bowsers (`fuel.storages`, RLS, `/api/v1/fuel/storages`). 2a merged (#377).
-  Slice 2b: calibration versions and CSV import. Next: slice 3, the signed opening stock.
+  Slice 2b: calibration versions and CSV import. 2b merged (#378).
+  Slice 3: the opening stock, declared after a fresh sign-in. Next: slice 4, the portal screens.
   For the owner: only the tenant admin (second factor) adds a calibration table; say if site managers should too.
   For the owner: confirm a site manager may manage storages without a second factor, and that a bowser never changes site.
   A module layer joins `Karry.slnx` only in the PR that gives it code (the coverage gate counts an empty project as 0 %).

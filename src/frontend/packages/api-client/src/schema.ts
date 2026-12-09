@@ -1892,6 +1892,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/storages/{storageId}/opening-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFuelOpeningStocks"];
+        put?: never;
+        post: operations["RecordFuelOpeningStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -4161,6 +4177,34 @@ export interface components {
             policy: string;
             storedTareAllowed: boolean;
             version: string;
+        };
+        /** @description An opening stock as the API receives it; `On` is the site's today when not said. */
+        OpeningStockInput: {
+            /** Format: double */
+            dipCm?: null | number | string;
+            /** Format: date */
+            on?: null | string;
+            reason?: null | string;
+        };
+        /** @description Oldest first; the last one counts. */
+        OpeningStockListResponse: {
+            items: components["schemas"]["OpeningStockResponse"][];
+        };
+        OpeningStockResponse: {
+            /** Format: int32 */
+            number: number | string;
+            /** Format: date */
+            on: string;
+            /** Format: double */
+            dipCm: number | string;
+            /** Format: double */
+            litres: number | string;
+            /** Format: int32 */
+            calibrationNumber: number | string;
+            reason?: null | string;
+            recordedBy?: null | string;
+            /** Format: date-time */
+            recordedAt: string;
         };
         /** @description Every tenant, by name, and the MRR totals by currency. */
         OperatorTenantListResponse: {
@@ -12142,6 +12186,90 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListFuelOpeningStocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningStockListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordFuelOpeningStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningStockInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpeningStockResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

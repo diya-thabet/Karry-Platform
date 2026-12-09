@@ -58,6 +58,12 @@ tenant admin only. The CSV is two columns (dip cm, litres); with `;` or tabs a d
 read, with commas the numbers use a dot; a value that is too precise is refused, never rounded. The table's top is not
 checked against the storage's capacity.
 
+As built (P3.8 slice 3): the "signature" of the opening stock (US-P3-FUEL-01 AC2) is the portal's, as for a reversal's
+countersignature (ADR-0051 §2): a declaration after a recent sign-in, ledgered under the person's name; office users
+hold no signing key. `fuel.stock.open` (tenant admin, site manager, storekeeper). The litres come from the dip and the
+table in force on the day measured, never typed. Append-only (`fuel.opening_stocks`): a correction is a new one with a
+reason of 10 to 500 characters, and the last one counts.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)
