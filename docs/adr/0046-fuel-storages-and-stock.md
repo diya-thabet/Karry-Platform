@@ -92,6 +92,14 @@ clears; asset registry permission; a disposed asset keeps its tank), ledgered as
 as `fuelTankLitres` on the asset and in the tablet's asset row. The refuel's rule (RULE-FUEL-02) reads it. A portal control
 to set it comes with the tablet slice.
 
+As built (P3.9 slice 6): `fuel.dispense.record.v1` carries a `fuel.dispense` record signed by the attendant and, in
+`coSignature`, by the receiver (ADR-0052): storage, machine, litres (more than 0, at most 50 000, to 0.01 L), the
+dispenser's totalizer before and after with their photos, the machine's meter (both or neither) with an optional photo.
+Stored with flags, never refused: `LITRES_OVER_TANK` (RULE-FUEL-02: more than 105 % of the machine's tank when known),
+`ASSET_UNKNOWN`, `ASSET_NOT_ON_SITE`, `RECEIVER_NOT_ALLOWED`, `RECEIVER_IS_ATTENDANT`, plus the storage and signer flags of a dip. The
+tolerance is a constant (`DispenseRules.TankTolerance`) until P3.10 makes it a setting. The meter against the shift
+entries (RULE-FUEL-03) is P3.10's. Append-only `fuel.dispenses`; the portal lists them at `GET /fuel/storages/{id}/dispenses`.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)
