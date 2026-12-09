@@ -88,6 +88,14 @@ public sealed class AssetsModule : IModule
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("MoveAsset");
 
+        endpoints.MapPut("/{assetId:guid}/fuel-tank", SetFuelTankAsync)
+            .RequirePermission(AssetsPermissions.RegistryManage)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("SetAssetFuelTank");
+
         endpoints.MapPost("/{assetId:guid}/status", SetAssetStatusAsync)
             .RequirePermission(AssetsPermissions.RegistryManage)
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -260,6 +268,9 @@ public sealed class AssetsModule : IModule
 
     private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> MoveAssetAsync(Guid assetId, AssetMoveRequest request, [AsParameters] AssetCall call) =>
         Respond(await call.Assets.MoveAsync(new AssetId(assetId), request.SiteId, call.CancellationToken).ConfigureAwait(false), call.Response);
+
+    private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> SetFuelTankAsync(Guid assetId, AssetFuelTankRequest request, [AsParameters] AssetCall call) =>
+        Respond(await call.Assets.SetFuelTankAsync(new AssetId(assetId), request.CapacityLitres, call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static async Task<Results<Ok<AssetResponse>, ProblemHttpResult>> SetAssetStatusAsync(Guid assetId, AssetStatusRequest request, [AsParameters] AssetCall call) =>
         Respond(await call.Assets.SetStatusAsync(new AssetId(assetId), request.Status, call.CancellationToken).ConfigureAwait(false), call.Response);
@@ -443,6 +454,9 @@ internal readonly record struct PageQuery([property: FromQuery(Name = "cursor")]
 /// <summary><c>Status</c>: active, in-repair, idle or disposed.</summary>
 public sealed record AssetStatusRequest(string? Status);
 
+/// <summary>The machine's own fuel tank, in litres; null says it has none or it is unknown.</summary>
+public sealed record AssetFuelTankRequest(decimal? CapacityLitres);
+
 public sealed record AssetTypeListResponse(IReadOnlyList<AssetTypeResponse> Items);
 
 /// <summary>A machine type: its default meters (<c>hours</c>, <c>km</c>) and component templates; the apps translate the codes.</summary>
@@ -467,13 +481,16 @@ public sealed record AssetResponse(
     Guid SiteId, string Status, string Label, AssetPhotoResponse? Photo, IReadOnlyList<SiteAssignmentResponse> Sites, DateTimeOffset CreatedAt, DateTimeOffset ChangedAt,
     DateTimeOffset? DisposedAt, string Version)
 {
+    /// <summary>What the machine's own fuel tank holds, in litres; null when unknown.</summary>
+    public decimal? FuelTankLitres { get; init; }
+
     public static AssetResponse From(Asset asset)
     {
         ArgumentNullException.ThrowIfNull(asset);
         return new(asset.Id.Value, asset.Code, asset.Name, asset.Type, asset.Make, asset.Model, asset.SerialNumber, asset.Plate, asset.Year, asset.AcquiredOn,
             asset.SiteId, AssetRules.StatusCode(asset.Status), AssetLabels.Text(asset.LabelToken),
             asset.Photo is { } photo ? new AssetPhotoResponse(photo.Sha256, photo.ContentType, photo.Bytes) : null, [.. asset.Sites.OrderBy(s => s.From).Select(s => new SiteAssignmentResponse(s.SiteId, s.From))],
-            asset.CreatedAt, asset.ChangedAt, asset.DisposedAt, RecordVersionHttp.ETag(asset.Version));
+            asset.CreatedAt, asset.ChangedAt, asset.DisposedAt, RecordVersionHttp.ETag(asset.Version)) { FuelTankLitres = asset.FuelTankLitres };
     }
 }
 
