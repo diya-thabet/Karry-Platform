@@ -98,15 +98,19 @@ function PhotoButton({ taken, takeLabel, takenLabel, onClick }: { taken: boolean
   );
 }
 
+/** The litres of an estimate, or null while there is none (no dip yet, no table, or off the table). */
+const litresOf = (estimate: Estimate | null): string | null => (estimate !== null && "litres" in estimate ? estimate.litres : null);
+
 /** What the two dips say went in, set beside what the note says: litres, to 0.01, each from the table in force. */
 function Comparison({ before, after, delivered }: { before: Estimate | null; after: Estimate | null; delivered: string }) {
   const { t } = useTranslation();
+  const [low, high] = [litresOf(before), litresOf(after)];
   const note = amount(delivered, { min: 0, max: limits.maxDeliveryLitres });
-  if (before === null || after === null || !("litres" in before) || !("litres" in after) || note === undefined) {
+  if (low === null || high === null || note === undefined) {
     return null;
   }
 
-  return <p role="status" className="text-lg font-semibold">{t("field.fuel.delivery.variance", { measured: Number(litresBetween(before.litres, after.litres)), note })}</p>;
+  return <p role="status" className="text-lg font-semibold">{t("field.fuel.delivery.variance", { measured: Number(litresBetween(low, high)), note })}</p>;
 }
 
 interface FormStepProps extends FieldsProps {
