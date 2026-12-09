@@ -81,6 +81,9 @@ public static class IntegrityRules
     /// <summary>A truck created at the desk for an unknown plate, open until someone verifies it (US-P3-SAL-04 AC2, P3.2).</summary>
     public const string UnverifiedTruck = "RULE-WB-09";
 
+    /// <summary>A storage whose opening + deliveries − dispenses − closing dip is off by more than the tolerance and the dipstick (US-P3-FUEL-04 AC3).</summary>
+    public const string TankVariance = "RULE-FUEL-04";
+
     /// <summary>A fact signed by someone who may not sign on the site's tablets (threat R-13).</summary>
     public const string UnknownSigner = "RULE-FO-09";
 

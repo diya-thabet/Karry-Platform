@@ -2449,5 +2449,8 @@
   "portal.fuel.flag.ASSET_UNKNOWN": "ߡߊߛߌ߲ ߕߍ ߘߐ߲",
   "portal.fuel.flag.ASSET_NOT_ON_SITE": "ߡߊߛߌ߲ ߕߍ ߣߌ߲ ߛߌߕߍ ߟߊ",
   "portal.fuel.flag.RECEIVER_NOT_ALLOWED": "Ta-kɛla ߕߍ ߛߐ߲ߣߊ",
-  "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Ta-kɛla ߦߋ ߔߐ߲ߔߎ ߓߊ߯ߙߊߞߍߟߊ ߦߍߙߍ ߦߋ"
+  "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Ta-kɛla ߦߋ ߔߐ߲ߔߎ ߓߊ߯ߙߊߞߍߟߊ ߦߍߙߍ ߦߋ",
+  "portal.integrity.rule.RULE-FUEL-04.title": "ߕߊ߲ߞߌ ߓߍ߯ߙߍ",
+  "portal.integrity.rule.RULE-FUEL-04.description": "ߕߊ߲ߞߌ ߞߐߣߐ ߡߌߣߍ ߓߍ ߢߍ: min ߕߎ߲ ߓߋ ߊ ߞߐߣߐ߸ ߣߌ min ߘߏ߲ߣߊ߸ ߞߊ min ߓߐߙߊ ߓߐ ߊ ߟߊ߸ ߊ ߓߍ ߓߐ ߖߊߎߜ߭ߋ ߛߐߙߐ ߟߊ߸ ߞߊ ߓߐ ߛߍߙߍ ߞߐߣߐ.",
+  "portal.integrity.threshold.varianceTolerancePercent": "ߕߊ߲ߞߌ ߓߍ߯ߙߍ ߛߍߙߍ"
 }

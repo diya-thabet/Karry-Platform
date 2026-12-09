@@ -2449,5 +2449,8 @@
   "portal.fuel.flag.ASSET_UNKNOWN": "Machine inconnue",
   "portal.fuel.flag.ASSET_NOT_ON_SITE": "Machine hors du site",
   "portal.fuel.flag.RECEIVER_NOT_ALLOWED": "Receveur non autorisé",
-  "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Le receveur est le pompiste"
+  "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Le receveur est le pompiste",
+  "portal.integrity.rule.RULE-FUEL-04.title": "Écart de cuve",
+  "portal.integrity.rule.RULE-FUEL-04.description": "Le stock d’une cuve est cohérent : ce qu’elle contenait, plus ce qui est entré, moins ce qui est sorti, correspond à ce que la jauge trouve, dans la tolérance et dans ce que la jauge permet de distinguer.",
+  "portal.integrity.threshold.varianceTolerancePercent": "Tolérance sur l’écart de cuve"
 }

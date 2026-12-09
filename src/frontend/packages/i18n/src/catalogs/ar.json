@@ -2449,5 +2449,8 @@
   "portal.fuel.flag.ASSET_UNKNOWN": "آلة غير معروفة",
   "portal.fuel.flag.ASSET_NOT_ON_SITE": "الآلة ليست في هذا الموقع",
   "portal.fuel.flag.RECEIVER_NOT_ALLOWED": "المستلم غير مخوَّل",
-  "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "المستلم هو عامل المضخة"
+  "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "المستلم هو عامل المضخة",
+  "portal.integrity.rule.RULE-FUEL-04.title": "فرق الخزان",
+  "portal.integrity.rule.RULE-FUEL-04.description": "مخزون الخزان متوازن: ما كان فيه، زائد ما دخل، ناقص ما خرج، يطابق ما يجده القياس، ضمن التسامح وما يمكن لمقياس العمق تمييزه.",
+  "portal.integrity.threshold.varianceTolerancePercent": "التسامح في فرق الخزان"
 }

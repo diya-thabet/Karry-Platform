@@ -471,6 +471,7 @@
           "Karry.Modules.Fuel.Contracts": "[1.0.0, )",
           "Karry.Modules.Fuel.Domain": "[1.0.0, )",
           "Karry.Modules.Identity.Contracts": "[1.0.0, )",
+          "Karry.Modules.Integrity.Contracts": "[1.0.0, )",
           "Karry.Modules.Organization.Contracts": "[1.0.0, )",
           "Karry.Modules.Trust.Contracts": "[1.0.0, )",
           "NodaTime": "[3.3.5, )"
@@ -489,6 +490,12 @@
         }
       },
       "karry.modules.identity.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.integrity.contracts": {
         "type": "Project",
         "dependencies": {
           "Karry.SharedKernel": "[1.0.0, )"

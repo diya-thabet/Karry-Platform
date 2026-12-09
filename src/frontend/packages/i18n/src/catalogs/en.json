@@ -2449,5 +2449,8 @@
   "portal.fuel.flag.ASSET_UNKNOWN": "Machine unknown",
   "portal.fuel.flag.ASSET_NOT_ON_SITE": "Machine not on this site",
   "portal.fuel.flag.RECEIVER_NOT_ALLOWED": "Receiver not allowed",
-  "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Receiver is the attendant"
+  "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Receiver is the attendant",
+  "portal.integrity.rule.RULE-FUEL-04.title": "Tank variance",
+  "portal.integrity.rule.RULE-FUEL-04.description": "A storage's stock adds up: what it held, plus what came in, minus what went out, matches what the dip finds, within the tolerance and what the dipstick can tell.",
+  "portal.integrity.threshold.varianceTolerancePercent": "Tolerance on the tank variance"
 }
