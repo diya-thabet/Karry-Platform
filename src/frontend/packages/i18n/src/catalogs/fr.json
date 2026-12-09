@@ -2399,5 +2399,15 @@
   "field.fuel.otherUse.reasonHelp": "Au moins 10 caractères : dites pourquoi ce carburant est donné.",
   "field.fuel.otherUse.sign": "Signer",
   "field.fuel.otherUse.failed": "L’enregistrement n’a pas pu être gardé sur la tablette. Réessayez.",
-  "field.fuel.otherUse.saved": "Signé et gardé sur la tablette ; il part vers le serveur dès que le réseau est là, puis attend un chef de site."
+  "field.fuel.otherUse.saved": "Signé et gardé sur la tablette ; il part vers le serveur dès que le réseau est là, puis attend un chef de site.",
+  "portal.assets.fuelTank": "Réservoir de carburant",
+  "portal.assets.fuelTankValue": "Le réservoir de la machine contient {litres} L.",
+  "portal.assets.fuelTankUnset": "Taille du réservoir non renseignée : les ravitaillements de cette machine ne sont pas comparés à une taille.",
+  "portal.assets.fuelTankCapacity": "Taille du réservoir (L)",
+  "portal.assets.fuelTankHelp": "Au dixième de litre, jusqu’à 10 000. Un ravitaillement de plus que cela, plus 5 %, est signalé pour contrôle.",
+  "portal.assets.fuelTankInvalid": "Saisissez une taille supérieure à 0 et jusqu’à 10 000 litres, avec une décimale au plus.",
+  "portal.assets.fuelTankSave": "Enregistrer la taille du réservoir",
+  "portal.assets.fuelTankClear": "Effacer la taille du réservoir",
+  "portal.assets.fuelTankSaved": "Taille du réservoir enregistrée",
+  "portal.assets.fuelTankCleared": "Taille du réservoir effacée"
 }

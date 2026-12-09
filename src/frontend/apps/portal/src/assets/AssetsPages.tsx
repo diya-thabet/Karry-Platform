@@ -15,6 +15,7 @@ import { EntryHistory } from "../verification/EntryHistory";
 import { EntriesReadPermission } from "../verification/queue";
 import { todayIn } from "../sites/api";
 import { LabelPrintDialog, LabelPanel, MetersPanel, PhotoPanel, PlacePanel } from "./AssetPanels";
+import { FuelTankPanel } from "./FuelTankPanel";
 import {
   assetKey, assetsKey, AssetsManagePermission, assetStatuses, maxLabels, useAssetTypes, useSiteNames, type Asset, type AssetChangeInput, type AssetInput,
 } from "./api";
@@ -188,6 +189,7 @@ export function AssetPage({ assetId }: { assetId?: string }) {
       <div className="flex max-w-4xl flex-col gap-8">
         <AssetForm key={asset.data.id} asset={asset.data} />
         <PlacePanel asset={asset.data} />
+        <FuelTankPanel asset={asset.data} />
         <div className="grid gap-8 lg:grid-cols-2">
           <PhotoPanel asset={asset.data} />
           <LabelPanel asset={asset.data} />

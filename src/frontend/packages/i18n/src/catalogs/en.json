@@ -2399,5 +2399,15 @@
   "field.fuel.otherUse.reasonHelp": "At least 10 characters: say why this fuel is given.",
   "field.fuel.otherUse.sign": "Sign",
   "field.fuel.otherUse.failed": "The record could not be saved on the tablet. Try again.",
-  "field.fuel.otherUse.saved": "Signed and kept on the tablet; it goes to the server when the network is there, then waits for a site manager."
+  "field.fuel.otherUse.saved": "Signed and kept on the tablet; it goes to the server when the network is there, then waits for a site manager.",
+  "portal.assets.fuelTank": "Fuel tank",
+  "portal.assets.fuelTankValue": "The machine's tank holds {litres} L.",
+  "portal.assets.fuelTankUnset": "Tank size not set: refuels of this machine are not compared with a tank size.",
+  "portal.assets.fuelTankCapacity": "Tank size (L)",
+  "portal.assets.fuelTankHelp": "To a tenth of a litre, up to 10 000. A refuel of more than this, plus 5 %, is flagged for review.",
+  "portal.assets.fuelTankInvalid": "Enter a size above 0 and up to 10 000 litres, with one decimal at most.",
+  "portal.assets.fuelTankSave": "Save the tank size",
+  "portal.assets.fuelTankClear": "Clear the tank size",
+  "portal.assets.fuelTankSaved": "Tank size saved",
+  "portal.assets.fuelTankCleared": "Tank size cleared"
 }
