@@ -323,10 +323,22 @@ public sealed partial class TicketIssuingTests(WeighbridgeHost host) : IClassFix
 
     private sealed record Joined(DbConnection Connection, DbTransaction Transaction) : ISyncTransaction;
 
+    /// <summary>
+    /// <paramref name="minutesAgo"/> before now, but never yesterday: the quarry's prices start today, so just after
+    /// midnight UTC a weighing dated "a while ago" would have no price.
+    /// </summary>
+    private static DateTimeOffset EarlierToday(int minutesAgo)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var floor = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddMinutes(2);
+        var wanted = now.AddMinutes(-minutesAgo);
+        return wanted > floor ? wanted : floor;
+    }
+
     /// <summary>A truck of the quarry, empty at 14 250 kg then full at 40 730 kg, as the weighmaster signs it.</summary>
     private static JsonObject Record(Quarry quarry, TicketNumber number)
     {
-        var at = DateTimeOffset.UtcNow.AddMinutes(-30);
+        var at = EarlierToday(30);
         var record = new JsonObject
         {
             ["ticketId"] = Guid.CreateVersion7().ToString(),
