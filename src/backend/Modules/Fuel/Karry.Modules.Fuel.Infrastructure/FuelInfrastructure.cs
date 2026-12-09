@@ -20,6 +20,7 @@ public static class FuelInfrastructure
         services.AddScoped<StorageOperations>();
         services.AddScoped<ICalibrationStore, CalibrationStore>();
         services.AddScoped<CalibrationOperations>();
+        services.AddScoped<DemoFuelSeeder>();
         services.AddScoped<IOpeningStockStore, OpeningStockStore>();
         services.AddScoped<OpeningStockOperations>();
         services.AddScoped<IDipStore, DipStore>();
