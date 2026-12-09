@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../Karry.Modules.Fuel.Domain/Karry.Modules.Fuel.Domain.csproj" />
     <ProjectReference Include="../Karry.Modules.Fuel.Contracts/Karry.Modules.Fuel.Contracts.csproj" />
+    <ProjectReference Include="../../Integrity/Karry.Modules.Integrity.Contracts/Karry.Modules.Integrity.Contracts.csproj" />
     <!-- A storage stands on a site of the company. -->
     <ProjectReference Include="../../Organization/Karry.Modules.Organization.Contracts/Karry.Modules.Organization.Contracts.csproj" />
     <!-- A refuel names a machine and its tank. -->

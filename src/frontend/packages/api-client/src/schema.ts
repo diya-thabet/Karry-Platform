@@ -1988,6 +1988,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/storages/{storageId}/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadFuelReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -4255,6 +4271,15 @@ export interface components {
             amount: number | string;
             currency: string;
         };
+        /** @description What came in and what went out of a storage between two moments, in litres. */
+        MovementTotals: {
+            /** Format: double */
+            delivered: number | string;
+            /** Format: double */
+            refuelled: number | string;
+            /** Format: double */
+            otherUses: number | string;
+        };
         /** @description The MRR of all tenants priced in one currency. */
         MrrTotalResponse: {
             currency: string;
@@ -4781,6 +4806,49 @@ export interface components {
             recordedAt: string;
             recordedBy: null | string;
         };
+        /** @description A storage's reconciliation for a period of site days (US-P3-FUEL-04 AC2). */
+        ReconciliationReport: {
+            /** Format: uuid */
+            storageId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description `reconciled`, `no_opening` (nothing measured before the period) or `no_closing` (nothing measured after the opening measure). */
+            status: string;
+            opening?: null | components["schemas"]["StockPoint"];
+            closing?: null | components["schemas"]["StockPoint"];
+            movements?: null | components["schemas"]["MovementTotals"];
+            /** Format: double */
+            dipUncertainty?: number | string;
+            /** Format: double */
+            tolerancePercent?: number | string;
+            /** @description False when the company switched RULE-FUEL-04 off: the figures show, no flag is raised. */
+            ruleEnabled?: boolean;
+            result?: null | components["schemas"]["ReconciliationResult"];
+        };
+        /** @description What a period's figures say (ADR-0046 §3). */
+        ReconciliationResult: {
+            /**
+             * Format: double
+             * @description Opening + delivered − dispensed − closing: positive is fuel that cannot be accounted for.
+             */
+            variance: number | string;
+            /**
+             * Format: double
+             * @description What the percentage is of: the period's dispensed volume, or the opening when nothing was dispensed.
+             */
+            baseLitres: number | string;
+            /**
+             * Format: double
+             * @description The variance in percent of the base to 0.001, or none when the base is zero.
+             */
+            variancePercent: null | number | string;
+            /** Format: double */
+            toleranceLitres: number | string;
+            /** @description RULE-FUEL-04: the variance is larger than the tolerance and larger than the dip uncertainty. */
+            exceeds: boolean;
+        };
         RecordInvoice: {
             number: string;
             /** Format: double */
@@ -5148,6 +5216,17 @@ export interface components {
         StartSupportSession: {
             code: null | string;
             reason: null | string;
+        };
+        /** @description A moment the stock was measured: a dip read in litres, or the opening stock someone declared (ADR-0046 §2). */
+        StockPoint: {
+            /** Format: date-time */
+            at: string;
+            /** Format: double */
+            dipCm: number | string;
+            /** Format: double */
+            litres: number | string;
+            /** @description `dip` or `opening-stock`. */
+            source: string;
         };
         /** @description A stoppage during the segment. */
         StoppageResponse: {
@@ -12667,6 +12746,49 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReadFuelReconciliation: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

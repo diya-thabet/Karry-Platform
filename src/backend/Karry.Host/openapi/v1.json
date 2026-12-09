@@ -9129,6 +9129,73 @@
         }
       }
     },
+    "/api/v1/fuel/storages/{storageId}/reconciliation": {
+      "get": {
+        "tags": [
+          "ReconciliationEndpoints"
+        ],
+        "operationId": "ReadFuelReconciliation",
+        "parameters": [
+          {
+            "name": "storageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -18558,6 +18625,41 @@
         "description": "Sensitive field `sales.customers.credit-limit`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
         "x-karry-sensitive": "sales.customers.credit-limit"
       },
+      "MovementTotals": {
+        "required": [
+          "delivered",
+          "refuelled",
+          "otherUses"
+        ],
+        "type": "object",
+        "properties": {
+          "delivered": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "refuelled": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "otherUses": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "What came in and what went out of a storage between two moments, in litres."
+      },
       "MrrTotalResponse": {
         "required": [
           "currency",
@@ -20460,6 +20562,147 @@
           }
         }
       },
+      "ReconciliationReport": {
+        "required": [
+          "storageId",
+          "from",
+          "to",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "storageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "description": "`reconciled`, `no_opening` (nothing measured before the period) or `no_closing` (nothing measured after the opening measure)."
+          },
+          "opening": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StockPoint"
+              }
+            ]
+          },
+          "closing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StockPoint"
+              }
+            ]
+          },
+          "movements": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MovementTotals"
+              }
+            ]
+          },
+          "dipUncertainty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "tolerancePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "ruleEnabled": {
+            "type": "boolean",
+            "description": "False when the company switched RULE-FUEL-04 off: the figures show, no flag is raised."
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReconciliationResult"
+              }
+            ]
+          }
+        },
+        "description": "A storage's reconciliation for a period of site days (US-P3-FUEL-04 AC2)."
+      },
+      "ReconciliationResult": {
+        "required": [
+          "variance",
+          "baseLitres",
+          "variancePercent",
+          "toleranceLitres",
+          "exceeds"
+        ],
+        "type": "object",
+        "properties": {
+          "variance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Opening + delivered − dispensed − closing: positive is fuel that cannot be accounted for.",
+            "format": "double"
+          },
+          "baseLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "What the percentage is of: the period's dispensed volume, or the opening when nothing was dispensed.",
+            "format": "double"
+          },
+          "variancePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The variance in percent of the base to 0.001, or none when the base is zero.",
+            "format": "double"
+          },
+          "toleranceLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "exceeds": {
+            "type": "boolean",
+            "description": "RULE-FUEL-04: the variance is larger than the tolerance and larger than the dip uncertainty."
+          }
+        },
+        "description": "What a period's figures say (ADR-0046 §3)."
+      },
       "RecordInvoice": {
         "required": [
           "number",
@@ -21888,6 +22131,42 @@
           }
         },
         "description": "Opens a support session: the company's code, or (break-glass) a written reason."
+      },
+      "StockPoint": {
+        "required": [
+          "at",
+          "dipCm",
+          "litres",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dipCm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "source": {
+            "type": "string",
+            "description": "`dip` or `opening-stock`."
+          }
+        },
+        "description": "A moment the stock was measured: a dip read in litres, or the opening stock someone declared (ADR-0046 §2)."
       },
       "StoppageResponse": {
         "required": [
@@ -23530,6 +23809,9 @@
     },
     {
       "name": "OtherUseEndpoints"
+    },
+    {
+      "name": "ReconciliationEndpoints"
     },
     {
       "name": "AssetsModule"

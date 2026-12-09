@@ -124,3 +124,5 @@ The litres leave the stock whether or not the use is approved; the decision is o
 |---|---|
 | Fixed % tolerance only | False alerts on low-throughput days (P3.0 data) |
 | Store a running stock | A wrong reading would propagate; derived stock re-computes cleanly on late data |
+
+As built (P3.10 slice 2): `GET /fuel/storages/{id}/reconciliation?from=&to=` (site days, at most 31; `fuel.storages.read`) reconciles between the last measure (a dip read in litres, or a declared opening stock, counted from the start of its day) before the period and the last measure in it; deliveries, refuels and other uses (whatever the decision) between the two measures are counted. The dip uncertainty is the step of one 0.1 cm at each measure with the table in force that day. The tolerance is RULE-FUEL-04's `varianceTolerancePercent` (0.1 to 10, default 0.5). Nothing is stored: a late dip changes the next read.

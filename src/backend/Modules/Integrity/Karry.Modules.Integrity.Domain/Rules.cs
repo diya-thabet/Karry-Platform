@@ -52,6 +52,9 @@ public static class RuleCatalog
 
         // P3.2: a truck created at the desk for a plate nobody knew, until someone verifies it (US-P3-SAL-04 AC2).
         new("RULE-WB-09", "low", false, []),
+
+        // P3.10: a storage whose stock does not add up (US-P3-FUEL-04 AC3, ADR-0046 §3).
+        new("RULE-FUEL-04", "high", false, [new("varianceTolerancePercent", 0.5m, 0.1m, 10m, 2, "%")]),
     ];
 
     public static RuleDefinition? Find(string rule) => All.SingleOrDefault(r => string.Equals(r.Code, rule, StringComparison.Ordinal));
