@@ -19,10 +19,15 @@ internal sealed class StockMovements(FuelDbContext db) : IStockMovements
     {
         var delivered = await db.Deliveries.AsNoTracking().Where(d => d.StorageId == storage && d.At > after && d.At <= until)
             .SumAsync(d => (decimal?)d.DeliveredLitres, cancellationToken).ConfigureAwait(false);
-        var refuelled = await db.Dispenses.AsNoTracking().Where(d => d.StorageId == storage && d.At > after && d.At <= until)
-            .SumAsync(d => (decimal?)d.Litres, cancellationToken).ConfigureAwait(false);
-        var other = await db.OtherUses.AsNoTracking().Where(d => d.StorageId == storage && d.At > after && d.At <= until)
-            .SumAsync(d => (decimal?)d.Litres, cancellationToken).ConfigureAwait(false);
-        return new MovementTotals(delivered ?? 0m, refuelled ?? 0m, other ?? 0m);
+        return new MovementTotals(delivered ?? 0m, await RefuelledAsync(storage, after, until, cancellationToken).ConfigureAwait(false),
+            await OtherUsesAsync(storage, after, until, cancellationToken).ConfigureAwait(false));
     }
+
+    private async Task<decimal> RefuelledAsync(StorageId storage, DateTimeOffset after, DateTimeOffset until, CancellationToken cancellationToken) =>
+        await db.Dispenses.AsNoTracking().Where(d => d.StorageId == storage && d.At > after && d.At <= until)
+            .SumAsync(d => (decimal?)d.Litres, cancellationToken).ConfigureAwait(false) ?? 0m;
+
+    private async Task<decimal> OtherUsesAsync(StorageId storage, DateTimeOffset after, DateTimeOffset until, CancellationToken cancellationToken) =>
+        await db.OtherUses.AsNoTracking().Where(d => d.StorageId == storage && d.At > after && d.At <= until)
+            .SumAsync(d => (decimal?)d.Litres, cancellationToken).ConfigureAwait(false) ?? 0m;
 }

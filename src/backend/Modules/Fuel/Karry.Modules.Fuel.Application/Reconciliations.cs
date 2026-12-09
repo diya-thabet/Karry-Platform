@@ -130,11 +130,15 @@ public sealed class ReconciliationOperations(StorageOperations storages, StockRe
             return report with { Status = "no_closing" };
         }
 
-        return await JudgeAsync(report, zone, opening, closing, cancellationToken).ConfigureAwait(false);
+        return await JudgeAsync(report, new Span(zone, opening, closing), cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<ReconciliationReport> JudgeAsync(ReconciliationReport report, string? zone, StockPoint opening, StockPoint closing, CancellationToken cancellationToken)
+    /// <summary>The two measures a period is reconciled between, and the site's time zone.</summary>
+    private sealed record Span(string? Zone, StockPoint Opening, StockPoint Closing);
+
+    private async Task<ReconciliationReport> JudgeAsync(ReconciliationReport report, Span span, CancellationToken cancellationToken)
     {
+        var (zone, opening, closing) = (span.Zone, span.Opening, span.Closing);
         var id = new StorageId(report.StorageId);
         var totals = await movements.TotalsAsync(id, opening.At, closing.At, cancellationToken).ConfigureAwait(false);
         var settings = await integrity.SettingsAsync(IntegrityRules.TankVariance, cancellationToken).ConfigureAwait(false);
