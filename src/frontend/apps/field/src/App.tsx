@@ -118,7 +118,7 @@ function HomeHeader({ who, lock }: { who: string; lock: () => void }) {
 }
 
 /** What the last form saved: a start or an end. */
-const savedTexts = { started: "field.start.saved", ended: "field.end.saved", dip: "field.fuel.dip.saved", delivery: "field.fuel.delivery.saved" } as const;
+const savedTexts = { started: "field.start.saved", ended: "field.end.saved", dip: "field.fuel.dip.saved", delivery: "field.fuel.delivery.saved", dispense: "field.fuel.dispense.saved" } as const;
 
 function SavedNotice({ saved }: { saved: keyof typeof savedTexts }) {
   const { t } = useTranslation();

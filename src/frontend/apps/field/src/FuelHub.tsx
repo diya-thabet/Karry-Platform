@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Droplets, Fuel, Truck } from "lucide-react";
+import { ArrowLeft, Droplets, Fuel, Tractor, Truck } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import type { FuelStorageRow } from "@karry/offline";
 import { Button } from "@karry/ui";
 import { FuelDelivery } from "./FuelDelivery";
+import { FuelDispense } from "./FuelDispense";
 import { FuelDip } from "./FuelDip";
 import type { FormEnvironment } from "./StartShift";
 
-type Action = "dip" | "delivery";
+type Action = "dip" | "delivery" | "dispense";
 
 /** What the hub has signed, for the home's notice. */
-export type FuelSaved = "dip" | "delivery";
+export type FuelSaved = "dip" | "delivery" | "dispense";
 
 function StorageButton({ storage, onChoose }: { storage: FuelStorageRow; onChoose: () => void }) {
   return (
@@ -58,7 +59,7 @@ function StorageList({ storages, onChoose }: { storages: FuelStorageRow[] | null
   return <>{storages.map((row) => <StorageButton key={row.id} storage={row} onChoose={() => { onChoose(row); }} />)}</>;
 }
 
-/** What the tablet can sign on a chosen storage (the dip and the delivery so far). */
+/** What the tablet can sign on a chosen storage (the dip, the delivery and the refuel so far). */
 function ActionList({ onChoose }: { onChoose: (action: Action) => void }) {
   const { t } = useTranslation();
   return (
@@ -71,6 +72,10 @@ function ActionList({ onChoose }: { onChoose: (action: Action) => void }) {
         <Truck aria-hidden className="size-8" />
         {t("field.fuel.action.delivery")}
       </Button>
+      <Button block onClick={() => { onChoose("dispense"); }} className="min-h-20 text-xl">
+        <Tractor aria-hidden className="size-8" />
+        {t("field.fuel.action.dispense")}
+      </Button>
     </>
   );
 }
@@ -82,7 +87,11 @@ function ActionScreen({ environment, chosen, done }: { environment: FormEnvironm
     return <FuelDip environment={environment} storage={storage} onDone={() => { done.onDone("dip"); }} onCancel={done.onCancel} />;
   }
 
-  return action === "delivery" ? <FuelDelivery environment={environment} storage={storage} onDone={() => { done.onDone("delivery"); }} onCancel={done.onCancel} /> : null;
+  if (action === "delivery") {
+    return <FuelDelivery environment={environment} storage={storage} onDone={() => { done.onDone("delivery"); }} onCancel={done.onCancel} />;
+  }
+
+  return action === "dispense" ? <FuelDispense environment={environment} storage={storage} onDone={() => { done.onDone("dispense"); }} onCancel={done.onCancel} /> : null;
 }
 
 /**
