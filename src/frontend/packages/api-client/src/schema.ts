@@ -1924,6 +1924,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/storages/{storageId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFuelDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3481,6 +3497,32 @@ export interface components {
             netKg: number | string;
             products: components["schemas"]["TotalLine"][];
             customers: components["schemas"]["TotalLine"][];
+        };
+        /** @description Newest first. */
+        DeliveryListResponse: {
+            items: components["schemas"]["DeliveryResponse"][];
+        };
+        /** @description A delivery as the supplier's note and the dips tell it: `DeliveredLitres` is the note's, `MeasuredLitres` the dips' difference. */
+        DeliveryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            supplier: string;
+            noteNumber: string;
+            /** Format: double */
+            orderedLitres: number | string;
+            /** Format: double */
+            deliveredLitres: number | string;
+            /** Format: double */
+            measuredLitres?: null | number | string;
+            /** Format: double */
+            temperatureC?: null | number | string;
+            /** Format: int32 */
+            calibrationNumber?: null | number | string;
+            flags: string[];
+            /** Format: uuid */
+            signerId: string;
         };
         /** @description Densities as the API receives them (t/m³; moisture as a mass fraction). */
         DensityInput: {
@@ -12333,6 +12375,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DipListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListFuelDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryListResponse"];
                 };
             };
             /** @description Not Found */

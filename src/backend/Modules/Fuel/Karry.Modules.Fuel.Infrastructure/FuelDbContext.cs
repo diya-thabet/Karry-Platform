@@ -20,6 +20,8 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
 
     public DbSet<FuelDip> Dips => Set<FuelDip>();
 
+    public DbSet<FuelDelivery> Deliveries => Set<FuelDelivery>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -86,6 +88,29 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
             dip.Ignore(d => d.DipCm);
             dip.Ignore(d => d.DomainEvents);
             dip.Ignore(d => d.AggregateKey);
+        });
+        modelBuilder.Entity<FuelDelivery>(delivery =>
+        {
+            delivery.ToTable("deliveries", t => t.HasCheckConstraint("ck_deliveries_values", "dip_before_mm >= 0 AND dip_after_mm >= 0 AND delivered_litres >= 0 AND ordered_litres >= 0"));
+            delivery.HasKey(d => d.Id);
+            delivery.Property(d => d.Id).HasConversion(id => id.Value, value => new DeliveryId(value)).ValueGeneratedNever();
+            delivery.Property(d => d.StorageId).HasConversion(id => id.Value, value => new StorageId(value));
+            delivery.HasOne<FuelStorage>().WithMany().HasForeignKey(d => d.StorageId).OnDelete(DeleteBehavior.Restrict);
+            delivery.HasIndex(d => new { d.TenantId, d.StorageId, d.At });
+            delivery.Property(d => d.Supplier).HasMaxLength(100);
+            delivery.Property(d => d.NoteNumber).HasMaxLength(40);
+            delivery.Property(d => d.OrderedLitres).HasPrecision(12, 2);
+            delivery.Property(d => d.DeliveredLitres).HasPrecision(12, 2);
+            delivery.Property(d => d.TemperatureC).HasPrecision(5, 2);
+            delivery.Property(d => d.LitresBefore).HasPrecision(12, 2);
+            delivery.Property(d => d.LitresAfter).HasPrecision(12, 2);
+            delivery.Property(d => d.MeasuredLitres).HasPrecision(12, 2);
+            delivery.Property(d => d.NotePhoto).HasMaxLength(71);
+            delivery.Property(d => d.MeterPhoto).HasMaxLength(71);
+            delivery.Property(d => d.RecordHash).HasMaxLength(71);
+            delivery.Property(d => d.Flags).HasColumnType("jsonb").HasConversion(FlagsJson.Converter, FlagsJson.Comparer);
+            delivery.Ignore(d => d.DomainEvents);
+            delivery.Ignore(d => d.AggregateKey);
         });
     }
 }

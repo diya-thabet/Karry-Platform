@@ -18,10 +18,10 @@ public sealed class FuelSyncTests(FuelHost host) : IClassFixture<FuelHost>
     {
         var platform = new Person(host.Client, TestTokens.ForPlatformOperator());
         var slug = $"y-{Guid.NewGuid():N}"[..20];
-        var tenant = (await Json(await platform.PostAsync("/api/v1/tenancy/tenants", new { slug, name = slug }))).GetProperty("id").GetGuid();
+        var tenant = (await FuelYard.Json(await platform.PostAsync("/api/v1/tenancy/tenants", new { slug, name = slug }))).GetProperty("id").GetGuid();
         var admin = new Person(host.Client, TestTokens.ForTenant(tenant));
-        var here = await DipCommandTests.SiteAsync(admin);
-        var there = await DipCommandTests.SiteAsync(admin);
+        var here = await FuelYard.SiteAsync(admin);
+        var there = await FuelYard.SiteAsync(admin);
         var tank = await StorageAsync(admin, here, "T-01");
         await StorageAsync(admin, there, "T-02");
         (await admin.PostAsync($"/api/v1/fuel/storages/{tank}/calibrations", new { effectiveFrom = "2026-01-02", csv = "0;0\n100;1000.5" })).EnsureSuccessStatusCode();
@@ -68,8 +68,5 @@ public sealed class FuelSyncTests(FuelHost host) : IClassFixture<FuelHost>
     }
 
     private static async Task<Guid> StorageAsync(Person admin, Guid site, string code) =>
-        (await Json(await admin.PostAsync("/api/v1/fuel/storages", new { siteId = site, code, kind = "tank", product = "diesel", name = "Cuve", capacityLitres = 5000m }))).GetProperty("id").GetGuid();
-
-    private static async Task<JsonElement> Json(HttpResponseMessage response) =>
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.Clone();
+        (await FuelYard.Json(await admin.PostAsync("/api/v1/fuel/storages", new { siteId = site, code, kind = "tank", product = "diesel", name = "Cuve", capacityLitres = 5000m }))).GetProperty("id").GetGuid();
 }

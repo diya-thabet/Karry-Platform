@@ -78,6 +78,14 @@ kind, product, name, capacity) and `fuelCalibrations` (id, storage, number, effe
 An archived or moved storage, and its tables, come as removes. Tables never change, so they ride with their storage's
 first appearance or when added. The tablet shows litres at once; the server stays the reader of record.
 
+As built (P3.9 slice 3): `fuel.delivery.record.v1` carries a signed `fuel.delivery` record: supplier, note number, ordered
+and delivered litres (to 0.01 L, at most 1 000 000), the dips before and after in whole mm, an optional temperature
+(−30 to 80 °C), the time, and the photos of the note and (optionally) the supplier's meter. The server reads both dips
+with the one table in force when it was made and stores each, the difference as `measured_litres` (what really went in),
+and the note's `delivered_litres` as the supplier's claim; RULE-FUEL-01 (the variance and its tolerance) is P3.10's, computed
+from these columns. Flags as for a dip, plus `DELIVERY_NOT_MEASURABLE` when either dip could not be read. Append-only
+`fuel.deliveries`; the portal lists them at `GET /fuel/storages/{id}/deliveries`.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)
