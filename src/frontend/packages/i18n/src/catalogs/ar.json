@@ -2452,5 +2452,10 @@
   "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "المستلم هو عامل المضخة",
   "portal.integrity.rule.RULE-FUEL-04.title": "فرق الخزان",
   "portal.integrity.rule.RULE-FUEL-04.description": "مخزون الخزان متوازن: ما كان فيه، زائد ما دخل، ناقص ما خرج، يطابق ما يجده القياس، ضمن التسامح وما يمكن لمقياس العمق تمييزه.",
-  "portal.integrity.threshold.varianceTolerancePercent": "التسامح في فرق الخزان"
+  "portal.integrity.threshold.varianceTolerancePercent": "التسامح في فرق الخزان",
+  "portal.integrity.rule.RULE-FUEL-02.title": "تزويد يفوق خزان الآلة",
+  "portal.integrity.rule.RULE-FUEL-02.description": "لا يضع التزويد بالوقود في الآلة لترات أكثر مما يتسع له خزانها، ضمن هامش الشركة.",
+  "portal.integrity.threshold.marginPercent": "الهامش فوق خزان الآلة",
+  "portal.integrity.flag.RULE-FUEL-02": "تم وضع {litres, number} لتر في آلة يتسع خزانها لـ {tank, number} لتر (الهامش {margin, number} %).",
+  "portal.integrity.flags.subject.fuel_dispense": "عمليات التزويد"
 }

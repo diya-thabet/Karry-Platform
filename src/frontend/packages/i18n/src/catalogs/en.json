@@ -2452,5 +2452,10 @@
   "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Receiver is the attendant",
   "portal.integrity.rule.RULE-FUEL-04.title": "Tank variance",
   "portal.integrity.rule.RULE-FUEL-04.description": "A storage's stock adds up: what it held, plus what came in, minus what went out, matches what the dip finds, within the tolerance and what the dipstick can tell.",
-  "portal.integrity.threshold.varianceTolerancePercent": "Tolerance on the tank variance"
+  "portal.integrity.threshold.varianceTolerancePercent": "Tolerance on the tank variance",
+  "portal.integrity.rule.RULE-FUEL-02.title": "Refuel over the machine's tank",
+  "portal.integrity.rule.RULE-FUEL-02.description": "A refuel does not put more litres in a machine than its own tank holds, within the company's margin.",
+  "portal.integrity.threshold.marginPercent": "Margin over the machine's tank",
+  "portal.integrity.flag.RULE-FUEL-02": "{litres, number} L were put in a machine whose tank holds {tank, number} L (margin {margin, number} %).",
+  "portal.integrity.flags.subject.fuel_dispense": "Refuels"
 }

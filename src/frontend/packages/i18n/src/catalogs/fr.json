@@ -2452,5 +2452,10 @@
   "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Le receveur est le pompiste",
   "portal.integrity.rule.RULE-FUEL-04.title": "Écart de cuve",
   "portal.integrity.rule.RULE-FUEL-04.description": "Le stock d’une cuve est cohérent : ce qu’elle contenait, plus ce qui est entré, moins ce qui est sorti, correspond à ce que la jauge trouve, dans la tolérance et dans ce que la jauge permet de distinguer.",
-  "portal.integrity.threshold.varianceTolerancePercent": "Tolérance sur l’écart de cuve"
+  "portal.integrity.threshold.varianceTolerancePercent": "Tolérance sur l’écart de cuve",
+  "portal.integrity.rule.RULE-FUEL-02.title": "Plein supérieur au réservoir",
+  "portal.integrity.rule.RULE-FUEL-02.description": "Un ravitaillement ne met pas plus de litres dans une machine que son réservoir n’en contient, dans la marge de l’entreprise.",
+  "portal.integrity.threshold.marginPercent": "Marge au-dessus du réservoir de la machine",
+  "portal.integrity.flag.RULE-FUEL-02": "{litres, number} L ont été mis dans une machine dont le réservoir contient {tank, number} L (marge {margin, number} %).",
+  "portal.integrity.flags.subject.fuel_dispense": "Ravitaillements"
 }

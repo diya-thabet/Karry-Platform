@@ -2452,5 +2452,10 @@
   "portal.fuel.flag.RECEIVER_IS_ATTENDANT": "Ta-kɛla ye pɔnpu baarakɛla yɛrɛ ye",
   "portal.integrity.rule.RULE-FUEL-04.title": "Tanki bɛɛrɛ",
   "portal.integrity.rule.RULE-FUEL-04.description": "Tanki kɔnɔ minɛ bɛ ɲɛ: min tun be a kɔnɔ, ni min donna, ka min bɔra bɔ a la, a bɛ bɔ jauge sɔrɔ la, ka bɔ sɛrɛ kɔnɔ.",
-  "portal.integrity.threshold.varianceTolerancePercent": "Tanki bɛɛrɛ sɛrɛ"
+  "portal.integrity.threshold.varianceTolerancePercent": "Tanki bɛɛrɛ sɛrɛ",
+  "portal.integrity.rule.RULE-FUEL-02.title": "Mashini tanki tɔ̀ɔ̀",
+  "portal.integrity.rule.RULE-FUEL-02.description": "Mashini kɔnɔ tanki bɛ se ka minɛ ni litiri caman ma dɔrɔn, ka bɔ ɲɛmɔgɔ kɔnɔ.",
+  "portal.integrity.threshold.marginPercent": "Mashini tanki kɔnɔ sɛrɛ",
+  "portal.integrity.flag.RULE-FUEL-02": "Litiri {litres, number} donna mashini kɔnɔ min tanki be litiri {tank, number} minɛ (sɛrɛ {margin, number} %).",
+  "portal.integrity.flags.subject.fuel_dispense": "Kaburanti donniw"
 }

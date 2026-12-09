@@ -111,7 +111,7 @@ public interface IDispenseStore
 /// attendant themself); only a payload of the wrong shape, an envelope bound to another record, an envelope Trust
 /// refuses, an unknown storage or an ID reused with other content is refused for good.
 /// </summary>
-public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore storages, FuelEvidence evidence, IAssetDirectory assets, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
+public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore storages, FuelEvidence evidence, IAssetDirectory assets, FuelRuleJudging judging, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
 {
     public const string Name = "fuel.dispense.record.v1";
 
@@ -144,7 +144,7 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
         }
 
         var refused = await evidence.RecordBothAsync(command, transaction, (signed.First, signed.Second), cancellationToken).ConfigureAwait(false);
-        return refused ?? await StoredAsync(signed, command, storage, cancellationToken).ConfigureAwait(false);
+        return refused ?? await StoredAsync(signed, command, storage, transaction, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The record and both its envelopes, bound to each other; a final rejection when any is not right.</summary>
@@ -171,13 +171,15 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
         return stored.EnvelopeId == signed.First.EnvelopeId ? new HandlerOutcome.Accepted(stored.Id.Value) : DispenseExists;
     }
 
-    private async Task<HandlerOutcome> StoredAsync(CoSigned signed, VerifiedCommand command, FuelStorage storage, CancellationToken cancellationToken)
+    private async Task<HandlerOutcome> StoredAsync(CoSigned signed, VerifiedCommand command, FuelStorage storage, ISyncTransaction transaction, CancellationToken cancellationToken)
     {
         var record = signed.Record;
         var circumstances = await evidence.CircumstanceFlagsAsync(new SignedAt(storage, command, signed.First), cancellationToken).ConfigureAwait(false);
         var flags = new List<string>(circumstances);
         flags.AddRange(await ReceiverFlagsAsync(signed, command, cancellationToken).ConfigureAwait(false));
-        flags.AddRange(await MachineFlagsAsync(record, command, cancellationToken).ConfigureAwait(false));
+        var margin = await judging.TankMarginAsync(cancellationToken).ConfigureAwait(false);
+        var machine = await MachineAsync(record, command, margin, cancellationToken).ConfigureAwait(false);
+        flags.AddRange(machine.Flags);
         var entry = new DispenseEntry
         {
             Id = new DispenseId(record.DispenseId),
@@ -190,6 +192,11 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
         };
         var dispense = FuelDispense.Record(clock, tenant.Current ?? throw new InvalidOperationException("A sync command is handled in its tenant."), entry);
         await dispenses.AddAsync(dispense, cancellationToken).ConfigureAwait(false);
+        if (machine is { Over: { } over })
+        {
+            await judging.RaiseOverTankAsync(over with { DispenseId = dispense.Id.Value, SiteId = command.SiteId }, transaction, cancellationToken).ConfigureAwait(false);
+        }
+
         return flags.Count == 0 ? new HandlerOutcome.Accepted(dispense.Id.Value) : new HandlerOutcome.Conflict(dispense.Id.Value, flags);
     }
 
@@ -210,12 +217,12 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
         return flags;
     }
 
-    /// <summary>The machine is known, was on this site, and was not given more than its tank holds (RULE-FUEL-02).</summary>
-    private async Task<IEnumerable<string>> MachineFlagsAsync(DispenseRecord record, VerifiedCommand command, CancellationToken cancellationToken)
+    /// <summary>The machine is known, was on this site, and was not given more than its tank holds, beyond the company's margin (RULE-FUEL-02; no margin: the rule is off).</summary>
+    private async Task<MachineCheck> MachineAsync(DispenseRecord record, VerifiedCommand command, decimal? margin, CancellationToken cancellationToken)
     {
         if (await assets.FindAsync(record.AssetId, cancellationToken).ConfigureAwait(false) is not { } machine)
         {
-            return [DispenseFlags.AssetUnknown];
+            return new MachineCheck { Flags = [DispenseFlags.AssetUnknown] };
         }
 
         var flags = new List<string>();
@@ -224,12 +231,21 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
             flags.Add(DispenseFlags.AssetNotOnSite);
         }
 
-        if (DispenseRules.IsOverTank(record.Litres, machine.FuelTankLitres))
+        if (margin is not { } allowed || machine.FuelTankLitres is not { } tank || !DispenseRules.IsOverTank(record.Litres, tank, allowed))
         {
-            flags.Add(DispenseFlags.OverTank);
+            return new MachineCheck { Flags = flags };
         }
 
-        return flags;
+        flags.Add(DispenseFlags.OverTank);
+        return new MachineCheck { Flags = flags, Over = new OverTankFinding { DispenseId = record.DispenseId, SiteId = command.SiteId, Litres = record.Litres, TankLitres = tank, MarginPercent = allowed } };
+    }
+
+    /// <summary>What the machine's record says of a refuel: the flags, and the finding when it is over the tank.</summary>
+    private sealed record MachineCheck
+    {
+        public required IReadOnlyList<string> Flags { get; init; }
+
+        public OverTankFinding? Over { get; init; }
     }
 
     private sealed record CoSigned(DispenseRecord Record, SignedFuel First, SignedFuel Second);

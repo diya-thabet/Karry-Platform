@@ -55,6 +55,8 @@ public sealed class FuelHost : IAsyncLifetime
     /// <summary>The machines (no Assets module here).</summary>
     public TestAssets Assets { get; } = new();
 
+    public TestIntegrity Integrity { get; } = new();
+
     /// <summary>A tablet enrolled in <paramref name="tenant"/> on <paramref name="site"/>.</summary>
     internal Tablet Tablet(Guid tenant, Guid site)
     {
@@ -83,6 +85,7 @@ public sealed class FuelHost : IAsyncLifetime
         builder.Services.AddSingleton<Karry.BuildingBlocks.Devices.IDeviceDirectory>(Devices);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IFieldSigners>(Signers);
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IAssetDirectory>(Assets);
+        builder.Services.AddSingleton<Karry.Modules.Integrity.Contracts.IIntegrityFlags>(Integrity);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IReviewers>(Reviewers);
         var roles = new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Attendant] = DefaultRoles.FuelAttendant };
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, roles, SiteOf);
