@@ -78,6 +78,7 @@ public sealed class FuelModule : IModule
         OpeningStockEndpoints.Map(endpoints);
         DipEndpoints.Map(endpoints);
         DeliveryEndpoints.Map(endpoints);
+        DispenseEndpoints.Map(endpoints);
     }
 
     private static async Task<Ok<StorageListResponse>> ListAsync(

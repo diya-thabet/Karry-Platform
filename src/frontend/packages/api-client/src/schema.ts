@@ -1940,6 +1940,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/storages/{storageId}/dispenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFuelDispenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3672,6 +3688,32 @@ export interface components {
             flags: string[];
             /** Format: uuid */
             signerId: string;
+        };
+        /** @description Newest first. */
+        DispenseListResponse: {
+            items: components["schemas"]["DispenseResponse"][];
+        };
+        /** @description A refuel: the machine, the litres, the totalizer, who dispensed and who received; `Flags` say what needs a look. */
+        DispenseResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            assetId: string;
+            /** Format: double */
+            litres: number | string;
+            /** Format: double */
+            totalizerBefore: number | string;
+            /** Format: double */
+            totalizerAfter: number | string;
+            /** Format: double */
+            meterReading?: null | number | string;
+            flags: string[];
+            /** Format: uuid */
+            signerId: string;
+            /** Format: uuid */
+            receiverId: string;
         };
         /** @description The server's signature of a verified document, once the Workers signed it. */
         DocumentSignature: {
@@ -12432,6 +12474,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeliveryListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListFuelDispenses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DispenseListResponse"];
                 };
             };
             /** @description Not Found */

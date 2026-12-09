@@ -34,6 +34,18 @@ public sealed record SignedFuel(SignedPayload Payload)
         };
     }
 
+    /// <summary>Both envelopes of a record two people signed (ADR-0052), bound to the record; a final rejection when either is not.</summary>
+    public static (SignedFuel? First, SignedFuel? Second, HandlerOutcome.Rejected? Problem) BindCo(JsonElement payload, SignedRecordKey key, HandlerOutcome.Rejected invalid)
+    {
+        var (signed, problem) = SignedPayloads.ReadCoSigned(payload, key);
+        return problem switch
+        {
+            SignedPayloadProblem.None => (new SignedFuel(signed!.First), new SignedFuel(signed.Second), null),
+            SignedPayloadProblem.EnvelopeMismatch => (null, null, EnvelopeMismatch),
+            _ => (null, null, invalid),
+        };
+    }
+
     /// <summary>The envelope bound to the record of this type and ID (version 1); a final rejection (<paramref name="invalid"/> or a mismatch) when it is not.</summary>
     public static (SignedFuel? Signed, HandlerOutcome.Rejected? Problem) Bind(JsonElement payload, SignedRecordKey key, HandlerOutcome.Rejected invalid)
     {

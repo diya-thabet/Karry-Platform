@@ -392,6 +392,133 @@ namespace Karry.Modules.Fuel.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Karry.Modules.Fuel.Domain.FuelDispense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("EnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("envelope_id");
+
+                    b.Property<string>("Flags")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("flags");
+
+                    b.Property<decimal>("Litres")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("litres");
+
+                    b.Property<Guid?>("MeterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("meter_id");
+
+                    b.Property<string>("MeterPhoto")
+                        .HasMaxLength(71)
+                        .HasColumnType("character varying(71)")
+                        .HasColumnName("meter_photo");
+
+                    b.Property<decimal?>("MeterReading")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("meter_reading");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<Guid>("ReceiverEnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receiver_envelope_id");
+
+                    b.Property<Guid>("ReceiverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receiver_id");
+
+                    b.Property<string>("RecordHash")
+                        .IsRequired()
+                        .HasMaxLength(71)
+                        .HasColumnType("character varying(71)")
+                        .HasColumnName("record_hash");
+
+                    b.Property<Guid>("SignerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signer_id");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid>("StorageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("storage_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<decimal>("TotalizerAfter")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("totalizer_after");
+
+                    b.Property<string>("TotalizerAfterPhoto")
+                        .IsRequired()
+                        .HasMaxLength(71)
+                        .HasColumnType("character varying(71)")
+                        .HasColumnName("totalizer_after_photo");
+
+                    b.Property<decimal>("TotalizerBefore")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("totalizer_before");
+
+                    b.Property<string>("TotalizerBeforePhoto")
+                        .IsRequired()
+                        .HasMaxLength(71)
+                        .HasColumnType("character varying(71)")
+                        .HasColumnName("totalizer_before_photo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dispenses");
+
+                    b.HasIndex("StorageId")
+                        .HasDatabaseName("ix_dispenses_storage_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_dispenses_tenant_id");
+
+                    b.HasIndex("TenantId", "AssetId", "At")
+                        .HasDatabaseName("ix_dispenses_tenant_id_asset_id_at");
+
+                    b.HasIndex("TenantId", "StorageId", "At")
+                        .HasDatabaseName("ix_dispenses_tenant_id_storage_id_at");
+
+                    b.ToTable("dispenses", "fuel", t =>
+                        {
+                            t.HasCheckConstraint("ck_dispenses_values", "litres > 0 AND totalizer_before >= 0 AND totalizer_after >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Fuel.Domain.FuelStorage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -576,6 +703,16 @@ namespace Karry.Modules.Fuel.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_dips_storages_storage_id");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Fuel.Domain.FuelDispense", b =>
+                {
+                    b.HasOne("Karry.Modules.Fuel.Domain.FuelStorage", null)
+                        .WithMany()
+                        .HasForeignKey("StorageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dispenses_storages_storage_id");
                 });
 
             modelBuilder.Entity("Karry.Modules.Fuel.Domain.OpeningStock", b =>

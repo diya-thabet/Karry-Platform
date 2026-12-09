@@ -24,6 +24,9 @@ public static class FuelInfrastructure
         services.AddScoped<OpeningStockOperations>();
         services.AddScoped<IDipStore, DipStore>();
         services.AddScoped<IDeliveryStore, DeliveryStore>();
+        services.AddScoped<IDispenseStore, DispenseStore>();
+        services.AddScoped<DispenseListing>();
+        services.AddSyncCommandHandler<RecordDispense>(RecordDispense.Name);
         services.AddScoped<DeliveryListing>();
         services.AddSyncCommandHandler<RecordDelivery>(RecordDelivery.Name);
         services.AddScoped<ISyncSource, FuelSync>();

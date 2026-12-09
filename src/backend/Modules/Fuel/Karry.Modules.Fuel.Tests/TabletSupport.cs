@@ -33,6 +33,21 @@ public sealed class TestDevices : IDeviceDirectory
         Task.FromResult(seen.TryAdd($"{deviceId:N}:{assertionId}", true));
 }
 
+/// <summary>The machines the tests registered (no Assets module here): each with the site it stands on and its tank.</summary>
+public sealed class TestAssets : Karry.Modules.Assets.Contracts.IAssetDirectory
+{
+    private readonly ConcurrentDictionary<Guid, Karry.Modules.Assets.Contracts.AssetSummary> machines = new();
+
+    public Guid Add(Guid site, decimal? tankLitres)
+    {
+        var id = Guid.CreateVersion7();
+        machines[id] = new Karry.Modules.Assets.Contracts.AssetSummary(id, "PEL-01", "excavator", [new Karry.Modules.Assets.Contracts.AssetSiteAssignment(site, DateTimeOffset.UtcNow.AddYears(-1))]) { FuelTankLitres = tankLitres };
+        return id;
+    }
+
+    public Task<Karry.Modules.Assets.Contracts.AssetSummary?> FindAsync(Guid assetId, CancellationToken cancellationToken) => Task.FromResult(machines.GetValueOrDefault(assetId));
+}
+
 /// <summary>Everyone may sign on every site, except the people a test turns away (deactivated, say).</summary>
 public sealed class TestSigners : IFieldSigners
 {
@@ -56,11 +71,19 @@ internal sealed class Tablet(FuelHost host, TestTablet device, Guid tenant)
 
     public Guid Site => device.Site;
 
-    /// <summary>A record in the envelope v1 the attendant signs (the photos' capture records beside it).</summary>
-    public JsonObject Signed(JsonObject record, string type, string idMember, Guid? signer = null)
+    /// <summary>The record signed again by the person who received the fuel, on the same tablet (ADR-0052): the command's <c>coSignature</c>.</summary>
+    public JsonObject CoSigned(JsonObject record, string type, string idMember, Guid receiver)
+    {
+        var signed = Signed(record, type, idMember);
+        var second = EnvelopeOf(record, type, idMember, receiver);
+        signed["coSignature"] = new JsonObject { ["envelope"] = second, ["deviceSignature"] = device.SignEnvelope(second) };
+        return signed;
+    }
+
+    private JsonObject EnvelopeOf(JsonObject record, string type, string idMember, Guid signer)
     {
         using var document = JsonDocument.Parse(record.ToJsonString());
-        var envelope = new JsonObject
+        return new JsonObject
         {
             ["v"] = 1,
             ["envelopeId"] = Guid.CreateVersion7().ToString(),
@@ -68,9 +91,15 @@ internal sealed class Tablet(FuelHost host, TestTablet device, Guid tenant)
             ["recordId"] = record[idMember]!.GetValue<string>(),
             ["recordVersion"] = 1,
             ["payloadHash"] = SignatureEnvelopes.PayloadHash(document.RootElement),
-            ["signer"] = new JsonObject { ["userId"] = (signer ?? Signer).ToString(), ["role"] = "fuel-attendant", ["deviceId"] = device.Id.ToString() },
+            ["signer"] = new JsonObject { ["userId"] = signer.ToString(), ["role"] = "fuel-attendant", ["deviceId"] = device.Id.ToString() },
             ["context"] = new JsonObject { ["deviceTime"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture), ["appVersion"] = "1.0.0" },
         };
+    }
+
+    /// <summary>A record in the envelope v1 the attendant signs (the photos' capture records beside it).</summary>
+    public JsonObject Signed(JsonObject record, string type, string idMember, Guid? signer = null)
+    {
+        var envelope = EnvelopeOf(record, type, idMember, signer ?? Signer);
         var signed = new JsonObject { ["record"] = record.DeepClone(), ["envelope"] = envelope, ["deviceSignature"] = device.SignEnvelope(envelope) };
         signed["captures"] = new JsonArray([.. record.Select(m => m.Value?.GetValueKind() == JsonValueKind.String ? m.Value.GetValue<string>() : null)
             .OfType<string>().Where(v => v.StartsWith("sha256:", StringComparison.Ordinal))

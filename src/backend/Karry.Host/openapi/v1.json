@@ -8966,6 +8966,47 @@
         }
       }
     },
+    "/api/v1/fuel/storages/{storageId}/dispenses": {
+      "get": {
+        "tags": [
+          "DispenseEndpoints"
+        ],
+        "operationId": "ListFuelDispenses",
+        "parameters": [
+          {
+            "name": "storageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispenseListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -16394,6 +16435,97 @@
         },
         "description": "A dip as signed (centimetres) and as read (litres, with the table's number); `Flags` say what needs a look."
       },
+      "DispenseListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DispenseResponse"
+            }
+          }
+        },
+        "description": "Newest first."
+      },
+      "DispenseResponse": {
+        "required": [
+          "id",
+          "at",
+          "assetId",
+          "litres",
+          "totalizerBefore",
+          "totalizerAfter",
+          "flags",
+          "signerId",
+          "receiverId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "totalizerBefore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "totalizerAfter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "meterReading": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiverId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A refuel: the machine, the litres, the totalizer, who dispensed and who received; `Flags` say what needs a look."
+      },
       "DocumentSignature": {
         "required": [
           "keyId",
@@ -23141,6 +23273,9 @@
     },
     {
       "name": "DeliveryEndpoints"
+    },
+    {
+      "name": "DispenseEndpoints"
     },
     {
       "name": "AssetsModule"

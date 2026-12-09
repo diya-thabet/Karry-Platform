@@ -449,6 +449,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   P3.9 slice 2: `FuelSync` (`fuelStorages`, `fuelCalibrations`) pushes the site's storages and tables to tablets. Next: slice 3 `fuel.delivery.v1`.
   P3.9 slice 3: signed delivery `fuel.delivery.record.v1` (note + dips before/after; litres read server-side; `fuel.deliveries` append-only; portal list). Next: slice 4 (Assets: machine tank capacity).
   P3.9 slice 4: `assets.assets.fuel_tank_litres` + `PUT /assets/{id}/fuel-tank`, in the asset row for tablets. Portal control still to build (slice 8). Next: slice 5 (Trust: two signatures on one record, needs an ADR).
+  P3.9 slice 5: `SignedPayloads.ReadCoSigned` (`coSignature` member; ADR-0052). Slice 6: `fuel.dispense.record.v1` (two signatures, RULE-FUEL-02 flag at 5 % over the tank, `fuel.dispenses` append-only, portal list). Next: slice 7 (other use + approval; check the review queue first).
   For the owner: only the tenant admin (second factor) adds a calibration table; say if site managers should too.
   For the owner: confirm a site manager may manage storages without a second factor, and that a bowser never changes site.
   A module layer joins `Karry.slnx` only in the PR that gives it code (the coverage gate counts an empty project as 0 %).

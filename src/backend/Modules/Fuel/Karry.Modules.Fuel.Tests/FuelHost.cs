@@ -49,6 +49,9 @@ public sealed class FuelHost : IAsyncLifetime
     /// <summary>Who may sign on a site (no Identity module here): everyone but the people a test turns away.</summary>
     public TestSigners Signers { get; } = new();
 
+    /// <summary>The machines (no Assets module here).</summary>
+    public TestAssets Assets { get; } = new();
+
     /// <summary>A tablet enrolled in <paramref name="tenant"/> on <paramref name="site"/>.</summary>
     internal Tablet Tablet(Guid tenant, Guid site)
     {
@@ -76,6 +79,7 @@ public sealed class FuelHost : IAsyncLifetime
         builder.Services.AddScoped<ILimitGuard, NoLimits>();
         builder.Services.AddSingleton<Karry.BuildingBlocks.Devices.IDeviceDirectory>(Devices);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IFieldSigners>(Signers);
+        builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IAssetDirectory>(Assets);
         var roles = new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Attendant] = DefaultRoles.FuelAttendant };
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, roles, SiteOf);
         app = builder.Build();
