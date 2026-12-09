@@ -27,24 +27,6 @@ public static class FuelPermissions
     ];
 }
 
-/// <summary>A storage as the API receives it; site, code, kind and product are read when it is registered only.</summary>
-public sealed record StorageInput
-{
-    public Guid? SiteId { get; init; }
-
-    public string? Code { get; init; }
-
-    public string? Kind { get; init; }
-
-    public string? Product { get; init; }
-
-    public string? Name { get; init; }
-
-    public decimal? CapacityLitres { get; init; }
-
-    public string? MeterSerial { get; init; }
-}
-
 /// <summary>Which storages: of one site or of all the caller's, archived ones on request.</summary>
 public sealed record StorageFilter
 {
@@ -109,13 +91,13 @@ public sealed class StorageOperations(IStorageStore store, ISiteDirectory sites,
     public async Task<Result<FuelStorage>> RegisterAsync(StorageInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var identity = IdentityOf(input);
+        var identity = StorageRules.Identity(input);
         if (!identity.IsSuccess)
         {
             return identity.Error;
         }
 
-        var details = DetailsOf(input);
+        var details = StorageRules.Details(input);
         if (!details.IsSuccess)
         {
             return details.Error;
@@ -146,7 +128,7 @@ public sealed class StorageOperations(IStorageStore store, ISiteDirectory sites,
             return RecordVersions.Conflict;
         }
 
-        var details = DetailsOf(input);
+        var details = StorageRules.Details(input);
         if (!details.IsSuccess)
         {
             return details.Error;
@@ -167,28 +149,6 @@ public sealed class StorageOperations(IStorageStore store, ISiteDirectory sites,
         var changed = storage.Value.SetStatus(caller.Clock, status, caller.Subject);
         return await SavedAsync(storage.Value, changed, cancellationToken).ConfigureAwait(false);
     }
-
-    private static Result<StorageIdentity> IdentityOf(StorageInput input)
-    {
-        var code = StorageRules.Code(input.Code);
-        if (!code.IsSuccess)
-        {
-            return code.Error;
-        }
-
-        var kind = StorageRules.Kind(input.Kind);
-        if (!kind.IsSuccess)
-        {
-            return kind.Error;
-        }
-
-        var product = StorageRules.Product(input.Product);
-        return product.IsSuccess
-            ? new StorageIdentity { SiteId = input.SiteId ?? Guid.Empty, Code = code.Value, Kind = kind.Value, Product = product.Value }
-            : product.Error;
-    }
-
-    private static Result<StorageDetails> DetailsOf(StorageInput input) => StorageRules.Details(input.Name, input.CapacityLitres, input.MeterSerial);
 
     private async Task<bool> ManagesActiveSiteAsync(Guid siteId, CancellationToken cancellationToken)
     {

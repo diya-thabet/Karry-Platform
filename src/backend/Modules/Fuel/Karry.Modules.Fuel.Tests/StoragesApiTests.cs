@@ -1,8 +1,5 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
-using Karry.BuildingBlocks.Idempotency;
 using Karry.Testing;
 using Npgsql;
 
@@ -22,10 +19,10 @@ public sealed class StoragesApiTests(FuelHost host) : IClassFixture<FuelHost>
     [Fact]
     public async Task A_storage_is_registered_changed_archived_and_restored_every_change_ledgered()
     {
-        var (tenant, token) = await TenantAsync();
-        var site = await SiteAsync(token, "KAK");
+        var (tenant, admin) = await TenantAsync();
+        var site = await SiteAsync(admin);
 
-        var created = await SendAsync(HttpMethod.Post, Storages, token, Tank(site, "t-01"));
+        var created = await admin.PostAsync(Storages, Tank(site));
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var storage = await Json(created);
         storage.GetProperty("code").GetString().Should().Be("T-01");
@@ -38,22 +35,22 @@ public sealed class StoragesApiTests(FuelHost host) : IClassFixture<FuelHost>
         var first = storage.GetProperty("version").GetString()!;
 
         var change = new { name = "Cuve nord", capacityLitres = 21000m };
-        var changed = await Json(await SendAsync(HttpMethod.Put, url, token, change, first));
+        var changed = await Json(await admin.PutAsync(url, change, new(first)));
         changed.GetProperty("name").GetString().Should().Be("Cuve nord");
         changed.GetProperty("meterSerial").ValueKind.Should().Be(JsonValueKind.Null);
-        (await SendAsync(HttpMethod.Put, url, token, change)).StatusCode.Should().Be(HttpStatusCode.OK, "unchanged: nothing is saved");
+        (await admin.PutAsync(url, change)).StatusCode.Should().Be(HttpStatusCode.OK, "unchanged: nothing is saved");
 
-        var stale = await SendAsync(HttpMethod.Put, url, token, new { name = "Autre", capacityLitres = 1m }, first);
+        var stale = await admin.PutAsync(url, new { name = "Autre", capacityLitres = 1m }, new(first));
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await Json(stale)).GetProperty("code").GetString().Should().Be("request.version_conflict");
 
-        (await Json(await SendAsync(HttpMethod.Post, $"{url}/archive", token))).GetProperty("status").GetString().Should().Be("archived");
-        (await Items(await SendAsync(HttpMethod.Get, Storages, token))).Should().BeEmpty();
-        (await Items(await SendAsync(HttpMethod.Get, $"{Storages}?includeArchived=true&siteId={site}", token))).Should().ContainSingle();
-        (await Json(await SendAsync(HttpMethod.Post, $"{url}/restore", token))).GetProperty("status").GetString().Should().Be("active");
-        (await Json(await SendAsync(HttpMethod.Get, url, token))).GetProperty("capacityLitres").GetDecimal().Should().Be(21000m);
+        (await Json(await admin.PostAsync($"{url}/archive"))).GetProperty("status").GetString().Should().Be("archived");
+        (await Items(await admin.GetAsync(Storages))).Should().BeEmpty();
+        (await Items(await admin.GetAsync($"{Storages}?includeArchived=true&siteId={site}"))).Should().ContainSingle();
+        (await Json(await admin.PostAsync($"{url}/restore"))).GetProperty("status").GetString().Should().Be("active");
+        (await Json(await admin.GetAsync(url))).GetProperty("capacityLitres").GetDecimal().Should().Be(21000m);
 
-        var taken = await SendAsync(HttpMethod.Post, Storages, token, Tank(site, "T-01"));
+        var taken = await admin.PostAsync(Storages, Tank(site));
         taken.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await Json(taken)).GetProperty("code").GetString().Should().Be("fuel.storage_code_taken");
 
@@ -61,55 +58,63 @@ public sealed class StoragesApiTests(FuelHost host) : IClassFixture<FuelHost>
             "fuel.storage_registered.v1,fuel.storage_changed.v1,fuel.storage_archived.v1,fuel.storage_restored.v1");
     }
 
-    [Theory]
-    [InlineData("code", "bad code", "fuel.storage_code_invalid")]
-    [InlineData("kind", "barrel", "fuel.storage_kind_invalid")]
-    [InlineData("product", "1", "fuel.storage_product_invalid")]
-    [InlineData("name", " ", "fuel.storage_name_invalid")]
-    [InlineData("capacityLitres", "0", "fuel.storage_capacity_invalid")]
-    [InlineData("capacityLitres", "10.005", "fuel.storage_capacity_invalid")]
-    [InlineData("meterSerial", "012345678901234567890123456789012345678901234567890", "fuel.storage_meter_invalid")]
-    [InlineData("siteId", "11111111-1111-1111-1111-111111111111", "fuel.site_invalid")]
-    public async Task Invalid_input_is_refused_with_its_code(string field, string value, string code)
+    [Fact]
+    public async Task Invalid_input_is_refused_with_its_code()
     {
-        var (_, token) = await TenantAsync();
-        var body = Tank(await SiteAsync(token, "KAK"), "T-01");
-        body[field] = field == "capacityLitres" ? decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture) : value;
+        var (_, admin) = await TenantAsync();
+        var site = await SiteAsync(admin);
+        (string Field, object Value, string Code)[] cases =
+        [
+            ("code", "bad code", "fuel.storage_code_invalid"),
+            ("kind", "barrel", "fuel.storage_kind_invalid"),
+            ("product", "1", "fuel.storage_product_invalid"),
+            ("name", " ", "fuel.storage_name_invalid"),
+            ("capacityLitres", 0m, "fuel.storage_capacity_invalid"),
+            ("capacityLitres", 10.005m, "fuel.storage_capacity_invalid"),
+            ("meterSerial", new string('9', 51), "fuel.storage_meter_invalid"),
+            ("siteId", Guid.NewGuid(), "fuel.site_invalid"),
+        ];
 
-        var refused = await SendAsync(HttpMethod.Post, Storages, token, body);
+        foreach (var (field, value, code) in cases)
+        {
+            var body = Tank(site);
+            body[field] = value;
 
-        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Json(refused)).GetProperty("code").GetString().Should().Be(code);
+            var refused = await admin.PostAsync(Storages, body);
+
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, field);
+            (await Json(refused)).GetProperty("code").GetString().Should().Be(code);
+        }
     }
 
     [Fact]
     public async Task A_site_manager_sees_and_manages_only_the_storages_of_their_site_and_an_attendant_only_reads()
     {
-        var (tenant, token) = await TenantAsync();
-        var mine = await SiteAsync(token, "KAK");
-        var other = await SiteAsync(token, "SFX");
-        var near = (await Json(await SendAsync(HttpMethod.Post, Storages, token, Tank(mine, "T-01")))).GetProperty("id").GetGuid();
-        var far = (await Json(await SendAsync(HttpMethod.Post, Storages, token, Tank(other, "T-02")))).GetProperty("id").GetGuid();
+        var (tenant, admin) = await TenantAsync();
+        var mine = await SiteAsync(admin);
+        var other = await SiteAsync(admin);
+        var near = (await Json(await admin.PostAsync(Storages, Tank(mine)))).GetProperty("id").GetGuid();
+        var far = (await Json(await admin.PostAsync(Storages, SecondTank(other)))).GetProperty("id").GetGuid();
         host.SiteOf[FuelHost.SiteManager] = mine;
         host.SiteOf[FuelHost.Attendant] = mine;
-        var manager = TestTokens.ForTenant(tenant, FuelHost.SiteManager);
-        var attendant = TestTokens.ForTenant(tenant, FuelHost.Attendant);
+        var manager = new Person(host.Client, TestTokens.ForTenant(tenant, FuelHost.SiteManager));
+        var attendant = new Person(host.Client, TestTokens.ForTenant(tenant, FuelHost.Attendant));
         var change = new { name = "Cuve", capacityLitres = 100m };
 
-        (await Items(await SendAsync(HttpMethod.Get, Storages, manager))).Select(s => s.GetProperty("code").GetString()).Should().Equal("T-01");
-        (await SendAsync(HttpMethod.Get, $"{Storages}/{far}", manager)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Put, $"{Storages}/{far}", manager, change)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Post, $"{Storages}/{far}/archive", manager)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Post, Storages, manager, Tank(other, "T-03"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await SendAsync(HttpMethod.Put, $"{Storages}/{near}", manager, change)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await SendAsync(HttpMethod.Get, $"{Storages}/{near}", attendant)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await SendAsync(HttpMethod.Put, $"{Storages}/{near}", attendant, change)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Items(await manager.GetAsync(Storages))).Select(s => s.GetProperty("code").GetString()).Should().Equal("T-01");
+        (await manager.GetAsync($"{Storages}/{far}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await manager.PutAsync($"{Storages}/{far}", change)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await manager.PostAsync($"{Storages}/{far}/archive")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await manager.PostAsync(Storages, Tank(other))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await manager.PutAsync($"{Storages}/{near}", change)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await attendant.GetAsync($"{Storages}/{near}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await attendant.PutAsync($"{Storages}/{near}", change)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    private static Dictionary<string, object?> Tank(Guid site, string code) => new()
+    private static Dictionary<string, object?> Tank(Guid site) => new()
     {
         ["siteId"] = site,
-        ["code"] = code,
+        ["code"] = "t-01",
         ["kind"] = "Tank",
         ["product"] = "adblue",
         ["name"] = " Cuve atelier ",
@@ -117,9 +122,18 @@ public sealed class StoragesApiTests(FuelHost host) : IClassFixture<FuelHost>
         ["meterSerial"] = "TZ-881",
     };
 
-    private async Task<Guid> SiteAsync(string token, string code)
+    /// <summary>A tank with a code of its own.</summary>
+    private static Dictionary<string, object?> SecondTank(Guid site)
     {
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/organization/sites", token, new
+        var tank = Tank(site);
+        tank["code"] = "T-02";
+        return tank;
+    }
+
+    private static async Task<Guid> SiteAsync(Person admin)
+    {
+        var code = $"S{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        var response = await admin.PostAsync("/api/v1/organization/sites", new
         {
             code,
             name = $"Carrière {code}",
@@ -134,13 +148,14 @@ public sealed class StoragesApiTests(FuelHost host) : IClassFixture<FuelHost>
         return (await Json(response)).GetProperty("id").GetGuid();
     }
 
-    private async Task<(Guid Tenant, string Token)> TenantAsync()
+    private async Task<(Guid Tenant, Person Admin)> TenantAsync()
     {
         var slug = $"s-{Guid.NewGuid():N}"[..20];
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/tenancy/tenants", TestTokens.ForPlatformOperator(), new { slug, name = $"Carrière {slug}" });
+        var platform = new Person(host.Client, TestTokens.ForPlatformOperator());
+        var response = await platform.PostAsync("/api/v1/tenancy/tenants", new { slug, name = $"Carrière {slug}" });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var tenant = (await Json(response)).GetProperty("id").GetGuid();
-        return (tenant, TestTokens.ForTenant(tenant));
+        return (tenant, new Person(host.Client, TestTokens.ForTenant(tenant)));
     }
 
     private async Task<string> LedgerAsync(Guid tenant)
@@ -151,28 +166,6 @@ public sealed class StoragesApiTests(FuelHost host) : IClassFixture<FuelHost>
             "SELECT string_agg(event_type, ',' ORDER BY seq) FROM audit.ledger_entries WHERE tenant_id = @tenant AND event_type LIKE 'fuel.%'", connection);
         command.Parameters.AddWithValue("tenant", tenant);
         return (string)(await command.ExecuteScalarAsync(Ct))!;
-    }
-
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token, object? body = null, string? ifMatch = null)
-    {
-        using var request = new HttpRequestMessage(method, path);
-        if (ifMatch is not null)
-        {
-            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
-        }
-
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        if (method != HttpMethod.Get)
-        {
-            request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
-        }
-
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return await host.Client.SendAsync(request, Ct);
     }
 
     private static async Task<JsonElement> Json(HttpResponseMessage response) =>

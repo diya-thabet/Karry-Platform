@@ -55,6 +55,24 @@ public sealed record StorageDetails
     public string? MeterSerial { get; init; }
 }
 
+/// <summary>A storage as the API receives it; site, code, kind and product are read when it is registered only.</summary>
+public sealed record StorageInput
+{
+    public Guid? SiteId { get; init; }
+
+    public string? Code { get; init; }
+
+    public string? Kind { get; init; }
+
+    public string? Product { get; init; }
+
+    public string? Name { get; init; }
+
+    public decimal? CapacityLitres { get; init; }
+
+    public string? MeterSerial { get; init; }
+}
+
 public static partial class StorageRules
 {
     public const int CodeMaxLength = 20;
@@ -75,36 +93,50 @@ public static partial class StorageRules
 
     public static readonly Error MeterInvalid = Error.Validation("fuel.storage_meter_invalid", "A meter's serial number is at most 50 characters.");
 
-    public static Result<string> Code(string? code)
+    /// <summary>What a new storage is for good, read from what was sent.</summary>
+    public static Result<StorageIdentity> Identity(StorageInput input)
     {
-        var trimmed = code?.Trim().ToUpperInvariant() ?? string.Empty;
-        return CodePattern().IsMatch(trimmed) ? trimmed : CodeInvalid;
+        ArgumentNullException.ThrowIfNull(input);
+        var code = input.Code?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (!CodePattern().IsMatch(code))
+        {
+            return CodeInvalid;
+        }
+
+        var kind = Named<StorageKind>(input.Kind, KindInvalid);
+        if (!kind.IsSuccess)
+        {
+            return kind.Error;
+        }
+
+        var product = Named<FuelProduct>(input.Product, ProductInvalid);
+        return product.IsSuccess
+            ? new StorageIdentity { SiteId = input.SiteId ?? Guid.Empty, Code = code, Kind = kind.Value, Product = product.Value }
+            : product.Error;
     }
 
-    public static Result<StorageKind> Kind(string? kind) => Named<StorageKind>(kind, KindInvalid);
-
-    public static Result<FuelProduct> Product(string? product) => Named<FuelProduct>(product, ProductInvalid);
-
-    public static Result<StorageDetails> Details(string? name, decimal? capacityLitres, string? meterSerial)
+    public static Result<StorageDetails> Details(StorageInput input)
     {
-        var trimmed = name?.Trim() ?? string.Empty;
-        if (trimmed.Length is 0 or > NameMaxLength)
+        ArgumentNullException.ThrowIfNull(input);
+        var name = input.Name?.Trim() ?? string.Empty;
+        if (name.Length is 0 or > NameMaxLength)
         {
             return NameInvalid;
         }
 
-        if (capacityLitres is not { } capacity || !Fits(capacity))
+        if (!CapacityFits(input))
         {
             return CapacityInvalid;
         }
 
-        var meter = string.IsNullOrWhiteSpace(meterSerial) ? null : meterSerial.Trim();
+        var meter = string.IsNullOrWhiteSpace(input.MeterSerial) ? null : input.MeterSerial.Trim();
         return meter?.Length > MeterSerialMaxLength
             ? MeterInvalid
-            : new StorageDetails { Name = trimmed, CapacityLitres = capacity, MeterSerial = meter };
+            : new StorageDetails { Name = name, CapacityLitres = input.CapacityLitres!.Value, MeterSerial = meter };
     }
 
-    private static bool Fits(decimal capacity) => capacity is > 0m and <= MaxCapacityLitres && decimal.Round(capacity, 2) == capacity;
+    private static bool CapacityFits(StorageInput input) =>
+        input.CapacityLitres is { } capacity and > 0m and <= MaxCapacityLitres && decimal.Round(capacity, 2) == capacity;
 
     /// <summary>The value named, in any case; a number is not a name.</summary>
     private static Result<T> Named<T>(string? text, Error invalid)
@@ -134,19 +166,49 @@ public sealed record StorageSnapshot
 
 [EventType("fuel.storage_registered.v1")]
 [AuditSubject("fuel_storage", nameof(StorageId))]
-public sealed record StorageRegistered(Guid StorageId, StorageSnapshot Storage, string? Actor) : DomainEvent;
+public sealed record StorageRegistered : DomainEvent
+{
+    public required Guid StorageId { get; init; }
+
+    public required StorageSnapshot Storage { get; init; }
+
+    public string? Actor { get; init; }
+}
 
 [EventType("fuel.storage_changed.v1")]
 [AuditSubject("fuel_storage", nameof(StorageId))]
-public sealed record StorageChanged(Guid StorageId, StorageDetails Before, StorageDetails After, string? Actor) : DomainEvent;
+public sealed record StorageChanged : DomainEvent
+{
+    public required Guid StorageId { get; init; }
+
+    public required StorageDetails Before { get; init; }
+
+    public required StorageDetails After { get; init; }
+
+    public string? Actor { get; init; }
+}
 
 [EventType("fuel.storage_archived.v1")]
 [AuditSubject("fuel_storage", nameof(StorageId))]
-public sealed record StorageArchived(Guid StorageId, string Code, string? Actor) : DomainEvent;
+public sealed record StorageArchived : DomainEvent
+{
+    public required Guid StorageId { get; init; }
+
+    public required string Code { get; init; }
+
+    public string? Actor { get; init; }
+}
 
 [EventType("fuel.storage_restored.v1")]
 [AuditSubject("fuel_storage", nameof(StorageId))]
-public sealed record StorageRestored(Guid StorageId, string Code, string? Actor) : DomainEvent;
+public sealed record StorageRestored : DomainEvent
+{
+    public required Guid StorageId { get; init; }
+
+    public required string Code { get; init; }
+
+    public string? Actor { get; init; }
+}
 
 /// <summary>A fuel tank or bowser of one site (US-P3-FUEL-01, ADR-0046). Never deleted: archived, keeping its code.</summary>
 public sealed class FuelStorage : AggregateRoot<StorageId>, ITenantOwned
@@ -208,7 +270,7 @@ public sealed class FuelStorage : AggregateRoot<StorageId>, ITenantOwned
             ChangedAt = at,
         };
         registered.Apply(storage.Details);
-        registered.Raise(new StorageRegistered(registered.Id.Value, storage, actor) { OccurredAt = at });
+        registered.Raise(new StorageRegistered { StorageId = registered.Id.Value, Storage = storage, Actor = actor, OccurredAt = at });
         return registered;
     }
 
@@ -225,7 +287,7 @@ public sealed class FuelStorage : AggregateRoot<StorageId>, ITenantOwned
 
         Apply(details);
         ChangedAt = clock.GetUtcNow();
-        Raise(new StorageChanged(Id.Value, before, details, actor) { OccurredAt = ChangedAt });
+        Raise(new StorageChanged { StorageId = Id.Value, Before = before, After = details, Actor = actor, OccurredAt = ChangedAt });
         return true;
     }
 
@@ -241,8 +303,8 @@ public sealed class FuelStorage : AggregateRoot<StorageId>, ITenantOwned
         Status = status;
         ChangedAt = clock.GetUtcNow();
         Raise(status == StorageStatus.Archived
-            ? new StorageArchived(Id.Value, Code, actor) { OccurredAt = ChangedAt }
-            : new StorageRestored(Id.Value, Code, actor) { OccurredAt = ChangedAt });
+            ? new StorageArchived { StorageId = Id.Value, Code = Code, Actor = actor, OccurredAt = ChangedAt }
+            : new StorageRestored { StorageId = Id.Value, Code = Code, Actor = actor, OccurredAt = ChangedAt });
         return true;
     }
 
