@@ -1,5 +1,6 @@
+import { StoragesReadPermission } from "../fuel/api";
 import { Link } from "@tanstack/react-router";
-import { Bell, Building2, Hash, ClipboardCheck, Contact, CreditCard, FileSpreadsheet, Layers, LifeBuoy, ListChecks, Package, ScanEye, ShieldCheck, Tablet, Tags, Truck, Users } from "lucide-react";
+import { Bell, Building2, Hash, ClipboardCheck, Contact, CreditCard, FileSpreadsheet, Fuel, Layers, LifeBuoy, ListChecks, Package, ScanEye, ShieldCheck, Tablet, Tags, Truck, Users } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import { PageHeader } from "@karry/ui";
 import { BillingReadPermission, DevicesManagePermission, SupportManagePermission, useAccess } from "../app/api";
@@ -27,6 +28,7 @@ export function SettingsPage() {
     { to: "/settings/products", icon: Package, label: t("portal.sales.products.title"), hint: t("portal.settings.productsHint"), permission: ProductsReadPermission },
     { to: "/settings/price-lists", icon: Tags, label: t("portal.sales.prices.title"), hint: t("portal.settings.priceListsHint"), permission: ProductsReadPermission },
     { to: "/settings/trucks", icon: Truck, label: t("portal.trucks.title"), hint: t("portal.settings.trucksHint"), permission: TrucksReadPermission },
+    { to: "/settings/fuel-storages", icon: Fuel, label: t("portal.fuel.title"), hint: t("portal.settings.fuelHint"), permission: StoragesReadPermission },
     { to: "/settings/numbering", icon: Hash, label: t("portal.numbering.title"), hint: t("portal.settings.numberingHint"), permission: NumberingManagePermission },
     { to: "/settings/checklists", icon: ClipboardCheck, label: t("portal.checklists.title"), hint: t("portal.settings.checklistsHint"), permission: ChecklistsReadPermission },
     { to: "/settings/integrity", icon: ScanEye, label: t("portal.integrity.rules.title"), hint: t("portal.settings.integrityHint"), permission: FlagsReadPermission },
