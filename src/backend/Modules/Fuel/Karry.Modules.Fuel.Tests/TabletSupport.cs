@@ -72,7 +72,9 @@ internal sealed class Tablet(FuelHost host, TestTablet device, Guid tenant)
             ["context"] = new JsonObject { ["deviceTime"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture), ["appVersion"] = "1.0.0" },
         };
         var signed = new JsonObject { ["record"] = record.DeepClone(), ["envelope"] = envelope, ["deviceSignature"] = device.SignEnvelope(envelope) };
-        signed["captures"] = new JsonArray(new JsonObject { ["sha256"] = record["photo"]!.GetValue<string>()["sha256:".Length..] });
+        signed["captures"] = new JsonArray([.. record.Select(m => m.Value?.GetValueKind() == JsonValueKind.String ? m.Value.GetValue<string>() : null)
+            .OfType<string>().Where(v => v.StartsWith("sha256:", StringComparison.Ordinal))
+            .Select(v => (JsonNode)new JsonObject { ["sha256"] = v["sha256:".Length..] })]);
         return signed;
     }
 

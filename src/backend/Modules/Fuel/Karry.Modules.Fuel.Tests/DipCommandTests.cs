@@ -1,10 +1,8 @@
 using System.Globalization;
-using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Fuel.Application;
-using Karry.Testing;
 using Npgsql;
 
 namespace Karry.Modules.Fuel.Tests;
@@ -24,7 +22,7 @@ public sealed class DipCommandTests(FuelHost host) : IClassFixture<FuelHost>
     [Trait("TestCase", "TC-P3-FUEL-010")]
     public async Task A_signed_dip_is_read_in_litres_ledgered_listed_and_sent_again_stores_nothing_new()
     {
-        var yard = await YardAsync();
+        var yard = await FuelYard.CreateAsync(host);
         (await yard.Admin.PostAsync($"{yard.Storage}/calibrations", new { effectiveFrom = Today.AddDays(-2), csv = "0;0\n100;1000" })).EnsureSuccessStatusCode();
         var dip = Dip(yard.StorageId, 425);
         var payload = yard.Tablet.Signed(dip, DipRecordType, "dipId");
@@ -50,7 +48,7 @@ public sealed class DipCommandTests(FuelHost host) : IClassFixture<FuelHost>
     [Fact]
     public async Task A_dip_with_something_off_is_stored_with_its_flags_never_refused()
     {
-        var yard = await YardAsync();
+        var yard = await FuelYard.CreateAsync(host);
         var noTable = Dip(yard.StorageId, 300);
         (await yard.Tablet.SendAsync(DipCommand, yard.Tablet.Signed(noTable, DipRecordType, "dipId"))).Should().BeOfType<HandlerOutcome.Conflict>();
 
@@ -58,7 +56,7 @@ public sealed class DipCommandTests(FuelHost host) : IClassFixture<FuelHost>
         var tooHigh = Dip(yard.StorageId, 1500);
         (await yard.Tablet.SendAsync(DipCommand, yard.Tablet.Signed(tooHigh, DipRecordType, "dipId"))).Should().BeOfType<HandlerOutcome.Conflict>();
 
-        var elsewhere = host.Tablet(yard.Tenant, await SiteAsync(yard.Admin));
+        var elsewhere = host.Tablet(yard.Tenant, await FuelYard.SiteAsync(yard.Admin));
         (await elsewhere.SendAsync(DipCommand, elsewhere.Signed(Dip(yard.StorageId, 200), DipRecordType, "dipId"))).Should().BeOfType<HandlerOutcome.Conflict>();
 
         host.Signers.TurnAway(yard.Tablet.Signer);
@@ -73,7 +71,7 @@ public sealed class DipCommandTests(FuelHost host) : IClassFixture<FuelHost>
     [Fact]
     public async Task A_record_that_is_not_what_the_tablet_signs_is_refused_for_good()
     {
-        var yard = await YardAsync();
+        var yard = await FuelYard.CreateAsync(host);
         var invalid = new HandlerOutcome.Rejected("fuel.dip_invalid", false);
 
         async Task<HandlerOutcome> SendAsync(Action<JsonObject> change)
@@ -108,37 +106,6 @@ public sealed class DipCommandTests(FuelHost host) : IClassFixture<FuelHost>
         ["photo"] = "sha256:" + new string('c', 64),
     };
 
-    private static async Task<Guid> SiteAsync(Person admin)
-    {
-        var code = $"S{Guid.NewGuid():N}"[..8].ToUpperInvariant();
-        var response = await admin.PostAsync("/api/v1/organization/sites", new
-        {
-            code,
-            name = $"Carrière {code}",
-            type = "quarry",
-            address = new { line = "Route de Bizerte km 12", city = "Tunis", region = (string?)null, postalCode = "1000", country = "TN" },
-            location = new { latitude = 36.8045, longitude = 10.0056 },
-            boundary = (object?)null,
-            timeZone = "UTC",
-            currency = (string?)null,
-        });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await Json(response)).GetProperty("id").GetGuid();
-    }
-
-    /// <summary>A company with a site (on UTC), a tank on it and the attendant's tablet there.</summary>
-    private async Task<Yard> YardAsync()
-    {
-        var slug = $"d-{Guid.NewGuid():N}"[..20];
-        var platform = new Person(host.Client, TestTokens.ForPlatformOperator());
-        var tenant = (await Json(await platform.PostAsync("/api/v1/tenancy/tenants", new { slug, name = slug }))).GetProperty("id").GetGuid();
-        var admin = new Person(host.Client, TestTokens.ForTenant(tenant));
-        var site = await SiteAsync(admin);
-        var storage = await admin.PostAsync("/api/v1/fuel/storages", new { siteId = site, code = "T-01", kind = "tank", product = "diesel", name = "Cuve", capacityLitres = 5000m });
-        var id = (await Json(storage)).GetProperty("id").GetGuid();
-        return new Yard(admin, $"/api/v1/fuel/storages/{id}", host.Tablet(tenant, site)) { Tenant = tenant, StorageId = id };
-    }
-
     private async Task<string> ScalarAsync(string sql)
     {
         await using var connection = new NpgsqlConnection(host.Database.Admin);
@@ -152,11 +119,4 @@ public sealed class DipCommandTests(FuelHost host) : IClassFixture<FuelHost>
 
     private static async Task<IReadOnlyList<JsonElement>> Items(HttpResponseMessage response) =>
         [.. (await Json(response)).GetProperty("items").EnumerateArray()];
-
-    private sealed record Yard(Person Admin, string Storage, Tablet Tablet)
-    {
-        public Guid Tenant { get; init; }
-
-        public Guid StorageId { get; init; }
-    }
 }
