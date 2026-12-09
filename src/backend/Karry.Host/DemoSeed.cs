@@ -3,6 +3,7 @@ using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Assets.Application;
 using Karry.Modules.Billing.Application;
 using Karry.Modules.FieldOps.Application;
+using Karry.Modules.Fuel.Application;
 using Karry.Modules.Identity.Application;
 using Karry.Modules.Materials.Application;
 using Karry.Modules.Organization.Application;
@@ -70,6 +71,13 @@ internal static class DemoSeed
     /// company B: one quarry. Holidays are fixed-date ones only (movable feasts are left to the company). Locations are
     /// illustrative.
     /// </summary>
+    /// <summary>The site of each demo company that gets a diesel tank (P3.9).</summary>
+    private static readonly Dictionary<string, string> FuelSites = new(StringComparer.Ordinal)
+    {
+        ["demo-carriere-a"] = "CAR-NORD",
+        ["demo-carriere-b"] = "CAR-KAK",
+    };
+
     private static readonly Dictionary<string, DemoSite[]> Sites = new(StringComparer.Ordinal)
     {
         ["demo-carriere-a"] =
@@ -272,6 +280,13 @@ internal static class DemoSeed
             {
                 var seeded = await checks.ServiceProvider.GetRequiredService<DemoChecklistsSeeder>().SeedAsync(new TenantId(result.Value.Id), cancellationToken).ConfigureAwait(false);
                 Console.WriteLine($"{tenant.Slug}: {seeded} demo pre-start checklist(s) published");
+            }
+
+            await using (var fuel = services.CreateAsyncScope())
+            {
+                DemoCaller.ActAsTenantAdmin(fuel.ServiceProvider, new TenantId(result.Value.Id));
+                var seeded = await fuel.ServiceProvider.GetRequiredService<DemoFuelSeeder>().SeedAsync(FuelSites[tenant.Slug], cancellationToken).ConfigureAwait(false);
+                Console.WriteLine($"{tenant.Slug}: {seeded} demo fuel tank(s) created");
             }
 
             if (Weighbridge.TryGetValue(tenant.Slug, out var desk))
