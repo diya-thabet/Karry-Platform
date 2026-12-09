@@ -5,6 +5,7 @@ using Karry.Modules.Billing.Api;
 using Karry.Modules.Documents.Api;
 using Karry.Modules.FieldOps.Api;
 using Karry.Modules.Flags.Api;
+using Karry.Modules.Fuel.Api;
 using Karry.Modules.Identity.Api;
 using Karry.Modules.Imports.Api;
 using Karry.Modules.Integrity.Api;
@@ -34,6 +35,7 @@ internal static class WorkerModules
         new FlagsModule(),
         new OrganizationModule(),
         new MaterialsModule(),
+        new FuelModule(),
         new SalesModule(),
         new WeighbridgeModule(),
         new AssetsModule(),

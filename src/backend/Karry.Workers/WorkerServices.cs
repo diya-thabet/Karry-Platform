@@ -5,6 +5,7 @@ using Karry.Modules.Billing.Infrastructure;
 using Karry.Modules.Documents.Infrastructure;
 using Karry.Modules.FieldOps.Infrastructure;
 using Karry.Modules.Flags.Infrastructure;
+using Karry.Modules.Fuel.Infrastructure;
 using Karry.Modules.Identity.Infrastructure;
 using Karry.Modules.Imports.Infrastructure;
 using Karry.Modules.Integrity.Infrastructure;
@@ -55,6 +56,7 @@ internal static class WorkerServices
 
         // Materials: delivers its events (material and density changes).
         services.AddMaterialsInfrastructure(connectionString);
+        services.AddFuelInfrastructure(connectionString);
 
         // Sales: delivers its events (customers created, changed, blocked; P3.1).
         services.AddSalesInfrastructure(connectionString);
@@ -110,6 +112,7 @@ internal static class WorkerServices
         services.AddOutboxDispatcherService<FlagsDbContext>();
         services.AddOutboxDispatcherService<OrganizationDbContext>();
         services.AddOutboxDispatcherService<MaterialsDbContext>();
+        services.AddOutboxDispatcherService<FuelDbContext>();
         services.AddOutboxDispatcherService<SalesDbContext>();
         services.AddOutboxDispatcherService<WeighbridgeDbContext>();
         services.AddOutboxDispatcherService<AssetsDbContext>();

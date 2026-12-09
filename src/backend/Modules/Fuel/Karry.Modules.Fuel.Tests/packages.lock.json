@@ -14,6 +14,12 @@
         "resolved": "4.9.1",
         "contentHash": "rEmuFiG19sF8U4Ef/S79cu9HW4pUGraoCTkmYs0z7SvsGqGAVO3wCjxQPS0KQvPa1g2/w1wBbnAP6cDZKBFEcA=="
       },
+      "Microsoft.AspNetCore.TestHost": {
+        "type": "Direct",
+        "requested": "[10.0.13, )",
+        "resolved": "10.0.13",
+        "contentHash": "8xzbDfEOWg5GRp5byA42Axr4TbockbxCvdHTYk27ZIdst79DO0CLBp/Zw5sduK2goRii7of4EeuTjG/yPH4tsg=="
+      },
       "Microsoft.Testing.Extensions.CodeCoverage": {
         "type": "Direct",
         "requested": "[18.12.0, )",
@@ -229,6 +235,24 @@
         "resolved": "0.11.6",
         "contentHash": "f33RkDtZO8VlGXCtmQIviOtxgnUdym9xx/b1p9h91CRGOsJFxCFOFK1FDbVt1OCf1aWwYejUFa2MOQyFWTFjbA=="
       },
+      "NetTopologySuite.IO.PostGis": {
+        "type": "Transitive",
+        "resolved": "2.1.0",
+        "contentHash": "3W8XTFz8iP6GQ5jDXK1/LANHiU+988k1kmmuPWNKcJLpmSg6CvFpbTpz+s4+LBzkAp64wHGOldSlkSuzYfrIKA==",
+        "dependencies": {
+          "NetTopologySuite": "[2.0.0, 3.0.0-A)"
+        }
+      },
+      "Npgsql.NetTopologySuite": {
+        "type": "Transitive",
+        "resolved": "10.0.3",
+        "contentHash": "roOLWX0vokdN5cdRAwOfCWqhGFztsj2PYcvmFsPBoaSdwkboSkviaOu6hxjcX/+xAKUWUS4Al6VmwNlRQzun4g==",
+        "dependencies": {
+          "NetTopologySuite": "2.6.0",
+          "NetTopologySuite.IO.PostGIS": "2.1.0",
+          "Npgsql": "10.0.3"
+        }
+      },
       "OpenTelemetry": {
         "type": "Transitive",
         "resolved": "1.20.0",
@@ -380,13 +404,153 @@
       "karry.modules.fuel.api": {
         "type": "Project",
         "dependencies": {
-          "Karry.BuildingBlocks": "[1.0.0, )"
+          "Karry.Modules.Fuel.Application": "[1.0.0, )",
+          "Karry.Modules.Fuel.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "karry.modules.fuel.application": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.BuildingBlocks": "[1.0.0, )",
+          "Karry.Modules.Fuel.Contracts": "[1.0.0, )",
+          "Karry.Modules.Fuel.Domain": "[1.0.0, )",
+          "Karry.Modules.Organization.Contracts": "[1.0.0, )"
+        }
+      },
+      "karry.modules.fuel.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
         }
       },
       "karry.modules.fuel.domain": {
         "type": "Project",
         "dependencies": {
           "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.fuel.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.BuildingBlocks": "[1.0.0, )",
+          "Karry.Modules.Fuel.Application": "[1.0.0, )",
+          "Karry.Modules.Fuel.Domain": "[1.0.0, )"
+        }
+      },
+      "karry.modules.identity.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.organization.api": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.Modules.Organization.Application": "[1.0.0, )",
+          "Karry.Modules.Organization.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "karry.modules.organization.application": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.BuildingBlocks": "[1.0.0, )",
+          "Karry.Modules.Organization.Contracts": "[1.0.0, )",
+          "Karry.Modules.Organization.Domain": "[1.0.0, )",
+          "Karry.Modules.Tenancy.Contracts": "[1.0.0, )"
+        }
+      },
+      "karry.modules.organization.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.organization.domain": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )",
+          "NetTopologySuite": "[2.6.0, )",
+          "NodaTime": "[3.3.5, )"
+        }
+      },
+      "karry.modules.organization.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.BuildingBlocks": "[1.0.0, )",
+          "Karry.Modules.Organization.Application": "[1.0.0, )",
+          "Karry.Modules.Organization.Domain": "[1.0.0, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite": "[10.0.3, )"
+        }
+      },
+      "karry.modules.tenancy.api": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.Modules.Identity.Contracts": "[1.0.0, )",
+          "Karry.Modules.Tenancy.Application": "[1.0.0, )",
+          "Karry.Modules.Tenancy.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "karry.modules.tenancy.application": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.BuildingBlocks": "[1.0.0, )",
+          "Karry.Modules.Tenancy.Contracts": "[1.0.0, )",
+          "Karry.Modules.Tenancy.Domain": "[1.0.0, )"
+        }
+      },
+      "karry.modules.tenancy.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.tenancy.domain": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )",
+          "NodaTime": "[3.3.5, )"
+        }
+      },
+      "karry.modules.tenancy.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.Modules.Tenancy.Application": "[1.0.0, )"
+        }
+      },
+      "karry.modules.trust.api": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.Modules.Identity.Contracts": "[1.0.0, )",
+          "Karry.Modules.Trust.Application": "[1.0.0, )",
+          "Karry.Modules.Trust.Infrastructure": "[1.0.0, )"
+        }
+      },
+      "karry.modules.trust.application": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.BuildingBlocks": "[1.0.0, )",
+          "Karry.Modules.Tenancy.Contracts": "[1.0.0, )",
+          "Karry.Modules.Trust.Contracts": "[1.0.0, )",
+          "Karry.Modules.Trust.Domain": "[1.0.0, )"
+        }
+      },
+      "karry.modules.trust.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.trust.domain": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.trust.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "AWSSDK.S3": "[4.0.104.4, )",
+          "Karry.Modules.Trust.Application": "[1.0.0, )"
         }
       },
       "karry.sharedkernel": {
@@ -470,6 +634,18 @@
           "Microsoft.EntityFrameworkCore": "10.0.13"
         }
       },
+      "NetTopologySuite": {
+        "type": "CentralTransitive",
+        "requested": "[2.6.0, )",
+        "resolved": "2.6.0",
+        "contentHash": "1B1OTacTd4QtFyBeuIOcThwSSLUdRZU3bSFIwM8vk36XiZlBMi3K36u74e4OqwwHRHUuJC1PhbDx4hyI266X1Q=="
+      },
+      "NodaTime": {
+        "type": "CentralTransitive",
+        "requested": "[3.3.5, )",
+        "resolved": "3.3.5",
+        "contentHash": "0qtGKHOYhQGCeUItP4RN8KJktsKD9j/B4IqmoecUL+ymReq69O71qEpZY6x0aQPZa5KDLXY41aEOOHZ9T6Uqgw=="
+      },
       "Npgsql": {
         "type": "CentralTransitive",
         "requested": "[10.0.3, )",
@@ -485,6 +661,16 @@
           "Microsoft.EntityFrameworkCore": "[10.0.4, 11.0.0)",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.4, 11.0.0)",
           "Npgsql": "10.0.3"
+        }
+      },
+      "Npgsql.EntityFrameworkCore.PostgreSQL.NetTopologySuite": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.3, )",
+        "resolved": "10.0.3",
+        "contentHash": "t0cNHEzU1rCHLbuBa1e2r+H7X/2XQ2pF32iKk4JpMKN5r21FSikQ2WGyZf/artiGAFd2rkjaddYGZat3Kp6Apg==",
+        "dependencies": {
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "10.0.3",
+          "Npgsql.NetTopologySuite": "10.0.3"
         }
       },
       "Npgsql.OpenTelemetry": {
