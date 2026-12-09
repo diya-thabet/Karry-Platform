@@ -40,6 +40,31 @@ function useStorages(environment: FormEnvironment): FuelStorageRow[] | null {
   return storages;
 }
 
+/** The storages to choose from, or why there are none (yet). */
+function StorageList({ storages, onChoose }: { storages: FuelStorageRow[] | null; onChoose: (storage: FuelStorageRow) => void }) {
+  const { t } = useTranslation();
+  if (storages === null) {
+    return null;
+  }
+
+  if (storages.length === 0) {
+    return <p role="note" className="rounded-xl bg-surface-muted p-4 text-lg font-medium">{t("field.fuel.none")}</p>;
+  }
+
+  return <>{storages.map((row) => <StorageButton key={row.id} storage={row} onChoose={() => { onChoose(row); }} />)}</>;
+}
+
+/** What the tablet can sign on a chosen storage (the dip so far). */
+function ActionList({ onChoose }: { onChoose: (action: Action) => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button block onClick={() => { onChoose("dip"); }} className="min-h-20 text-xl">
+      <Droplets aria-hidden className="size-8" />
+      {t("field.fuel.action.dip")}
+    </Button>
+  );
+}
+
 /**
  * The fuel entry of the field home (US-P3-FUEL-01): the site's tanks and bowsers as the tablet keeps them, then what to
  * record on the chosen one. Only what the tablet can sign is offered: no button that does nothing (UX-16).
@@ -47,24 +72,18 @@ function useStorages(environment: FormEnvironment): FuelStorageRow[] | null {
 export function FuelHub({ environment, onDone, onBack }: { environment: FormEnvironment; onDone: () => void; onBack: () => void }) {
   const { t } = useTranslation();
   const storages = useStorages(environment);
-  const [storage, setStorage] = useState<FuelStorageRow | null>(null);
-  const [action, setAction] = useState<Action | null>(null);
+  const [chosen, setChosen] = useState<{ storage: FuelStorageRow; action: Action | null } | null>(null);
 
-  if (storage !== null && action === "dip") {
-    return <FuelDip environment={environment} storage={storage} onDone={onDone} onCancel={() => { setAction(null); }} />;
+  if (chosen?.action === "dip") {
+    return <FuelDip environment={environment} storage={chosen.storage} onDone={onDone} onCancel={() => { setChosen({ storage: chosen.storage, action: null }); }} />;
   }
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 p-4">
-      <HubHeader title={storage === null ? t("field.fuel.title") : storage.code} session={environment.session} onBack={storage === null ? onBack : () => { setStorage(null); }} />
-      {storages?.length === 0 && <p role="note" className="rounded-xl bg-surface-muted p-4 text-lg font-medium">{t("field.fuel.none")}</p>}
-      {storage === null && storages?.map((row) => <StorageButton key={row.id} storage={row} onChoose={() => { setStorage(row); }} />)}
-      {storage !== null && (
-        <Button block onClick={() => { setAction("dip"); }} className="min-h-20 text-xl">
-          <Droplets aria-hidden className="size-8" />
-          {t("field.fuel.action.dip")}
-        </Button>
-      )}
+      <HubHeader title={chosen?.storage.code ?? t("field.fuel.title")} session={environment.session} onBack={chosen === null ? onBack : () => { setChosen(null); }} />
+      {chosen === null
+        ? <StorageList storages={storages} onChoose={(storage) => { setChosen({ storage, action: null }); }} />
+        : <ActionList onChoose={(action) => { setChosen({ storage: chosen.storage, action }); }} />}
     </div>
   );
 }
