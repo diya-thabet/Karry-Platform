@@ -50,7 +50,7 @@ public sealed record DipLitresRead
 }
 
 /// <summary>The command a dip came with: who signed, on which tablet and site, in which envelope.</summary>
-public sealed record DipProvenance
+public sealed record SignedProvenance
 {
     public required Guid SiteId { get; init; }
 
@@ -74,7 +74,7 @@ public sealed record DipEntry
 
     public required DipLitresRead Read { get; init; }
 
-    public required DipProvenance Provenance { get; init; }
+    public required SignedProvenance Provenance { get; init; }
 }
 
 [EventType("fuel.dip_recorded.v1")]

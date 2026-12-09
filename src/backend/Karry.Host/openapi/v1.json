@@ -8925,6 +8925,47 @@
         }
       }
     },
+    "/api/v1/fuel/storages/{storageId}/deliveries": {
+      "get": {
+        "tags": [
+          "DeliveryEndpoints"
+        ],
+        "operationId": "ListFuelDeliveries",
+        "parameters": [
+          {
+            "name": "storageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -15808,6 +15849,104 @@
           }
         },
         "description": "A site's day as the close signs it (ADR-0051 §6): the tickets that count and their net in whole kg (integers, so the\nsigned JSON reads the same on every side), the tickets taken out by an effective reversal, and the lines per product\nand per customer, sorted so the totals hash the same wherever they are built."
+      },
+      "DeliveryListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryResponse"
+            }
+          }
+        },
+        "description": "Newest first."
+      },
+      "DeliveryResponse": {
+        "required": [
+          "id",
+          "at",
+          "supplier",
+          "noteNumber",
+          "orderedLitres",
+          "deliveredLitres",
+          "flags",
+          "signerId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "noteNumber": {
+            "type": "string"
+          },
+          "orderedLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "deliveredLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "measuredLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "temperatureC": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "calibrationNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A delivery as the supplier's note and the dips tell it: `DeliveredLitres` is the note's, `MeasuredLitres` the dips' difference."
       },
       "DensityInput": {
         "required": [
@@ -22999,6 +23138,9 @@
     },
     {
       "name": "DipEndpoints"
+    },
+    {
+      "name": "DeliveryEndpoints"
     },
     {
       "name": "AssetsModule"
