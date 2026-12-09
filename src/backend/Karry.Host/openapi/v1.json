@@ -9007,6 +9007,128 @@
         }
       }
     },
+    "/api/v1/fuel/storages/{storageId}/other-uses": {
+      "get": {
+        "tags": [
+          "OtherUseEndpoints"
+        ],
+        "operationId": "ListFuelOtherUses",
+        "parameters": [
+          {
+            "name": "storageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtherUseListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fuel/other-uses/{otherUseId}/decision": {
+      "post": {
+        "tags": [
+          "OtherUseEndpoints"
+        ],
+        "operationId": "DecideFuelOtherUse",
+        "parameters": [
+          {
+            "name": "otherUseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtherUseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -15891,6 +16013,28 @@
         },
         "description": "A site's day as the close signs it (ADR-0051 §6): the tickets that count and their net in whole kg (integers, so the\nsigned JSON reads the same on every side), the tickets taken out by an effective reversal, and the lines per product\nand per customer, sorted so the totals hash the same wherever they are built."
       },
+      "DecisionInput": {
+        "required": [
+          "decision",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What a site manager decides: `approve` or `decline`, and a note (a decline needs one)."
+      },
       "DeliveryListResponse": {
         "required": [
           "items"
@@ -19178,6 +19322,113 @@
           }
         },
         "description": "An order with its progress. `Status` is `open`, `in_progress` (open, with a counted ticket),\n`fulfilled` or `cancelled`; `Delivered` is in the order's `Unit`, reversals included."
+      },
+      "OtherUseDecisionResponse": {
+        "required": [
+          "verdict",
+          "note",
+          "decidedBy",
+          "decidedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "verdict": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The decision on an other use: `approved` or `declined`, who decided, when, and the note."
+      },
+      "OtherUseListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OtherUseResponse"
+            }
+          }
+        },
+        "description": "Newest first."
+      },
+      "OtherUseResponse": {
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "counterparty",
+          "litres",
+          "reason",
+          "flags",
+          "signerId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "counterparty": {
+            "type": "string"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OtherUseDecisionResponse"
+              }
+            ]
+          }
+        },
+        "description": "An other use with the reason it was signed with; `Decision` is null while it is pending."
       },
       "PassResponse": {
         "required": [
@@ -23276,6 +23527,9 @@
     },
     {
       "name": "DispenseEndpoints"
+    },
+    {
+      "name": "OtherUseEndpoints"
     },
     {
       "name": "AssetsModule"
