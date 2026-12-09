@@ -5,11 +5,13 @@ import { useAccess, useApi } from "../app/api";
 import { Trail } from "../shell/Trail";
 import { storagesKey, StoragesManagePermission, useStorage, type Storage } from "./api";
 import { CalibrationCard } from "./CalibrationCard";
+import { DeliveriesCard, DipsCard, DispensesCard } from "./MovementCards";
 import { OpeningStockCard } from "./OpeningStockCard";
+import { OtherUsesCard } from "./OtherUsesCard";
 import { storageInput, useStorageDraft } from "./draft";
 import { DetailFields } from "./StorageForm";
 
-/** One tank or bowser: its details, its calibration tables and the stock it started from. */
+/** One tank or bowser: its details, its calibration tables, the stock it started from and what the tablets signed on it. */
 export function StoragePage({ storageId }: { storageId: string }) {
   const { t } = useTranslation();
   const storage = useStorage(storageId);
@@ -27,6 +29,10 @@ export function StoragePage({ storageId }: { storageId: string }) {
           <DetailsCard key={storage.data.version} held={storage.data} />
           <CalibrationCard storage={storage.data} />
           <OpeningStockCard storage={storage.data} />
+          <DipsCard storage={storage.data} />
+          <DeliveriesCard storage={storage.data} />
+          <DispensesCard storage={storage.data} />
+          <OtherUsesCard storage={storage.data} />
         </>
       )}
     </div>

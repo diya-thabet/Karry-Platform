@@ -6,6 +6,7 @@ export function useFuelFormat() {
   const locale = intlLocale(i18n.language);
   return {
     number: (value: number | string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Number(value)),
+    time: (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)),
     day: (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value)),
   };
 }
