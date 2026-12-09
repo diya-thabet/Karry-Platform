@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Commands, queries, handlers and ports (interfaces) of Fuel. -->
   <ItemGroup>
+    <!-- The site's clock for "today" (a table in use is never back-dated). -->
+    <PackageReference Include="NodaTime" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Karry.Modules.Fuel.Domain/Karry.Modules.Fuel.Domain.csproj" />
     <ProjectReference Include="../Karry.Modules.Fuel.Contracts/Karry.Modules.Fuel.Contracts.csproj" />
     <!-- A storage stands on a site of the company. -->

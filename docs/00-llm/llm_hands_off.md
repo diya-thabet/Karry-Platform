@@ -441,7 +441,9 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - Slice 7 (branch `feat/p3.7-ticket-export`): the accounting export. **P3.7 is then done.**
 - **P3.7 is done** (#368 to #375).
 - **P3.8** (`p3.8-plan.md`): slice 1, the `Fuel` module and `CalibrationTable` (merged, #376).
-  Slice 2a: tanks and bowsers (`fuel.storages`, RLS, `/api/v1/fuel/storages`). Next: 2b calibration versions and CSV.
+  Slice 2a: tanks and bowsers (`fuel.storages`, RLS, `/api/v1/fuel/storages`). 2a merged (#377).
+  Slice 2b: calibration versions and CSV import. Next: slice 3, the signed opening stock.
+  For the owner: only the tenant admin (second factor) adds a calibration table; say if site managers should too.
   For the owner: confirm a site manager may manage storages without a second factor, and that a bowser never changes site.
   A module layer joins `Karry.slnx` only in the PR that gives it code (the coverage gate counts an empty project as 0 %).
 - **Next:** slice 2, storages and calibration versions (permissions `fuel.*`, RLS, CSV import). `tools/new-module.sh` fails on `dotnet sln add` on Windows: add the projects to `Karry.slnx` by hand.

@@ -18,12 +18,19 @@ public static class FuelPermissions
     /// <summary>Register, change, archive and restore the fuel storages of one's sites (US-P3-FUEL-01).</summary>
     public const string StoragesManage = "fuel.storages.manage";
 
+    /// <summary>
+    /// Add a storage's calibration table (US-P3-FUEL-01 AC1). Privileged: the table decides how many litres a dip
+    /// means, so a wrong one hides a loss.
+    /// </summary>
+    public const string CalibrationsManage = "fuel.calibrations.manage";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(StoragesRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Controller, Roles.SiteManager, Roles.MaintenancePlanner,
             Roles.Storekeeper, Roles.FuelAttendant),
         new(StoragesManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager),
+        new(CalibrationsManage, ScopeKind.Site, privileged: true, Roles.TenantAdmin),
     ];
 }
 

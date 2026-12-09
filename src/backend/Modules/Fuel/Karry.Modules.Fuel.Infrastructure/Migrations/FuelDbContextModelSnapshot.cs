@@ -116,6 +116,56 @@ namespace Karry.Modules.Fuel.Infrastructure.Migrations
                     b.ToTable("processed_messages", "fuel");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Fuel.Domain.CalibrationVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<string>("Points")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("points");
+
+                    b.Property<Guid>("StorageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("storage_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_calibrations");
+
+                    b.HasIndex("StorageId")
+                        .HasDatabaseName("ix_calibrations_storage_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_calibrations_tenant_id");
+
+                    b.HasIndex("TenantId", "StorageId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_calibrations_tenant_id_storage_id_number");
+
+                    b.ToTable("calibrations", "fuel", t =>
+                        {
+                            t.HasCheckConstraint("ck_calibrations_number", "number > 0");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Fuel.Domain.FuelStorage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -201,6 +251,16 @@ namespace Karry.Modules.Fuel.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("ck_storages_capacity", "capacity_litres > 0");
                         });
+                });
+
+            modelBuilder.Entity("Karry.Modules.Fuel.Domain.CalibrationVersion", b =>
+                {
+                    b.HasOne("Karry.Modules.Fuel.Domain.FuelStorage", null)
+                        .WithMany()
+                        .HasForeignKey("StorageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_calibrations_storages_storage_id");
                 });
 #pragma warning restore 612, 618
         }

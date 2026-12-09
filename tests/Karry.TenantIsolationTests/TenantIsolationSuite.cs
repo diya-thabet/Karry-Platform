@@ -65,6 +65,7 @@ public sealed class IsolationHost : IAsyncLifetime
         ATruck = await SeedTruckAsync(A.Id, AHauler);
         // Fuel (P3.8): a tank of A on its site, to read, change, archive or restore.
         AStorage = await SeedStorageAsync(A.Id, ASite);
+        await SeedCalibrationAsync(A.Id, AStorage);
         ANumberBlock = await SeedNumberBlockAsync(A.Id, ASite);
         ATicket = await SeedTicketAsync(A.Id, ASite, ATruck);
         AReversal = await SeedReversalAsync(A.Id, ASite, ATicket);
@@ -407,6 +408,12 @@ public sealed class IsolationHost : IAsyncLifetime
             VALUES ($1, $2, $3, 'ALPHA-TANK', 'Tank', 'Diesel', 'Alphatank', 31313.13, 'Active', now(), now())
             """, tenant, site);
 
+    private Task<Guid> SeedCalibrationAsync(Guid tenant, Guid storage) => InsertAsync(
+            """
+            INSERT INTO fuel.calibrations (id, tenant_id, storage_id, number, effective_from, points, created_at)
+            VALUES ($1, $2, $3, 1, DATE '2026-01-02', '[["0","0"],["100","31217.31"]]', now())
+            """, tenant, storage);
+
     private Task<Guid> SeedNumberBlockAsync(Guid tenant, Guid site) => InsertAsync(
             """
             INSERT INTO weighbridge.number_blocks (id, tenant_id, site_id, device_id, first, last, next, status, reserved_at)
@@ -596,7 +603,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         }
 
         body.Should().NotContainAny([.. host.A.Markers, host.AUser.Id.ToString(), host.AUser.LastName, host.AUser.Email, host.ARole, "Alpharole", host.ASite.ToString(), "Alphasite", "ALPHA-SITE", "Alphashift", "Alphaday",
-            host.AMaterial.ToString(), "Alphamaterial", "ALPHA-MAT", host.ACustomer.ToString(), "Alphacustomer", "ALPHA-CLI", "ALPHATAX42", "Alphacontact", "777777", host.AProduct.ToString(), "Alphaproduct", "ALPHA-PRD", host.APriceList.ToString(), "6543.21", host.AOrder.ToString(), "Alphaorder", "4242.424", host.AHauler.ToString(), "Alphahauler", "+216 99 424 242", host.ATruck.ToString(), host.AStorage.ToString(), "Alphatank", "ALPHA-TANK", "31313.13", host.ANumberBlock.ToString(), host.ATicket.ToString(), host.AReversal.ToString(), "Alphareversal", "24242", "ALPHA 4242", "ALPHA4242", "14243", host.AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", host.AMeter.ToString(), "4242.5", IsolationHost.ALabelToken,
+            host.AMaterial.ToString(), "Alphamaterial", "ALPHA-MAT", host.ACustomer.ToString(), "Alphacustomer", "ALPHA-CLI", "ALPHATAX42", "Alphacontact", "777777", host.AProduct.ToString(), "Alphaproduct", "ALPHA-PRD", host.APriceList.ToString(), "6543.21", host.AOrder.ToString(), "Alphaorder", "4242.424", host.AHauler.ToString(), "Alphahauler", "+216 99 424 242", host.ATruck.ToString(), host.AStorage.ToString(), "Alphatank", "ALPHA-TANK", "31313.13", "31217.31", host.ANumberBlock.ToString(), host.ATicket.ToString(), host.AReversal.ToString(), "Alphareversal", "24242", "ALPHA 4242", "ALPHA4242", "14243", host.AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", host.AMeter.ToString(), "4242.5", IsolationHost.ALabelToken,
             host.AImport.ToString(), "Alphaimport.xlsx", "ALPHA-IMPORT", host.ADevice.ToString(), "Alphatablet",
             host.ASupportSession.ToString(), "Alphasupport", host.AEntry.ToString(), "Alphaentry", "4250.5", "Alphachecklist", host.AHold.ToString(), "Alphaflag", "Alphameterevent",
             host.AReviewItem.ToString(), "sha256:a1a1a1a1", host.AFlag.ToString(), host.ANotification.ToString(), "/alpha-notice"],
