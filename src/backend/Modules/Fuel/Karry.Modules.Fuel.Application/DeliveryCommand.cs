@@ -79,15 +79,21 @@ public sealed partial record DeliveryRecord
         MeterPhoto = MeterPhoto,
     };
 
-    private bool IsWellFormed()
-    {
-        var text = Text(Supplier, 100) && Text(NoteNumber, 40);
-        var litres = IsLitres(OrderedLitres, 0) && IsLitres(DeliveredLitres, 1);
-        var dips = new[] { DipBeforeMm, DipAfterMm }.All(mm => mm is >= 0 and <= DipRecord.MaxMm);
-        var temperature = TemperatureC is null or (>= -30m and <= 80m);
-        var photos = EvidenceHash().IsMatch(NotePhoto) && (MeterPhoto is null || EvidenceHash().IsMatch(MeterPhoto));
-        return text && litres && dips && temperature && photos;
-    }
+    private bool IsWellFormed() => HasNote() && HasMeasure();
+
+    private bool HasNote() => Text(Supplier, 100) && Text(NoteNumber, 40) && IsLitres(OrderedLitres, 0) && IsLitres(DeliveredLitres, 1);
+
+    private bool HasMeasure() => HasDips() && HasTemperature() && HasPhotos();
+
+    private bool HasTemperature() => TemperatureC is null or (>= -30m and <= 80m);
+
+    private bool HasDips() => IsDip(DipBeforeMm) && IsDip(DipAfterMm);
+
+    private bool HasPhotos() => IsHash(NotePhoto) && (MeterPhoto is null || IsHash(MeterPhoto));
+
+    private static bool IsDip(int mm) => mm is >= 0 and <= DipRecord.MaxMm;
+
+    private static bool IsHash(string value) => EvidenceHash().IsMatch(value);
 
     private static bool Text(string value, int max) => value.Trim().Length is > 0 && value.Trim().Length <= max;
 
