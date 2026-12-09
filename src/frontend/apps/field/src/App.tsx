@@ -17,6 +17,7 @@ import { History } from "./History";
 import { Notices } from "./Notices";
 import { PushAlerts } from "./PushAlerts";
 import type { TabletPush } from "./push";
+import { FuelHub } from "./FuelHub";
 import { StartShift, type FormEnvironment } from "./StartShift";
 import type { PullOutcome } from "./sync";
 import type { EnrollFailure, EnrollInput } from "./tablet";
@@ -27,8 +28,7 @@ import { Unlock } from "./UnlockScreen";
 import type { Session, UnlockFailure } from "./unlock";
 import { useUpdateAvailable, type AppUpdates } from "./updates";
 
-const actions: { key: "field.action.fuel" | "field.action.production" | "field.action.issue"; icon: LucideIcon }[] = [
-  { key: "field.action.fuel", icon: Droplets },
+const actions: { key: "field.action.production" | "field.action.issue"; icon: LucideIcon }[] = [
   { key: "field.action.production", icon: Mountain },
   { key: "field.action.issue", icon: TriangleAlert },
 ];
@@ -118,12 +118,14 @@ function HomeHeader({ who, lock }: { who: string; lock: () => void }) {
 }
 
 /** What the last form saved: a start or an end. */
-function SavedNotice({ saved }: { saved: "started" | "ended" }) {
+const savedTexts = { started: "field.start.saved", ended: "field.end.saved", dip: "field.fuel.dip.saved" } as const;
+
+function SavedNotice({ saved }: { saved: keyof typeof savedTexts }) {
   const { t } = useTranslation();
   return (
     <p role="status" className="flex items-center gap-2 rounded-xl bg-success-soft p-4 font-medium">
       <CircleCheck aria-hidden className="size-6 text-success" />
-      {t(saved === "started" ? "field.start.saved" : "field.end.saved")}
+      {t(savedTexts[saved])}
     </p>
   );
 }
@@ -178,8 +180,8 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
 }) {
   const { t } = useTranslation();
   const [finding, setFinding] = useState(false);
-  const [form, setForm] = useState<"start" | "end" | "history" | null>(null);
-  const [saved, setSaved] = useState<"started" | "ended" | null>(null);
+  const [form, setForm] = useState<"start" | "end" | "history" | "fuel" | null>(null);
+  const [saved, setSaved] = useState<"started" | "ended" | "dip" | null>(null);
   // The operator's running segment, looked up again whenever a form closes (US-P2-FO-04 AC1 "My active shift").
   const [active, setActive] = useState<ActiveShift | null>(null);
   const find = useCallback((text: string) => findMachine(environment.db, text), [environment.db]);
@@ -208,6 +210,10 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
     return <StartShift environment={forms} onDone={() => { setForm(null); setSaved("started"); }} onCancel={() => { setForm(null); }} />;
   }
 
+  if (form === "fuel") {
+    return <FuelHub environment={forms} onDone={() => { setForm(null); setSaved("dip"); }} onBack={() => { setForm(null); }} />;
+  }
+
   if (form === "history") {
     return <History db={environment.db} session={session} now={() => new Date()} onBack={() => { setForm(null); }} onStart={() => { setForm("start"); }} />;
   }
@@ -230,6 +236,10 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
       <Button block variant="secondary" onClick={() => { setFinding(true); }} className="min-h-20 text-xl">
         <ScanLine aria-hidden className="size-8" />
         {t("field.machines.open")}
+      </Button>
+      <Button block onClick={() => { setSaved(null); setForm("fuel"); }} className="min-h-20 text-xl">
+        <Droplets aria-hidden className="size-8" />
+        {t("field.action.fuel")}
       </Button>
       <main>
         <nav aria-label={t("field.nav.label")}>
