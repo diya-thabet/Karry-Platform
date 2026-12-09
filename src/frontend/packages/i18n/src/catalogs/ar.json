@@ -2399,5 +2399,15 @@
   "field.fuel.otherUse.reasonHelp": "10 أحرف على الأقل: اذكر سبب إعطاء هذا الوقود.",
   "field.fuel.otherUse.sign": "توقيع",
   "field.fuel.otherUse.failed": "تعذّر حفظ السجل على الجهاز اللوحي. حاول مرة أخرى.",
-  "field.fuel.otherUse.saved": "تم التوقيع والحفظ على الجهاز اللوحي؛ يُرسل إلى الخادم عند توفر الشبكة ثم ينتظر مدير الموقع."
+  "field.fuel.otherUse.saved": "تم التوقيع والحفظ على الجهاز اللوحي؛ يُرسل إلى الخادم عند توفر الشبكة ثم ينتظر مدير الموقع.",
+  "portal.assets.fuelTank": "خزان الوقود",
+  "portal.assets.fuelTankValue": "يتسع خزان الآلة لـ {litres} لتر.",
+  "portal.assets.fuelTankUnset": "لم تُحدَّد سعة الخزان: لا تُقارن عمليات تزويد هذه الآلة بسعة.",
+  "portal.assets.fuelTankCapacity": "سعة الخزان (لتر)",
+  "portal.assets.fuelTankHelp": "بدقة عُشر لتر، حتى 10 000. يُشار إلى كل تزويد يفوق هذا المقدار زائد 5 % للمراجعة.",
+  "portal.assets.fuelTankInvalid": "أدخل سعة أكبر من 0 وحتى 10 000 لتر، برقم عشري واحد على الأكثر.",
+  "portal.assets.fuelTankSave": "حفظ سعة الخزان",
+  "portal.assets.fuelTankClear": "مسح سعة الخزان",
+  "portal.assets.fuelTankSaved": "تم حفظ سعة الخزان",
+  "portal.assets.fuelTankCleared": "تم مسح سعة الخزان"
 }

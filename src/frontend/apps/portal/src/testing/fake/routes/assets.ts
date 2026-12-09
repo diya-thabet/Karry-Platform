@@ -5,7 +5,7 @@ import type { FakeState } from "../state";
 
 const assetsPath = /^\/api\/v1\/assets$/;
 const assetPath = /^\/api\/v1\/assets\/([^/]+)$/;
-const assetPart = /^\/api\/v1\/assets\/([^/]+)\/(move|status|label|photo)$/;
+const assetPart = /^\/api\/v1\/assets\/([^/]+)\/(move|status|label|photo|fuel-tank)$/;
 const metersPath = /^\/api\/v1\/assets\/([^/]+)\/meters$/;
 const meterPart = /^\/api\/v1\/assets\/([^/]+)\/meters\/([^/]+)\/(readings|evidence|events|status)$/;
 
@@ -47,6 +47,8 @@ export function assetsRoutes(s: FakeState): Route[] {
         return { ...found, status: (body as { status: string }).status };
       case "label":
         return { ...found, label: "KRY1:NEWLABELTOKENAAAAAAAAAAA" };
+      case "fuel-tank":
+        return { ...found, fuelTankLitres: (body as { capacityLitres: number | null }).capacityLitres };
       default:
         return { ...found, photo: method === "PUT" ? { sha256: "a".repeat(64), contentType: "image/png", bytes: 4 } : null };
     }

@@ -2399,5 +2399,15 @@
   "field.fuel.otherUse.reasonHelp": "Daɲɛ tan ka bɔ: a fɔ mun na kaburanti in dira.",
   "field.fuel.otherUse.sign": "Bolonɔ kɛ",
   "field.fuel.otherUse.failed": "Sɛbɛn ma se ka mara tabali kan. A kɛ kokura.",
-  "field.fuel.otherUse.saved": "Bolonɔ kɛra, a marara tabali kan; a bɛ taa serivɛri fɛ rezo kɛtɔ, o kɔ a bɛ sitɛ kuntigi makɔnɔ."
+  "field.fuel.otherUse.saved": "Bolonɔ kɛra, a marara tabali kan; a bɛ taa serivɛri fɛ rezo kɛtɔ, o kɔ a bɛ sitɛ kuntigi makɔnɔ.",
+  "portal.assets.fuelTank": "Kaburanti dɔ",
+  "portal.assets.fuelTankValue": "Masin kaburanti dɔ bɛ se L {litres} ma.",
+  "portal.assets.fuelTankUnset": "Kaburanti dɔ bonya ma sɛbɛn: nin masin kaburanti donni tɛ suma bonya la.",
+  "portal.assets.fuelTankCapacity": "Kaburanti dɔ bonya (L)",
+  "portal.assets.fuelTankHelp": "L tilancɛ kelen ka bɔ, fo 10 000. Donni min ka bon nin ye, ka fara 5 % kan, a bɛ lajɛli kama.",
+  "portal.assets.fuelTankInvalid": "Bonya sɛbɛn min ka bon 0 ye fo 10 000 litiri, tilancɛ kelen dɔrɔn.",
+  "portal.assets.fuelTankSave": "Kaburanti dɔ bonya mara",
+  "portal.assets.fuelTankClear": "Kaburanti dɔ bonya bɔ",
+  "portal.assets.fuelTankSaved": "Kaburanti dɔ bonya marara",
+  "portal.assets.fuelTankCleared": "Kaburanti dɔ bonya bɔra"
 }

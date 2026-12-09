@@ -2399,5 +2399,15 @@
   "field.fuel.otherUse.reasonHelp": "ߘߊߢߍ ߕߊ߲ ߞߊ ߓߐ: ߊ ߝߐ ߡߎ߲ ߣߊ ߞߊߓߎߙߊ߲ߕߌ ߌ߲ ߘߌߙߊ.",
   "field.fuel.otherUse.sign": "ߓߏߟߏߣߐ ߞߍ",
   "field.fuel.otherUse.failed": "ߛߍߓߍ߲ ߡߊ ߛߋ ߞߊ ߡߊߙߊ ߕߊߓߊߟߌ ߞߊ߲. ߊ ߞߍ ߞߏߞߎߙߊ.",
-  "field.fuel.otherUse.saved": "ߓߏߟߏߣߐ ߞߍߙߊ߸ ߊ ߡߊߙߊߙߊ ߕߊߓߊߟߌ ߞߊ߲؛ ߊ ߓߍ ߕߊ߯ ߛߋߙߌߝ߭ߍߙߌ ߝߍ ߙߋߖ߭ߏ ߞߍߕߐ߸ ߏ ߞߐ ߊ ߓߍ ߛߌߕߍ ߞߎ߲ߕߌߜ߭ߌ ߡߊߞߐߣߐ."
+  "field.fuel.otherUse.saved": "ߓߏߟߏߣߐ ߞߍߙߊ߸ ߊ ߡߊߙߊߙߊ ߕߊߓߊߟߌ ߞߊ߲؛ ߊ ߓߍ ߕߊ߯ ߛߋߙߌߝ߭ߍߙߌ ߝߍ ߙߋߖ߭ߏ ߞߍߕߐ߸ ߏ ߞߐ ߊ ߓߍ ߛߌߕߍ ߞߎ߲ߕߌߜ߭ߌ ߡߊߞߐߣߐ.",
+  "portal.assets.fuelTank": "ߞߊߓߎߙߊ߲ߕߌ ߘߐ",
+  "portal.assets.fuelTankValue": "ߡߊߛߌ߲ ߞߊߓߎߙߊ߲ߕߌ ߘߐ ߓߍ ߛߋ ߟ {litres} ߡߊ.",
+  "portal.assets.fuelTankUnset": "ߞߊߓߎߙߊ߲ߕߌ ߘߐ ߓߏߢߊ ߡߊ ߛߍߓߍ߲: ߣߌ߲ ߡߊߛߌ߲ ߞߊߓߎߙߊ߲ߕߌ ߘߏ߲ߣߌ ߕߍ ߛߎߡߊ ߓߏߢߊ ߟߊ.",
+  "portal.assets.fuelTankCapacity": "ߞߊߓߎߙߊ߲ߕߌ ߘߐ ߓߏߢߊ (ߟ)",
+  "portal.assets.fuelTankHelp": "ߟ ߕߌߟߊ߲ߗߍ ߞߋߟߋ߲ ߞߊ ߓߐ߸ ߝߏ ߁߀ ߀߀߀. ߘߏ߲ߣߌ min ߞߊ ߓߏ߲ ߣߌ߲ ߦߋ߸ ߞߊ ߝߊߙߊ ߅ % ߞߊ߲߸ ߊ ߓߍ ߟߊߖߍߟߌ ߞߊߡߊ.",
+  "portal.assets.fuelTankInvalid": "ߓߏߢߊ ߛߍߓߍ߲ min ߞߊ ߓߏ߲ ߀ ߦߋ ߝߏ ߁߀ ߀߀߀ ߟߌߕߌߙߌ߸ ߕߌߟߊ߲ߗߍ ߞߋߟߋ߲ ߘߐߙߐ߲.",
+  "portal.assets.fuelTankSave": "ߞߊߓߎߙߊ߲ߕߌ ߘߐ ߓߏߢߊ ߡߊߙߊ",
+  "portal.assets.fuelTankClear": "ߞߊߓߎߙߊ߲ߕߌ ߘߐ ߓߏߢߊ ߓߐ",
+  "portal.assets.fuelTankSaved": "ߞߊߓߎߙߊ߲ߕߌ ߘߐ ߓߏߢߊ ߡߊߙߊߙߊ",
+  "portal.assets.fuelTankCleared": "ߞߊߓߎߙߊ߲ߕߌ ߘߐ ߓߏߢߊ ߓߐߙߊ"
 }
