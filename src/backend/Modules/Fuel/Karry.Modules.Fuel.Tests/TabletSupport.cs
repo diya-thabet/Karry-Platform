@@ -138,3 +138,39 @@ internal sealed class Tablet(FuelHost host, TestTablet device, Guid tenant)
 
     private sealed record Joined(System.Data.Common.DbConnection Connection, System.Data.Common.DbTransaction Transaction) : ISyncTransaction;
 }
+
+/// <summary>The integrity flags a fuel test host keeps instead of the Integrity module: every rule on with its default, each flag raised remembered.</summary>
+public sealed class TestIntegrity : Karry.Modules.Integrity.Contracts.IIntegrityFlags
+{
+    private readonly ConcurrentQueue<(Karry.Modules.Integrity.Contracts.FlagSubject Subject, string Rule, Karry.Modules.Integrity.Contracts.Finding Finding)> raised = new();
+
+    /// <summary>The catalogue's defaults of the rules the Fuel handlers read.</summary>
+    private static readonly Dictionary<string, IReadOnlyDictionary<string, decimal>> Defaults = new(StringComparer.Ordinal)
+    {
+        ["RULE-FUEL-02"] = new Dictionary<string, decimal> { ["marginPercent"] = 5m },
+    };
+
+    private readonly ConcurrentDictionary<string, Karry.Modules.Integrity.Contracts.RuleSettings> settings = new(StringComparer.Ordinal);
+
+    public IReadOnlyList<(Karry.Modules.Integrity.Contracts.FlagSubject Subject, string Rule, Karry.Modules.Integrity.Contracts.Finding Finding)> Raised => [.. raised];
+
+    public void Set(string rule, bool enabled, IReadOnlyDictionary<string, decimal> thresholds) =>
+        settings[rule] = new Karry.Modules.Integrity.Contracts.RuleSettings(rule, enabled, thresholds);
+
+    public Task<Karry.Modules.Integrity.Contracts.RuleSettings> SettingsAsync(string rule, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(settings.GetValueOrDefault(rule) ?? new Karry.Modules.Integrity.Contracts.RuleSettings(rule, true, Defaults.GetValueOrDefault(rule) ?? new Dictionary<string, decimal>()));
+    }
+
+    public Task SyncAsync(
+        System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, Karry.Modules.Integrity.Contracts.FlagSubject subject, string rule,
+        Guid? siteId, IReadOnlyList<Karry.Modules.Integrity.Contracts.Finding> findings, CancellationToken cancellationToken)
+    {
+        foreach (var finding in findings)
+        {
+            raised.Enqueue((subject, rule, finding));
+        }
+
+        return Task.CompletedTask;
+    }
+}

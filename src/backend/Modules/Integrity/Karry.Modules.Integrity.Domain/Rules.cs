@@ -54,6 +54,7 @@ public static class RuleCatalog
         new("RULE-WB-09", "low", false, []),
 
         // P3.10: a storage whose stock does not add up (US-P3-FUEL-04 AC3, ADR-0046 §3).
+        new("RULE-FUEL-02", "high", false, [new("marginPercent", 5m, 0m, 50m, 1, "%")]),
         new("RULE-FUEL-04", "high", false, [new("varianceTolerancePercent", 0.5m, 0.1m, 10m, 2, "%")]),
     ];
 

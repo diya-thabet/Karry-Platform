@@ -70,6 +70,36 @@ public sealed class DispenseCommandTests(FuelHost host) : IClassFixture<FuelHost
     }
 
     [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-001")]
+    public async Task A_refuel_over_the_machines_tank_raises_RULE_FUEL_02_with_the_companys_margin_and_a_switched_off_rule_raises_nothing()
+    {
+        var yard = await FuelYard.CreateAsync(host);
+        var receiver = Guid.CreateVersion7();
+        var machine = host.Assets.Add(yard.Tablet.Site, 100m);
+        var over = Dispense(yard.StorageId, machine);
+        over["litres"] = 106m;
+
+        var outcome = await yard.Tablet.SendAsync(RecordDispense.Name, yard.Tablet.CoSigned(over, DispenseRecord.Type, "dispenseId", receiver));
+
+        outcome.Should().BeOfType<HandlerOutcome.Conflict>().Which.Flags.Should().Contain("LITRES_OVER_TANK");
+        var raised = host.Integrity.Raised.Where(r => r.Subject.Id == Guid.Parse(over["dispenseId"]!.GetValue<string>())).Should().ContainSingle().Which;
+        (raised.Rule, raised.Subject.Type, raised.Finding.Key).Should().Be(("RULE-FUEL-02", "fuel_dispense", "over-tank"));
+        raised.Finding.Details.Should().Contain(new KeyValuePair<string, string>("litres", "106")).And.Contain(new KeyValuePair<string, string>("tank", "100")).And.Contain(new KeyValuePair<string, string>("margin", "5"));
+
+        host.Integrity.Set("RULE-FUEL-02", enabled: true, new Dictionary<string, decimal> { ["marginPercent"] = 10m });
+        var tolerated = Dispense(yard.StorageId, machine);
+        tolerated["litres"] = 106m;
+        (await yard.Tablet.SendAsync(RecordDispense.Name, yard.Tablet.CoSigned(tolerated, DispenseRecord.Type, "dispenseId", receiver))).Should().BeOfType<HandlerOutcome.Accepted>("10 % over is inside this company's margin");
+
+        host.Integrity.Set("RULE-FUEL-02", enabled: false, new Dictionary<string, decimal> { ["marginPercent"] = 5m });
+        var off = Dispense(yard.StorageId, machine);
+        off["litres"] = 150m;
+        (await yard.Tablet.SendAsync(RecordDispense.Name, yard.Tablet.CoSigned(off, DispenseRecord.Type, "dispenseId", receiver))).Should().BeOfType<HandlerOutcome.Accepted>("a switched-off rule judges nothing");
+        host.Integrity.Raised.Should().ContainSingle(r => r.Rule == "RULE-FUEL-02");
+        host.Integrity.Set("RULE-FUEL-02", enabled: true, new Dictionary<string, decimal> { ["marginPercent"] = 5m });
+    }
+
+    [Fact]
     public async Task A_record_that_is_not_what_the_tablets_sign_is_refused_for_good()
     {
         var yard = await FuelYard.CreateAsync(host);

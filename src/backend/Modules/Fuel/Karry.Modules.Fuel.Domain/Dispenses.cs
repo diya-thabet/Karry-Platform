@@ -33,10 +33,11 @@ public static class DispenseFlags
 /// <summary>The rules a refuel is checked by when it arrives.</summary>
 public static class DispenseRules
 {
-    /// <summary>A machine may take up to 5 % over its tank's capacity (a full tank topped up), before the refuel is flagged.</summary>
-    public const decimal TankTolerance = 1.05m;
+    /// <summary>The default margin: a machine may take up to 5 % over its tank's capacity (a full tank topped up) before the refuel is flagged.</summary>
+    public const decimal DefaultMarginPercent = 5m;
 
-    public static bool IsOverTank(decimal litres, decimal? tankLitres) => tankLitres is { } tank && litres > tank * TankTolerance;
+    public static bool IsOverTank(decimal litres, decimal? tankLitres, decimal marginPercent) =>
+        tankLitres is { } tank && litres > tank * (1m + (marginPercent / 100m));
 }
 
 /// <summary>What was dispensed: from which storage to which machine, when, and how many litres.</summary>
