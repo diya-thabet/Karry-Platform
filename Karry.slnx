@@ -45,8 +45,10 @@
     <Project Path="src/backend/Modules/Flags/Karry.Modules.Flags.Domain/Karry.Modules.Flags.Domain.csproj" />
     <Project Path="src/backend/Modules/Flags/Karry.Modules.Flags.Infrastructure/Karry.Modules.Flags.Infrastructure.csproj" />
     <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Api/Karry.Modules.Fuel.Api.csproj" />
+    <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Application/Karry.Modules.Fuel.Application.csproj" />
     <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Contracts/Karry.Modules.Fuel.Contracts.csproj" />
     <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Domain/Karry.Modules.Fuel.Domain.csproj" />
+    <Project Path="src/backend/Modules/Fuel/Karry.Modules.Fuel.Infrastructure/Karry.Modules.Fuel.Infrastructure.csproj" />
     <Project Path="src/backend/Modules/Identity/Karry.Modules.Identity.Api/Karry.Modules.Identity.Api.csproj" />
     <Project Path="src/backend/Modules/Identity/Karry.Modules.Identity.Application/Karry.Modules.Identity.Application.csproj" />
     <Project Path="src/backend/Modules/Identity/Karry.Modules.Identity.Contracts/Karry.Modules.Identity.Contracts.csproj" />

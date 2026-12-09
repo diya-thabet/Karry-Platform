@@ -46,6 +46,11 @@ As built (P3.8 slice 1): `CalibrationTable` (Fuel domain) takes 2 to 2000 points
 0.01 L, both strictly increasing; a reading rounds half to even, as the golden month's oracle does, and the table's
 first and last dips are in range.
 
+As built (P3.8 slice 2a): a storage keeps its site, code, kind and product for good (its stock history is of that
+product on that site); name, capacity and meter change. `fuel.storages.read` and `fuel.storages.manage` are site-scoped;
+manage is held by the tenant admin and the site manager, and needs no second factor. A storage is archived, never
+deleted.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)

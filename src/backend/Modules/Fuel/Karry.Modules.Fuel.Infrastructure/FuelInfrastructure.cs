@@ -1,0 +1,22 @@
+using Karry.BuildingBlocks.Outbox;
+using Karry.BuildingBlocks.Persistence;
+using Karry.Modules.Fuel.Application;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Karry.Modules.Fuel.Infrastructure;
+
+public static class FuelInfrastructure
+{
+    /// <summary>Fuel storage and operations; the outbox delivers the module's events.</summary>
+    public static IServiceCollection AddFuelInfrastructure(this IServiceCollection services, string connectionString)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddModuleDbContext<FuelDbContext>(connectionString);
+        services.AddOutboxDispatcher<FuelDbContext>(eventAssemblies: typeof(Domain.FuelStorage).Assembly);
+        services.AddScoped<IStorageStore, StorageStore>();
+        services.AddScoped<FuelCaller>();
+        services.AddScoped<StorageOperations>();
+        return services;
+    }
+}
