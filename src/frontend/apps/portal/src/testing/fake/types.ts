@@ -1,3 +1,4 @@
+import type { Storage } from "../../fuel/api";
 import type { components } from "@karry/api-client";
 
 export type Role = components["schemas"]["RoleResponse"];
@@ -98,6 +99,8 @@ export interface FakeApiOptions {
   trucks?: Truck[];
   /** Haulers of `GET /weighbridge/haulers` (default: none). */
   haulers?: Hauler[];
+  /** The company's fuel tanks and bowsers. */
+  storages?: Storage[];
   /** The company's ticket numbering (default: `online_only`, no stored tare, version `"1"`). */
   numbering?: Partial<NumberingSettings>;
   /** Scale tickets of `GET /weighbridge/tickets`, newest first (default: none). */

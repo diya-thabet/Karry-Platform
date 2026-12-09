@@ -1,3 +1,4 @@
+import type { CalibrationSummary, OpeningStock } from "../../fuel/api";
 import { defaultRoles, integrityCatalog, nextVersion } from "./factories";
 import type { ImportJob, Invoice, Meter, NonWorkingDay, Reading, Sent, ShiftPattern, Subscription, Tenant, Verification } from "./types";
 import type { FakeApiOptions } from "./types";
@@ -39,6 +40,9 @@ function records(options: FakeApiOptions) {
     products: [...(options.products ?? [])],
     trucks: [...(options.trucks ?? [])],
     haulers: [...(options.haulers ?? [])],
+    storages: [...(options.storages ?? [])],
+    calibrations: [] as CalibrationSummary[],
+    openingStocks: [] as OpeningStock[],
     numbering: { policy: "online_only", storedTareAllowed: false, version: '"1"', ...options.numbering },
     numberBlocks: [...(options.numberBlocks ?? [])],
     tickets: [...(options.tickets ?? [])],

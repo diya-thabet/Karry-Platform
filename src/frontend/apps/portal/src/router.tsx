@@ -10,6 +10,8 @@ import { ComingSoon } from "./shell/Placeholders";
 import { MaterialPage, MaterialsPage } from "./materials/MaterialsPages";
 import { CustomerPage, CustomersPage, PriceListsPage, ProductPage, ProductsPage } from "./sales/SalesPages";
 import { HaulersPage, TruckPage, TrucksPage } from "./weighbridge/TrucksPages";
+import { StoragePage } from "./fuel/StoragePage";
+import { StoragesPage } from "./fuel/StoragesPage";
 import { NumberingPage } from "./weighbridge/NumberingPage";
 import { ReversalsPage } from "./weighbridge/ReversalsPage";
 import { OrdersPage } from "./sales/OrdersPage";
@@ -159,6 +161,15 @@ const truck = createRoute({
     return <TruckPage key={truckId} truckId={truckId} />;
   },
 });
+const fuelStorages = createRoute({ getParentRoute: () => company, path: "/settings/fuel-storages", component: StoragesPage });
+const fuelStorage = createRoute({
+  getParentRoute: () => company,
+  path: "/settings/fuel-storages/$storageId",
+  component: function FuelStorage() {
+    const { storageId } = fuelStorage.useParams();
+    return <StoragePage key={storageId} storageId={storageId} />;
+  },
+});
 const haulers = createRoute({ getParentRoute: () => company, path: "/settings/haulers", component: HaulersPage });
 const priceLists = createRoute({ getParentRoute: () => company, path: "/settings/price-lists", component: PriceListsPage });
 const checklists = createRoute({ getParentRoute: () => company, path: "/settings/checklists", component: ChecklistsPage });
@@ -202,7 +213,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, newAsset, asset,
+        home, ...routes, audit, review, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, newAsset, asset,
       ]),
       operatorArea.addChildren([companies, operatorCompany]),
     ]),
