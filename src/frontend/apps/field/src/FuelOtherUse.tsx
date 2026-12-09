@@ -93,46 +93,67 @@ function ReviewStep({ fields, signer, state, onSign, onBack }: { fields: OtherUs
   );
 }
 
-/**
- * Fuel given to something that is not a machine (US-P3-FUEL-05, ADR-0046): a generator, a vehicle that is not the
- * company's, a sale. It carries who gets it and why, the totalizer before and after with their photos, and waits for a
- * site manager's approval; the tablet says so before signing.
- */
-export function FuelOtherUse({ environment, storage, onDone, onCancel }: { environment: FormEnvironment; storage: FuelStorageRow; onDone: () => void; onCancel: () => void }) {
-  const { t } = useTranslation();
-  const { session } = environment;
-  const now = environment.now ?? (() => new Date());
-  const [fields, setFields] = useState<OtherUseFields>(emptyOtherUseFields);
-  const [photos, setPhotos] = useState<OtherUsePhotos>({ before: null, after: null });
-  const [step, setStep] = useState<Step>("form");
-  const [capture, setCapture] = useState<Capture | null>(null);
-  const [state, setState] = useState({ signing: false, failed: false });
-  useEffect(() => { preloadParts(); }, []);
+interface Screen { environment: FormEnvironment; storage: FuelStorageRow; onDone: () => void; onCancel: () => void }
 
-  const built = otherUseRecord(otherUseFormOf({ id: "", storage, fields, photos, at: now() }));
-  const refused = "refused" in built ? built.refused : null;
+interface Draft { fields: OtherUseFields; photos: OtherUsePhotos; step: Step; capture: Capture | null }
+
+/** Signing the draft into the outbox: whether it is under way or failed, and the action. */
+function useSigning(screen: Screen, draft: Draft): { state: { signing: boolean; failed: boolean }; sign: () => void } {
+  const [state, setState] = useState({ signing: false, failed: false });
   const sign = async () => {
     setState({ signing: true, failed: false });
-    if (await signOtherUse(environment, storage, { fields, photos })) {
-      onDone();
+    if (await signOtherUse(screen.environment, screen.storage, { fields: draft.fields, photos: draft.photos })) {
+      screen.onDone();
     } else {
       setState({ signing: false, failed: true });
     }
   };
 
+  return { state, sign: () => { void sign(); } };
+}
+
+/** The part of the screen the record is at: the camera, the form or the review. */
+function Steps({ screen, draft, set }: { screen: Screen; draft: Draft; set: (next: Partial<Draft>) => void }) {
+  const { t } = useTranslation();
+  const { environment, storage } = screen;
+  const now = environment.now ?? (() => new Date());
+  const { fields, photos } = draft;
+  const { state, sign } = useSigning(screen, draft);
+  const built = otherUseRecord(otherUseFormOf({ id: "", storage, fields, photos, at: now() }));
+  const refused = "refused" in built ? built.refused : null;
+
+  if (draft.capture !== null) {
+    const which = draft.capture;
+    return (
+      <PhotoStep environment={environment} label={t(which === "before" ? "field.fuel.dispense.photo.before" : "field.fuel.dispense.photo.after")}
+        onPhoto={(photo) => { set({ photos: { ...photos, [which]: photo }, capture: null }); }} onCancel={() => { set({ capture: null }); }} />
+    );
+  }
+
+  if (draft.step === "review") {
+    return <ReviewStep fields={fields} signer={{ name: environment.session.name, at: now() }} state={state} onSign={sign} onBack={() => { set({ step: "form" }); }} />;
+  }
+
+  return (
+    <FormStep fields={fields} refused={refused} photos={photos} ready={refused === null && photos.before !== null && photos.after !== null}
+      onType={(name, value) => { set({ fields: { ...fields, [name]: value } }); }} onPhoto={(capture) => { set({ capture }); }} onReview={() => { set({ step: "review" }); }} />
+  );
+}
+
+/**
+ * Fuel given to something that is not a machine (US-P3-FUEL-05, ADR-0046): a generator, a vehicle that is not the
+ * company's, a sale. It carries who gets it and why, the totalizer before and after with their photos, and waits for a
+ * site manager's approval; the tablet says so before signing.
+ */
+export function FuelOtherUse(screen: Screen) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState<Draft>({ fields: emptyOtherUseFields, photos: { before: null, after: null }, step: "form", capture: null });
+  useEffect(() => { preloadParts(); }, []);
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 p-4">
-      <FuelHeader title={t("field.fuel.otherUse.title")} session={session} back={{ label: t("field.fuel.otherUse.cancel"), onBack: onCancel }} />
-      <StorageCard storage={storage} />
-      {capture !== null && (
-        <PhotoStep environment={environment} label={t(capture === "before" ? "field.fuel.dispense.photo.before" : "field.fuel.dispense.photo.after")}
-          onPhoto={(photo) => { setPhotos({ ...photos, [capture]: photo }); setCapture(null); }} onCancel={() => { setCapture(null); }} />
-      )}
-      {capture === null && step === "form" && (
-        <FormStep fields={fields} refused={refused} photos={photos} ready={refused === null && photos.before !== null && photos.after !== null}
-          onType={(name, value) => { setFields({ ...fields, [name]: value }); }} onPhoto={setCapture} onReview={() => { setStep("review"); }} />
-      )}
-      {step === "review" && <ReviewStep fields={fields} signer={{ name: session.name, at: now() }} state={state} onSign={() => { void sign(); }} onBack={() => { setStep("form"); }} />}
+      <FuelHeader title={t("field.fuel.otherUse.title")} session={screen.environment.session} back={{ label: t("field.fuel.otherUse.cancel"), onBack: screen.onCancel }} />
+      <StorageCard storage={screen.storage} />
+      <Steps screen={screen} draft={draft} set={(next) => { setDraft({ ...draft, ...next }); }} />
     </div>
   );
 }
