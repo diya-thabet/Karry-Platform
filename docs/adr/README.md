@@ -108,3 +108,4 @@ Added in Phase 2 sub-phase P2.0 (they shape P2.1–P2.3; proposed, accepted when
 | [0049](0049-sms-and-whatsapp.md) | SMS and WhatsApp channels (Phase 3, P3.14) | Proposed |
 | [0050](0050-tenant-export.md) | Tenant export (Phase 3, P3.15) | Proposed |
 | [0051](0051-reversals-delivery-notes-orders-daily-close.md) | Ticket reversals, delivery notes, sales orders, daily close (Phase 3, P3.6) | Proposed |
+| [0052](0052-co-signed-records.md) | Records signed by two people on one tablet (Phase 3, P3.9) | Proposed |
