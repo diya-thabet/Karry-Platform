@@ -59,4 +59,33 @@ const declare = (s: FakeState) => on("POST", one("\\/opening-stock"), ({ body })
   return json(201, opening);
 });
 
-export const fuelRoutes = (s: FakeState) => [list(s), register(s), get(s), change(s), move(s), calibrations(s), addCalibration(s), openings(s), declare(s)];
+const movements = (s: FakeState) => [
+  on("GET", one("\\/dips"), () => json(200, { items: s.dips })),
+  on("GET", one("\\/deliveries"), () => json(200, { items: s.deliveries })),
+  on("GET", one("\\/dispenses"), () => json(200, { items: s.dispenses })),
+  on("GET", one("\\/other-uses"), () => json(200, { items: s.otherUses })),
+];
+
+/** A site manager's decision on an other use: a decline needs a reason of 10 to 500 characters, and a use is decided once. */
+const decide = (s: FakeState) => on("POST", /^\/api\/v1\/fuel\/other-uses\/([^/]+)\/decision$/, ({ body }, [id = ""]) => {
+  const input = body as { decision: string; note: string | null };
+  const found = s.otherUses.find((use) => use.id === id);
+  if (!found) {
+    return problem(404, "fuel.other_use_not_found");
+  }
+
+  if (found.decision) {
+    return problem(409, "fuel.other_use_decided");
+  }
+
+  const note = input.note?.trim() ?? "";
+  if (input.decision === "decline" && note.length < 10) {
+    return problem(400, "fuel.other_use_reason_invalid");
+  }
+
+  const decided = { ...found, decision: { verdict: input.decision === "approve" ? "approved" : "declined", note: note === "" ? null : note, decidedBy: "manager-1", decidedAt: "2026-12-09T09:00:00Z" } };
+  s.otherUses.splice(s.otherUses.indexOf(found), 1, decided);
+  return json(200, decided);
+});
+
+export const fuelRoutes = (s: FakeState) => [list(s), register(s), get(s), change(s), move(s), calibrations(s), addCalibration(s), openings(s), declare(s), ...movements(s), decide(s)];
