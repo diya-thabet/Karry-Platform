@@ -8,6 +8,15 @@ public readonly record struct SignedRecordKey(string Type, Guid Id, int Version)
 /// <summary>A signed record as a command carries it: the record, its envelope v1 and the device's signature.</summary>
 public sealed record SignedPayload(JsonElement Record, JsonElement Envelope, string DeviceSignature);
 
+/// <summary>
+/// A record signed by two people on one tablet (ADR-0052): the first signer's envelope and the second's, both naming the
+/// record and holding the hash of the same record. <see cref="Record"/> is the one record both signed.
+/// </summary>
+public sealed record CoSignedPayload(SignedPayload First, SignedPayload Second)
+{
+    public JsonElement Record => First.Record;
+}
+
 /// <summary>Why a signed command's payload was not read: its shape, or an envelope naming another record.</summary>
 public enum SignedPayloadProblem
 {
@@ -60,18 +69,37 @@ public static class SignedPayloads
     /// <summary>The largest offset a command may report: beyond a year it is not a clock, it is a broken value.</summary>
     public const long MaxClockOffsetMs = 366L * 24 * 60 * 60 * 1000;
 
+    /// <summary>The second signer's <c>{envelope, deviceSignature}</c> in a co-signed command (ADR-0052); any other command refuses it.</summary>
+    public const string CoSignatureMember = "coSignature";
+
     private static readonly HashSet<string> Members =
         new(["record", "envelope", "deviceSignature", "evidence", CapturesMember, ClockMember], StringComparer.Ordinal);
+
+    private static readonly HashSet<string> CoSignedMembers = new([.. Members, CoSignatureMember], StringComparer.Ordinal);
 
     /// <summary>The signed record, or why not: the payload's shape, or an envelope bound to another record.</summary>
     public static (SignedPayload? Signed, SignedPayloadProblem Problem) Read(JsonElement payload, SignedRecordKey key)
     {
-        if (Parts(payload) is not { } signed)
+        if (Parts(payload, Members) is not { } signed)
         {
             return (null, SignedPayloadProblem.Shape);
         }
 
         return BindsTo(signed, key) ? (signed, SignedPayloadProblem.None) : (null, SignedPayloadProblem.EnvelopeMismatch);
+    }
+
+    /// <summary>
+    /// A record two people signed (ADR-0052): the payload of <see cref="Read"/> plus <c>coSignature: {envelope, deviceSignature}</c>,
+    /// both envelopes naming this record and holding its hash. The second signer's person is judged by the handler.
+    /// </summary>
+    public static (CoSignedPayload? Signed, SignedPayloadProblem Problem) ReadCoSigned(JsonElement payload, SignedRecordKey key)
+    {
+        if (Parts(payload, CoSignedMembers) is not { } first || CoSignature(payload, first.Record) is not { } second)
+        {
+            return (null, SignedPayloadProblem.Shape);
+        }
+
+        return BindsTo(first, key) && BindsTo(second, key) ? (new CoSignedPayload(first, second), SignedPayloadProblem.None) : (null, SignedPayloadProblem.EnvelopeMismatch);
     }
 
     /// <summary>The clock offset (0 without a clock member); false when the member is not exactly <c>{"offsetMs": whole number}</c> within range.</summary>
@@ -93,9 +121,9 @@ public static class SignedPayloads
     }
 
     /// <summary>The payload's record, envelope and signature when it has exactly the allowed members, well formed.</summary>
-    private static SignedPayload? Parts(JsonElement payload)
+    private static SignedPayload? Parts(JsonElement payload, IReadOnlySet<string> allowed)
     {
-        if (!OnlyKnownMembers(payload) || !payload.TryGetProperty("record", out var record))
+        if (!OnlyKnownMembers(payload, allowed) || !payload.TryGetProperty("record", out var record))
         {
             return null;
         }
@@ -123,7 +151,18 @@ public static class SignedPayloads
 
     private static bool OnlyOffset(JsonElement clock) => IsObject(clock) && clock.EnumerateObject().Count() == 1;
 
-    private static bool OnlyKnownMembers(JsonElement payload) => IsObject(payload) && payload.EnumerateObject().All(m => Members.Contains(m.Name));
+    private static bool OnlyKnownMembers(JsonElement payload, IReadOnlySet<string> allowed) => IsObject(payload) && payload.EnumerateObject().All(m => allowed.Contains(m.Name));
+
+    /// <summary>The second signer's envelope and signature on the same record, when <c>coSignature</c> has exactly those two members.</summary>
+    private static SignedPayload? CoSignature(JsonElement payload, JsonElement record)
+    {
+        if (ObjectMember(payload, CoSignatureMember) is not { } co || co.EnumerateObject().Count() != 2)
+        {
+            return null;
+        }
+
+        return ObjectMember(co, "envelope") is { } envelope && StringMember(co, "deviceSignature") is { } signature ? new SignedPayload(record, envelope, signature) : null;
+    }
 
     private static bool CapturesListed(JsonElement payload) =>
         !payload.TryGetProperty(CapturesMember, out var captures) || captures.ValueKind == JsonValueKind.Array;
