@@ -108,7 +108,7 @@ public sealed class DipCommandTests(FuelHost host) : IClassFixture<FuelHost>
         ["photo"] = "sha256:" + new string('c', 64),
     };
 
-    private static async Task<Guid> SiteAsync(Person admin)
+    internal static async Task<Guid> SiteAsync(Person admin)
     {
         var code = $"S{Guid.NewGuid():N}"[..8].ToUpperInvariant();
         var response = await admin.PostAsync("/api/v1/organization/sites", new

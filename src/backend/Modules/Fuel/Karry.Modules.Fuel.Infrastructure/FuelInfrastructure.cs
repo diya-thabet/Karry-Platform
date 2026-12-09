@@ -23,6 +23,7 @@ public static class FuelInfrastructure
         services.AddScoped<IOpeningStockStore, OpeningStockStore>();
         services.AddScoped<OpeningStockOperations>();
         services.AddScoped<IDipStore, DipStore>();
+        services.AddScoped<ISyncSource, FuelSync>();
         services.AddScoped<DipListing>();
         services.AddScoped<FuelEvidence>();
         services.AddScoped<DipLitres>();
