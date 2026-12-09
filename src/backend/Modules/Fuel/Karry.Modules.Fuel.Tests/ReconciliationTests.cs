@@ -9,8 +9,8 @@ namespace Karry.Modules.Fuel.Tests;
 [Trait("Story", "US-P3-FUEL-04")]
 public sealed class ReconciliationTests
 {
-    private static ReconciliationFigures Figures(decimal opening, decimal delivered, decimal dispensed, decimal closing, decimal uncertainty = 0m) =>
-        new() { Opening = opening, Delivered = delivered, Dispensed = dispensed, Closing = closing, DipUncertainty = uncertainty, TolerancePercent = 0.5m };
+    private static ReconciliationFigures Figures(decimal opening, decimal delivered, decimal dispensed, decimal closing) =>
+        new() { Opening = opening, Delivered = delivered, Dispensed = dispensed, Closing = closing, TolerancePercent = 0.5m };
 
     [Fact]
     [Trait("TestCase", "TC-P3-FUEL-002")]
