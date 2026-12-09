@@ -29,6 +29,8 @@ export interface FormEnvironment {
   appVersion: string;
   position: () => Promise<Position | null>;
   now?: () => Date;
+  /** The network call of the unlock of a second person (a refuel's receiver); the browser's `fetch` when absent. */
+  send?: typeof fetch;
 }
 
 /** What the start form keeps as a draft: everything but the signature. */
