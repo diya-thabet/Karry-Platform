@@ -2385,5 +2385,19 @@
   "field.fuel.receiver.title": "Ta-kɛla bolonɔ",
   "field.fuel.receiver.intro": "Mɔgɔ min bɛ kaburanti ta, o bɛ bolonɔ kɛ yan, a yɛrɛ baarakɛla jateden ni a PIN na.",
   "field.fuel.receiver.sign": "Bolonɔ kɛ ta-kɛla ye",
-  "field.fuel.receiver.samePerson": "Ta-kɛla man kan ka kɛ pɔnpu baarakɛla yɛrɛ ye."
+  "field.fuel.receiver.samePerson": "Ta-kɛla man kan ka kɛ pɔnpu baarakɛla yɛrɛ ye.",
+  "field.fuel.action.otherUse": "Kaburanti dɔ ɲɔgɔn na",
+  "field.fuel.otherUse.title": "Kaburanti min dira dɔ ɲɔgɔn ma",
+  "field.fuel.otherUse.cancel": "Dabila",
+  "field.fuel.otherUse.approval": "Sitɛ kuntigi ka kan ka nin kaburanti baara sɛmɛntiya sani a ka jate.",
+  "field.fuel.otherUse.kindLegend": "Jɔn walima mun bɛ kaburanti ta",
+  "field.fuel.otherUse.kind.generator": "Jenɛrateri",
+  "field.fuel.otherUse.kind.externalVehicle": "Wotoro min tɛ baarada ta ye",
+  "field.fuel.otherUse.kind.sale": "Feere mɔgɔ wɛrɛ ma",
+  "field.fuel.otherUse.counterparty": "A taɲɔgɔn (mɔgɔ, baarada walima masin)",
+  "field.fuel.otherUse.reason": "Sababu",
+  "field.fuel.otherUse.reasonHelp": "Daɲɛ tan ka bɔ: a fɔ mun na kaburanti in dira.",
+  "field.fuel.otherUse.sign": "Bolonɔ kɛ",
+  "field.fuel.otherUse.failed": "Sɛbɛn ma se ka mara tabali kan. A kɛ kokura.",
+  "field.fuel.otherUse.saved": "Bolonɔ kɛra, a marara tabali kan; a bɛ taa serivɛri fɛ rezo kɛtɔ, o kɔ a bɛ sitɛ kuntigi makɔnɔ."
 }

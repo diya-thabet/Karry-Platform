@@ -322,3 +322,61 @@ describe("the refuel screens", () => {
     expect(await serious()).toEqual([]);
   }, 30_000);
 });
+
+describe("fuel for something else (US-P3-FUEL-05)", () => {
+  async function chooseOtherUse() {
+    fireEvent.click(await screen.findByRole("button", { name: /T-01/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Carburant pour autre chose" }));
+    await screen.findByRole("heading", { name: "Carburant donné à autre chose" });
+  }
+
+  async function fillOtherUse() {
+    fireEvent.click(screen.getByRole("radio", { name: "Une vente à un tiers" }));
+    typeDelivery({ "Nom de qui le reçoit": " Entreprise Ben Ali ", "Litres distribués": "40", "pompe avant": "7000", "pompe après": "7040", Motif: " Dépannage d’un voisin en panne sèche " });
+    await photograph("Photographier le totalisateur avant", "Photo du totalisateur avant prise");
+    await photograph("Photographier le totalisateur après", "Photo du totalisateur après prise");
+  }
+
+  it("TC-P3-FUEL-016: offline, who gets the fuel and why are typed, both photos taken, and one signed command waits for the site manager", async () => {
+    const { db, device } = await tablet();
+    const { onDone } = await open(db, device);
+
+    await chooseOtherUse();
+    expect(screen.getByText(/Un chef de site doit approuver/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vérifier et signer" })).toBeDisabled();
+    await fillOtherUse();
+    fireEvent.click(screen.getByRole("button", { name: "Vérifier et signer" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Signer" }));
+
+    await vi.waitFor(() => { expect(onDone).toHaveBeenCalledWith("otherUse"); });
+    const [command] = await db.outbox.toArray();
+    expect(command?.type).toBe("fuel.other_use.record.v1");
+    expect(command?.payload).toMatchObject({
+      record: { storageId: storage, kind: "sale", counterparty: "Entreprise Ben Ali", litres: 40, reason: "Dépannage d’un voisin en panne sèche", totalizerBefore: 7000, totalizerAfter: 7040 },
+      envelope: { recordType: "fuel.other_use", signer: { userId: attendant.userId } },
+    });
+    expect((command?.payload as { coSignature?: unknown }).coSignature).toBeUndefined();
+  }, 30_000);
+
+  it("waits for a kind, a reason of ten characters and both photos, and marks the reason that is too short", async () => {
+    const { db, device } = await tablet();
+    await open(db, device);
+
+    await chooseOtherUse();
+    fireEvent.click(screen.getByRole("radio", { name: "Un groupe électrogène" }));
+    typeDelivery({ "Nom de qui le reçoit": "Groupe", "Litres distribués": "40", "pompe avant": "7000", "pompe après": "7040", Motif: "court" });
+    expect(await screen.findByText("Cette valeur n’est pas acceptée : vérifiez le chiffre et ses décimales.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vérifier et signer" })).toBeDisabled();
+  }, 30_000);
+
+  it.each(["fr", "en", "ar", "emk", "nqo"] as const)("has no serious accessibility violation in %s", async (language) => {
+    const { db, device } = await tablet();
+    const { i18n } = await open(db, device, language);
+    fireEvent.click(await screen.findByRole("button", { name: /T-01/ }));
+    fireEvent.click(await screen.findByRole("button", { name: i18n.t("field.fuel.action.otherUse") }));
+    await screen.findByRole("heading", { level: 1, name: i18n.t("field.fuel.otherUse.title") });
+
+    const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+    expect(result.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
+  }, 30_000);
+});

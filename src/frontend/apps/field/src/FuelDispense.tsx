@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Camera as CameraIcon, CircleCheck, RotateCcw } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import type { FuelStorageRow, MeterRow, StoredAsset } from "@karry/offline";
 import { Button, TextField } from "@karry/ui";
 import type { Photo } from "./camera";
 import { dispenseFormOf, emptyDispenseFields, exceedsTank, readingsGap, signDispense, type DispenseFields, type DispensePhotos } from "./refuelRules";
-import { FuelHeader, PhotoStep, StorageCard } from "./FuelParts";
+import { FuelHeader, PhotoButton, PhotoStep, StorageCard } from "./FuelParts";
 import { dispenseRecord } from "./fuelRecords";
 import { preloadParts } from "./lazyParts";
 import { MachineFinder } from "./MachineFinder";
@@ -50,19 +49,6 @@ function DispenseFieldsView({ fields, refused, unit, onType }: FieldsProps) {
         <TextField label={t("field.fuel.dispense.meterReading", { unit })} description={t("field.fuel.dispense.meterHelp")} inputMode="decimal" autoComplete="off" value={fields.meterReading}
           error={errorOf("meterReading")} onChange={(e) => { onType("meterReading", e.target.value); }} className="text-xl" />
       )}
-    </>
-  );
-}
-
-function PhotoButton({ taken, takeLabel, takenLabel, onClick }: { taken: boolean; takeLabel: string; takenLabel: string; onClick: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <Button block variant={taken ? "secondary" : "primary"} onClick={onClick} className="min-h-16 text-xl">
-        {taken ? <RotateCcw aria-hidden className="size-6" /> : <CameraIcon aria-hidden className="size-6" />}
-        {taken ? t("field.fuel.retakePhoto") : takeLabel}
-      </Button>
-      {taken && <p className="flex items-center gap-2 font-medium text-success"><CircleCheck aria-hidden className="size-5" />{takenLabel}</p>}
     </>
   );
 }
