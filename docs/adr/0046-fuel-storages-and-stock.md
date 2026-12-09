@@ -64,6 +64,15 @@ hold no signing key. `fuel.stock.open` (tenant admin, site manager, storekeeper)
 table in force on the day measured, never typed. Append-only (`fuel.opening_stocks`): a correction is a new one with a
 reason of 10 to 500 characters, and the last one counts.
 
+As built (P3.9 slice 1): `fuel.dip.record.v1` carries a signed `fuel.dip` record `{dipId, storageId, dipMm, at, photo}`.
+The tablet never sends litres: the server reads them from the table in force on the site's day of the reading and stores
+them with the table's number (`fuel.dips`, append-only, with the signer, device, envelope and record hash). A signed
+fact is never refused for a business reason: no table in force (`NO_CALIBRATION`), a dip outside the table
+(`DIP_OUT_OF_RANGE`), a storage on another site than the tablet's (`STORAGE_NOT_ON_SITE`) and a signer no longer allowed
+on the site (`SIGNER_NOT_ALLOWED`) are stored with those flags and returned as a conflict. Refused for good: a record of
+the wrong shape (extra members such as litres, a dip over 20 000 mm, a bad photo hash), an envelope bound to another
+record, an unknown storage, an ID reused with another envelope. The same command again is accepted without a new row.
+
 ## Consequences
 
 - Reconciliations are reproducible from the stored readings; the golden month (`tests/vectors/fuel-golden-month.json`)

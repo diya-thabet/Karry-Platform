@@ -8884,6 +8884,47 @@
         }
       }
     },
+    "/api/v1/fuel/storages/{storageId}/dips": {
+      "get": {
+        "tags": [
+          "DipEndpoints"
+        ],
+        "operationId": "ListFuelDips",
+        "parameters": [
+          {
+            "name": "storageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DipListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -15998,6 +16039,21 @@
         },
         "description": "How tablets behave (US-P1-OFF-04 AC2/AC3), sent to each tablet with its settings."
       },
+      "DipListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DipResponse"
+            }
+          }
+        },
+        "description": "Newest reading first."
+      },
       "DipReading": {
         "required": [
           "dipCm",
@@ -16032,6 +16088,63 @@
           }
         },
         "description": "What a dip reads, from which version of the table."
+      },
+      "DipResponse": {
+        "required": [
+          "id",
+          "at",
+          "dipCm",
+          "flags",
+          "signerId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dipCm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "calibrationNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A dip as signed (centimetres) and as read (litres, with the table's number); `Flags` say what needs a look."
       },
       "DocumentSignature": {
         "required": [
@@ -22774,6 +22887,9 @@
     },
     {
       "name": "OpeningStockEndpoints"
+    },
+    {
+      "name": "DipEndpoints"
     },
     {
       "name": "AssetsModule"

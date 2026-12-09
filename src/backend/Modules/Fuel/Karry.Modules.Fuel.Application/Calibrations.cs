@@ -2,7 +2,6 @@ using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.Fuel.Domain;
 using Karry.Modules.Organization.Contracts;
 using Karry.SharedKernel.Results;
-using NodaTime;
 
 namespace Karry.Modules.Fuel.Application;
 
@@ -145,8 +144,6 @@ public sealed class CalibrationOperations(ICalibrationStore store, StorageOperat
     {
         var versions = await store.ListAsync(storage.Id, cancellationToken).ConfigureAwait(false);
         var site = await sites.FindAsync(storage.SiteId, cancellationToken).ConfigureAwait(false);
-        var zone = DateTimeZoneProviders.Tzdb.GetZoneOrNull(site?.TimeZone ?? "UTC") ?? DateTimeZone.Utc;
-        var today = Instant.FromDateTimeOffset(caller.Clock.GetUtcNow()).InZone(zone).Date;
-        return new CalibrationHistory { Versions = versions, Today = new DateOnly(today.Year, today.Month, today.Day) };
+        return new CalibrationHistory { Versions = versions, Today = SiteDay.Of(caller.Clock.GetUtcNow(), site?.TimeZone) };
     }
 }

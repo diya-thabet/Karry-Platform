@@ -40,6 +40,23 @@ public sealed class FuelHost : IAsyncLifetime
 
     public HttpClient Client { get; private set; } = null!;
 
+    /// <summary>The host's services (a scope with the tenant set runs a sync handler).</summary>
+    public IServiceProvider Services => app!.Services;
+
+    /// <summary>The enrolled tablets (no Identity module here): a tablet's signed requests are checked against its key.</summary>
+    public TestDevices Devices { get; } = new();
+
+    /// <summary>Who may sign on a site (no Identity module here): everyone but the people a test turns away.</summary>
+    public TestSigners Signers { get; } = new();
+
+    /// <summary>A tablet enrolled in <paramref name="tenant"/> on <paramref name="site"/>.</summary>
+    internal Tablet Tablet(Guid tenant, Guid site)
+    {
+        var device = TestTablet.Enrolled(Client, () => DateTimeOffset.UtcNow, tenant, site);
+        Devices.Add(device);
+        return new Tablet(this, device, tenant);
+    }
+
     /// <summary>The site of each site-scoped caller, set by the test once it has created it.</summary>
     public Dictionary<string, Guid> SiteOf { get; } = new(StringComparer.Ordinal);
 
@@ -57,6 +74,8 @@ public sealed class FuelHost : IAsyncLifetime
         builder.Services.AddIdempotency(Database.App);
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new OrganizationModule(), new Trust.Api.TrustModule(), new FuelModule()]);
         builder.Services.AddScoped<ILimitGuard, NoLimits>();
+        builder.Services.AddSingleton<Karry.BuildingBlocks.Devices.IDeviceDirectory>(Devices);
+        builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IFieldSigners>(Signers);
         var roles = new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Attendant] = DefaultRoles.FuelAttendant };
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, roles, SiteOf);
         app = builder.Build();

@@ -18,6 +18,8 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
 
     public DbSet<OpeningStock> OpeningStocks => Set<OpeningStock>();
 
+    public DbSet<FuelDip> Dips => Set<FuelDip>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -68,6 +70,22 @@ public sealed class FuelDbContext(DbContextOptions<FuelDbContext> options) : Mod
             opening.Property(o => o.RecordedBy).HasMaxLength(255);
             opening.Ignore(o => o.DomainEvents);
             opening.Ignore(o => o.AggregateKey);
+        });
+        modelBuilder.Entity<FuelDip>(dip =>
+        {
+            dip.ToTable("dips", t => t.HasCheckConstraint("ck_dips_values", "dip_mm >= 0"));
+            dip.HasKey(d => d.Id);
+            dip.Property(d => d.Id).HasConversion(id => id.Value, value => new DipId(value)).ValueGeneratedNever();
+            dip.Property(d => d.StorageId).HasConversion(id => id.Value, value => new StorageId(value));
+            dip.HasOne<FuelStorage>().WithMany().HasForeignKey(d => d.StorageId).OnDelete(DeleteBehavior.Restrict);
+            dip.HasIndex(d => new { d.TenantId, d.StorageId, d.At });
+            dip.Property(d => d.Photo).HasMaxLength(71);
+            dip.Property(d => d.Litres).HasPrecision(12, 2);
+            dip.Property(d => d.RecordHash).HasMaxLength(71);
+            dip.Property(d => d.Flags).HasColumnType("jsonb").HasConversion(FlagsJson.Converter, FlagsJson.Comparer);
+            dip.Ignore(d => d.DipCm);
+            dip.Ignore(d => d.DomainEvents);
+            dip.Ignore(d => d.AggregateKey);
         });
     }
 }

@@ -445,6 +445,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   Slice 2b: calibration versions and CSV import. 2b merged (#378).
   Slice 3: the opening stock, declared after a fresh sign-in. 3 merged (#379).
   Slice 4: portal screens (`apps/portal/src/fuel`). **P3.8 complete; next P3.9** (fuel records on the tablet; storages need an `ISyncSource`).
+  P3.9 slice 1: signed tank dip `fuel.dip.record.v1` (litres read server-side, flagged never refused), portal list `GET /fuel/storages/{id}/dips`. Next: slice 2 (storages and tables as an `ISyncSource`; run the Host suite).
   For the owner: only the tenant admin (second factor) adds a calibration table; say if site managers should too.
   For the owner: confirm a site manager may manage storages without a second factor, and that a bowser never changes site.
   A module layer joins `Karry.slnx` only in the PR that gives it code (the coverage gate counts an empty project as 0 %).
