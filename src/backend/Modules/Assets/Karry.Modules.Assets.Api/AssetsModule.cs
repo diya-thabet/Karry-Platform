@@ -490,7 +490,8 @@ public sealed record AssetResponse(
         return new(asset.Id.Value, asset.Code, asset.Name, asset.Type, asset.Make, asset.Model, asset.SerialNumber, asset.Plate, asset.Year, asset.AcquiredOn,
             asset.SiteId, AssetRules.StatusCode(asset.Status), AssetLabels.Text(asset.LabelToken),
             asset.Photo is { } photo ? new AssetPhotoResponse(photo.Sha256, photo.ContentType, photo.Bytes) : null, [.. asset.Sites.OrderBy(s => s.From).Select(s => new SiteAssignmentResponse(s.SiteId, s.From))],
-            asset.CreatedAt, asset.ChangedAt, asset.DisposedAt, RecordVersionHttp.ETag(asset.Version)) { FuelTankLitres = asset.FuelTankLitres };
+            asset.CreatedAt, asset.ChangedAt, asset.DisposedAt, RecordVersionHttp.ETag(asset.Version))
+        { FuelTankLitres = asset.FuelTankLitres };
     }
 }
 

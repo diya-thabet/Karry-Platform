@@ -133,6 +133,31 @@ public sealed class AssetsApiTests(AssetsHost host) : IClassFixture<AssetsHost>
     }
 
     [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-012")]
+    public async Task A_machine_s_fuel_tank_is_set_cleared_and_ledgered_once_per_change()
+    {
+        var tenant = await ProvisionAsync();
+        var site = await SiteAsync(tenant, "nord");
+        var id = await RegisterAsync(tenant, "PEL-01", site);
+        string Url() => $"/api/v1/assets/{id}/fuel-tank";
+
+        (await Json(await SendAsync(HttpMethod.Get, $"/api/v1/assets/{id}", Admin(tenant)))).GetProperty("fuelTankLitres").ValueKind.Should().Be(JsonValueKind.Null);
+        (await Json(await SendAsync(HttpMethod.Put, Url(), Admin(tenant), new { capacityLitres = 450.5m }))).GetProperty("fuelTankLitres").GetDecimal().Should().Be(450.5m);
+        await SendAsync(HttpMethod.Put, Url(), Admin(tenant), new { capacityLitres = 450.5m });
+        (await LedgerCountAsync(tenant, "assets.asset_fuel_tank_changed.v1")).Should().Be(1, "the same capacity again changes nothing");
+
+        foreach (var bad in new[] { 0m, -1m, 10_000.1m, 450.55m })
+        {
+            (await SendAsync(HttpMethod.Put, Url(), Admin(tenant), new { capacityLitres = bad })).StatusCode.Should().Be(HttpStatusCode.BadRequest, $"{bad} L");
+        }
+
+        (await Json(await SendAsync(HttpMethod.Put, Url(), Admin(tenant), new { capacityLitres = (decimal?)null }))).GetProperty("fuelTankLitres").ValueKind.Should().Be(JsonValueKind.Null);
+        await SendAsync(HttpMethod.Post, $"/api/v1/assets/{id}/status", Admin(tenant), new { status = "disposed" });
+        (await SendAsync(HttpMethod.Put, Url(), Admin(tenant), new { capacityLitres = 100m })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await LedgerCountAsync(tenant, "assets.asset_fuel_tank_changed.v1")).Should().Be(2);
+    }
+
+    [Fact]
     public async Task A_move_adds_an_arrival_to_the_site_history_which_the_database_never_lets_change()
     {
         var tenant = await ProvisionAsync();

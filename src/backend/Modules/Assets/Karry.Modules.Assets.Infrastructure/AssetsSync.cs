@@ -49,7 +49,8 @@ internal sealed class AssetsSync(AssetsDbContext db) : ISyncSource
     }
 
     private static AssetSyncRow Row(Asset a) => new(
-        a.Id.Value, a.Code, a.Name, a.Type, a.SiteId, AssetRules.StatusCode(a.Status), a.Make, a.Model, a.SerialNumber, a.Plate, AssetLabels.Text(a.LabelToken)) { FuelTankLitres = a.FuelTankLitres };
+        a.Id.Value, a.Code, a.Name, a.Type, a.SiteId, AssetRules.StatusCode(a.Status), a.Make, a.Model, a.SerialNumber, a.Plate, AssetLabels.Text(a.LabelToken))
+    { FuelTankLitres = a.FuelTankLitres };
 
     private static MeterSyncRow Row(Meter m) => new(m.Id.Value, m.AssetId.Value, AssetRules.MeterKindCode(m.Kind), MeterRules.UnitCode(m.Kind), MeterRules.StatusCode(m.Status));
 }
