@@ -57,6 +57,102 @@ function PhotoStep({ environment, onPhoto, onCancel }: { environment: FormEnviro
   );
 }
 
+/** What the attendant has given the form: the typed centimetres and the photo of the dipstick. */
+interface DipInput { cm: string; photo: Photo | null }
+
+/** Signs the dip into the outbox; false when the form cannot make a record (it cannot reach here: the button waits for it) or the tablet cannot keep it. */
+async function signDip(environment: FormEnvironment, storage: FuelStorageRow, input: DipInput): Promise<boolean> {
+  const at = (environment.now ?? (() => new Date()))();
+  const { photo } = input;
+  if (photo === null) {
+    return false;
+  }
+
+  const built = dipRecord({ dipId: uuidv7(), storageId: storage.id, dipCm: input.cm, at, photoSha256: photo.capture.sha256 });
+  if (!("record" in built)) {
+    return false;
+  }
+
+  try {
+    await signFuel({ db: environment.db, userId: environment.session.userId, appVersion: environment.appVersion, now: () => at }, {
+      command: dipCommand, recordType: dipRecordType, recordId: built.record.dipId, record: { ...built.record }, photos: [photo], receiverId: null,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function StorageCard({ storage }: { storage: FuelStorageRow }) {
+  const { t } = useTranslation();
+  return (
+    <section aria-label={t("field.fuel.storage")} className="flex flex-col gap-1 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-4">
+      <p className="font-mono text-2xl font-bold">{storage.code}</p>
+      <p className="text-lg">{storage.name}</p>
+      <p>{t("field.fuel.capacity", { litres: storage.capacityLitres })}</p>
+    </section>
+  );
+}
+
+interface FormStepProps {
+  input: DipInput;
+  mm: number | undefined;
+  estimate: Estimate | null;
+  onType: (cm: string) => void;
+  onCapture: () => void;
+  onReview: () => void;
+}
+
+function FormStep({ input, mm, estimate, onType, onCapture, onReview }: FormStepProps) {
+  const { t } = useTranslation();
+  const { cm, photo } = input;
+  return (
+    <>
+      <TextField label={t("field.fuel.dip.value")} description={t("field.fuel.dip.valueHelp")} inputMode="decimal" autoComplete="off"
+        value={cm} onChange={(e) => { onType(e.target.value); }} className="text-2xl" />
+      {cm.trim() !== "" && mm === undefined && <p role="alert" className="font-medium text-danger">{t("field.fuel.dip.invalid")}</p>}
+      {estimate !== null && <EstimateLine estimate={estimate} />}
+      <Button block variant={photo ? "secondary" : "primary"} onClick={onCapture} className="min-h-16 text-xl">
+        {photo ? <RotateCcw aria-hidden className="size-6" /> : <CameraIcon aria-hidden className="size-6" />}
+        {t(photo ? "field.fuel.retakePhoto" : "field.fuel.dip.takePhoto")}
+      </Button>
+      {photo && <p className="flex items-center gap-2 font-medium text-success"><CircleCheck aria-hidden className="size-5" />{t("field.fuel.dip.photoTaken")}</p>}
+      <Button block disabled={mm === undefined || photo === null} onClick={onReview} className="min-h-16 text-xl">{t("field.fuel.review")}</Button>
+    </>
+  );
+}
+
+interface ReviewStepProps {
+  storage: FuelStorageRow;
+  cm: string;
+  estimate: Estimate | null;
+  signer: { name: string; at: Date };
+  state: { signing: boolean; failed: boolean };
+  onSign: () => void;
+  onBack: () => void;
+}
+
+function ReviewStep({ storage, cm, estimate, signer, state, onSign, onBack }: ReviewStepProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <dl className="grid grid-cols-2 gap-1 rounded-xl bg-surface-muted p-4 text-lg">
+        <dt>{t("field.fuel.storage")}</dt><dd className="font-semibold">{storage.code}</dd>
+        <dt>{t("field.fuel.dip.value")}</dt><dd className="font-semibold">{cm.trim()}</dd>
+        {estimate !== null && "litres" in estimate && (
+          <>
+            <dt>{t("field.fuel.litres")}</dt><dd className="font-semibold">{t("field.fuel.dip.estimate", { litres: Number(estimate.litres) })}</dd>
+          </>
+        )}
+      </dl>
+      <p>{t("field.fuel.signer", { name: signer.name, at: signer.at })}</p>
+      {state.failed && <p role="alert" className="font-medium text-danger">{t("field.fuel.dip.failed")}</p>}
+      <Button block disabled={state.signing} onClick={onSign} className="min-h-16 text-xl">{t("field.fuel.dip.sign")}</Button>
+      <Button variant="secondary" disabled={state.signing} onClick={onBack}>{t("field.fuel.back")}</Button>
+    </>
+  );
+}
+
 /**
  * A dip reading of a tank (US-P3-FUEL-01, ADR-0046): the dipstick's centimetres, a photo of it, the tablet's estimate in
  * litres, then a signature. The server reads the litres again from its own table; a dip off the table or a missing
@@ -64,35 +160,21 @@ function PhotoStep({ environment, onPhoto, onCancel }: { environment: FormEnviro
  */
 export function FuelDip({ environment, storage, onDone, onCancel }: { environment: FormEnvironment; storage: FuelStorageRow; onDone: () => void; onCancel: () => void }) {
   const { t } = useTranslation();
-  const { db, session } = environment;
+  const { session } = environment;
   const now = environment.now ?? (() => new Date());
-  const [cm, setCm] = useState("");
-  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [input, setInput] = useState<DipInput>({ cm: "", photo: null });
   const [step, setStep] = useState<Step>("form");
-  const [signing, setSigning] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const mm = dipMm(cm);
+  const [state, setState] = useState({ signing: false, failed: false });
+  const mm = dipMm(input.cm);
   const estimate = useEstimate(environment, storage.id, mm);
   useEffect(() => { preloadParts(); }, []);
 
   const sign = async () => {
-    const at = now();
-    const built = photo === null ? null : dipRecord({ dipId: uuidv7(), storageId: storage.id, dipCm: cm, at, photoSha256: photo.capture.sha256 });
-    if (photo === null || built === null || !("record" in built)) {
-      setFailed(true);
-      return;
-    }
-
-    setSigning(true);
-    setFailed(false);
-    try {
-      await signFuel({ db, userId: session.userId, appVersion: environment.appVersion, now: () => at }, {
-        command: dipCommand, recordType: dipRecordType, recordId: built.record.dipId, record: { ...built.record }, photos: [photo], receiverId: null,
-      });
+    setState({ signing: true, failed: false });
+    if (await signDip(environment, storage, input)) {
       onDone();
-    } catch {
-      setFailed(true);
-      setSigning(false);
+    } else {
+      setState({ signing: false, failed: true });
     }
   };
 
@@ -105,46 +187,11 @@ export function FuelDip({ environment, storage, onDone, onCancel }: { environmen
         <h1 className="flex-1 text-3xl font-bold">{t("field.fuel.dip.title")}</h1>
         <p className="font-semibold">{t("field.unlock.user", { name: session.name, employeeId: session.employeeId })}</p>
       </header>
-
-      <section aria-label={t("field.fuel.storage")} className="flex flex-col gap-1 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-4">
-        <p className="font-mono text-2xl font-bold">{storage.code}</p>
-        <p className="text-lg">{storage.name}</p>
-        <p>{t("field.fuel.capacity", { litres: storage.capacityLitres })}</p>
-      </section>
-
-      {step === "capture" && <PhotoStep environment={environment} onPhoto={(taken) => { setPhoto(taken); setStep("form"); }} onCancel={() => { setStep("form"); }} />}
-
-      {step === "form" && (
-        <>
-          <TextField label={t("field.fuel.dip.value")} description={t("field.fuel.dip.valueHelp")} inputMode="decimal" autoComplete="off"
-            value={cm} onChange={(e) => { setCm(e.target.value); }} className="text-2xl" />
-          {cm.trim() !== "" && mm === undefined && <p role="alert" className="font-medium text-danger">{t("field.fuel.dip.invalid")}</p>}
-          {estimate !== null && <EstimateLine estimate={estimate} />}
-          <Button block variant={photo ? "secondary" : "primary"} onClick={() => { setStep("capture"); }} className="min-h-16 text-xl">
-            {photo ? <RotateCcw aria-hidden className="size-6" /> : <CameraIcon aria-hidden className="size-6" />}
-            {t(photo ? "field.fuel.retakePhoto" : "field.fuel.dip.takePhoto")}
-          </Button>
-          {photo && <p className="flex items-center gap-2 font-medium text-success"><CircleCheck aria-hidden className="size-5" />{t("field.fuel.dip.photoTaken")}</p>}
-          <Button block disabled={mm === undefined || photo === null} onClick={() => { setStep("review"); }} className="min-h-16 text-xl">{t("field.fuel.review")}</Button>
-        </>
-      )}
-
+      <StorageCard storage={storage} />
+      {step === "capture" && <PhotoStep environment={environment} onPhoto={(photo) => { setInput({ ...input, photo }); setStep("form"); }} onCancel={() => { setStep("form"); }} />}
+      {step === "form" && <FormStep input={input} mm={mm} estimate={estimate} onType={(cm) => { setInput({ ...input, cm }); }} onCapture={() => { setStep("capture"); }} onReview={() => { setStep("review"); }} />}
       {step === "review" && (
-        <>
-          <dl className="grid grid-cols-2 gap-1 rounded-xl bg-surface-muted p-4 text-lg">
-            <dt>{t("field.fuel.storage")}</dt><dd className="font-semibold">{storage.code}</dd>
-            <dt>{t("field.fuel.dip.value")}</dt><dd className="font-semibold">{cm.trim()}</dd>
-            {estimate !== null && "litres" in estimate && (
-              <>
-                <dt>{t("field.fuel.litres")}</dt><dd className="font-semibold">{t("field.fuel.dip.estimate", { litres: Number(estimate.litres) })}</dd>
-              </>
-            )}
-          </dl>
-          <p>{t("field.fuel.signer", { name: session.name, at: now() })}</p>
-          {failed && <p role="alert" className="font-medium text-danger">{t("field.fuel.dip.failed")}</p>}
-          <Button block disabled={signing} onClick={() => { void sign(); }} className="min-h-16 text-xl">{t("field.fuel.dip.sign")}</Button>
-          <Button variant="secondary" disabled={signing} onClick={() => { setStep("form"); }}>{t("field.fuel.back")}</Button>
-        </>
+        <ReviewStep storage={storage} cm={input.cm} estimate={estimate} signer={{ name: session.name, at: now() }} state={state} onSign={() => { void sign(); }} onBack={() => { setStep("form"); }} />
       )}
     </div>
   );
