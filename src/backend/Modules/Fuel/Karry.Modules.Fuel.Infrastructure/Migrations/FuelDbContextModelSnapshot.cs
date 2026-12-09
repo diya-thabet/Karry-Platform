@@ -253,6 +253,75 @@ namespace Karry.Modules.Fuel.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Karry.Modules.Fuel.Domain.OpeningStock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("CalibrationNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("calibration_number");
+
+                    b.Property<decimal>("DipCm")
+                        .HasPrecision(6, 1)
+                        .HasColumnType("numeric(6,1)")
+                        .HasColumnName("dip_cm");
+
+                    b.Property<decimal>("Litres")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("litres");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<DateOnly>("On")
+                        .HasColumnType("date")
+                        .HasColumnName("measured_on");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<string>("RecordedBy")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("recorded_by");
+
+                    b.Property<Guid>("StorageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("storage_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_opening_stocks");
+
+                    b.HasIndex("StorageId")
+                        .HasDatabaseName("ix_opening_stocks_storage_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_opening_stocks_tenant_id");
+
+                    b.HasIndex("TenantId", "StorageId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_opening_stocks_tenant_id_storage_id_number");
+
+                    b.ToTable("opening_stocks", "fuel", t =>
+                        {
+                            t.HasCheckConstraint("ck_opening_stocks_values", "number > 0 AND litres >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Fuel.Domain.CalibrationVersion", b =>
                 {
                     b.HasOne("Karry.Modules.Fuel.Domain.FuelStorage", null)
@@ -261,6 +330,16 @@ namespace Karry.Modules.Fuel.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_calibrations_storages_storage_id");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Fuel.Domain.OpeningStock", b =>
+                {
+                    b.HasOne("Karry.Modules.Fuel.Domain.FuelStorage", null)
+                        .WithMany()
+                        .HasForeignKey("StorageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_opening_stocks_storages_storage_id");
                 });
 #pragma warning restore 612, 618
         }
