@@ -1,0 +1,79 @@
+{
+  "comment": "A calibration table and the litres each dip reads: exact decimals, rounded to 0.01 L half to even (ADR-0046 §2). Checked by C# (CalibrationTable.LitresAt) and by TypeScript (@karry/offline litresAt).",
+  "table": [
+    [
+      "0",
+      "0"
+    ],
+    [
+      "50",
+      "1000"
+    ],
+    [
+      "100",
+      "3000.5"
+    ],
+    [
+      "150.4",
+      "9100.07"
+    ]
+  ],
+  "cases": [
+    {
+      "dipMm": 0,
+      "litres": "0.00"
+    },
+    {
+      "dipMm": 1,
+      "litres": "2.00"
+    },
+    {
+      "dipMm": 7,
+      "litres": "14.00"
+    },
+    {
+      "dipMm": 250,
+      "litres": "500.00"
+    },
+    {
+      "dipMm": 499,
+      "litres": "998.00"
+    },
+    {
+      "dipMm": 500,
+      "litres": "1000.00"
+    },
+    {
+      "dipMm": 501,
+      "litres": "1004.00"
+    },
+    {
+      "dipMm": 733,
+      "litres": "1932.23"
+    },
+    {
+      "dipMm": 1000,
+      "litres": "3000.50"
+    },
+    {
+      "dipMm": 1003,
+      "litres": "3036.81"
+    },
+    {
+      "dipMm": 1250,
+      "litres": "6026.08"
+    },
+    {
+      "dipMm": 1504,
+      "litres": "9100.07"
+    },
+    {
+      "dipMm": 1505,
+      "litres": null
+    },
+    {
+      "dipMm": 20000,
+      "litres": null
+    }
+  ]
+}
