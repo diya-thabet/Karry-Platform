@@ -1,5 +1,6 @@
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
+using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Fuel.Application;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,6 +22,11 @@ public static class FuelInfrastructure
         services.AddScoped<CalibrationOperations>();
         services.AddScoped<IOpeningStockStore, OpeningStockStore>();
         services.AddScoped<OpeningStockOperations>();
+        services.AddScoped<IDipStore, DipStore>();
+        services.AddScoped<DipListing>();
+        services.AddScoped<FuelEvidence>();
+        services.AddScoped<DipLitres>();
+        services.AddSyncCommandHandler<RecordDip>(RecordDip.Name);
         return services;
     }
 }

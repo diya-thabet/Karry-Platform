@@ -1908,6 +1908,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/storages/{storageId}/dips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFuelDips"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3560,6 +3576,10 @@ export interface components {
             /** Format: int32 */
             offlineSessionHours: number | string;
         };
+        /** @description Newest reading first. */
+        DipListResponse: {
+            items: components["schemas"]["DipResponse"][];
+        };
         /** @description What a dip reads, from which version of the table. */
         DipReading: {
             /** Format: double */
@@ -3568,6 +3588,22 @@ export interface components {
             litres: number | string;
             /** Format: int32 */
             calibrationNumber: number | string;
+        };
+        /** @description A dip as signed (centimetres) and as read (litres, with the table's number); `Flags` say what needs a look. */
+        DipResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: double */
+            dipCm: number | string;
+            /** Format: double */
+            litres?: null | number | string;
+            /** Format: int32 */
+            calibrationNumber?: null | number | string;
+            flags: string[];
+            /** Format: uuid */
+            signerId: string;
         };
         /** @description The server's signature of a verified document, once the Workers signed it. */
         DocumentSignature: {
@@ -12270,6 +12306,37 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListFuelDips: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DipListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
