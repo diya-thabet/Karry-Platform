@@ -125,6 +125,7 @@ the seven Excel imports on a shared `RowReader` and `ImportPlanner` (step 4).
 2026-12-10, the hotspots below 10: `WeighbridgeDbContext.cs` 9.09 → 10 (a file per store, `SaveConflicts` for the four
 copies of the conflict handling, a `TruckSearch` record), `TenantIsolationSuite.cs` 9.68 → 10 (`IsolationHost.cs`,
 `.Attacks.cs`, `.Requests.cs`), `ShiftEntryHandlersTests.cs` 9.68 → 10 (partial files by subject and by helper job).
+Then Integrity `Rules.cs` 9.38 → 10 (a file per type; `ThresholdRange` and `RuleChange` records).
 
 Next, in this order:
 

@@ -11,6 +11,8 @@ test.describe("the fuel dashboard on the demo company (P3.12, US-P3-FUEL-08)", (
     // The demo has a tank and no history of refuels: its months are listed, measured or not.
     const tanks = page.getByRole("table", { name: "Écarts de cuve" });
     await tanks.getByRole("link", { name: "CUV-01" }).first().click();
-    await expect(page.getByRole("table", { name: "Jaugeages" })).toBeVisible();
+    // The tank's page. Its dips card is checked by its heading: with no dip yet there is no table, only while it loads.
+    await expect(page).toHaveURL(/\/settings\/fuel-storages\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { name: "Jaugeages" })).toBeVisible();
   });
 });

@@ -26,7 +26,7 @@ public sealed class RuleSettingRulesTests
     [InlineData("RULE-FO-11")]
     public void A_security_rule_cannot_be_switched_off_and_always_runs(string code)
     {
-        RuleSetting.Create(Clock, Company, Rule(code), enabled: false, Set("x", 1), "admin").Error.Should().Be(RuleSettingRules.Locked);
+        RuleSetting.Create(Clock, Company, Rule(code), new(false, Set("x", 1), "admin")).Error.Should().Be(RuleSettingRules.Locked);
         RuleSettingRules.Check(Rule(code), enabled: false, new Dictionary<string, decimal>()).Should().Be(RuleSettingRules.Locked);
         RuleSettingRules.Runs(Rule(code), null).Should().BeTrue();
     }
@@ -35,7 +35,7 @@ public sealed class RuleSettingRulesTests
     public void Every_rule_of_the_catalogue_but_the_security_ones_can_be_switched_off()
     {
         RuleCatalog.All.Where(r => !r.Security).Select(r => r.Code).Should().Equal("RULE-FO-01", "RULE-FO-02", "RULE-FO-03", "RULE-FO-04", "RULE-FO-08", "RULE-WB-01", "RULE-WB-02", "RULE-WB-03", "RULE-WB-04", "RULE-WB-06", "RULE-WB-07", "RULE-WB-09", "RULE-FUEL-01", "RULE-FUEL-02", "RULE-FUEL-03", "RULE-FUEL-06", "RULE-FUEL-07", "RULE-FUEL-08", "RULE-FUEL-04", "RULE-FUEL-05");
-        var off = RuleSetting.Create(Clock, Company, Rule("RULE-FO-01"), enabled: false, new Dictionary<string, decimal>(), "admin").Value;
+        var off = RuleSetting.Create(Clock, Company, Rule("RULE-FO-01"), new(false, new Dictionary<string, decimal>(), "admin")).Value;
         RuleSettingRules.Runs(Rule("RULE-FO-01"), off).Should().BeFalse();
     }
 
@@ -55,16 +55,16 @@ public sealed class RuleSettingRulesTests
     [Fact]
     public void Every_tenth_of_an_hour_within_the_range_is_accepted_and_kept_exactly() =>
         Enumerable.Range(0, 41).Select(tenths => tenths / 10m).Should().OnlyContain(hours =>
-            RuleSetting.Create(Clock, Company, Rule("RULE-FO-02"), true, Set("toleranceHours", hours), "admin").Value.Thresholds["toleranceHours"] == hours);
+            RuleSetting.Create(Clock, Company, Rule("RULE-FO-02"), new(true, Set("toleranceHours", hours), "admin")).Value.Thresholds["toleranceHours"] == hours);
 
     [Fact]
     public void A_new_setting_holds_every_threshold_and_a_change_keeps_the_ones_not_named()
     {
-        var setting = RuleSetting.Create(Clock, Company, Rule("RULE-FO-03"), true, new Dictionary<string, decimal>(), "admin").Value;
+        var setting = RuleSetting.Create(Clock, Company, Rule("RULE-FO-03"), new(true, new Dictionary<string, decimal>(), "admin")).Value;
         setting.Thresholds.Should().Equal(new Dictionary<string, decimal> { ["maxSkewMinutes"] = 10m });
 
-        setting.Change(Clock, Rule("RULE-FO-03"), true, Set("maxSkewMinutes", 30), "admin").Value.Should().BeTrue();
-        setting.Change(Clock, Rule("RULE-FO-03"), false, new Dictionary<string, decimal>(), "admin").Value.Should().BeTrue();
+        setting.Change(Clock, Rule("RULE-FO-03"), new(true, Set("maxSkewMinutes", 30), "admin")).Value.Should().BeTrue();
+        setting.Change(Clock, Rule("RULE-FO-03"), new(false, new Dictionary<string, decimal>(), "admin")).Value.Should().BeTrue();
 
         (setting.Enabled, setting.Thresholds["maxSkewMinutes"]).Should().Be((false, 30m));
     }
@@ -72,9 +72,9 @@ public sealed class RuleSettingRulesTests
     [Fact]
     public void Only_a_real_change_is_ledgered_under_the_person_who_made_it()
     {
-        var setting = RuleSetting.Create(Clock, Company, Rule("RULE-FO-04"), true, Set("marginMetres", 300), "admin-1").Value;
-        setting.Change(Clock, Rule("RULE-FO-04"), true, Set("marginMetres", 300), "admin-2").Value.Should().BeFalse();
-        setting.Change(Clock, Rule("RULE-FO-04"), true, Set("marginMetres", 350), "admin-2").Value.Should().BeTrue();
+        var setting = RuleSetting.Create(Clock, Company, Rule("RULE-FO-04"), new(true, Set("marginMetres", 300), "admin-1")).Value;
+        setting.Change(Clock, Rule("RULE-FO-04"), new(true, Set("marginMetres", 300), "admin-2")).Value.Should().BeFalse();
+        setting.Change(Clock, Rule("RULE-FO-04"), new(true, Set("marginMetres", 350), "admin-2")).Value.Should().BeTrue();
 
         setting.DomainEvents.OfType<RuleSettingsChanged>().Select(e => (e.Actor, e.Thresholds["marginMetres"]))
             .Should().Equal(("admin-1", 300m), ("admin-2", 350m));
@@ -84,8 +84,8 @@ public sealed class RuleSettingRulesTests
     [Fact]
     public void A_refused_change_leaves_the_setting_as_it_was()
     {
-        var setting = RuleSetting.Create(Clock, Company, Rule("RULE-FO-04"), true, Set("marginMetres", 300), "admin").Value;
-        setting.Change(Clock, Rule("RULE-FO-04"), false, Set("marginMetres", 9999), "admin").IsSuccess.Should().BeFalse();
+        var setting = RuleSetting.Create(Clock, Company, Rule("RULE-FO-04"), new(true, Set("marginMetres", 300), "admin")).Value;
+        setting.Change(Clock, Rule("RULE-FO-04"), new(false, Set("marginMetres", 9999), "admin")).IsSuccess.Should().BeFalse();
         (setting.Enabled, setting.Thresholds["marginMetres"]).Should().Be((true, 300m));
     }
 
