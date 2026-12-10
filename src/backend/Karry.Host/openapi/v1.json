@@ -18438,7 +18438,7 @@
             "items": {
               "$ref": "#/components/schemas/IntervalPoint"
             },
-            "description": "The intervals that burnt the most litres above their usual rate. Litres, not percent: a small refuel far above\nnormal matters less than a large one somewhat above, and litres compare hour and kilometre machines."
+            "description": "The intervals that burnt the most litres above their usual rate. Litres, not percent: a small refuel far above\nnormal matters less than a large one somewhat above, and litres compare hour and kilometre machines. Estimated\nintervals stay out: their usage is too low (the meter did not count), so their excess would be most of the refuel."
           },
           "heat": {
             "type": "array",
