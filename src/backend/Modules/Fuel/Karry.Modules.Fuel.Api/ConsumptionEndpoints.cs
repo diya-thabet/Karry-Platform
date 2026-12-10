@@ -18,6 +18,11 @@ internal static class ConsumptionEndpoints
             .RequirePermission(FuelPermissions.StoragesRead)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithName("ReadFuelConsumptionTotals");
+        endpoints.MapGet("/dashboard", DashboardAsync)
+            .RequirePermission(FuelPermissions.StoragesRead)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("ReadFuelDashboard");
         endpoints.MapGet("/machines/{assetId:guid}/consumption", ReadAsync)
             .RequirePermission(FuelPermissions.StoragesRead)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -29,6 +34,13 @@ internal static class ConsumptionEndpoints
     {
         var report = await totals.ReportAsync(query, cancellationToken).ConfigureAwait(false);
         return report.IsSuccess ? TypedResults.Ok(report.Value) : report.Error.ToProblem();
+    }
+
+    private static async Task<Results<Ok<FuelDashboard>, ProblemHttpResult>> DashboardAsync(
+        [AsParameters] FuelDashboardQuery query, [FromServices] FuelDashboardOperations dashboard, CancellationToken cancellationToken)
+    {
+        var found = await dashboard.ReportAsync(query, cancellationToken).ConfigureAwait(false);
+        return found.IsSuccess ? TypedResults.Ok(found.Value) : found.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<ConsumptionReport>, ProblemHttpResult>> ReadAsync(

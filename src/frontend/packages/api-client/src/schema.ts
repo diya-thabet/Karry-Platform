@@ -2020,6 +2020,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadFuelDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fuel/machines/{assetId}/consumption": {
         parameters: {
             query?: never;
@@ -4180,6 +4196,32 @@ export interface components {
             /** Format: int32 */
             count: number | string;
         };
+        /** @description The consumption figures of a fuel dashboard (US-P3-FUEL-08). */
+        FuelBoard: {
+            rates: components["schemas"]["TypeRate"][];
+            months: components["schemas"]["MonthLitres"][];
+            /**
+             * @description The intervals with a rate, oldest first: all of them up to int FuelBoard.MostPoints, beyond that every anomaly and
+             *     the newest of the others.
+             */
+            intervals: components["schemas"]["IntervalPoint"][];
+            /**
+             * Format: int32
+             * @description How many intervals the period has, shown or not.
+             */
+            intervalCount: number | string;
+            /**
+             * @description The intervals that burnt the most litres above their usual rate. Litres, not percent: a small refuel far above
+             *     normal matters less than a large one somewhat above, and litres compare hour and kilometre machines.
+             */
+            topDeviations: components["schemas"]["IntervalPoint"][];
+            heat: components["schemas"]["HeatCell"][];
+        };
+        /** @description The fuel dashboard of one site: its consumption figures and its storages' monthly variances. */
+        FuelDashboard: {
+            consumption: components["schemas"]["FuelBoard"];
+            tanks: components["schemas"]["TankMonth"][];
+        };
         HaulerInput: {
             name: null | string;
             phone: null | string;
@@ -4199,6 +4241,18 @@ export interface components {
             /** Format: date-time */
             changedAt: string;
             version: string;
+        };
+        /** @description What one machine took on one day. */
+        HeatCell: {
+            /** Format: date */
+            day: string;
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            /** Format: double */
+            litres: number | string;
+            /** @description An interval that ended that day was above normal. */
+            anomaly?: boolean;
         };
         /** @description Held machines, newest first. */
         HoldListResponse: {
@@ -4367,6 +4421,48 @@ export interface components {
             type: string;
             /** Format: uuid */
             id: string;
+        };
+        /** @description One interval as a point: what it worked, what it burnt, and the two refuels it lies between (the drill-down). */
+        IntervalPoint: {
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            /** Format: uuid */
+            dispenseId: string;
+            /** Format: uuid */
+            storageId: string;
+            /** Format: uuid */
+            previousDispenseId: string;
+            /** Format: uuid */
+            previousStorageId: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: double */
+            litres: number | string;
+            /**
+             * Format: double
+             * @description Hours or kilometres, as string IntervalPoint.MeterKind says.
+             */
+            usage: number | string;
+            meterKind: string;
+            /** Format: double */
+            rate: number | string;
+            /**
+             * Format: double
+             * @description The usual rate it is compared with; null while there is too little history.
+             */
+            usual?: null | number | string;
+            /**
+             * Format: double
+             * @description The litres above what the usual rate would have burnt for the same work (never below zero).
+             */
+            excessLitres?: null | number | string;
+            estimated?: boolean;
+            /**
+             * @description Judged on read with the company's current limits (ADR-0047): not the open flags of the integrity dashboard, which a
+             *     case may have closed.
+             */
+            anomaly?: boolean;
         };
         InviteUser: {
             firstName: null | string;
@@ -4592,6 +4688,15 @@ export interface components {
             /** Format: double */
             amount: number | string;
             currency: string;
+        };
+        /** @description The litres filled in one calendar month. */
+        MonthLitres: {
+            /** Format: date */
+            month: string;
+            /** Format: double */
+            litres: number | string;
+            /** Format: int32 */
+            refuels: number | string;
         };
         /** @description What came in and what went out of a storage between two moments, in litres. */
         MovementTotals: {
@@ -5674,6 +5779,23 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
+        /** @description What one storage's records could not account for in one month (RULE-FUEL-04, ADR-0046). */
+        TankMonth: {
+            /** Format: uuid */
+            storageId: string;
+            storageCode: string;
+            /** Format: date */
+            month: string;
+            /** @description As the reconciliation answers: `reconciled`, `no_opening` or `no_closing`. */
+            status: string;
+            /** Format: double */
+            variance?: null | number | string;
+            /** Format: double */
+            variancePercent?: null | number | string;
+            /** Format: double */
+            toleranceLitres?: null | number | string;
+            exceeds?: boolean;
+        };
         /** @description A registered tare: mass in kg, the day it was established and how (`weighed` or `declared`). */
         TareInput: {
             /** Format: double */
@@ -5852,6 +5974,20 @@ export interface components {
             /** Format: date-time */
             changedAt: string;
             version: string;
+        };
+        /** @description What a machine type burns per hour or per kilometre: the two are never added together. */
+        TypeRate: {
+            assetType: string;
+            meterKind: string;
+            /**
+             * Format: double
+             * @description The litres of the intervals whose usage is known (not every litre the type took).
+             */
+            litres: number | string;
+            /** Format: double */
+            usage: number | string;
+            /** Format: double */
+            rate: number | string;
         };
         /** @description A plate nobody knew, at the desk: only the plate, and the hauler when the driver says. */
         UnknownTruckInput: {
@@ -13157,6 +13293,48 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReadFuelDashboard: {
+        parameters: {
+            query?: {
+                SiteId?: string;
+                From?: string;
+                To?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelDashboard"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

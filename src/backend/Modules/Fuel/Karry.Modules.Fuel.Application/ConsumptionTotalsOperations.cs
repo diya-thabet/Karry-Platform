@@ -37,6 +37,14 @@ public sealed class FuelRegistry(IStorageStore storages, ISiteDirectory sites, I
         return found.Where(s => named.ContainsKey(s.SiteId)).ToDictionary(s => s.Id.Value, s => named[s.SiteId]);
     }
 
+    /// <summary>Whether the company has a site of this ID.</summary>
+    public async Task<bool> HasSiteAsync(Guid siteId, CancellationToken cancellationToken) =>
+        (await sites.ListAsync(cancellationToken).ConfigureAwait(false)).Any(s => s.Id == siteId);
+
+    /// <summary>A site's storages, archived ones included.</summary>
+    public Task<IReadOnlyList<FuelStorage>> StoragesOfAsync(Guid siteId, CancellationToken cancellationToken) =>
+        storages.ListAsync(new StorageFilter { SiteId = siteId, IncludeArchived = true }, cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, string>> MeterKindsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)
     {
         var kinds = new Dictionary<Guid, string>();

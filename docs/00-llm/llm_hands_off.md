@@ -484,6 +484,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   P3.12 slice 3: `GET /integrity/leaderboard` over `ILeaderboards` (sites, weighmasters, controllers), `integrity.leaderboard.read`. Next: slice 4, portal integrity dashboard and cases (load the `dataviz` skill before chart code).
   P3.12 slice 4a: `integrity/DashboardPage.tsx` (+ `Trend`, `Rankings`); sparklines are inline SVG, no chart library; not tried in a real browser. Next: 4b, the cases screens.
   P3.12 slice 4b: `integrity/CasesPage`, `CasePage`, `FlagCase`; flags answer `caseId`. The screen opens a one-flag case and assigns only to oneself. Next: slice 5, the fuel dashboard API.
+  P3.12 slice 5: `GET /fuel/dashboard` (`Fuel.Domain/FuelBoard.cs`, `FuelDashboardOperations`). Next: slice 6, the portal fuel dashboard (load the `dataviz` skill) and the demo step 4 spec.
   For the owner: only the tenant admin (second factor) adds a calibration table; say if site managers should too.
   For the owner: confirm a site manager may manage storages without a second factor, and that a bowser never changes site.
   A module layer joins `Karry.slnx` only in the PR that gives it code (the coverage gate counts an empty project as 0 %).
