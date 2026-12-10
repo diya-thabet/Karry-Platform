@@ -23,8 +23,9 @@ own normal; usage comes from verified shift entries.
 
 ### 1. Intervals
 
-For each refuel of an asset after its first: litres of that refuel ÷ usage since the previous refuel (ΔH or ΔKM from
-verified shift entries, through `FieldOps.Contracts`). A refuel with no usage is not a rate (RULE-FUEL-06). Intervals
+For each refuel of an asset after its first: litres of that refuel ÷ usage since the previous refuel. As built (P3.11),
+the usage is the difference of the meter readings signed on the two refuels (same meter), which `RULE-FUEL-03` checks
+against the shift entries: entries only bracket the instant of a refuel. A refuel with no usage is not a rate (RULE-FUEL-06). Intervals
 whose meter is in failed mode are `ESTIMATED`.
 
 ### 2. Baselines

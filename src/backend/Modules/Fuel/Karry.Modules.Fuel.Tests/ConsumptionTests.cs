@@ -1,0 +1,116 @@
+using System.Globalization;
+using System.Text.Json;
+using Karry.Modules.Fuel.Domain;
+using Karry.Testing;
+
+namespace Karry.Modules.Fuel.Tests;
+
+/// <summary>Consumption intervals, baselines and anomalies (US-P3-FUEL-06 and 07, ADR-0047) against the oracle's answers.</summary>
+[Trait("Story", "US-P3-FUEL-07")]
+public sealed class ConsumptionTests
+{
+    private static readonly AnomalyLimits Limits = new() { Deviation = 0.18m, Score = 3.5m, MinimumSamples = 8 };
+
+    private static readonly DateTimeOffset Start = new(2026, 11, 2, 15, 0, 0, TimeSpan.Zero);
+
+    /// <summary>One machine refuelled daily, 10 hours of work between two refuels; each value is that interval's litres.</summary>
+    private static List<Refuel> Machine(Guid asset, params decimal[] litres)
+    {
+        var meter = Guid.CreateVersion7();
+        return [.. litres.Prepend(100m).Select((l, day) => new Refuel
+        {
+            Id = Guid.CreateVersion7(), AssetId = asset, AssetType = "excavator", At = Start.AddDays(day), Litres = l, MeterId = meter, MeterReading = 1000m + (day * 10),
+        })];
+    }
+
+    private static decimal[] Steady(int count) => [.. Enumerable.Range(0, count).Select(i => 200m + (i % 3))];
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-004")]
+    public void With_too_few_intervals_of_its_own_a_machine_is_compared_with_its_type_and_with_nothing_when_that_is_new_too()
+    {
+        var (old, young) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        var alone = Consumption.Assess(Machine(old, Steady(8)), Limits);
+        alone.Should().OnlyContain(a => a.Baseline == null && !a.IsAnomaly, "the first eight intervals of a company have nothing to be compared with");
+
+        var later = Machine(young, 200m).Select(r => r with { At = r.At.AddDays(30) });
+        var both = Consumption.Assess([.. Machine(old, Steady(8)), .. later], Limits);
+
+        var first = both.Single(a => a.Interval.Current.AssetId == young);
+        (first.Baseline!.Source, first.IsAnomaly).Should().Be(("type", false), "20 L/h is what excavators burn here");
+    }
+
+    [Theory]
+    [Trait("TestCase", "TC-P3-FUEL-005")]
+    [InlineData(251, true)]
+    [InlineData(220, false)]
+    [InlineData(180, false)]
+    [InlineData(100, false)]
+    public void Only_a_rate_well_above_the_machines_own_is_an_anomaly(int litres, bool anomaly)
+    {
+        var judged = Consumption.Assess(Machine(Guid.CreateVersion7(), [.. Steady(10), litres]), Limits)[^1];
+
+        (judged.Baseline!.Source, judged.IsAnomaly).Should().Be(("asset", anomaly), "25 % more is the seeded theft; 10 % either way is a normal day, and less fuel is no theft");
+    }
+
+    [Fact]
+    public void A_refuel_without_a_reading_or_after_a_meter_change_gives_no_rate_and_does_not_enter_the_history()
+    {
+        var refuels = Machine(Guid.CreateVersion7(), 200m, 200m, 200m);
+        refuels[1] = refuels[1] with { MeterReading = null };
+        refuels[3] = refuels[3] with { MeterId = Guid.CreateVersion7() };
+
+        var rates = Consumption.Assess(refuels, Limits).Select(a => a.Interval.Rate);
+
+        rates.Should().Equal(new decimal?[] { null, null, null });
+    }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-008")]
+    public void The_generated_month_has_the_oracles_intervals_baselines_and_anomalies()
+    {
+        using var vector = JsonDocument.Parse(File.ReadAllText(Path.Combine(PostgresServer.RepositoryRoot(), "tests", "vectors", "fuel-golden-month.json")));
+        var month = vector.RootElement;
+        var types = month.GetProperty("assets").EnumerateArray().ToDictionary(a => a.GetProperty("id").GetGuid(), a => a.GetProperty("type").GetString()!);
+        var meters = types.Keys.ToDictionary(id => id, _ => Guid.CreateVersion7());
+        var refuels = month.GetProperty("dispenses").EnumerateArray().Select(d => new Refuel
+        {
+            Id = d.GetProperty("id").GetGuid(),
+            AssetId = d.GetProperty("asset_id").GetGuid(),
+            AssetType = types[d.GetProperty("asset_id").GetGuid()],
+            At = d.GetProperty("at").GetDateTimeOffset(),
+            Litres = Number(d, "litres"),
+            MeterId = meters[d.GetProperty("asset_id").GetGuid()],
+            MeterReading = Number(d, "meter"),
+        });
+
+        var assessed = Consumption.Assess(refuels, Limits).ToDictionary(a => a.Interval.Current.Id);
+
+        var golden = month.GetProperty("golden").GetProperty("intervals").EnumerateArray().ToList();
+        assessed.Should().HaveCount(golden.Count);
+        foreach (var expected in golden)
+        {
+            var actual = assessed[expected.GetProperty("dispense_id").GetGuid()];
+            Answer(actual).Should().Be(Answer(expected), "interval {0}", expected.GetProperty("dispense_id"));
+        }
+
+        assessed.Values.Count(a => a.IsAnomaly).Should().BePositive("the month seeds a machine that burns 25 % more");
+    }
+
+    private static decimal Number(JsonElement item, string name) => decimal.Parse(item.GetProperty(name).GetString()!, CultureInfo.InvariantCulture);
+
+    private static string Rounded(decimal? value) => value is { } v ? Math.Round(v, 3, MidpointRounding.ToEven).ToString("0.000", CultureInfo.InvariantCulture) : "-";
+
+    private static string Answer(IntervalAssessment a) =>
+        $"{Rounded(a.Interval.Rate)} {a.Baseline?.Source ?? "-"} {Rounded(a.Baseline?.Median)} {Rounded(a.Baseline?.Mad)} {a.Baseline?.Samples ?? 0} {a.IsAnomaly}";
+
+    private static string Answer(JsonElement expected)
+    {
+        var rate = expected.GetProperty("rate").ValueKind == JsonValueKind.Null ? "-" : expected.GetProperty("rate").GetString();
+        var anomaly = expected.GetProperty("anomaly").GetBoolean();
+        var baseline = expected.GetProperty("baseline");
+        return baseline.ValueKind == JsonValueKind.Null
+            ? $"{rate} - - - 0 {anomaly}"
+            : $"{rate} {baseline.GetProperty("source").GetString()} {baseline.GetProperty("median").GetString()} {baseline.GetProperty("mad").GetString()} {baseline.GetProperty("samples").GetInt32()} {anomaly}";
+    }
+}
