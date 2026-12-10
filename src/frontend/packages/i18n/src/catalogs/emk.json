@@ -2507,5 +2507,11 @@
   "portal.fuel.reconciliation.no_closing": "Jauge si ma nin donw datugu fɔlɔ.",
   "portal.fuel.reconciliation.ruleOff": "Danfara sariya fagalen don : taamasiyɛn si tɛ wuli.",
   "portal.fuel.reconciliation.badPeriod": "Don 1 ka se {days, number} ma sugandi, kɔrɔman fɔlɔ.",
-  "portal.fuel.openStorage": "Tanki dayɛlɛ"
+  "portal.fuel.openStorage": "Tanki dayɛlɛ",
+  "portal.integrity.rule.RULE-FUEL-05.title": "Tulon donnen ka ca kosɛbɛ",
+  "portal.integrity.rule.RULE-FUEL-05.description": "Masin dɔ ye tulon caman don waati walima kilomɛtiri kelen na, k’a tɛmɛ a ladalen kan.",
+  "portal.integrity.flag.RULE-FUEL-05": "{asset} ye litiri {rate, number} don {unit} kelen na, ka tɛmɛ litiri {expected, number} don {unit} kelen na kan ni {percent, number} % ye ({samples, number} waati, {source, select, asset {a yɛrɛ ta} other {a suguya ta}}).",
+  "portal.integrity.threshold.deviationPercent": "Tɛmɛnin ladalen kan",
+  "portal.integrity.threshold.robustZ": "Jate gbɛlɛn tɛmɛnin",
+  "portal.integrity.threshold.minIntervals": "Waati hakɛ wajibi"
 }

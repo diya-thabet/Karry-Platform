@@ -9196,6 +9196,47 @@
         }
       }
     },
+    "/api/v1/fuel/machines/{assetId}/consumption": {
+      "get": {
+        "tags": [
+          "ConsumptionEndpoints"
+        ],
+        "operationId": "ReadFuelConsumption",
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsumptionReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -14750,6 +14791,47 @@
         },
         "description": "A ledger entry as the audit viewer shows it. `Event` is the entry turned back into its typed event and written\nthrough the API's JSON contract, so sensitive fields are masked as in every response (ADR-0029 §2); null when this\nversion does not know the event type. `Changes`: the before/after diff of events that have both.\n`ActorName`: the person's name when the actor is one of the company's people (else null: a system name such as\n`seed-demo`, or someone no longer known)."
       },
+      "Baseline": {
+        "required": [
+          "source",
+          "median",
+          "mad",
+          "samples"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "`asset` (the machine's own history) or `type` (all machines of its type)."
+          },
+          "median": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "mad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Never below 1 % of the median: a very regular machine does not make every wobble an outlier.",
+            "format": "double"
+          },
+          "samples": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "What a rate is compared with: the median of earlier rates, and their median absolute deviation."
+      },
       "BatchReceipt": {
         "required": [
           "results",
@@ -15364,6 +15446,116 @@
           }
         },
         "description": "What happened to one command: `accepted`, `conflict` (stored and flagged, IReadOnlyList&lt;string&gt; CommandReceipt.Flags),\n`duplicate`, `waiting` (kept until an earlier number comes) or `rejected` (with string? CommandReceipt.Code;\nbool CommandReceipt.Retryable when sending it again later can succeed). Every status but `rejected` means the server\nhas the command: the tablet marks it sent."
+      },
+      "ConsumptionLine": {
+        "required": [
+          "dispenseId",
+          "at",
+          "previousDispenseId",
+          "previousAt",
+          "litres"
+        ],
+        "type": "object",
+        "properties": {
+          "dispenseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "previousDispenseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "usage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Hours or kilometres since the previous refuel; null without two readings of one meter.",
+            "format": "double"
+          },
+          "meterKind": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`hours` or `km`: what decimal? ConsumptionLine.Usage counts and decimal? ConsumptionLine.Rate is per."
+          },
+          "rate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Litres per hour or per kilometre; null when the meter did not advance.",
+            "format": "double"
+          },
+          "baseline": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Baseline"
+              }
+            ]
+          },
+          "deviationPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "anomaly": {
+            "type": "boolean"
+          }
+        },
+        "description": "One interval of a machine, as read: what it burnt, and what it was compared with."
+      },
+      "ConsumptionReport": {
+        "required": [
+          "assetId",
+          "assetCode",
+          "intervals"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetCode": {
+            "type": "string"
+          },
+          "intervals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsumptionLine"
+            }
+          }
+        },
+        "description": "A machine's consumption, newest interval first (US-P3-FUEL-06)."
       },
       "ConversionFactorResponse": {
         "required": [
@@ -23812,6 +24004,9 @@
     },
     {
       "name": "ReconciliationEndpoints"
+    },
+    {
+      "name": "ConsumptionEndpoints"
     },
     {
       "name": "AssetsModule"

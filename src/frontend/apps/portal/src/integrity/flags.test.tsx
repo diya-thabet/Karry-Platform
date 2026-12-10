@@ -148,6 +148,8 @@ describe("what a flag found, in words (US-P2-INT-01 AC2)", () => {
       "The meter read 1,250.5 at this refuel; its shift entries say 1,244 (tolerance 0.5)."],
     [{ rule: "RULE-FUEL-04", details: { storage: "T-01", day: "2026-12-09", variance: "50", percent: "31.25", tolerance: "0.5", uncertainty: "20" } },
       "T-01 · On Dec 9, 2026, 50 L of fuel cannot be accounted for (31.25 % of what went out, tolerance 0.5 %, the dipstick tells 20 L)."],
+    [{ rule: "RULE-FUEL-05", details: { asset: "EXC-101", meterKind: "hours", rate: "21.78", expected: "17.48", percent: "24.59", source: "type", samples: "20" } },
+      "EXC-101 burnt 21.78 L/h between its last two refuels, 24.59 % above the usual 17.48 L/h (20 intervals of its type)."],
     [{ rule: "RULE-FUEL-06", details: { current: "1000.2", previous: "1000", used: "0.2", minimum: "0.5" } },
       "The meter read 1,000.2 at this refuel and 1,000 at the last: 0.2 used, less than the 0.5 expected."],
     [{ rule: "RULE-FUEL-08", details: { count: "3", small: "100", hours: "12" } }, "3 small refuels (under 100 L) of this machine within 12 h."],

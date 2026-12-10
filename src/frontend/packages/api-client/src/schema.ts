@@ -2004,6 +2004,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/machines/{assetId}/consumption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadFuelConsumption"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -3232,6 +3248,20 @@ export interface components {
             event: null | components["schemas"]["JsonObject"];
             changes: components["schemas"]["AuditChange"][];
         };
+        /** @description What a rate is compared with: the median of earlier rates, and their median absolute deviation. */
+        Baseline: {
+            /** @description `asset` (the machine's own history) or `type` (all machines of its type). */
+            source: string;
+            /** Format: double */
+            median: number | string;
+            /**
+             * Format: double
+             * @description Never below 1 % of the median: a very regular machine does not make every wobble an outlier.
+             */
+            mad: number | string;
+            /** Format: int32 */
+            samples: number | string;
+        };
         /**
          * @description The answer to a batch, in its order; long BatchReceipt.LastSequence is the device's last stored sequence number and
          *     DateTimeOffset BatchReceipt.ServerTime the server's clock when it answered (the tablet measures its offset from it, ADR-0031 §6).
@@ -3407,6 +3437,42 @@ export interface components {
             code: null | string;
             retryable: boolean;
             flags: string[];
+        };
+        /** @description One interval of a machine, as read: what it burnt, and what it was compared with. */
+        ConsumptionLine: {
+            /** Format: uuid */
+            dispenseId: string;
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            previousDispenseId: string;
+            /** Format: date-time */
+            previousAt: string;
+            /** Format: double */
+            litres: number | string;
+            /**
+             * Format: double
+             * @description Hours or kilometres since the previous refuel; null without two readings of one meter.
+             */
+            usage?: null | number | string;
+            /** @description `hours` or `km`: what decimal? ConsumptionLine.Usage counts and decimal? ConsumptionLine.Rate is per. */
+            meterKind?: null | string;
+            /**
+             * Format: double
+             * @description Litres per hour or per kilometre; null when the meter did not advance.
+             */
+            rate?: null | number | string;
+            baseline?: null | components["schemas"]["Baseline"];
+            /** Format: double */
+            deviationPercent?: null | number | string;
+            anomaly?: boolean;
+        };
+        /** @description A machine's consumption, newest interval first (US-P3-FUEL-06). */
+        ConsumptionReport: {
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            intervals: components["schemas"]["ConsumptionLine"][];
         };
         ConversionFactorResponse: {
             name: string;
@@ -12785,6 +12851,37 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReadFuelConsumption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumptionReport"];
                 };
             };
             /** @description Not Found */

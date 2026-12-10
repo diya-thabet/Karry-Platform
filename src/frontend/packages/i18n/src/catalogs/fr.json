@@ -2507,5 +2507,11 @@
   "portal.fuel.reconciliation.no_closing": "Aucun jaugeage ne clôt encore ces jours.",
   "portal.fuel.reconciliation.ruleOff": "La règle d’écart est désactivée : aucun signalement n’est levé.",
   "portal.fuel.reconciliation.badPeriod": "Choisissez de 1 à {days, number} jours, du plus ancien au plus récent.",
-  "portal.fuel.openStorage": "Ouvrir la cuve"
+  "portal.fuel.openStorage": "Ouvrir la cuve",
+  "portal.integrity.rule.RULE-FUEL-05.title": "Consommation très au-dessus de la normale",
+  "portal.integrity.rule.RULE-FUEL-05.description": "Une machine a consommé bien plus par heure ou par kilomètre entre deux pleins qu’elle, ou son type, d’habitude.",
+  "portal.integrity.flag.RULE-FUEL-05": "{asset} a consommé {rate, number} L/{unit} entre ses deux derniers pleins, {percent, number} % de plus que d’habitude, {expected, number} L/{unit} ({samples, number} intervalles {source, select, asset {de la machine} other {de son type}}).",
+  "portal.integrity.threshold.deviationPercent": "Dépassement du taux habituel de",
+  "portal.integrity.threshold.robustZ": "Score robuste au-delà de",
+  "portal.integrity.threshold.minIntervals": "Intervalles nécessaires"
 }

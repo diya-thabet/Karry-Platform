@@ -105,6 +105,9 @@ public interface IDispenseStore
     /// <summary>The machine's refuels before the instant (of any storage), newest first.</summary>
     Task<IReadOnlyList<EarlierRefuel>> BeforeAsync(Guid assetId, DateTimeOffset until, int take, CancellationToken cancellationToken);
 
+    /// <summary>Every machine's refuels from the instant on, oldest first.</summary>
+    Task<IReadOnlyList<RecordedRefuel>> SinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
+
     Task AddAsync(FuelDispense dispense, CancellationToken cancellationToken);
 }
 
@@ -154,6 +157,7 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
 
         var outcome = await StoredAsync(signed, command, storage, transaction, cancellationToken).ConfigureAwait(false);
         await judging.JudgeTankAsync(storage, signed.Record.At, transaction, cancellationToken).ConfigureAwait(false);
+        await judging.JudgeConsumptionAsync(new ArrivingRefuel(signed.Record.AssetId, signed.Record.At, command.SiteId), transaction, cancellationToken).ConfigureAwait(false);
         return outcome;
     }
 

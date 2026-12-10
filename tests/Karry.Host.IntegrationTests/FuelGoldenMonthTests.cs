@@ -10,7 +10,7 @@ namespace Karry.Host.IntegrationTests;
 /// <summary>
 /// The generator's fuel month (P3.0, <c>tests/vectors/fuel-golden-month.json</c>) sent through the real upload, in the
 /// order it happened (P3.10's "done when"). The books of every storage and day must be the oracle's to 0.01 L, and the
-/// flags exactly the seeded ones. The month is moved to end yesterday. RULE-FUEL-05 (consumption) is P3.11's.
+/// flags exactly the seeded ones, with RULE-FUEL-05 on the refuels the oracle calls anomalies. The month is moved to end yesterday.
 /// </summary>
 [Trait("Story", "US-P3-FUEL-04")]
 public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost>
@@ -61,6 +61,7 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
 
         await BooksAreTheOraclesAsync(month);
         await FlagsAreTheSeededOnesAsync(month);
+        await MachinesShowTheOraclesConsumptionAsync(month);
     }
 
     private async Task<Month> MonthAsync()
@@ -110,10 +111,10 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
                 """
                 WITH asset AS (
                   INSERT INTO assets.assets (id, tenant_id, code, name, type, make, model, site_id, status, label_token, fuel_tank_litres, created_at, changed_at)
-                  VALUES ($1, $2, $3, $3, 'excavator', 'Caterpillar', '336', $4, 'Active', $5, $6, now(), now())
+                  VALUES ($1, $2, $3, $3, $7, 'Caterpillar', '336', $4, 'Active', $5, $6, now(), now())
                   RETURNING id, tenant_id, site_id)
                 INSERT INTO assets.site_assignments (tenant_id, asset_id, site_id, "from") SELECT tenant_id, id, site_id, '2026-01-01' FROM asset
-                """, asset, month.Company.Id, Text(machine, "code"), month.Company.North, $"GOLD{asset:N}"[^26..].ToUpperInvariant(), Number(machine, "tank_capacity_litres"));
+                """, asset, month.Company.Id, Text(machine, "code"), month.Company.North, $"GOLD{asset:N}"[^26..].ToUpperInvariant(), Number(machine, "tank_capacity_litres"), Text(machine, "type"));
             await host.ExecuteAsync(
                 """
                 INSERT INTO assets.meters (id, tenant_id, asset_id, kind, initial_reading, installed_on, status, "offset", last_value, last_read_at, created_at, changed_at)
@@ -203,6 +204,29 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
     private static string Books((Guid Storage, string Day) of, decimal[] litres, bool flagged) =>
         $"{of.Storage} {of.Day} {string.Join(' ', litres.Select(l => l.ToString("0.00", CultureInfo.InvariantCulture)))} {flagged}";
 
+    /// <summary>Each machine's consumption as the portal reads it: the oracle's rates and anomalies (TC-P3-FUEL-005).</summary>
+    private async Task MachinesShowTheOraclesConsumptionAsync(Month month)
+    {
+        var served = new List<string>();
+        foreach (var (asset, _) in month.Machines.Values)
+        {
+            var report = await ReadAsync(await host.SendAsync(HttpMethod.Get, $"/api/v1/fuel/machines/{asset}/consumption", month.Admin), HttpStatusCode.OK);
+            served.AddRange(report.GetProperty("intervals").EnumerateArray().Select(i => Interval(i.GetProperty("dispenseId"), i)));
+        }
+
+        var expected = month.Golden("intervals").Select(i => Interval(i.GetProperty("dispense_id"), i)).ToList();
+        served.Should().BeEquivalentTo(expected);
+        await ReadAsync(await host.SendAsync(HttpMethod.Get, $"/api/v1/fuel/machines/{Guid.CreateVersion7()}/consumption", month.Admin), HttpStatusCode.NotFound);
+    }
+
+    /// <summary>An interval as one line; the server writes a rate as a number, the vector as text.</summary>
+    private static string Interval(JsonElement dispense, JsonElement interval)
+    {
+        var rate = interval.GetProperty("rate");
+        var written = rate.ValueKind == JsonValueKind.Null ? "-" : decimal.Parse(rate.ToString(), CultureInfo.InvariantCulture).ToString("0.000", CultureInfo.InvariantCulture);
+        return $"{dispense.GetString()} {written} {interval.GetProperty("anomaly").GetBoolean()}";
+    }
+
     /// <summary>The seeded anomalies, flag for flag: the tank days and the delivery are the oracle's, the refuels the seeds'.</summary>
     private async Task FlagsAreTheSeededOnesAsync(Month month)
     {
@@ -217,7 +241,10 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
             .Concat(Refuels(month, "refuel_without_usage").Concat(small).Select(id => $"RULE-FUEL-06 {id}"))
             .Append($"RULE-FUEL-08 {small[^1]}");
 
-        (await FlagsAsync(month)).Should().BeEquivalentTo(days.Concat(deliveries).Concat(refuels));
+        var burnt = month.Golden("intervals").Where(i => i.GetProperty("anomaly").GetBoolean()).Select(i => $"RULE-FUEL-05 {Text(i, "dispense_id")}").ToList();
+        burnt.Should().NotBeEmpty("a machine burns 25 % more from the middle of the month");
+
+        (await FlagsAsync(month)).Should().BeEquivalentTo(days.Concat(deliveries).Concat(refuels).Concat(burnt));
     }
 
     /// <summary>The refuels a seeded anomaly of this kind lists, in time order.</summary>

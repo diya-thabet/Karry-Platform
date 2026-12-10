@@ -2507,5 +2507,11 @@
   "portal.fuel.reconciliation.no_closing": "No dip closes these days yet.",
   "portal.fuel.reconciliation.ruleOff": "The variance rule is switched off: no flag is raised.",
   "portal.fuel.reconciliation.badPeriod": "Choose 1 to {days, number} days, from the earlier day to the later.",
-  "portal.fuel.openStorage": "Open the storage"
+  "portal.fuel.openStorage": "Open the storage",
+  "portal.integrity.rule.RULE-FUEL-05.title": "Fuel use far above normal",
+  "portal.integrity.rule.RULE-FUEL-05.description": "A machine burnt far more per hour or kilometre between two refuels than it, or its type, usually does.",
+  "portal.integrity.flag.RULE-FUEL-05": "{asset} burnt {rate, number} L/{unit} between its last two refuels, {percent, number} % above the usual {expected, number} L/{unit} ({samples, number} intervals of {source, select, asset {its own} other {its type}}).",
+  "portal.integrity.threshold.deviationPercent": "Above the usual rate by",
+  "portal.integrity.threshold.robustZ": "Robust score above",
+  "portal.integrity.threshold.minIntervals": "Intervals needed"
 }
