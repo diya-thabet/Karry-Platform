@@ -486,6 +486,10 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   P3.12 slice 4b: `integrity/CasesPage`, `CasePage`, `FlagCase`; flags answer `caseId`. The screen opens a one-flag case and assigns only to oneself. Next: slice 5, the fuel dashboard API.
   P3.12 slice 5: `GET /fuel/dashboard` (`Fuel.Domain/FuelBoard.cs`, `FuelDashboardOperations`). Next: slice 6, the portal fuel dashboard (load the `dataviz` skill) and the demo step 4 spec.
   P3.12 slice 6: `fuel/DashboardPage` at `/assets/fuel`, charts as inline SVG (ADR-0014 gap, see the plan). Demo step 4 is not met end to end: the demo company has no refuel history (seeding it would need signed records). Next: **slice 6b before P3.13**: make demo step 4 run. Check what `ConsumptionJudging` puts on a RULE-FUEL-05 flag (the flag row has no way to the refuels today; the asset page's `ConsumptionPanel` has the links), and look for signed refuels in the golden-month generator before deciding how to give the demo a history.
+  Hotspot refactor (2026-12-10): Weighbridge stores and DI are one file each (shared `SaveConflicts` helper in
+  BuildingBlocks, usable by the other modules' stores); `ShiftEntryHandlersTests` and `TenantIsolationSuite` are partial
+  files by job. New isolation seeding goes in `IsolationHost.cs` (add the value to `SecretsOfA`), new route values in
+  `TenantIsolationSuite.Attacks.cs`.
   For the owner: only the tenant admin (second factor) adds a calibration table; say if site managers should too.
   For the owner: confirm a site manager may manage storages without a second factor, and that a bowser never changes site.
   A module layer joins `Karry.slnx` only in the PR that gives it code (the coverage gate counts an empty project as 0 %).

@@ -122,6 +122,10 @@ fake of the service in every combination of states and comparing every call and 
 Done in P3.Q: the portal's fake API (2.84 → 10.0, #291), `ShiftEntries` (7.60, #292), `IdentityModule` (8.34, #293),
 the seven Excel imports on a shared `RowReader` and `ImportPlanner` (step 4).
 
+2026-12-10, the hotspots below 10: `WeighbridgeDbContext.cs` 9.09 → 10 (a file per store, `SaveConflicts` for the four
+copies of the conflict handling, a `TruckSearch` record), `TenantIsolationSuite.cs` 9.68 → 10 (`IsolationHost.cs`,
+`.Attacks.cs`, `.Requests.cs`), `ShiftEntryHandlersTests.cs` 9.68 → 10 (partial files by subject and by helper job).
+
 Next, in this order:
 
 1. **Hotspots:** `TenantIsolationSuite.cs` 7.16 (step 5, #295: seeds through one insert helper, attack values as tables);

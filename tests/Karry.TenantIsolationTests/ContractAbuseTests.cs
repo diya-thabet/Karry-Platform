@@ -39,7 +39,7 @@ public sealed partial class TenantIsolationSuite
     [MemberData(nameof(BrokenBodies))]
     public async Task A_broken_body_is_a_4xx_problem_never_a_500(string operationId, string method, string pathTemplate, string kind)
     {
-        var before = await TenantRowCountsAsync(host.A.Id);
+        var before = await TenantRowCountsAsync();
         var json = kind switch
         {
             "cut short" => "{\"name\":",
@@ -57,7 +57,7 @@ public sealed partial class TenantIsolationSuite
         }
 
         (await ProblemCodeAsync(response)).Should().NotBeNullOrEmpty($"{operationId} answers {kind} with a problem");
-        (await TenantRowCountsAsync(host.A.Id)).Should().Equal(before);
+        (await TenantRowCountsAsync()).Should().Equal(before);
     }
 
     public static TheoryData<string, string> PagedLists()
