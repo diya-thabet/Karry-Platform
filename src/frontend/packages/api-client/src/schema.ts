@@ -2052,6 +2052,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFuelPrices"];
+        put?: never;
+        post: operations["SetFuelPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets/types": {
         parameters: {
             query?: never;
@@ -4223,6 +4239,19 @@ export interface components {
             consumption: components["schemas"]["FuelBoard"];
             tanks: components["schemas"]["TankMonth"][];
         };
+        /** @description The latest month first; within a month the first entry is the one that counts. */
+        FuelPriceListResponse: {
+            items: components["schemas"]["FuelPriceResponse"][];
+        };
+        FuelPriceResponse: {
+            /** Format: date */
+            month: string;
+            /** Format: double */
+            pricePerLitre: number | string;
+            currency: string;
+            /** Format: date-time */
+            setAt: string;
+        };
         HaulerInput: {
             name: null | string;
             phone: null | string;
@@ -5032,6 +5061,14 @@ export interface components {
             /** Format: int64 */
             size: number | string;
             contentType: null | string;
+        };
+        /** @description A price as a person gives it: for which month, how much a litre, in what money. */
+        PriceDraft: {
+            /** Format: date */
+            month?: null | string;
+            /** Format: double */
+            pricePerLitre?: null | number | string;
+            currency?: null | string;
         };
         /** @description One line as the API receives it: the unit price is the sensitive field string SalesPermissions.UnitPriceField. */
         PriceLineInput: {
@@ -13367,6 +13404,59 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListFuelPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelPriceListResponse"];
+                };
+            };
+        };
+    };
+    SetFuelPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceDraft"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelPriceResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

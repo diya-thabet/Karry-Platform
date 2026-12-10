@@ -41,7 +41,8 @@ A negative figure means the machine burnt more. A machine without a baseline is 
 
 ### 3. Value
 
-The company sets its fuel price per litre for a month, in its own currency; the report uses the latest price set for
+The company sets its fuel price per litre for a month, with its currency (`fuel.prices.manage`: administrator or finance,
+with a second factor; a correction is a new entry); the report uses the latest price set for
 that month or an earlier one and names it. With no price, the report gives litres and no value.
 
 ### 4. The document

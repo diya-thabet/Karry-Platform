@@ -9,6 +9,8 @@ import { useSites } from "../sites/api";
 import { storagesKey, StoragesManagePermission, StoragesReadPermission, useStorages, type Storage } from "./api";
 import { useFuelFormat } from "./format";
 import { storageInput, useStorageDraft } from "./draft";
+import { FuelPriceCard } from "./FuelPriceCard";
+import { PricesManagePermission } from "./prices";
 import { DetailFields, IdentityFields } from "./StorageForm";
 
 /** The company's tanks and bowsers (US-P3-FUEL-01, ADR-0046). */
@@ -33,6 +35,7 @@ export function StoragesPage() {
         )}
       </div>
       <StorageList />
+      {can(PricesManagePermission) && <FuelPriceCard />}
       {registering && <RegisterDialog onClose={() => { setRegistering(false); }} />}
     </div>
   );

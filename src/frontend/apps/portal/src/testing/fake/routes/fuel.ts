@@ -1,4 +1,5 @@
 import type { CalibrationSummary, OpeningStock, Storage, StorageInput } from "../../../fuel/api";
+import type { FuelPrice } from "../../../fuel/prices";
 import { json, on, problem, testId, versioned } from "../http";
 import type { FakeState } from "../state";
 
@@ -99,4 +100,13 @@ const decide = (s: FakeState) => on("POST", /^\/api\/v1\/fuel\/other-uses\/([^/]
 const dashboard = (s: FakeState) => on("GET", /^\/api\/v1\/fuel\/dashboard$/, () =>
   json(200, s.fuelDashboard ?? { consumption: { rates: [], months: [], intervals: [], intervalCount: 0, topDeviations: [], heat: [] }, tanks: [] }));
 
-export const fuelRoutes = (s: FakeState) => [dashboard(s), list(s), register(s), get(s), change(s), move(s), calibrations(s), addCalibration(s), openings(s), declare(s), reconciliation(s), consumption(s), ...movements(s), decide(s)];
+const prices = (s: FakeState) => on("GET", /^\/api\/v1\/fuel\/prices$/, () => json(200, { items: s.fuelPrices }));
+
+const setPrice = (s: FakeState) => on("POST", /^\/api\/v1\/fuel\/prices$/, ({ body }) => {
+  const input = body as { month: string; pricePerLitre: number; currency: string };
+  const price: FuelPrice = { ...input, setAt: "2026-12-11T08:00:00Z" };
+  s.fuelPrices.unshift(price);
+  return json(201, price);
+});
+
+export const fuelRoutes = (s: FakeState) => [prices(s), setPrice(s), dashboard(s), list(s), register(s), get(s), change(s), move(s), calibrations(s), addCalibration(s), openings(s), declare(s), reconciliation(s), consumption(s), ...movements(s), decide(s)];

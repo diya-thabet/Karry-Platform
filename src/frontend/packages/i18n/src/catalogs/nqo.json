@@ -2656,5 +2656,16 @@
   "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} ߟ߸ ߊ ߗߊߦߊߙߊ",
   "portal.fuel.dashboard.notAllowed": "ߌ ߕߍ ߛߋ ߞߊ ߕߎߟߏ߲ ߥߊߟߊ߲ߘߊ ߟߊߖߍ.",
   "portal.integrity.flags.previousStorage": "ߕߎߟߏ߲ߞߍ ߕߍߡߍߣߋ߲ ߕߎߟߏ߲ߓߏ߲ ߟߊߖߍ",
-  "portal.integrity.flags.machine": "ߡߊߛߌߣߍ ߟߊߖߍ"
+  "portal.integrity.flags.machine": "ߡߊߛߌߣߍ ߟߊߖߍ",
+  "portal.fuel.prices.title": "ߞߊߙߌߖ߭ߊ߲ ߛߐ߲ߜ߭ߐ",
+  "portal.fuel.prices.description": "ߛߏߛߌߋߕߋ ߦߋ ߟߌߕߌߙߌ ߞߋߟߋ߲ ߛߊߙߊ min ߣߊ. ߞߊߟߏ ߙߊߔߐߙߌ ߓߍ ߞߊߙߌߖ߭ߊ߲ ߡߊߙߊ ߛߐ߲ߜ߭ߐ ߖߊߕߋ ߏ ߟߊ.",
+  "portal.fuel.prices.price": "ߟߌߕߌߙߌ ߞߋߟߋ߲ ߛߐ߲ߜ߭ߐ",
+  "portal.fuel.prices.currency": "ߥߊߙߌ ߛߎߜ߭ߎߦߊ",
+  "portal.fuel.prices.setOn": "ߊ ߓߌߟߊߟߊ ߕߎߡߊ min",
+  "portal.fuel.prices.set": "ߛߐ߲ߜ߭ߐ ߘߐ ߓߌߟߊ",
+  "portal.fuel.prices.saved": "ߛߐ߲ߜ߭ߐ ߡߊߙߊߟߋ߲",
+  "portal.fuel.prices.none": "ߛߐ߲ߜ߭ߐ ߛߌ ߕߍ ߦߋ߲ ߝߐߟߐ",
+  "errors.fuel.price_month_invalid": "ߞߊߟߏ ߘߐ ߘߌ ߞߊߓߌߣߌ ߂߀߂߀߸ ߊ ߞߊߣߊ ߕߍߡߍ ߞߊߟߏ ߣߊߕߊ ߞߊ߲.",
+  "errors.fuel.price_invalid": "ߟߌߕߌߙߌ ߛߐ߲ߜ߭ߐ ߞߊ ߞߊ߲ ߞߊ ߕߍߡߍ ߀ ߞߊ߲߸ ߊ ߞߊߣߊ ߕߍߡߍ ߁߀߀߀߀߀߀ ߞߊ߲߸ ߘߋߛߌߡߊߟߌ ߄ ߘߐߙߐ߲.",
+  "errors.fuel.price_currency_invalid": "ߥߊߙߌ ߞߏߘߋ ߛߐ߲ߣߋ߲ ߘߐ ߘߌ."
 }

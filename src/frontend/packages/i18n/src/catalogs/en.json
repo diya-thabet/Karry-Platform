@@ -2656,5 +2656,16 @@
   "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} L, above normal",
   "portal.fuel.dashboard.notAllowed": "You do not have access to the fuel dashboard.",
   "portal.integrity.flags.previousStorage": "Open the previous refuel's storage",
-  "portal.integrity.flags.machine": "Open the machine"
+  "portal.integrity.flags.machine": "Open the machine",
+  "portal.fuel.prices.title": "Fuel price",
+  "portal.fuel.prices.description": "What the company paid for a litre. The monthly report values saved fuel at it.",
+  "portal.fuel.prices.price": "Price per litre",
+  "portal.fuel.prices.currency": "Currency",
+  "portal.fuel.prices.setOn": "Set on",
+  "portal.fuel.prices.set": "Set a price",
+  "portal.fuel.prices.saved": "Price saved",
+  "portal.fuel.prices.none": "No price yet",
+  "errors.fuel.price_month_invalid": "Give a month from 2020 on, not after next month.",
+  "errors.fuel.price_invalid": "A price per litre is above 0 and at most 1,000,000, with at most 4 decimals.",
+  "errors.fuel.price_currency_invalid": "Give a supported currency code."
 }

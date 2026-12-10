@@ -30,6 +30,9 @@ public static class FuelPermissions
     /// <summary>Decide on the fuel given to something that is not a machine (US-P3-FUEL-05), after a recent sign-in.</summary>
     public const string OtherUseApprove = "fuel.other-use.approve";
 
+    /// <summary>Say what the company paid for fuel (ADR-0053 §3). Privileged: it is money, and it sets a report's value.</summary>
+    public const string PricesManage = "fuel.prices.manage";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(StoragesRead, ScopeKind.Site, privileged: false,
@@ -39,6 +42,7 @@ public static class FuelPermissions
         new(CalibrationsManage, ScopeKind.Site, privileged: true, Roles.TenantAdmin),
         new(StockOpen, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
         new(OtherUseApprove, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager),
+        new(PricesManage, ScopeKind.Tenant, privileged: true, Roles.TenantAdmin, Roles.Finance),
     ];
 }
 

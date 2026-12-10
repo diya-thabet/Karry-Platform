@@ -65,6 +65,7 @@ public sealed class IsolationHost : IAsyncLifetime
         AStorage = await SeedStorageAsync();
         await SeedCalibrationAsync();
         await SeedOpeningStockAsync();
+        await SeedFuelPriceAsync();
         await SeedDipAsync();
         await SeedDeliveryAsync();
         await SeedDispenseAsync();
@@ -434,6 +435,12 @@ public sealed class IsolationHost : IAsyncLifetime
             INSERT INTO fuel.opening_stocks (id, tenant_id, storage_id, number, measured_on, dip_cm, litres, calibration_number, recorded_by, recorded_at)
             VALUES ($1, $2, $3, 1, DATE '2026-01-03', 41.9, 13079.57, 1, 'alpha-keeper', now())
             """, A.Id, AStorage);
+
+    private Task<Guid> SeedFuelPriceAsync() => InsertAsync(
+            """
+            INSERT INTO fuel.prices (id, tenant_id, month, price_per_litre, currency, set_at, set_by)
+            VALUES ($1, $2, DATE '2026-01-01', 1.5, 'EUR', now(), 'alpha-admin')
+            """, A.Id);
 
     private Task<Guid> SeedDipAsync() => InsertAsync(
             """

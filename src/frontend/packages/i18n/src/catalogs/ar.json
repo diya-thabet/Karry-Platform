@@ -2656,5 +2656,16 @@
   "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} ل، فوق المعتاد",
   "portal.fuel.dashboard.notAllowed": "لا تملك صلاحية الاطلاع على لوحة الوقود.",
   "portal.integrity.flags.previousStorage": "فتح خزان التزويد السابق",
-  "portal.integrity.flags.machine": "فتح الآلية"
+  "portal.integrity.flags.machine": "فتح الآلية",
+  "portal.fuel.prices.title": "سعر الوقود",
+  "portal.fuel.prices.description": "ما دفعته الشركة ثمنًا للتر. يقيّم التقرير الشهري الوقود الموفَّر به.",
+  "portal.fuel.prices.price": "سعر اللتر",
+  "portal.fuel.prices.currency": "العملة",
+  "portal.fuel.prices.setOn": "أُدخل في",
+  "portal.fuel.prices.set": "تحديد سعر",
+  "portal.fuel.prices.saved": "تم حفظ السعر",
+  "portal.fuel.prices.none": "لا يوجد سعر بعد",
+  "errors.fuel.price_month_invalid": "أدخل شهرًا من 2020 فما بعد، على ألا يتجاوز الشهر القادم.",
+  "errors.fuel.price_invalid": "سعر اللتر أكبر من 0 ولا يتجاوز 1000000، بأربع منازل عشرية على الأكثر.",
+  "errors.fuel.price_currency_invalid": "أدخل رمز عملة مدعومًا."
 }

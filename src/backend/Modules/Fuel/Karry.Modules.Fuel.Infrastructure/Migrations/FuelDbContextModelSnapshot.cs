@@ -635,6 +635,55 @@ namespace Karry.Modules.Fuel.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Karry.Modules.Fuel.Domain.FuelPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<decimal>("PricePerLitre")
+                        .HasPrecision(14, 4)
+                        .HasColumnType("numeric(14,4)")
+                        .HasColumnName("price_per_litre");
+
+                    b.Property<DateTimeOffset>("SetAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("set_at");
+
+                    b.Property<string>("SetBy")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("set_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_prices");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_prices_tenant_id");
+
+                    b.HasIndex("TenantId", "Month")
+                        .HasDatabaseName("ix_prices_tenant_id_month");
+
+                    b.ToTable("prices", "fuel", t =>
+                        {
+                            t.HasCheckConstraint("ck_prices_values", "price_per_litre > 0");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Fuel.Domain.FuelStorage", b =>
                 {
                     b.Property<Guid>("Id")

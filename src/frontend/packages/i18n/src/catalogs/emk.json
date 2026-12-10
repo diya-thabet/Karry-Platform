@@ -2656,5 +2656,16 @@
   "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} L, a cayara",
   "portal.fuel.dashboard.notAllowed": "I tɛ se ka tulon walanda lajɛ.",
   "portal.integrity.flags.previousStorage": "Tulonkɛ tɛmɛnen tulonbon lajɛ",
-  "portal.integrity.flags.machine": "Masinɛ lajɛ"
+  "portal.integrity.flags.machine": "Masinɛ lajɛ",
+  "portal.fuel.prices.title": "Karizan sɔngɔ",
+  "portal.fuel.prices.description": "Sosiete ye litiri kelen sara min na. Kalo rapɔri bɛ karizan mara sɔngɔ jate o la.",
+  "portal.fuel.prices.price": "Litiri kelen sɔngɔ",
+  "portal.fuel.prices.currency": "Wari suguya",
+  "portal.fuel.prices.setOn": "A bilala tuma min",
+  "portal.fuel.prices.set": "Sɔngɔ dɔ bila",
+  "portal.fuel.prices.saved": "Sɔngɔ maralen",
+  "portal.fuel.prices.none": "Sɔngɔ si tɛ yen fɔlɔ",
+  "errors.fuel.price_month_invalid": "Kalo dɔ di kabini 2020, a kana tɛmɛ kalo nata kan.",
+  "errors.fuel.price_invalid": "Litiri sɔngɔ ka kan ka tɛmɛ 0 kan, a kana tɛmɛ 1000000 kan, desimali 4 dɔrɔn.",
+  "errors.fuel.price_currency_invalid": "Wari kode sɔnnen dɔ di."
 }
