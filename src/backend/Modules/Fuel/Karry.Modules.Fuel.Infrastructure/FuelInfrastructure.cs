@@ -26,6 +26,8 @@ public static class FuelInfrastructure
         services.AddScoped<ReconciliationOperations>();
         services.AddScoped<IOpeningStockStore, OpeningStockStore>();
         services.AddScoped<OpeningStockOperations>();
+        services.AddScoped<IFuelPriceStore, FuelPriceStore>();
+        services.AddScoped<FuelPriceOperations>();
         services.AddScoped<IDipStore, DipStore>();
         services.AddScoped<IDeliveryStore, DeliveryStore>();
         services.AddScoped<IDispenseStore, DispenseStore>();

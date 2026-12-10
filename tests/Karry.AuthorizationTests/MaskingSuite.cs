@@ -49,6 +49,8 @@ public sealed partial class MaskingSuite : IDisposable
         ["IntervalPoint.rate"] = "The same burn rate, as a point of the fuel dashboard.",
         ["TypeRate.rate"] = "The burn rate of a machine type, not a price or any money.",
         ["FuelBoard.rates"] = "The list of those burn rates.",
+        ["FuelPriceResponse.pricePerLitre"] = "What the company paid for fuel, answered only on routes that need fuel.prices.manage: no one who reads it may be shown less.",
+        ["PriceDraft.pricePerLitre"] = "The same price as it is sent, by the same people.",
     };
 
     /// <summary>Success responses that are not JSON (files): each must be written with <see cref="SensitiveExport"/>.</summary>

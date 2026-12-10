@@ -2,6 +2,7 @@ import type { CalibrationSummary, OpeningStock } from "../../fuel/api";
 import { defaultRoles, integrityCatalog, nextVersion } from "./factories";
 import type { ImportJob, Invoice, Meter, NonWorkingDay, Reading, Sent, ShiftPattern, Subscription, Tenant, Verification } from "./types";
 import type { FakeApiOptions } from "./types";
+import type { FuelPrice } from "../../fuel/prices";
 
 /** The default rules' channels (ADR-0039 §2). */
 const noticeChannels: Record<string, string[]> = {
@@ -42,6 +43,7 @@ function records(options: FakeApiOptions) {
     trucks: [...(options.trucks ?? [])],
     haulers: [...(options.haulers ?? [])],
     storages: [...(options.storages ?? [])],
+    fuelPrices: [] as FuelPrice[],
     reconciliation: options.reconciliation,
     consumption: options.consumption,
     fuelDashboard: options.fuelDashboard,

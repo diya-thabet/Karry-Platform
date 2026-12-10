@@ -9375,6 +9375,64 @@
         }
       }
     },
+    "/api/v1/fuel/prices": {
+      "get": {
+        "tags": [
+          "FuelPriceEndpoints"
+        ],
+        "operationId": "ListFuelPrices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuelPriceListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FuelPriceEndpoints"
+        ],
+        "operationId": "SetFuelPrice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuelPriceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/assets/types": {
       "get": {
         "tags": [
@@ -18468,6 +18526,51 @@
         },
         "description": "The fuel dashboard of one site: its consumption figures and its storages' monthly variances."
       },
+      "FuelPriceListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FuelPriceResponse"
+            }
+          }
+        },
+        "description": "The latest month first; within a month the first entry is the one that counts."
+      },
+      "FuelPriceResponse": {
+        "required": [
+          "month",
+          "pricePerLitre",
+          "currency",
+          "setAt"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "pricePerLitre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "setAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "HaulerInput": {
         "required": [
           "name",
@@ -21383,6 +21486,34 @@
           }
         },
         "description": "A blob the tablet wants to upload: its SHA-256 (64 lowercase hex characters), size in bytes and media type."
+      },
+      "PriceDraft": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "pricePerLitre": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A price as a person gives it: for which month, how much a litre, in what money."
       },
       "PriceLineInput": {
         "required": [
@@ -25523,6 +25654,9 @@
     },
     {
       "name": "ConsumptionEndpoints"
+    },
+    {
+      "name": "FuelPriceEndpoints"
     },
     {
       "name": "AssetsModule"
