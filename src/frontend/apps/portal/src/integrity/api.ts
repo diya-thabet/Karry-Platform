@@ -87,7 +87,38 @@ const explained: Record<string, readonly string[]> = {
   "RULE-WB-05": ["part"],
   "RULE-WB-06": ["name", "reversed", "tickets", "median", "days"],
   "RULE-WB-07": ["by", "reason"],
+  "RULE-FUEL-01": ["delivered", "measured", "percent", "tolerance"],
+  "RULE-FUEL-02": ["litres", "tank", "margin"],
+  "RULE-FUEL-03": ["reading", "expected", "tolerance"],
+  "RULE-FUEL-04": ["storage", "day", "variance", "percent", "tolerance", "uncertainty"],
+  "RULE-FUEL-06": ["current", "previous", "used", "minimum"],
+  "RULE-FUEL-07": ["at", "margin"],
+  "RULE-FUEL-08": ["count", "small", "hours"],
 };
+
+/** The fuel rules (US-P3-FUEL-02 to 04): each text takes the finding's own figures. */
+function fuelExplanation(t: TFunction, rule: string, d: IntegrityFlag["details"]): string {
+  const n = (key: string) => Number(d[key]);
+  switch (rule) {
+    case "RULE-FUEL-01":
+      return t("portal.integrity.flag.RULE-FUEL-01", { delivered: n("delivered"), measured: n("measured"), percent: n("percent"), tolerance: n("tolerance") });
+    case "RULE-FUEL-02":
+      return t("portal.integrity.flag.RULE-FUEL-02", { litres: n("litres"), tank: n("tank"), margin: n("margin") });
+    case "RULE-FUEL-03":
+      return t("portal.integrity.flag.RULE-FUEL-03", { reading: n("reading"), expected: n("expected"), tolerance: n("tolerance") });
+    case "RULE-FUEL-04":
+      // A site day: noon keeps the same date in every time zone the portal is read in.
+      return t("portal.integrity.flag.RULE-FUEL-04", {
+        storage: d.storage ?? "", day: new Date(`${d.day ?? ""}T12:00:00`), variance: n("variance"), percent: n("percent"), tolerance: n("tolerance"), uncertainty: n("uncertainty"),
+      });
+    case "RULE-FUEL-06":
+      return t("portal.integrity.flag.RULE-FUEL-06", { current: n("current"), previous: n("previous"), used: n("used"), minimum: n("minimum") });
+    case "RULE-FUEL-07":
+      return t("portal.integrity.flag.RULE-FUEL-07", { at: new Date(d.at ?? 0), margin: n("margin") });
+    default:
+      return t("portal.integrity.flag.RULE-FUEL-08", { count: n("count"), small: n("small"), hours: n("hours") });
+  }
+}
 
 /**
  * What a flag found, in words, with the values it was raised on (US-P2-INT-01 AC2); a flag without them (an older
@@ -100,10 +131,15 @@ export function flagExplanation(t: TFunction, flag: IntegrityFlag): string {
     return t(`portal.integrity.rule.${flag.rule}.description`, { defaultValue: flag.rule });
   }
 
+  return (flag.rule.startsWith("RULE-FUEL-") ? fuelExplanation : fieldExplanation)(t, flag.rule, d);
+}
+
+/** The field and weighbridge rules: each text takes the finding's own figures. */
+function fieldExplanation(t: TFunction, rule: string, d: IntegrityFlag["details"]): string {
   const n = (key: string) => Number(d[key]);
   const unit = d.meterKind === "hours" ? "h" : "km";
   const part = d.part === "start" ? "start" : "end";
-  switch (flag.rule) {
+  switch (rule) {
     case "RULE-FO-01":
       return t("portal.integrity.flag.RULE-FO-01", { found: n("foundValue"), expected: n("expectedValue"), difference: n("difference"), unit });
     case "RULE-FO-02":

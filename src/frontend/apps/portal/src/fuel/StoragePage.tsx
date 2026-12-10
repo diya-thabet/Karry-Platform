@@ -8,6 +8,7 @@ import { CalibrationCard } from "./CalibrationCard";
 import { DeliveriesCard, DipsCard, DispensesCard } from "./MovementCards";
 import { OpeningStockCard } from "./OpeningStockCard";
 import { OtherUsesCard } from "./OtherUsesCard";
+import { ReconciliationCard } from "./ReconciliationCard";
 import { storageInput, useStorageDraft } from "./draft";
 import { DetailFields } from "./StorageForm";
 
@@ -29,6 +30,7 @@ export function StoragePage({ storageId }: { storageId: string }) {
           <DetailsCard key={storage.data.version} held={storage.data} />
           <CalibrationCard storage={storage.data} />
           <OpeningStockCard storage={storage.data} />
+          <ReconciliationCard storage={storage.data} />
           <DipsCard storage={storage.data} />
           <DeliveriesCard storage={storage.data} />
           <DispensesCard storage={storage.data} />

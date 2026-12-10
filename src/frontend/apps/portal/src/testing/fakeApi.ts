@@ -129,6 +129,8 @@ export function fakeApi(options: FakeApiOptions) {
         supportSessions[index] = { ...found, active: false, endedAt: new Date().toISOString() };
       }
     },
+    /** Every call sent, reads included. */
+    requests: () => [...sent],
     /** Changes sent (a conversion is a POST but stores nothing). */
     writes: () => sent.filter((call) => call.method !== "GET" && !call.path.endsWith("/conversions")),
   };

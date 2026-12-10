@@ -1,4 +1,4 @@
-import type { Delivery, Dip, Dispense, OtherUse, Storage } from "../../fuel/api";
+import type { Delivery, Dip, Dispense, OtherUse, Reconciliation, Storage } from "../../fuel/api";
 import type { components } from "@karry/api-client";
 
 export type Role = components["schemas"]["RoleResponse"];
@@ -101,6 +101,8 @@ export interface FakeApiOptions {
   haulers?: Hauler[];
   /** The company's fuel tanks and bowsers. */
   storages?: Storage[];
+  /** What reconciling a storage answers, whatever the period asked; without it, nothing was measured. */
+  reconciliation?: Reconciliation;
   /** What the tablets signed on the storages (the lists answer the same for every storage). */
   dips?: Dip[];
   deliveries?: Delivery[];

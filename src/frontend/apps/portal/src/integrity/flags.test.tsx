@@ -141,11 +141,26 @@ describe("what a flag found, in words (US-P2-INT-01 AC2)", () => {
     [{ rule: "RULE-WB-06", details: { name: "A. Camara", reversed: "6", tickets: "40", median: "2.5", days: "30" } },
       "A. Camara had 6 of 40 tickets reversed in 30 days; the site's median is 2.5 %."],
     [{ rule: "RULE-WB-07", details: { by: "A. Diallo", reason: "Paid in cash" } }, "A blocked customer was served, allowed by A. Diallo: Paid in cash."],
+    [{ rule: "RULE-FUEL-01", details: { delivered: "5000", measured: "4790", percent: "4.2", tolerance: "1" } },
+      "The note says 5,000 L; the dips measure 4,790 L (4.2 % apart, tolerance 1 %)."],
+    [{ rule: "RULE-FUEL-02", details: { litres: "450", tank: "400", margin: "5" } }, "450 L were put in a machine whose tank holds 400 L (margin 5 %)."],
+    [{ rule: "RULE-FUEL-03", details: { reading: "1250.5", expected: "1244", tolerance: "0.5" } },
+      "The meter read 1,250.5 at this refuel; its shift entries say 1,244 (tolerance 0.5)."],
+    [{ rule: "RULE-FUEL-04", details: { storage: "T-01", day: "2026-12-09", variance: "50", percent: "31.25", tolerance: "0.5", uncertainty: "20" } },
+      "T-01 · On Dec 9, 2026, 50 L of fuel cannot be accounted for (31.25 % of what went out, tolerance 0.5 %, the dipstick tells 20 L)."],
+    [{ rule: "RULE-FUEL-06", details: { current: "1000.2", previous: "1000", used: "0.2", minimum: "0.5" } },
+      "The meter read 1,000.2 at this refuel and 1,000 at the last: 0.2 used, less than the 0.5 expected."],
+    [{ rule: "RULE-FUEL-08", details: { count: "3", small: "100", hours: "12" } }, "3 small refuels (under 100 L) of this machine within 12 h."],
     [{ rule: "RULE-FO-11", details: { cause: "unsettled_48h" } }, "A continuity gap on this meter was left unsettled for more than 48 hours."],
     [{ rule: "RULE-FO-02", details: { meterKind: "hours" } },
       "The meter does not go back, and an hour meter does not run longer than the shift plus the allowed margin."],
   ])("%j", async (flag, words) => {
     expect(await explain(flag)).toBe(words);
+  });
+
+  it("says when a refuel was made outside the site's shifts, on the reader's clock (RULE-FUEL-07)", async () => {
+    expect(await explain({ rule: "RULE-FUEL-07", details: { at: "2026-03-02T12:00:00Z", margin: "30" } }))
+      .toMatch(/^The refuel was made on .+2026 at .+, outside the site's shifts \(margin 30 min\)\.$/u);
   });
 
   it("says when a ticket was made outside the site's shifts, on the reader's clock (RULE-WB-04)", async () => {

@@ -34,14 +34,14 @@ public sealed class TankVarianceJudging(ReconciliationOperations reconciliations
         foreach (var judged in next is { } later ? new[] { day, later } : [day])
         {
             var report = await reconciliations.ForStorageAsync(storage, judged, judged, cancellationToken).ConfigureAwait(false);
-            IReadOnlyList<Finding> findings = report.IsSuccess && Finding(report.Value) is { } found ? [found] : [];
+            IReadOnlyList<Finding> findings = report.IsSuccess && Finding(storage, report.Value) is { } found ? [found] : [];
             await integrity.SyncAsync(
                 transaction.Connection, transaction.Transaction, new FlagSubject(Subject, SubjectId(storage.Id, judged)), IntegrityRules.TankVariance,
                 storage.SiteId, findings, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static Finding? Finding(ReconciliationReport report)
+    private static Finding? Finding(FuelStorage storage, ReconciliationReport report)
     {
         if (report is not { Status: "reconciled", RuleEnabled: true, Result: { Exceeds: true } result })
         {
@@ -50,6 +50,8 @@ public sealed class TankVarianceJudging(ReconciliationOperations reconciliations
 
         var details = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["storage"] = storage.Code,
+            ["storageId"] = storage.Id.Value.ToString("D"),
             ["day"] = report.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["variance"] = result.Variance.ToString("0.##", CultureInfo.InvariantCulture),
             ["percent"] = result.VariancePercent?.ToString("0.###", CultureInfo.InvariantCulture) ?? "0",
