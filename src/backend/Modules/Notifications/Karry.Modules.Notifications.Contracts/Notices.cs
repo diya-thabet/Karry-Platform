@@ -20,7 +20,10 @@ public static class NoticeTypes
     /// <summary>A shift's end is missing (RULE-FO-08): the site's managers.</summary>
     public const string MissingEnd = "integrity.missing_end";
 
-    public static IReadOnlyList<string> All { get; } = [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd];
+    /// <summary>A storage's stock does not add up (RULE-FUEL-04): the site's managers.</summary>
+    public const string TankVariance = "fuel.tank_variance";
+
+    public static IReadOnlyList<string> All { get; } = [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance];
 }
 
 /// <summary>

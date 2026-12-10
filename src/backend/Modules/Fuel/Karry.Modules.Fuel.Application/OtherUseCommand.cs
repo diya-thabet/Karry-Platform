@@ -114,7 +114,7 @@ public interface IOtherUseStore
 /// flags (a storage of another site, a signer no longer allowed), never refused for a business reason; it stands until
 /// a site manager decides on it in the portal.
 /// </summary>
-public sealed class RecordOtherUse(IOtherUseStore uses, IStorageStore storages, FuelEvidence evidence, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
+public sealed class RecordOtherUse(IOtherUseStore uses, IStorageStore storages, FuelEvidence evidence, FuelRuleJudging judging, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
 {
     public const string Name = "fuel.other_use.record.v1";
 
@@ -147,7 +147,14 @@ public sealed class RecordOtherUse(IOtherUseStore uses, IStorageStore storages, 
         }
 
         var refused = await evidence.RecordAsync(command, transaction, fuel.Payload, cancellationToken).ConfigureAwait(false);
-        return refused ?? await StoredAsync(record, new SignedAt(storage, command, fuel), cancellationToken).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var outcome = await StoredAsync(record, new SignedAt(storage, command, fuel), cancellationToken).ConfigureAwait(false);
+        await judging.JudgeTankAsync(storage, record.At, transaction, cancellationToken).ConfigureAwait(false);
+        return outcome;
     }
 
     private static (OtherUseRecord? Record, SignedFuel? Fuel, HandlerOutcome.Rejected? Problem) Bind(VerifiedCommand command)

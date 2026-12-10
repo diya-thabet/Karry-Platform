@@ -147,7 +147,14 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
         }
 
         var refused = await evidence.RecordBothAsync(command, transaction, (signed.First, signed.Second), cancellationToken).ConfigureAwait(false);
-        return refused ?? await StoredAsync(signed, command, storage, transaction, cancellationToken).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var outcome = await StoredAsync(signed, command, storage, transaction, cancellationToken).ConfigureAwait(false);
+        await judging.JudgeTankAsync(storage, signed.Record.At, transaction, cancellationToken).ConfigureAwait(false);
+        return outcome;
     }
 
     /// <summary>The record and both its envelopes, bound to each other; a final rejection when any is not right.</summary>

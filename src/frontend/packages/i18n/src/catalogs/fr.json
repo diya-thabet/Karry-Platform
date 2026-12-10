@@ -2484,5 +2484,10 @@
   "portal.integrity.rule.RULE-FUEL-03.description": "Le compteur relevé à un ravitaillement correspond à ce que disent les saisies de poste de la machine.",
   "portal.integrity.flag.RULE-FUEL-03": "Le compteur indiquait {reading, number} à ce ravitaillement ; ses saisies de poste disent {expected, number} (tolérance {tolerance, number}).",
   "portal.integrity.threshold.meterTolerance": "Tolérance sur le compteur, dans l’unité du compteur",
-  "portal.fuel.flag.METER_MISMATCH": "Compteur incompatible avec les postes"
+  "portal.fuel.flag.METER_MISMATCH": "Compteur incompatible avec les postes",
+  "portal.noticeType.fuel.tank_variance": "Écart de stock de carburant",
+  "portal.noticeRules.audience.fuel.tank_variance": "Aux responsables du site, quand le stock d’une cuve ne concorde pas.",
+  "portal.notice.fuel.tank_variance": "Le stock de carburant d’une cuve ne concorde pas.",
+  "portal.integrity.flag.RULE-FUEL-04": "Le {day, date, medium}, {variance, number} L de carburant ne s’expliquent pas ({percent, number} % de ce qui est sorti, tolérance {tolerance, number} %, la jauge distingue {uncertainty, number} L).",
+  "portal.integrity.flags.subject.fuel_storage_day": "Cuve et jour"
 }

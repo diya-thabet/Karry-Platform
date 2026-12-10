@@ -2484,5 +2484,10 @@
   "portal.integrity.rule.RULE-FUEL-03.description": "ߞߐߡߔߌߕߍߙߌ min ߓߍ ߟߊߘߌߟߌ ߥߊ߯ߕߌ ߟߊ߸ ߊ ߓߍ ߢߐߜ߭ߐ߲ ߦߋ ߣߌ ߡߊߛߤߌߣߌ ߓߊ߯ߙߊ ߛߍߓߍ߲ߥ ߦߋ.",
   "portal.integrity.flag.RULE-FUEL-03": "ߞߐߡߔߌߕߍߙߌ ߕߎ߲ ߓߋ {reading, number} ߟߊ ߟߊߘߌߟߌ ߌ߲ ߣߊ؛ ߊ ߞߊ ߓߊ߯ߙߊ ߛߍߓߍ߲ߥ ߓߊ ߝߐ {expected, number} (ߛߍߙߍ {tolerance, number}).",
   "portal.integrity.threshold.meterTolerance": "ߞߐߡߔߌߕߍߙߌ ߛߍߙߍ߸ ߊ ߦߍߙߍ ߞߊ ߞߐߙߐ ߟߊ",
-  "portal.fuel.flag.METER_MISMATCH": "ߞߐߡߔߌߕߍߙߌ ߕߍ ߓߊ߯ߙߊ ߢߐߜ߭ߐ߲ ߦߋ"
+  "portal.fuel.flag.METER_MISMATCH": "ߞߐߡߔߌߕߍߙߌ ߕߍ ߓߊ߯ߙߊ ߢߐߜ߭ߐ߲ ߦߋ",
+  "portal.noticeType.fuel.tank_variance": "ߕߊ߲ߞߌ ߓߍ߯ߙߍ ߞߊ ߞߐߙߐ",
+  "portal.noticeRules.audience.fuel.tank_variance": "ߦߐߙߐ ߢߍߡߐߜ߭ߐߥ ߦߋ߸ ߕߊ߲ߞߌ ߞߐߣߐ ߡߌߣߍ ߕߍ ߢߍ ߕߎߡߊ min.",
+  "portal.notice.fuel.tank_variance": "ߕߊ߲ߞߌ ߞߐߣߐ ߡߌߣߍ ߕߍ ߢߍ.",
+  "portal.integrity.flag.RULE-FUEL-04": "{day, date, medium} ߘߏ߲߸ ߟߌߕߌߙߌ {variance, number} ߕߍ ߛߋ ߞߊ ߢߍߝߐ ({percent, number} % min ߓߐߙߊ߸ ߛߍߙߍ {tolerance, number} %߸ ߖߊߎߜ߭ߋ ߓߊ ߘߐ߲ ߟߌߕߌߙߌ {uncertainty, number} ߟߊ).",
+  "portal.integrity.flags.subject.fuel_storage_day": "ߕߊ߲ߞߌ ߣߌ ߘߏ߲"
 }

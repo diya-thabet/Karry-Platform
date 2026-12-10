@@ -159,7 +159,14 @@ public sealed class RecordDelivery(IDeliveryStore deliveries, IStorageStore stor
         }
 
         var refused = await evidence.RecordAsync(command, transaction, signed.Payload, cancellationToken).ConfigureAwait(false);
-        return refused ?? await StoredAsync(new SignedDelivery(record, signed), command, storage, transaction, cancellationToken).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var outcome = await StoredAsync(new SignedDelivery(record, signed), command, storage, transaction, cancellationToken).ConfigureAwait(false);
+        await judging.JudgeTankAsync(storage, record.At, transaction, cancellationToken).ConfigureAwait(false);
+        return outcome;
     }
 
     private async Task<HandlerOutcome> StoredAsync(SignedDelivery signed, VerifiedCommand command, FuelStorage storage, ISyncTransaction transaction, CancellationToken cancellationToken)

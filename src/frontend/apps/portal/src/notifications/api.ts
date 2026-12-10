@@ -13,7 +13,7 @@ export const noticesKey = ["notifications", "mine"] as const;
 export const noticesPollMs = 30_000;
 
 /** The notice types the portal writes in words (ADR-0039 §2). */
-export const noticeTypes = ["review.rejected", "review.escalated", "asset.unsafe", "integrity.fraud_suspected", "integrity.missing_end"] as const;
+export const noticeTypes = ["review.rejected", "review.escalated", "asset.unsafe", "integrity.fraud_suspected", "integrity.missing_end", "fuel.tank_variance"] as const;
 
 /** The portal's pages a notice may open; another link (a tablet's page) is not followed here. */
 const portalPages = ["/review", "/assets/holds", "/assets/integrity"] as const;
@@ -37,6 +37,8 @@ export function noticeText(t: TFunction, notice: Notice): string {
       return t("portal.notice.integrity.fraud_suspected");
     case "integrity.missing_end":
       return t("portal.notice.integrity.missing_end");
+    case "fuel.tank_variance":
+      return t("portal.notice.fuel.tank_variance");
     default:
       return t("portal.notice.other");
   }

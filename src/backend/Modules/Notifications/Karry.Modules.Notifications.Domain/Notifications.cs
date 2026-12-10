@@ -141,6 +141,11 @@ public static partial class NoticeRules
             Channels = [NoticeChannels.InApp, NoticeChannels.Digest],
             Parameters = ["flagId", "subjectType", "subjectId"],
         },
+        ["fuel.tank_variance"] = new(Person: false, NoticeRole: false, ["site-manager"], [])
+        {
+            Channels = [NoticeChannels.InApp, NoticeChannels.Digest],
+            Parameters = ["flagId", "subjectType", "subjectId"],
+        },
     };
 
     /// <summary>Every notice type with a rule, in a stable order.</summary>

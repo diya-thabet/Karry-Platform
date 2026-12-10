@@ -73,7 +73,17 @@ public sealed class ShiftReportIssuing(
         var content = report.Value.Content;
         var pdf = renderer.Render(content, options.Value.VerificationFor(id.Value, token), images, language ?? "fr");
         var pdfHash = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(pdf));
-        store.Add(DocumentEnvelope.IssueShiftReport(clock, id, company, siteId, date, shift!, content.Hash(), pdfHash, token, caller.Subject));
+        store.Add(DocumentEnvelope.IssueShiftReport(clock, company, new ShiftReportDocument
+        {
+            Id = id,
+            SiteId = siteId,
+            ShiftDate = date,
+            ShiftCode = shift!,
+            ContentHash = content.Hash(),
+            PdfHash = pdfHash,
+            Token = token,
+            IssuedBy = caller.Subject,
+        }));
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return new IssuedDocument(id.Value, pdf, content.Hash(), pdfHash);
     }

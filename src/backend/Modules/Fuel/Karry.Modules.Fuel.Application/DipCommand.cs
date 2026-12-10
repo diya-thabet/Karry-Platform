@@ -170,7 +170,7 @@ public sealed class DipLitres(ICalibrationStore calibrations, Organization.Contr
 /// (ADR-0031 §3): a dip with no table in force, outside it, on another site's storage or signed by someone no longer
 /// allowed is stored with its flags for P3.10's rules and a person to judge.
 /// </summary>
-public sealed class RecordDip(IDipStore dips, IStorageStore storages, FuelEvidence evidence, DipLitres litres, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
+public sealed class RecordDip(IDipStore dips, IStorageStore storages, FuelEvidence evidence, DipLitres litres, FuelRuleJudging judging, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
 {
     public const string Name = "fuel.dip.record.v1";
 
@@ -206,7 +206,14 @@ public sealed class RecordDip(IDipStore dips, IStorageStore storages, FuelEviden
         }
 
         var refused = await evidence.RecordAsync(command, transaction, signed.Payload, cancellationToken).ConfigureAwait(false);
-        return refused ?? await StoredAsync(signed, command, storage, cancellationToken).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var outcome = await StoredAsync(signed, command, storage, cancellationToken).ConfigureAwait(false);
+        await judging.JudgeTankAsync(storage, signed.Record.At, transaction, cancellationToken).ConfigureAwait(false);
+        return outcome;
     }
 
     /// <summary>The dip record and its envelope, bound to each other; a final rejection when either is not right.</summary>

@@ -40,6 +40,7 @@ public static class FuelInfrastructure
         services.AddScoped<DipListing>();
         services.AddScoped<FuelEvidence>();
         services.AddScoped<FuelRuleJudging>();
+        services.AddScoped<TankVarianceJudging>();
         services.AddScoped<RefuelPatterns>();
         services.AddScoped<RefuelMeterJudging>();
         services.AddScoped<DipLitres>();

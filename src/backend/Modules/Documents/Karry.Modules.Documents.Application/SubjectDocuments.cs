@@ -46,12 +46,7 @@ public sealed class SubjectDocumentIssuer(DocumentOutput output, ITenantContext 
             IssuedBy = output.Caller.Subject,
             Type = content.Type,
         };
-        output.Store.Add(content.Type switch
-        {
-            DocumentEnvelope.DailyClose => DocumentEnvelope.IssueDailyClose(clock, company, issued),
-            DocumentEnvelope.OrderNote => DocumentEnvelope.IssueOrderNote(clock, company, issued),
-            _ => DocumentEnvelope.IssueScaleTicket(clock, company, issued),
-        });
+        output.Store.Add(DocumentEnvelope.IssueAbout(clock, company, issued));
         await output.Store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return new IssuedDocument(id.Value, pdf, content.Hash(), pdfHash);
     }

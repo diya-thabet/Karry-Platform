@@ -27,12 +27,15 @@ public interface IStockMovements
     /// <summary>The latest dip with litres taken before the instant, or none.</summary>
     Task<StockPoint?> LatestDipBeforeAsync(StorageId storage, DateTimeOffset before, CancellationToken cancellationToken);
 
+    /// <summary>When the first dip with litres at or after the instant was taken, or none.</summary>
+    Task<DateTimeOffset?> FirstDipFromAsync(StorageId storage, DateTimeOffset from, CancellationToken cancellationToken);
+
     /// <summary>Deliveries, refuels and other uses (whatever their decision: the fuel left the tank) after <paramref name="after"/> up to and with <paramref name="until"/>.</summary>
     Task<MovementTotals> TotalsAsync(StorageId storage, DateTimeOffset after, DateTimeOffset until, CancellationToken cancellationToken);
 }
 
 /// <summary>Finds the measures a reconciliation starts and ends from, and what a dip step is worth there (ADR-0046 §3).</summary>
-public sealed class StockReadings(IStockMovements movements, IOpeningStockStore openings, CalibrationOperations calibrations, ISiteDirectory sites)
+public sealed class StockReadings(IStockMovements movements, IOpeningStockStore openings, ICalibrationStore tables, ISiteDirectory sites)
 {
     /// <summary>The site's time zone, or none (UTC).</summary>
     public async Task<string?> ZoneOfAsync(FuelStorage storage, CancellationToken cancellationToken)
@@ -53,14 +56,28 @@ public sealed class StockReadings(IStockMovements movements, IOpeningStockStore 
         return dip is not null && (declared is null || dip.At >= declared.At) ? dip : declared;
     }
 
-    /// <summary>What one dip step is worth in litres at the point, with the table in force that day (none: the dip was not read from a table, so zero).</summary>
+    /// <summary>
+    /// The first site day after <paramref name="day"/> that has a dip with litres, or none. It opens from the last measure
+    /// before it, so a record of <paramref name="day"/> can change its figures however many days lie between.
+    /// </summary>
+    public async Task<DateOnly?> NextDippedDayAsync(StorageId id, string? zone, DateOnly day, CancellationToken cancellationToken) =>
+        await movements.FirstDipFromAsync(id, SiteDay.StartOf(day.AddDays(1), zone), cancellationToken).ConfigureAwait(false) is { } at
+            ? SiteDay.Of(at, zone)
+            : null;
+
+    /// <summary>
+    /// What one dip step is worth in litres at the point, with the table in force that day (none: the dip was not read from a
+    /// table, so zero). Read from the store, not through the caller's permissions: an upload judges what a tablet signed.
+    /// </summary>
     public async Task<decimal> StepAsync(StorageId id, string? zone, StockPoint point, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(point);
-        var version = await calibrations.InForceAsync(id, SiteDay.Of(point.At, zone), cancellationToken).ConfigureAwait(false);
-        return version.IsSuccess && CalibrationTable.From(version.Value.Points) is { IsSuccess: true } table && table.Value.StepLitresAt(point.DipCm) is { IsSuccess: true } step
-            ? step.Value
-            : 0m;
+        var versions = await tables.ListAsync(id, cancellationToken).ConfigureAwait(false);
+        return CalibrationVersion.InForce(versions, SiteDay.Of(point.At, zone)) is { } version
+            && CalibrationTable.From(version.Points) is { IsSuccess: true } table
+            && table.Value.StepLitresAt(point.DipCm) is { IsSuccess: true } step
+                ? step.Value
+                : 0m;
     }
 }
 
@@ -123,10 +140,11 @@ public sealed class ReconciliationOperations(StorageOperations storages, StockRe
             return PeriodInvalid;
         }
 
-        return await ReconcileAsync(storage.Value, start, end, cancellationToken).ConfigureAwait(false);
+        return await ForStorageAsync(storage.Value, start, end, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Result<ReconciliationReport>> ReconcileAsync(FuelStorage storage, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    /// <summary>The reconciliation of a storage already found (no caller needed: the upload judges what a tablet signed).</summary>
+    public async Task<Result<ReconciliationReport>> ForStorageAsync(FuelStorage storage, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         var id = storage.Id;
         var zone = await readings.ZoneOfAsync(storage, cancellationToken).ConfigureAwait(false);

@@ -176,6 +176,7 @@ public sealed class DailyDigests(
         ["review.escalated"] = "Contrôles en retard qui vous sont remontés",
         ["integrity.fraud_suspected"] = "Soupçons de fraude",
         ["integrity.missing_end"] = "Fins de poste manquantes",
+        ["fuel.tank_variance"] = "Écarts de stock de carburant",
     };
 
     private static readonly Dictionary<string, string> English = new(StringComparer.Ordinal)
@@ -183,6 +184,7 @@ public sealed class DailyDigests(
         ["review.escalated"] = "Overdue reviews escalated to you",
         ["integrity.fraud_suspected"] = "Fraud suspicions",
         ["integrity.missing_end"] = "Missing shift ends",
+        ["fuel.tank_variance"] = "Fuel stock variances",
     };
 }
 

@@ -15,6 +15,13 @@ internal sealed class StockMovements(FuelDbContext db) : IStockMovements
         return dip is { Litres: { } litres } ? new StockPoint { At = dip.At, DipCm = dip.DipMm / 10m, Litres = litres, Source = "dip" } : null;
     }
 
+    public async Task<DateTimeOffset?> FirstDipFromAsync(StorageId storage, DateTimeOffset from, CancellationToken cancellationToken) =>
+        await db.Dips.AsNoTracking()
+            .Where(d => d.StorageId == storage && d.At >= from && d.Litres != null)
+            .OrderBy(d => d.At)
+            .Select(d => (DateTimeOffset?)d.At)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+
     public async Task<MovementTotals> TotalsAsync(StorageId storage, DateTimeOffset after, DateTimeOffset until, CancellationToken cancellationToken)
     {
         var delivered = await db.Deliveries.AsNoTracking().Where(d => d.StorageId == storage && d.At > after && d.At <= until)

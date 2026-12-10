@@ -10,6 +10,7 @@ const noticeChannels: Record<string, string[]> = {
   "asset.unsafe": ["in_app", "push"],
   "integrity.fraud_suspected": ["in_app", "digest"],
   "integrity.missing_end": ["in_app", "digest"],
+  "fuel.tank_variance": ["in_app", "digest"],
 };
 
 /** The company's notice rules (on unless the test switched them off) and the person's channel choices (all on at first). */
