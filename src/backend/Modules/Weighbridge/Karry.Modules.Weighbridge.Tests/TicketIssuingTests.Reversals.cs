@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Contracts;
 using Karry.Modules.Weighbridge.Domain;
@@ -55,6 +56,39 @@ public sealed partial class TicketIssuingTests
             "weighbridge.ticket_issued.v1,weighbridge.ticket_reversal_requested.v1,weighbridge.ticket_reversal_decided.v1");
         (await HandleAsync(quarry, Signed(quarry, Reversing(ticket, "Again"), ReversalRecord.Type, "reversalId"), ReverseTicket.Name))
             .Should().Be(ReverseTicket.AlreadyReversed, "an effective reversal is the ticket's last");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-INT-01")]
+    public async Task The_weighmaster_ranking_counts_each_ones_tickets_and_reversed_ones_in_the_period()
+    {
+        var (quarry, ticket) = await TicketAsync();
+        var reversal = await RequestedAsync(quarry, ticket);
+        using var countersigned = await DecideAsync(quarry, reversal, "countersign");
+
+        var now = await RankedAsync(quarry.Tenant, DateTimeOffset.UtcNow.AddYears(-5));
+        var later = await RankedAsync(quarry.Tenant, DateTimeOffset.UtcNow.AddDays(1));
+
+        countersigned.StatusCode.Should().Be(HttpStatusCode.OK);
+        now.Rows.Select(r => (Guid.Parse(r.Key), r.Total, r.Flagged)).Should().Equal((quarry.Weighmaster, 1, 1));
+        later.Rows.Should().BeEmpty("tickets weighed before the period are not counted");
+    }
+
+    private async Task<Leaderboard> RankedAsync(Guid tenant, DateTimeOffset since)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
+        var period = new DashboardScope { Now = DateTimeOffset.UtcNow, Since = since };
+        foreach (var board in scope.ServiceProvider.GetServices<ILeaderboards>())
+        {
+            var ranked = await board.RankAsync(period, Ct);
+            if (ranked.Board == Leaderboard.Weighmasters)
+            {
+                return ranked;
+            }
+        }
+
+        throw new InvalidOperationException("No weighmaster ranking is registered.");
     }
 
     [Fact]

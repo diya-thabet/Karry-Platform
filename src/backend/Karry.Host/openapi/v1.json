@@ -12917,6 +12917,50 @@
         }
       }
     },
+    "/api/v1/integrity/leaderboard": {
+      "get": {
+        "tags": [
+          "DashboardEndpoints"
+        ],
+        "operationId": "ReadIntegrityLeaderboard",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaderboardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrity/rules": {
       "get": {
         "tags": [
@@ -19151,6 +19195,76 @@
           }
         },
         "description": "The last integrity check of the company's ledger and who ran it (their name when they are one of the company's\npeople); all null before the first one."
+      },
+      "LeaderRow": {
+        "required": [
+          "key",
+          "name",
+          "total",
+          "flagged"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "flagged": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "One line of a ranking: a site or a person, what they did in the period and how much of it stands out. What stands out\nis the board's own: serious flags of a site, reversed tickets of a weighmaster, late decisions of a controller."
+      },
+      "Leaderboard": {
+        "required": [
+          "board",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "board": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderRow"
+            }
+          }
+        },
+        "description": "A ranking, the most standing out first."
+      },
+      "LeaderboardResponse": {
+        "required": [
+          "boards"
+        ],
+        "type": "object",
+        "properties": {
+          "boards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Leaderboard"
+            }
+          }
+        }
       },
       "LedgerVerificationReport": {
         "required": [

@@ -1579,6 +1579,7 @@
   "portal.integrity.flags.settled": "ߊ ߟߊߕߌߜ߭ߍߙߊ: {reason, select, meter_replaced {ߞߏ߲ߕߍߙߌ ߝߊߟߋ߲ߣߊ} meter_reset {ߞߏ߲ߕߍߙߌ ߛߋߜ߭ߌ߲ߣߊ ߊ ߘߊߡߌߣߍ ߡߊ} maintenance_run {ߡߊߛߌ߲ ߓߏߟߌߟߊ ߟߊߓߍ߲ߣߌ ߞߊߡߊ ߓߊ߯ߙߊ ߥߊ߯ߕߌ ߝߌߟߊ ߗߍ} towing {ߊ ߛߊߡߊߣߊ ߥߊߟߌߡߊ ߊ ߕߊ߯ߙߊ} unexplained {ߊ ߞߎ߲ ߕߍ ߘߐ߲} other {ߞߎ߲ ߥߍߙߍ}}",
   "permissions.integrity.rules.manage": "ߕߌߢߍߣߌ ߛߊߙߌߦߊߟߎ ߘߊߡߌߣߍ ߥߊߟߌߡߊ ߎ ߘߊߓߌߟߊ߸ ߊߣߌ ߎ ߘߊ߲ߗߍߟߎ ߛߌߜ߭ߌ",
   "permissions.integrity.cases.manage": "ߞߊ ߌ ߦߐߙߐ ߕߊߡߊߛߤߌߦߍ߲ ߞߏߋ ߘߊߦߍߟߍ߸ ߞߊ ߋ ߘߌ ߡߐ߯ ߡߊ߸ ߞߊ ߞߎߡߊ ߋ ߞߊ߲",
+  "permissions.integrity.leaderboard.read": "ߞߊ ߦߐߙߐߟߎ߸ ߛߎߡߊߣߌߟߊߟߎ ߊߣߌ ߖߊߕߋߡߌߣߍߟߊߟߎ ߟߊߢߌߣߌߣߌ߲ ߞߍߢߍ ߢߐ߲߯ ߣߊ",
   "permissions.notifications.rules.manage": "ߞߎ߲ߣߊߝߏߣߌ ߛߊߙߌߦߊߟߎ ߘߊߡߌߣߍ ߥߊߟߌߡߊ ߎ ߘߊߓߌߟߊ",
   "permissions.verification.items.read": "ߌ ߞߊ ߛߌߜ߭ߌߦߐߙߐߟߎ ߞߊ ߓߊ߯ߙߊ ߛߍߓߍ߲ ߡߌ߲ߣߎ ߓߍ ߟߊߖߍߟߌ ߡߊߞߐߣߐ߸ ߏߟߎ ߦߋ",
   "permissions.verification.items.review": "ߌ ߞߊ ߛߌߜ߭ߌߦߐߙߐߟߎ ߞߊ ߓߊ߯ߙߊ ߛߍߓߍ߲ߟߎ ߛߐ߲ ߥߊߟߌߡߊ ߞߎ ߓߊ߲ (ߌ ߦߍߙߍ ߕߊ ߕߍ)",

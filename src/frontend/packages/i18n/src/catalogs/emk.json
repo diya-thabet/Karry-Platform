@@ -1579,6 +1579,7 @@
   "portal.integrity.flags.settled": "A latigɛra: {reason, select, meter_replaced {kontɛri falenna} meter_reset {kontɛri seginna a daminɛ ma} maintenance_run {masin bolila labɛnni kama baara waati fila cɛ} towing {a samana walima a taara} unexplained {a kun tɛ dɔn} other {kun wɛrɛ}}",
   "permissions.integrity.rules.manage": "Tiɲɛni sariyalu daminɛ walima u dabila, ani u dancɛlu sigi",
   "permissions.integrity.cases.manage": "Ka i yɔrɔ tamashiyɛn koe dayɛlɛ, ka e di mɔɔ ma, ka kuma e kan",
+  "permissions.integrity.leaderboard.read": "Ka yɔrɔlu, sumanilalu ani jateminɛlalu laɲininin kɛɲɛ ɲɔɔn na",
   "permissions.notifications.rules.manage": "Kunnafoni sariyalu daminɛ walima u dabila",
   "permissions.verification.items.read": "I ka sigiyɔrɔlu ka baara sɛbɛn minnu bɛ lajɛli makɔnɔ, olu ye",
   "permissions.verification.items.review": "I ka sigiyɔrɔlu ka baara sɛbɛnlu sɔn walima k’u ban (i yɛrɛ ta tɛ)",

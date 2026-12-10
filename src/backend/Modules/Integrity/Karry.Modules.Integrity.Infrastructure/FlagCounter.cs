@@ -5,8 +5,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Karry.Modules.Integrity.Infrastructure;
 
-internal sealed class FlagCounter(IntegrityDbContext db) : IFlagCounter
+internal sealed class FlagCounter(IntegrityDbContext db) : IFlagCounter, ILeaderboards
 {
+    /// <summary>The sites by the high and critical flags opened in the period.</summary>
+    public async Task<Leaderboard> RankAsync(DashboardScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        var sites = await In(scope).Where(f => f.OpenedAt >= scope.Since && f.SiteId != null)
+            .GroupBy(f => f.SiteId!.Value)
+            .Select(g => new { Site = g.Key, Total = g.Count(), Serious = g.Count(f => f.Severity == "high" || f.Severity == "critical") })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return Leaderboard.Of(Leaderboard.Sites, sites.Select(s => new LeaderRow(s.Site.ToString("D"), null, s.Total, s.Serious)));
+    }
+
     public async Task<IReadOnlyList<FlagTally>> OpenAsync(DashboardScope scope, CancellationToken cancellationToken)
     {
         var tallies = await In(scope).Where(f => f.ClosedAt == null)

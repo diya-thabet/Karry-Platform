@@ -69,7 +69,17 @@ public sealed class DashboardOperations(IFlagCounter flags, IEnumerable<IDashboa
             sites = allowed.CoversSite(asked) ? new HashSet<Guid> { asked } : new HashSet<Guid>();
         }
 
+        return DashboardPeriod.Of(clock, days) with { Sites = sites };
+    }
+}
+
+/// <summary>The days a dashboard or a ranking looks back over: whole UTC days, today included.</summary>
+public static class DashboardPeriod
+{
+    public static DashboardScope Of(TimeProvider clock, int days)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
         var now = clock.GetUtcNow();
-        return new DashboardScope { Sites = sites, Now = now, Since = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddDays(1 - days) };
+        return new DashboardScope { Now = now, Since = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddDays(1 - days) };
     }
 }

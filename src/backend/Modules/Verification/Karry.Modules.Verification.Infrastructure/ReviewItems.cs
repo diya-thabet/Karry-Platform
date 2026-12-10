@@ -3,6 +3,7 @@ using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Verification.Application;
 using Karry.Modules.Verification.Contracts;
@@ -265,6 +266,7 @@ public static class VerificationInfrastructure
         services.AddScoped<IReviewIntake, ReviewIntake>();
         services.AddScoped<IReviewCounts, ReviewCountsReader>();
         services.AddScoped<IDashboardCounts, OverdueReviewCount>();
+        services.AddScoped<ILeaderboards, ControllerBoard>();
         services.AddScoped<IReviewOutcomes, ReviewOutcomesReader>();
         services.AddScoped<IReviewItemReader, ReviewItemReader>();
         services.AddScoped<ReviewReading>();
@@ -296,5 +298,31 @@ internal sealed class OverdueReviewCount(VerificationDbContext db) : IDashboardC
         }
 
         return new DashboardCount(DashboardTiles.OverdueReviews, await waiting.CountAsync(cancellationToken).ConfigureAwait(false));
+    }
+}
+
+/// <summary>The controllers by the decisions they made after their due time in the period (US-P3-INT-01 AC2).</summary>
+internal sealed class ControllerBoard(VerificationDbContext db, IUserNames names) : ILeaderboards
+{
+    private static readonly string[] Decisions =
+        [ReviewActionKinds.Approve, ReviewActionKinds.Reject, ReviewActionKinds.Correct, ReviewActionKinds.SecondApprove];
+
+    public async Task<Leaderboard> RankAsync(DashboardScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        var items = db.Items.AsNoTracking();
+        if (scope.Sites is { } sites)
+        {
+            items = items.Where(i => sites.Contains(i.SiteId));
+        }
+
+        var rows = await db.Actions.AsNoTracking()
+            .Where(a => a.At >= scope.Since && a.Actor != null && Decisions.Contains(a.Kind))
+            .Join(items, a => a.ItemId, i => i.Id, (a, i) => new { Actor = a.Actor!, Late = a.At > i.DueAt })
+            .GroupBy(d => d.Actor)
+            .Select(g => new { Actor = g.Key, Decisions = g.Count(), Late = g.Sum(d => d.Late ? 1 : 0) })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var known = await names.BySubjectAsync([.. rows.Select(r => r.Actor)], cancellationToken).ConfigureAwait(false);
+        return Leaderboard.Of(Leaderboard.Controllers, rows.Select(r => new LeaderRow(r.Actor, known.GetValueOrDefault(r.Actor), r.Decisions, r.Late)));
     }
 }

@@ -5,6 +5,7 @@ using System.Text.Json;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Verification.Contracts;
 using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
@@ -304,6 +305,9 @@ public sealed class ReviewDecisionsTests(VerificationHost host) : IClassFixture<
         notRecent.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await bySomeoneElse.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("status").GetString().Should().Be("approved");
         again.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ControllersAsync(tenant)).Should().Equal(("admin-1", 1, 0), ("manager-2", 1, 0));
+        await ExecuteAsync($"UPDATE verification.review_items SET due_at = now() - interval '1 day' WHERE tenant_id = '{tenant}'");
+        (await ControllersAsync(tenant)).Should().Equal([("admin-1", 1, 1), ("manager-2", 1, 1)], "a decision after its due time is late");
         (await RowsAsync($"SELECT (payload::jsonb->>'correctedBy') || '|' || (payload::jsonb->>'actor') FROM audit.ledger_entries WHERE tenant_id = '{tenant}' "
             + "AND event_type = 'verification.review_item_second_approved.v1'")).Should().Equal("admin-1|manager-2");
         host.Operated.NextCorrection = OperatedAssets.Within;
@@ -325,6 +329,16 @@ public sealed class ReviewDecisionsTests(VerificationHost host) : IClassFixture<
         (await CodeAsync(refused)).Should().Be("verification.field_not_correctable");
         moved.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await RowsAsync($"SELECT status FROM verification.review_items WHERE tenant_id = '{tenant}'")).Should().Equal("pending");
+    }
+
+    /// <summary>The controller ranking: each account, its decisions and how many were late.</summary>
+    private async Task<List<(string, int, int)>> ControllersAsync(Guid tenant)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
+        var board = scope.ServiceProvider.GetServices<ILeaderboards>().Single();
+        var ranked = await board.RankAsync(new DashboardScope { Now = DateTimeOffset.UtcNow, Since = DateTimeOffset.UtcNow.AddDays(-1) }, Ct);
+        return [.. ranked.Rows.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => (r.Key, r.Total, r.Flagged))];
     }
 
     private Task<HttpResponseMessage> CorrectAsync(Guid tenant, Pending item, object fields, string reason, string? token = null)
