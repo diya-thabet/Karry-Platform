@@ -15518,6 +15518,10 @@
               }
             ]
           },
+          "estimated": {
+            "type": "boolean",
+            "description": "The meter did not count for part of the interval (US-P3-FUEL-06 AC1)."
+          },
           "deviationPercent": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [

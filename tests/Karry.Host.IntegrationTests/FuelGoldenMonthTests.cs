@@ -62,6 +62,7 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
         await BooksAreTheOraclesAsync(month);
         await FlagsAreTheSeededOnesAsync(month);
         await MachinesShowTheOraclesConsumptionAsync(month);
+        await AFailedMeterMakesItsIntervalsEstimatesAsync(month);
     }
 
     private async Task<Month> MonthAsync()
@@ -225,6 +226,24 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
         var rate = interval.GetProperty("rate");
         var written = rate.ValueKind == JsonValueKind.Null ? "-" : decimal.Parse(rate.ToString(), CultureInfo.InvariantCulture).ToString("0.000", CultureInfo.InvariantCulture);
         return $"{dispense.GetString()} {written} {interval.GetProperty("anomaly").GetBoolean()}";
+    }
+
+    /// <summary>A meter recorded as failed mid-month marks the intervals from then on, and only that machine's (TC-P3-FUEL-007).</summary>
+    private async Task AFailedMeterMakesItsIntervalsEstimatesAsync(Month month)
+    {
+        var (asset, meter) = month.Machines.Values.First();
+        var failed = DateTimeOffset.UtcNow.AddDays(-10);
+        await host.ExecuteAsync(
+            """
+            INSERT INTO assets.meter_events (id, tenant_id, meter_id, asset_id, kind, occurred_at, reason, photos, recorded_by, recorded_at)
+            VALUES (gen_random_uuid(), $1, $2, $3, 'Failed', $4, 'The meter stopped', '{}', 'admin', now())
+            """, month.Company.Id, meter, asset, failed);
+
+        var report = await ReadAsync(await host.SendAsync(HttpMethod.Get, $"/api/v1/fuel/machines/{asset}/consumption", month.Admin), HttpStatusCode.OK);
+
+        report.GetProperty("intervals").EnumerateArray().Should().OnlyContain(
+            i => i.GetProperty("estimated").GetBoolean() == (i.GetProperty("at").GetDateTimeOffset() >= failed));
+        report.GetProperty("intervals").EnumerateArray().Should().Contain(i => i.GetProperty("estimated").GetBoolean());
     }
 
     /// <summary>The seeded anomalies, flag for flag: the tank days and the delivery are the oracle's, the refuels the seeds'.</summary>

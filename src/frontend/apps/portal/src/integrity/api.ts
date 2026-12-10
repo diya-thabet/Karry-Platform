@@ -112,10 +112,12 @@ function fuelExplanation(t: TFunction, rule: string, d: IntegrityFlag["details"]
       return t("portal.integrity.flag.RULE-FUEL-04", {
         storage: d.storage ?? "", day: new Date(`${d.day ?? ""}T12:00:00`), variance: n("variance"), percent: n("percent"), tolerance: n("tolerance"), uncertainty: n("uncertainty"),
       });
-    case "RULE-FUEL-05":
-      return t("portal.integrity.flag.RULE-FUEL-05", {
+    case "RULE-FUEL-05": {
+      const burnt = t("portal.integrity.flag.RULE-FUEL-05", {
         asset: d.asset ?? "", unit: d.meterKind === "hours" ? "h" : "km", rate: n("rate"), expected: n("expected"), percent: n("percent"), source: d.source ?? "", samples: n("samples"),
       });
+      return d.estimated === "yes" ? `${burnt} ${t("portal.integrity.flag.RULE-FUEL-05.estimated")}` : burnt;
+    }
     case "RULE-FUEL-06":
       return t("portal.integrity.flag.RULE-FUEL-06", { current: n("current"), previous: n("previous"), used: n("used"), minimum: n("minimum") });
     case "RULE-FUEL-07":

@@ -2513,5 +2513,7 @@
   "portal.integrity.flag.RULE-FUEL-05": "استهلكت {asset} بين آخر تزويدين {rate, number} لتر لكل {unit}، أي أكثر بنسبة {percent, number} % من المعتاد {expected, number} لتر لكل {unit} ({samples, number} فترة {source, select, asset {للآلة نفسها} other {لنوعها}}).",
   "portal.integrity.threshold.deviationPercent": "الزيادة عن المعدل المعتاد",
   "portal.integrity.threshold.robustZ": "درجة متينة تتجاوز",
-  "portal.integrity.threshold.minIntervals": "الفترات المطلوبة"
+  "portal.integrity.threshold.minIntervals": "الفترات المطلوبة",
+  "portal.integrity.flag.RULE-FUEL-05.estimated": "كان العداد معطلاً خلال هذه الفترة: المعدل تقديري.",
+  "portal.integrity.threshold.estimatedDeviationPercent": "الزيادة المسموحة عندما يكون المعدل تقديريًا"
 }

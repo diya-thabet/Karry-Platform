@@ -2513,5 +2513,7 @@
   "portal.integrity.flag.RULE-FUEL-05": "{asset} ye litiri {rate, number} don {unit} kelen na, ka tɛmɛ litiri {expected, number} don {unit} kelen na kan ni {percent, number} % ye ({samples, number} waati, {source, select, asset {a yɛrɛ ta} other {a suguya ta}}).",
   "portal.integrity.threshold.deviationPercent": "Tɛmɛnin ladalen kan",
   "portal.integrity.threshold.robustZ": "Jate gbɛlɛn tɛmɛnin",
-  "portal.integrity.threshold.minIntervals": "Waati hakɛ wajibi"
+  "portal.integrity.threshold.minIntervals": "Waati hakɛ wajibi",
+  "portal.integrity.flag.RULE-FUEL-05.estimated": "Kontɛri tinyanin le waati in kɔnɔ: jate in ye miiriya le ye.",
+  "portal.integrity.threshold.estimatedDeviationPercent": "Tɛmɛnin ladalen kan, ni a miirila le"
 }

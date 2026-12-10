@@ -150,7 +150,7 @@ public sealed class TestIntegrity : Karry.Modules.Integrity.Contracts.IIntegrity
         ["RULE-FUEL-01"] = new Dictionary<string, decimal> { ["variancePercent"] = 1m },
         ["RULE-FUEL-02"] = new Dictionary<string, decimal> { ["marginPercent"] = 5m },
         ["RULE-FUEL-03"] = new Dictionary<string, decimal> { ["meterTolerance"] = 0.5m },
-        ["RULE-FUEL-05"] = new Dictionary<string, decimal> { ["deviationPercent"] = 18m, ["robustZ"] = 3.5m, ["minIntervals"] = 8m },
+        ["RULE-FUEL-05"] = new Dictionary<string, decimal> { ["deviationPercent"] = 18m, ["estimatedDeviationPercent"] = 30m, ["robustZ"] = 3.5m, ["minIntervals"] = 8m },
         ["RULE-FUEL-06"] = new Dictionary<string, decimal> { ["minUsage"] = 0.5m },
         ["RULE-FUEL-07"] = new Dictionary<string, decimal> { ["hoursMarginMinutes"] = 30m },
         ["RULE-FUEL-08"] = new Dictionary<string, decimal> { ["minRefuels"] = 3m, ["smallPercent"] = 25m, ["windowHours"] = 12m },
@@ -206,4 +206,11 @@ public sealed class TestMeters : Karry.Modules.Assets.Contracts.IMeterDirectory
 {
     public Task<Karry.Modules.Assets.Contracts.MeterSummary?> FindAsync(Guid meterId, CancellationToken cancellationToken) =>
         Task.FromResult<Karry.Modules.Assets.Contracts.MeterSummary?>(new(meterId, Guid.Empty, "TEST", "hours", "ok", []));
+}
+
+/// <summary>No meter of the test yard ever failed.</summary>
+public sealed class TestMeterEvents : Karry.Modules.Assets.Contracts.IMeterEvents
+{
+    public Task<IReadOnlyList<Karry.Modules.Assets.Contracts.MeterEventSummary>> OfMeterAsync(Guid meterId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Karry.Modules.Assets.Contracts.MeterEventSummary>>([]);
 }

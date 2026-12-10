@@ -3463,6 +3463,8 @@ export interface components {
              */
             rate?: null | number | string;
             baseline?: null | components["schemas"]["Baseline"];
+            /** @description The meter did not count for part of the interval (US-P3-FUEL-06 AC1). */
+            estimated?: boolean;
             /** Format: double */
             deviationPercent?: null | number | string;
             anomaly?: boolean;

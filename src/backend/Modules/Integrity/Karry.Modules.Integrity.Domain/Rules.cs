@@ -63,7 +63,7 @@ public static class RuleCatalog
             [new("minRefuels", 3m, 2m, 20m, 0, "n"), new("smallPercent", 25m, 1m, 90m, 0, "%"), new("windowHours", 12m, 1m, 48m, 0, "h")]),
         new("RULE-FUEL-04", "high", false, [new("varianceTolerancePercent", 0.5m, 0.1m, 10m, 2, "%")]),
         new("RULE-FUEL-05", "high", false,
-            [new("deviationPercent", 18m, 5m, 200m, 0, "%"), new("robustZ", 3.5m, 1m, 10m, 1, "n"), new("minIntervals", 8m, 3m, 50m, 0, "n")]),
+            [new("deviationPercent", 18m, 5m, 200m, 0, "%"), new("estimatedDeviationPercent", 30m, 5m, 300m, 0, "%"), new("robustZ", 3.5m, 1m, 10m, 1, "n"), new("minIntervals", 8m, 3m, 50m, 0, "n")]),
     ];
 
     public static RuleDefinition? Find(string rule) => All.SingleOrDefault(r => string.Equals(r.Code, rule, StringComparison.Ordinal));

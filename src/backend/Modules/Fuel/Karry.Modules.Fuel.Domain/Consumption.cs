@@ -19,6 +19,47 @@ public sealed record Refuel
     public decimal? MeterReading { get; init; }
 }
 
+/// <summary>A time a meter did not count: from its failure until its repair (no end: still failed).</summary>
+public sealed record MeterOutage
+{
+    public required Guid MeterId { get; init; }
+
+    public required DateTimeOffset From { get; init; }
+
+    /// <summary>When it was repaired; null while still failed.</summary>
+    public DateTimeOffset? To { get; init; }
+
+    /// <summary>The outages in a meter's events, oldest first: each <c>failed</c> lasts until the next <c>repaired</c>.</summary>
+    public static IReadOnlyList<MeterOutage> Of(Guid meterId, IEnumerable<(string Kind, DateTimeOffset At)> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        var outages = new List<MeterOutage>();
+        DateTimeOffset? since = null;
+        foreach (var (kind, at) in events.OrderBy(e => e.At))
+        {
+            if (kind == "failed")
+            {
+                since ??= at;
+            }
+            else if (kind == "repaired" && since is { } from)
+            {
+                outages.Add(new MeterOutage { MeterId = meterId, From = from, To = at });
+                since = null;
+            }
+        }
+
+        if (since is { } open)
+        {
+            outages.Add(new MeterOutage { MeterId = meterId, From = open });
+        }
+
+        return outages;
+    }
+
+    /// <summary>Whether the meter was out at any moment from one instant to the other.</summary>
+    public bool Overlaps(DateTimeOffset start, DateTimeOffset end) => From <= end && (To is null || To >= start);
+}
+
 /// <summary>
 /// What a machine burnt between two refuels: the later one tops up what the interval used. There is no usage when a
 /// reading is missing or the meter changed, and no rate when the meter did not advance (RULE-FUEL-06's business).
@@ -28,6 +69,9 @@ public sealed record ConsumptionInterval(Refuel Previous, Refuel Current)
     public decimal? Usage => Current.MeterId == Previous.MeterId && Current.MeterReading is { } now && Previous.MeterReading is { } before
         ? now - before
         : null;
+
+    /// <summary>The meter did not count for part of the interval: the rate is an estimate (US-P3-FUEL-06 AC1).</summary>
+    public bool Estimated { get; init; }
 
     /// <summary>Litres per hour (or per kilometre).</summary>
     public decimal? Rate => Usage is > 0 and var usage ? Current.Litres / usage : null;
@@ -59,6 +103,9 @@ public sealed record AnomalyLimits
     /// <summary>The share above the median, as a fraction: 0.18 is 18 %.</summary>
     public required decimal Deviation { get; init; }
 
+    /// <summary>The looser share for an <see cref="ConsumptionInterval.Estimated"/> interval, as a fraction.</summary>
+    public required decimal EstimatedDeviation { get; init; }
+
     public required decimal Score { get; init; }
 
     public required int MinimumSamples { get; init; }
@@ -87,13 +134,17 @@ public static class Consumption
     private const decimal LowestSpread = 0.01m;
 
     /// <summary>Every interval in time order. Refuels at the same instant keep the order they are given in.</summary>
-    public static IReadOnlyList<IntervalAssessment> Assess(IEnumerable<Refuel> refuels, AnomalyLimits limits)
+    public static IReadOnlyList<IntervalAssessment> Assess(IEnumerable<Refuel> refuels, AnomalyLimits limits, IReadOnlyList<MeterOutage>? outages = null)
     {
+        var failed = outages ?? [];
         ArgumentNullException.ThrowIfNull(refuels);
         ArgumentNullException.ThrowIfNull(limits);
         var intervals = refuels.OrderBy(r => r.At)
             .GroupBy(r => r.AssetId)
-            .SelectMany(machine => machine.Zip(machine.Skip(1), (previous, current) => new ConsumptionInterval(previous, current)))
+            .SelectMany(machine => machine.Zip(machine.Skip(1), (previous, current) => new ConsumptionInterval(previous, current)
+            {
+                Estimated = failed.Any(o => o.MeterId == current.MeterId && o.Overlaps(previous.At, current.At)),
+            }))
             .OrderBy(i => i.Current.At);
         var history = new History(limits);
         var assessed = new List<IntervalAssessment>();
@@ -121,13 +172,23 @@ public static class Consumption
             var own = RatesOf(assets, interval.Current.AssetId);
             var type = RatesOf(types, interval.Current.AssetType);
             var baseline = own.Count >= limits.MinimumSamples ? BaselineOf("asset", own) : BaselineOf("type", type);
-            own.Add(rate);
-            type.Add(rate);
+            var allowed = limits.Deviation;
+            if (interval.Estimated)
+            {
+                allowed = limits.EstimatedDeviation;
+            }
+            else
+            {
+                // An estimate never enters a baseline: a broken meter must not move what is normal.
+                own.Add(rate);
+                type.Add(rate);
+            }
+
             return new IntervalAssessment
             {
                 Interval = interval,
                 Baseline = baseline,
-                IsAnomaly = baseline is not null && baseline.DeviationOf(rate) > limits.Deviation && baseline.ScoreOf(rate) > limits.Score,
+                IsAnomaly = baseline is not null && baseline.DeviationOf(rate) > allowed && baseline.ScoreOf(rate) > limits.Score,
             };
         }
 

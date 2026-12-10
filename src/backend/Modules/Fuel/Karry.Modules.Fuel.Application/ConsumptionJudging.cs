@@ -50,6 +50,7 @@ public sealed class ConsumptionJudging(ConsumptionReading reading, IMeterDirecto
             ["source"] = baseline.Source,
             ["samples"] = baseline.Samples.ToString(CultureInfo.InvariantCulture),
             ["previousRefuel"] = interval.Previous.Id.ToString("D"),
+            ["estimated"] = interval.Estimated ? "yes" : "no",
         };
         return new Finding("consumption", [new FlagSubject(Subject, interval.Previous.Id)], [], details);
     }

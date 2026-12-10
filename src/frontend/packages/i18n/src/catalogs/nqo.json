@@ -2513,5 +2513,7 @@
   "portal.integrity.flag.RULE-FUEL-05": "{asset} ߦߋ ߟߌߕߌߙߌ {rate, number} ߘߏ߲ {unit} ߞߋߟߋ߲ ߣߊ߸ ߞߊ ߕߍߡߍ ߟߌߕߌߙߌ {expected, number} ߘߏ߲ {unit} ߞߋߟߋ߲ ߣߊ ߞߊ߲ ߣߌ {percent, number} % ߦߋ ({samples, number} ߥߊ߯ߕߌ߸ {source, select, asset {ߊ ߦߍߙߍ ߕߊ} other {ߊ ߛߎߜ߭ߎߦߊ ߕߊ}}).",
   "portal.integrity.threshold.deviationPercent": "ߕߍߡߍߣߌ߲ ߟߊߘߊߟߋ߲ ߞߊ߲",
   "portal.integrity.threshold.robustZ": "ߖߊߕߋ ߜߍߟߍ߲ ߕߍߡߍߣߌ߲",
-  "portal.integrity.threshold.minIntervals": "ߥߊ߯ߕߌ ߤߊߞߍ ߥߊߖߌߓߌ"
+  "portal.integrity.threshold.minIntervals": "ߥߊ߯ߕߌ ߤߊߞߍ ߥߊߖߌߓߌ",
+  "portal.integrity.flag.RULE-FUEL-05.estimated": "ߞߏ߲ߕߍߙߌ ߕߌߢߊߣߌ߲ ߟߋ ߥߊ߯ߕߌ ߌ߲ ߞߐߣߐ: ߖߊߕߋ ߌ߲ ߦߋ ߡߌ߯ߙߌߦߊ ߟߋ ߦߋ.",
+  "portal.integrity.threshold.estimatedDeviationPercent": "ߕߍߡߍߣߌ߲ ߟߊߘߊߟߋ߲ ߞߊ߲߸ ߣߌ ߊ ߡߌ߯ߙߌߟߊ ߟߋ"
 }

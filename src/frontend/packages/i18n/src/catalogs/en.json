@@ -2513,5 +2513,7 @@
   "portal.integrity.flag.RULE-FUEL-05": "{asset} burnt {rate, number} L/{unit} between its last two refuels, {percent, number} % above the usual {expected, number} L/{unit} ({samples, number} intervals of {source, select, asset {its own} other {its type}}).",
   "portal.integrity.threshold.deviationPercent": "Above the usual rate by",
   "portal.integrity.threshold.robustZ": "Robust score above",
-  "portal.integrity.threshold.minIntervals": "Intervals needed"
+  "portal.integrity.threshold.minIntervals": "Intervals needed",
+  "portal.integrity.flag.RULE-FUEL-05.estimated": "The meter had failed in this interval: the rate is an estimate.",
+  "portal.integrity.threshold.estimatedDeviationPercent": "Above the usual rate by, when estimated"
 }
