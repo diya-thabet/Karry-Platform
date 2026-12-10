@@ -101,7 +101,7 @@ function Board({ found, days }: { found: FuelDashboard | undefined; days: number
     return <EmptyState title={t("portal.fuel.dashboard.none")} />;
   }
 
-  const kinds = [...new Set(consumption.intervals.map((p) => p.meterKind))].sort();
+  const kinds = [...new Set(consumption.intervals.map((p) => p.meterKind))].sort((a, b) => a.localeCompare(b));
   const machines = [...new Map(consumption.heat.map((c) => [c.assetId, c.assetCode]))].sort((a, b) => a[1].localeCompare(b[1]));
   const chosen = consumption.intervals.filter((p) => p.assetId === machine).reverse();
   return (
