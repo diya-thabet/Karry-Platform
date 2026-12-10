@@ -2654,5 +2654,7 @@
   "portal.fuel.dashboard.heat.cell": "{day}: {litres} L",
   "portal.fuel.dashboard.drill": "One machine's refuels",
   "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} L, above normal",
-  "portal.fuel.dashboard.notAllowed": "You do not have access to the fuel dashboard."
+  "portal.fuel.dashboard.notAllowed": "You do not have access to the fuel dashboard.",
+  "portal.integrity.flags.previousStorage": "Open the previous refuel's storage",
+  "portal.integrity.flags.machine": "Open the machine"
 }

@@ -2654,5 +2654,7 @@
   "portal.fuel.dashboard.heat.cell": "{day}: {litres} ل",
   "portal.fuel.dashboard.drill": "تزويدات آلية واحدة",
   "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} ل، فوق المعتاد",
-  "portal.fuel.dashboard.notAllowed": "لا تملك صلاحية الاطلاع على لوحة الوقود."
+  "portal.fuel.dashboard.notAllowed": "لا تملك صلاحية الاطلاع على لوحة الوقود.",
+  "portal.integrity.flags.previousStorage": "فتح خزان التزويد السابق",
+  "portal.integrity.flags.machine": "فتح الآلية"
 }

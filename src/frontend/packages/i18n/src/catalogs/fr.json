@@ -2654,5 +2654,7 @@
   "portal.fuel.dashboard.heat.cell": "{day} : {litres} L",
   "portal.fuel.dashboard.drill": "Les pleins d’un engin",
   "portal.fuel.dashboard.heat.cellAbove": "{day} : {litres} L, au-dessus de la normale",
-  "portal.fuel.dashboard.notAllowed": "Vous n’avez pas accès au tableau carburant."
+  "portal.fuel.dashboard.notAllowed": "Vous n’avez pas accès au tableau carburant.",
+  "portal.integrity.flags.previousStorage": "Voir la cuve du plein précédent",
+  "portal.integrity.flags.machine": "Voir l’engin"
 }

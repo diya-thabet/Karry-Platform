@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useAuth } from "@karry/auth";
 import { useTranslation } from "@karry/i18n";
@@ -8,6 +7,7 @@ import { Trail } from "../shell/Trail";
 import { flagExplanation, FlagsSettlePermission, type IntegrityFlag } from "./api";
 import { caseResolutions, CasesManagePermission, useCaseChange, useCaseFile, type CaseFile } from "./casesApi";
 import { CaseState } from "./CasesPage";
+import { FlagLinks } from "./FlagLinks";
 
 /** One case (US-P3-INT-01 AC3): its flags and their evidence, who handles it, what was written, and how it ended. */
 export function CasePage({ caseId }: { caseId: string }) {
@@ -52,11 +52,7 @@ function Flags({ flags }: { flags: IntegrityFlag[] }) {
           <li key={flag.id} className="flex flex-col gap-1 rounded-lg border-[length:var(--karry-border-width)] border-divider p-4">
             <span className="font-semibold">{t(`portal.integrity.rule.${flag.rule}.title`, { defaultValue: flag.rule })}</span>
             <span>{flagExplanation(t, flag)}</span>
-            {flag.details.storageId && (
-              <Link to="/settings/fuel-storages/$storageId" params={{ storageId: flag.details.storageId }} className="text-primary underline underline-offset-4">
-                {t("portal.fuel.openStorage")}
-              </Link>
-            )}
+            <FlagLinks flag={flag} />
             {flag.evidence.length > 0 && <span className="text-sm text-text-muted">{t("portal.integrity.flags.evidence", { count: flag.evidence.length })}</span>}
           </li>
         ))}

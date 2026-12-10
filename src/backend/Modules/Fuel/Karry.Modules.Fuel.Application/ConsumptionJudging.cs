@@ -24,25 +24,36 @@ public sealed class ConsumptionJudging(ConsumptionReading reading, IMeterDirecto
         ArgumentNullException.ThrowIfNull(arriving);
         ArgumentNullException.ThrowIfNull(transaction);
         var assessment = await reading.SinceAsync(arriving.At - ConsumptionReading.History, cancellationToken).ConfigureAwait(false);
+        // Where each refuel was filled: the flag names it, so its readers reach the page that lists the refuel.
+        var filledFrom = assessment.Refuels.ToDictionary(r => r.Id, r => r.StorageId);
         var affected = assessment.Intervals.Where(i => i.Interval.Current.AssetId == arriving.AssetId && i.Interval.Current.At >= arriving.At);
         foreach (var judged in affected)
         {
             var machine = assessment.Machines[arriving.AssetId];
-            IReadOnlyList<Finding> findings = judged.IsAnomaly ? [await FindingAsync(machine, judged, cancellationToken).ConfigureAwait(false)] : [];
+            IReadOnlyList<Finding> findings = judged.IsAnomaly
+                ? [await FindingAsync(new Anomaly(machine, judged, filledFrom[judged.Interval.Current.Id], filledFrom[judged.Interval.Previous.Id]), cancellationToken).ConfigureAwait(false)]
+                : [];
             await integrity.SyncAsync(
                 transaction.Connection, transaction.Transaction, new FlagSubject(Subject, judged.Interval.Current.Id), IntegrityRules.FuelConsumption,
                 machine.SiteAt(judged.Interval.Current.At) ?? arriving.SiteId, findings, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private async Task<Finding> FindingAsync(AssetSummary machine, IntervalAssessment judged, CancellationToken cancellationToken)
+    /// <summary>An anomalous interval of a machine, and where its two refuels were filled.</summary>
+    private sealed record Anomaly(AssetSummary Machine, IntervalAssessment Judged, Guid StorageId, Guid PreviousStorageId);
+
+    private async Task<Finding> FindingAsync(Anomaly found, CancellationToken cancellationToken)
     {
+        var (machine, judged) = (found.Machine, found.Judged);
         var (interval, baseline) = (judged.Interval, judged.Baseline!);
         var rate = interval.Rate!.Value;
         var meter = await meters.FindAsync(interval.Current.MeterId!.Value, cancellationToken).ConfigureAwait(false);
         var details = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["asset"] = machine.Code,
+            ["assetId"] = interval.Current.AssetId.ToString("D"),
+            ["storageId"] = found.StorageId.ToString("D"),
+            ["previousStorageId"] = found.PreviousStorageId.ToString("D"),
             ["meterKind"] = meter?.Kind ?? "hours",
             ["rate"] = Written(rate),
             ["expected"] = Written(baseline.Median),
