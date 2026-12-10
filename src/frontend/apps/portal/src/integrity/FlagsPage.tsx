@@ -7,6 +7,7 @@ import { useAccess, useApi } from "../app/api";
 import { useSiteNames } from "../assets/api";
 import { Trail } from "../shell/Trail";
 import { FlagCase } from "./FlagCase";
+import { FlagLinks } from "./FlagLinks";
 import { Settlement } from "./Settlement";
 import { closeReason, FlagsReadPermission, flagExplanation, flagsKey, RulesManagePermission, severityStatus, type IntegrityFlag } from "./api";
 
@@ -123,11 +124,7 @@ export function FlagsPage() {
               cell: (flag) => (
                 <span className="flex flex-col gap-1">
                   <span>{subject(flag)}</span>
-                  {flag.details.storageId && (
-                    <Link to="/settings/fuel-storages/$storageId" params={{ storageId: flag.details.storageId }} className="text-primary underline-offset-4 hover:underline">
-                      {t("portal.fuel.openStorage")}
-                    </Link>
-                  )}
+                  <FlagLinks flag={flag} />
                   {flag.evidence.length > 0 && (
                     <span className="text-sm text-text-muted">{t("portal.integrity.flags.evidence", { count: flag.evidence.length })}</span>
                   )}

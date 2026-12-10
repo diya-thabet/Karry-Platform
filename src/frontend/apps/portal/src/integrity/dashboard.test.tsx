@@ -1,6 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
 import { createI18n } from "@karry/i18n";
@@ -79,6 +79,26 @@ describe("the integrity dashboard (US-P3-INT-01)", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Integrity flags" })).toBeInTheDocument();
     await vi.waitFor(() => { expect(api.requests().some((r) => r.path.endsWith("/integrity/flags") && (r.query ?? "").includes("rule=RULE-FUEL-05"))).toBe(true); });
+  });
+
+  it("leads from the fuel anomaly tile to the flag, its two refuels and the machine (demo step 4)", async () => {
+    const flag = {
+      id: "0192f0c1-0000-7000-8000-00000000f005", rule: "RULE-FUEL-05", severity: "high", subject: { type: "fuel_dispense", id: "d-2" },
+      key: "consumption", siteId: nord.id, related: [], evidence: [], openedAt: "2026-12-05T08:00:00Z", closedAt: null, closeReason: null,
+      details: {
+        asset: "CAM-2", meterKind: "km", rate: "0.8", expected: "0.5", percent: "60", source: "asset", samples: "9", estimated: "no",
+        assetId: "machine-1", storageId: "tank-1", previousStorageId: "bowser-1",
+      },
+    };
+    const api = fakeApi({ permissions: reader, sites: [nord], dashboard, integrityFlags: [flag] });
+    const i18n = await createI18n({ language: "en", pseudo: false });
+    render(<App i18n={i18n} auth={await signedInAuth({ stepUp: true })} api={api.client} history={createMemoryHistory({ initialEntries: ["/assets/integrity/dashboard"] })} />);
+
+    fireEvent.click(within(await tile("Fuel use above normal")).getByRole("link", { name: "See the flags" }));
+
+    expect(await screen.findByRole("link", { name: "Open the storage" })).toHaveAttribute("href", "/settings/fuel-storages/tank-1");
+    expect(screen.getByRole("link", { name: "Open the previous refuel's storage" })).toHaveAttribute("href", "/settings/fuel-storages/bowser-1");
+    expect(screen.getByRole("link", { name: "Open the machine" })).toHaveAttribute("href", "/assets/machine-1");
   });
 
   it.each(["fr", "en", "ar", "emk", "nqo"] as const)("has no serious accessibility violation (%s)", async (language) => {
