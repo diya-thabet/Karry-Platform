@@ -29,6 +29,9 @@ public static class DispenseFlags
     /// <summary>The attendant signed as the receiver too: no second person saw it.</summary>
     public const string ReceiverIsAttendant = "RECEIVER_IS_ATTENDANT";
 
+    /// <summary>The refuel's meter reading does not fit the machine's shift entries (RULE-FUEL-03).</summary>
+    public const string MeterMismatch = "METER_MISMATCH";
+
     /// <summary>The refuel was made while the site was not working (RULE-FUEL-07).</summary>
     public const string OutOfHours = "REFUEL_OUT_OF_HOURS";
 

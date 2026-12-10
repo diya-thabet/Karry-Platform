@@ -2479,5 +2479,10 @@
   "portal.integrity.threshold.windowHours": "Time window",
   "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "Outside operating hours",
   "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "No use since the last refuel",
-  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Frequent small refuels"
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Frequent small refuels",
+  "portal.integrity.rule.RULE-FUEL-03.title": "Refuel meter does not fit the shifts",
+  "portal.integrity.rule.RULE-FUEL-03.description": "The meter reading given at a refuel fits what the machine's shift entries say.",
+  "portal.integrity.flag.RULE-FUEL-03": "The meter read {reading, number} at this refuel; its shift entries say {expected, number} (tolerance {tolerance, number}).",
+  "portal.integrity.threshold.meterTolerance": "Tolerance on the meter, in the meter's own unit",
+  "portal.fuel.flag.METER_MISMATCH": "Meter reading does not fit the shifts"
 }

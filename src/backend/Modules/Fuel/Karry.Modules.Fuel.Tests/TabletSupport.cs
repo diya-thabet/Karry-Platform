@@ -149,6 +149,7 @@ public sealed class TestIntegrity : Karry.Modules.Integrity.Contracts.IIntegrity
     {
         ["RULE-FUEL-01"] = new Dictionary<string, decimal> { ["variancePercent"] = 1m },
         ["RULE-FUEL-02"] = new Dictionary<string, decimal> { ["marginPercent"] = 5m },
+        ["RULE-FUEL-03"] = new Dictionary<string, decimal> { ["meterTolerance"] = 0.5m },
         ["RULE-FUEL-06"] = new Dictionary<string, decimal> { ["minUsage"] = 0.5m },
         ["RULE-FUEL-07"] = new Dictionary<string, decimal> { ["hoursMarginMinutes"] = 30m },
         ["RULE-FUEL-08"] = new Dictionary<string, decimal> { ["minRefuels"] = 3m, ["smallPercent"] = 25m, ["windowHours"] = 12m },
@@ -187,4 +188,21 @@ public sealed class TestSiteHours : Karry.Modules.Organization.Contracts.ISiteHo
     public void Say(bool? open) => answer = open;
 
     public Task<bool?> OpenAtAsync(Guid siteId, DateTimeOffset instant, TimeSpan margin, CancellationToken cancellationToken) => Task.FromResult(answer);
+}
+
+/// <summary>What the shift entries say around a refuel in a fuel test: nothing known unless a test sets the bracket.</summary>
+public sealed class TestShiftReadings : Karry.Modules.FieldOps.Contracts.IShiftMeterReadings
+{
+    private Karry.Modules.FieldOps.Contracts.MeterBracket bracket = new(null, null);
+
+    public void Say(Karry.Modules.FieldOps.Contracts.MeterReadingPoint? before, Karry.Modules.FieldOps.Contracts.MeterReadingPoint? after) => bracket = new(before, after);
+
+    public Task<Karry.Modules.FieldOps.Contracts.MeterBracket> AroundAsync(Guid assetId, string meterKind, DateTimeOffset instant, CancellationToken cancellationToken) => Task.FromResult(bracket);
+}
+
+/// <summary>Every meter a fuel test names is an hour meter in working order.</summary>
+public sealed class TestMeters : Karry.Modules.Assets.Contracts.IMeterDirectory
+{
+    public Task<Karry.Modules.Assets.Contracts.MeterSummary?> FindAsync(Guid meterId, CancellationToken cancellationToken) =>
+        Task.FromResult<Karry.Modules.Assets.Contracts.MeterSummary?>(new(meterId, Guid.Empty, "TEST", "hours", "ok", []));
 }

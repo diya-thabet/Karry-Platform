@@ -2479,5 +2479,10 @@
   "portal.integrity.threshold.windowHours": "Fenêtre de temps",
   "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "Hors des heures de travail",
   "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "Sans usage depuis le dernier plein",
-  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Petits pleins fréquents"
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Petits pleins fréquents",
+  "portal.integrity.rule.RULE-FUEL-03.title": "Compteur du plein incompatible avec les postes",
+  "portal.integrity.rule.RULE-FUEL-03.description": "Le compteur relevé à un ravitaillement correspond à ce que disent les saisies de poste de la machine.",
+  "portal.integrity.flag.RULE-FUEL-03": "Le compteur indiquait {reading, number} à ce ravitaillement ; ses saisies de poste disent {expected, number} (tolérance {tolerance, number}).",
+  "portal.integrity.threshold.meterTolerance": "Tolérance sur le compteur, dans l’unité du compteur",
+  "portal.fuel.flag.METER_MISMATCH": "Compteur incompatible avec les postes"
 }

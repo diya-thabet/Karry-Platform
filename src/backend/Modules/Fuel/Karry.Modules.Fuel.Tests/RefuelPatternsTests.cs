@@ -118,4 +118,33 @@ public sealed class RefuelPatternsTests(FuelHost host) : IClassFixture<FuelHost>
         host.Integrity.Raised.Single(r => r.Subject.Id == threeId && r.Rule == "RULE-FUEL-08").Finding.Details.Should()
             .Contain(new KeyValuePair<string, string>("count", "3")).And.Contain(new KeyValuePair<string, string>("hours", "12")).And.Contain(new KeyValuePair<string, string>("small", "100"));
     }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-018")]
+    public async Task A_meter_reading_outside_what_the_shift_entries_say_raises_RULE_FUEL_03_strictly_beyond_the_tolerance()
+    {
+        var yard = await FuelYard.CreateAsync(host);
+        var machine = host.Assets.Add(yard.Tablet.Site, 400m);
+        var now = DateTimeOffset.UtcNow;
+        host.Shifts.Say(new Karry.Modules.FieldOps.Contracts.MeterReadingPoint(now.AddHours(-9), 1000m), new Karry.Modules.FieldOps.Contracts.MeterReadingPoint(now.AddHours(9), 1010m));
+
+        // 150 L each: not a small refuel. Each has its own meter, so no earlier refuel of that meter is compared.
+        var inside = await SendAsync(yard, new Refuel(machine, Guid.NewGuid(), 150m, 4, 1005m));
+        var lowEdge = await SendAsync(yard, new Refuel(machine, Guid.NewGuid(), 150m, 3, 999.5m));
+        var highEdge = await SendAsync(yard, new Refuel(machine, Guid.NewGuid(), 150m, 2, 1010.5m));
+        var low = await SendAsync(yard, new Refuel(machine, Guid.NewGuid(), 150m, 1, 999.4m));
+        var high = await SendAsync(yard, new Refuel(machine, Guid.NewGuid(), 150m, 0.5, 1010.6m));
+        host.Integrity.Set("RULE-FUEL-03", enabled: false, new Dictionary<string, decimal> { ["meterTolerance"] = 0.5m });
+        var off = await SendAsync(yard, new Refuel(machine, Guid.NewGuid(), 150m, 0.2, 500m));
+        host.Integrity.Set("RULE-FUEL-03", enabled: true, new Dictionary<string, decimal> { ["meterTolerance"] = 0.5m });
+        host.Shifts.Say(null, null);
+        var unknown = await SendAsync(yard, new Refuel(machine, Guid.NewGuid(), 150m, 0.1, 500m));
+
+        new[] { inside, lowEdge, highEdge, off, unknown }.Select(r => r.Outcome).Should().AllSatisfy(o => o.Should().BeOfType<HandlerOutcome.Accepted>("inside the tolerance, switched off, or nothing to compare with"));
+        FlagsOf(low.Outcome).Should().Equal("METER_MISMATCH");
+        FlagsOf(high.Outcome).Should().Equal("METER_MISMATCH");
+        host.Integrity.Raised.Single(r => r.Subject.Id == low.Id && r.Rule == "RULE-FUEL-03").Finding.Details.Should()
+            .Contain(new KeyValuePair<string, string>("reading", "999.4")).And.Contain(new KeyValuePair<string, string>("expected", "1000")).And.Contain(new KeyValuePair<string, string>("tolerance", "0.5"));
+        host.Integrity.Raised.Single(r => r.Subject.Id == high.Id && r.Rule == "RULE-FUEL-03").Finding.Details.Should().Contain(new KeyValuePair<string, string>("expected", "1010"));
+    }
 }

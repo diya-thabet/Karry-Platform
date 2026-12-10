@@ -33,12 +33,12 @@ public sealed record RefuelCheck
 public sealed record RefuelFinding(string Rule, string Flag, Finding Finding);
 
 /// <summary>
-/// The rules of a refuel that look beyond the record (US-P3-FUEL-03, ADR-0036 §3): RULE-FUEL-07 (the site was not
+/// The rules of a refuel that look beyond the record (US-P3-FUEL-03, ADR-0036 §3): RULE-FUEL-03 (through <see cref="RefuelMeterJudging"/>), RULE-FUEL-07 (the site was not
 /// working), RULE-FUEL-06 (the meter has barely moved since the machine's last refuel) and RULE-FUEL-08 (several small
 /// refuels of one machine in a short time). Judged when the refuel arrives, against the refuels already kept; a refuel that
 /// arrives later does not re-judge the ones after it. A switched-off rule judges nothing.
 /// </summary>
-public sealed class RefuelPatterns(IIntegrityFlags integrity, IDispenseStore dispenses, ISiteHours hours)
+public sealed class RefuelPatterns(IIntegrityFlags integrity, IDispenseStore dispenses, ISiteHours hours, RefuelMeterJudging meter)
 {
     /// <summary>How many earlier refuels of the machine are looked at.</summary>
     private const int Lookback = 50;
@@ -52,6 +52,7 @@ public sealed class RefuelPatterns(IIntegrityFlags integrity, IDispenseStore dis
             await OutOfHoursAsync(check, cancellationToken).ConfigureAwait(false),
             await NoUsageAsync(check, earlier, cancellationToken).ConfigureAwait(false),
             await FrequentSmallAsync(check, earlier, cancellationToken).ConfigureAwait(false),
+            await meter.JudgeAsync(check, cancellationToken).ConfigureAwait(false),
         };
         return [.. found.OfType<RefuelFinding>()];
     }

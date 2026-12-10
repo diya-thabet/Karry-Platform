@@ -2479,5 +2479,10 @@
   "portal.integrity.threshold.windowHours": "النافذة الزمنية",
   "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "خارج ساعات العمل",
   "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "لا استخدام منذ آخر تزويد",
-  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "تزويدات صغيرة متكررة"
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "تزويدات صغيرة متكررة",
+  "portal.integrity.rule.RULE-FUEL-03.title": "عدّاد التزويد لا يتوافق مع المناوبات",
+  "portal.integrity.rule.RULE-FUEL-03.description": "قراءة العدّاد عند التزويد تتوافق مع ما تقوله مدخلات مناوبات الآلة.",
+  "portal.integrity.flag.RULE-FUEL-03": "كان العدّاد يقرأ {reading, number} عند هذا التزويد؛ وتقول مدخلات مناوباته {expected, number} (التسامح {tolerance, number}).",
+  "portal.integrity.threshold.meterTolerance": "التسامح في العدّاد، بوحدة العدّاد نفسه",
+  "portal.fuel.flag.METER_MISMATCH": "قراءة العدّاد لا تتوافق مع المناوبات"
 }

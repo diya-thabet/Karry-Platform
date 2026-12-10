@@ -41,6 +41,7 @@ public static class FuelInfrastructure
         services.AddScoped<FuelEvidence>();
         services.AddScoped<FuelRuleJudging>();
         services.AddScoped<RefuelPatterns>();
+        services.AddScoped<RefuelMeterJudging>();
         services.AddScoped<DipLitres>();
         services.AddSyncCommandHandler<RecordDip>(RecordDip.Name);
         return services;
