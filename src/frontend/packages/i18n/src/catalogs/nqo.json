@@ -2463,5 +2463,21 @@
   "portal.integrity.threshold.variancePercent": "ߛߍߓߍ߲ ߣߌ ߖߊߎߜ߭ߋ ߛߍߙߍ",
   "portal.integrity.flag.RULE-FUEL-01": "ߛߍߓߍ߲ ߓߊ ߝߐ ߟߌߕߌߙߌ {delivered, number}؛ ߖߊߎߜ߭ߋ ߓߊ ߟߊߖߍ ߟߌߕߌߙߌ {measured, number} ({percent, number} % ߊ ߣߌ߸ ߛߍߙߍ {tolerance, number} %).",
   "portal.integrity.flags.subject.fuel_delivery": "ߓߐߟߌߥ",
-  "portal.fuel.flag.DELIVERY_VARIANCE": "ߛߍߓߍ߲ ߕߍ ߖߊߎߜ߭ߋ ߢߐߜ߭ߐ߲ ߦߋ"
+  "portal.fuel.flag.DELIVERY_VARIANCE": "ߛߍߓߍ߲ ߕߍ ߖߊߎߜ߭ߋ ߢߐߜ߭ߐ߲ ߦߋ",
+  "portal.integrity.rule.RULE-FUEL-07.title": "ߡߊߛߤߌߣߌ ߟߊߘߌߟߌ ߓߊ߯ߙߊ ߥߊ߯ߕߌ ߞߐ",
+  "portal.integrity.rule.RULE-FUEL-07.description": "ߡߊߛߤߌߣߌ ߟߊߘߌߟߌ ߓߍ ߞߍ ߦߐߙߐ ߓߊ߯ߙߊ ߥߊ߯ߕߌ ߟߊ߸ ߊ ߞߊ ߥߊ߯ߕߌ ߛߍߓߍ߲ ߞߐߣߐ.",
+  "portal.integrity.flag.RULE-FUEL-07": "ߟߊߘߌߟߌ ߞߍߙߊ {at, date, medium} {at, time, short}߸ ߦߐߙߐ ߓߊ߯ߙߊ ߥߊ߯ߕߌ ߞߐ ({margin, number} ߡߌߣߎߕߌ ߛߍߙߍ).",
+  "portal.integrity.rule.RULE-FUEL-06.title": "ߟߊߘߌߟߌ ߓߊ߯ߙߊ ߕߍ ߞߐߝߍ",
+  "portal.integrity.rule.RULE-FUEL-06.description": "ߡߊߛߤߌߣߌ ߞߐߡߔߌߕߍߙߌ ߓߍ ߕߊ߯ ߞߊ ߓߐ ߊ ߟߊߘߌߟߌ ߞߐߝߍ.",
+  "portal.integrity.flag.RULE-FUEL-06": "ߞߐߡߔߌߕߍߙߌ ߕߎ߲ ߓߋ {current, number} ߟߊ ߟߊߘߌߟߌ ߌ߲ ߣߊ߸ {previous, number} ߟߊ ߟߊߘߌߟߌ ߞߐߙߐ ߟߊ: ߓߊ߯ߙߊ {used, number}߸ ߊ ߞߊ ߘߐߜ߭ߐ ߞߊ ߕߍߡߍ {minimum, number} ߞߊ߲.",
+  "portal.integrity.rule.RULE-FUEL-08.title": "ߟߊߘߌߟߌ ߘߐߜ߭ߐߡߊ߲ߥ ߗߊߡߊ߲",
+  "portal.integrity.rule.RULE-FUEL-08.description": "ߡߊߛߤߌߣߌ ߕߍ ߟߊߘߌߟߌ ߣߌ ߤߊߞߍ ߘߐߜ߭ߐߡߊ߲ߥ ߦߋ ߛߌߢߍ ߗߊߡߊ߲ ߥߊ߯ߕߌ ߘߐߜ߭ߐߡߊ߲ ߞߐߣߐ.",
+  "portal.integrity.flag.RULE-FUEL-08": "ߟߊߘߌߟߌ ߘߐߜ߭ߐߡߊ߲ߥ {count, number} (ߟߌߕߌߙߌ {small, number} ߢߍ) ߡߊߛߤߌߣߌ ߌ߲ ߣߊ ߥߊ߯ߕߌ {hours, number} ߞߐߣߐ.",
+  "portal.integrity.threshold.minUsage": "ߓߊ߯ߙߊ ߘߐߜ߭ߐߦߊ ߟߊߘߌߟߌ ߝߌߟߊ ߗߍ",
+  "portal.integrity.threshold.minRefuels": "ߟߊߘߌߟߌ ߘߐߜ߭ߐߡߊ߲ߥ ߤߊߞߍ",
+  "portal.integrity.threshold.smallPercent": "ߘߐߜ߭ߐߡߊ߲: ߕߊ߲ߞߌ ߗߍߡߊ߲ߗߍ ߢߍ",
+  "portal.integrity.threshold.windowHours": "ߥߊ߯ߕߌ ߦߐߙߐ",
+  "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "ߓߊ߯ߙߊ ߥߊ߯ߕߌ ߞߐ",
+  "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "ߓߊ߯ߙߊ ߕߍ ߞߐߝߍ",
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "ߟߊߘߌߟߌ ߘߐߜ߭ߐߡߊ߲ߥ ߗߊߡߊ߲"
 }

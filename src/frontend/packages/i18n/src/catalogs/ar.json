@@ -2463,5 +2463,21 @@
   "portal.integrity.threshold.variancePercent": "التسامح بين الوثيقة والقياس",
   "portal.integrity.flag.RULE-FUEL-01": "تذكر الوثيقة {delivered, number} لتر؛ ويقيس المقياس {measured, number} لتر (فرق {percent, number} %، التسامح {tolerance, number} %).",
   "portal.integrity.flags.subject.fuel_delivery": "عمليات التسليم",
-  "portal.fuel.flag.DELIVERY_VARIANCE": "الوثيقة تختلف عن القياس"
+  "portal.fuel.flag.DELIVERY_VARIANCE": "الوثيقة تختلف عن القياس",
+  "portal.integrity.rule.RULE-FUEL-07.title": "تزويد خارج ساعات العمل",
+  "portal.integrity.rule.RULE-FUEL-07.description": "يتم التزويد بالوقود أثناء عمل الموقع، حسب جدول مناوباته.",
+  "portal.integrity.flag.RULE-FUEL-07": "تم التزويد في {at, date, medium} الساعة {at, time, short}، خارج مناوبات الموقع (الهامش {margin, number} دقيقة).",
+  "portal.integrity.rule.RULE-FUEL-06.title": "تزويد دون استخدام منذ الأخير",
+  "portal.integrity.rule.RULE-FUEL-06.description": "عدّاد الآلة تحرك منذ آخر تزويد لها.",
+  "portal.integrity.flag.RULE-FUEL-06": "كان العدّاد يقرأ {current, number} عند هذا التزويد و{previous, number} عند الأخير: استخدام {used, number}، أقل من {minimum, number} المتوقع.",
+  "portal.integrity.rule.RULE-FUEL-08.title": "تزويدات صغيرة متكررة",
+  "portal.integrity.rule.RULE-FUEL-08.description": "لا تُزوَّد الآلة بكميات صغيرة عدة مرات في وقت قصير.",
+  "portal.integrity.flag.RULE-FUEL-08": "{count, number} تزويدات صغيرة (أقل من {small, number} لتر) لهذه الآلة خلال {hours, number} ساعة.",
+  "portal.integrity.threshold.minUsage": "أقل استخدام بين تزويدين",
+  "portal.integrity.threshold.minRefuels": "عدد التزويدات الصغيرة",
+  "portal.integrity.threshold.smallPercent": "الصغير: أقل من هذه النسبة من الخزان",
+  "portal.integrity.threshold.windowHours": "النافذة الزمنية",
+  "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "خارج ساعات العمل",
+  "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "لا استخدام منذ آخر تزويد",
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "تزويدات صغيرة متكررة"
 }

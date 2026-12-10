@@ -87,6 +87,15 @@ public static class IntegrityRules
     /// <summary>A refuel of more litres than the machine's own tank holds, beyond the margin (US-P3-FUEL-03).</summary>
     public const string DispenseOverTank = "RULE-FUEL-02";
 
+    /// <summary>A refuel of a machine whose meter has barely moved since its last refuel (US-P3-FUEL-03).</summary>
+    public const string NoUsageSinceLastRefuel = "RULE-FUEL-06";
+
+    /// <summary>A refuel made while the site was not working (US-P3-FUEL-03).</summary>
+    public const string RefuelOutOfHours = "RULE-FUEL-07";
+
+    /// <summary>Several small refuels of the same machine in a short time (US-P3-FUEL-03).</summary>
+    public const string FrequentSmallRefuels = "RULE-FUEL-08";
+
     /// <summary>A storage whose opening + deliveries − dispenses − closing dip is off by more than the tolerance and the dipstick (US-P3-FUEL-04 AC3).</summary>
     public const string TankVariance = "RULE-FUEL-04";
 

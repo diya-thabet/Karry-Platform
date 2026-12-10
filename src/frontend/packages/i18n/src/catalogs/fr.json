@@ -2463,5 +2463,21 @@
   "portal.integrity.threshold.variancePercent": "Tolérance entre le bon et les jauges",
   "portal.integrity.flag.RULE-FUEL-01": "Le bon indique {delivered, number} L ; les jauges mesurent {measured, number} L ({percent, number} % d’écart, tolérance {tolerance, number} %).",
   "portal.integrity.flags.subject.fuel_delivery": "Livraisons",
-  "portal.fuel.flag.DELIVERY_VARIANCE": "Le bon diffère des jauges"
+  "portal.fuel.flag.DELIVERY_VARIANCE": "Le bon diffère des jauges",
+  "portal.integrity.rule.RULE-FUEL-07.title": "Ravitaillement hors des heures de travail",
+  "portal.integrity.rule.RULE-FUEL-07.description": "Un ravitaillement se fait quand le site travaille, d’après son calendrier de postes.",
+  "portal.integrity.flag.RULE-FUEL-07": "Le ravitaillement a eu lieu le {at, date, medium} à {at, time, short}, hors des postes du site (marge {margin, number} min).",
+  "portal.integrity.rule.RULE-FUEL-06.title": "Ravitaillement sans usage depuis le dernier",
+  "portal.integrity.rule.RULE-FUEL-06.description": "Le compteur d’une machine a avancé depuis son dernier ravitaillement.",
+  "portal.integrity.flag.RULE-FUEL-06": "Le compteur indiquait {current, number} à ce ravitaillement et {previous, number} au dernier : {used, number} d’usage, moins que les {minimum, number} attendus.",
+  "portal.integrity.rule.RULE-FUEL-08.title": "Petits ravitaillements fréquents",
+  "portal.integrity.rule.RULE-FUEL-08.description": "Une machine n’est pas ravitaillée en plusieurs petites quantités en peu de temps.",
+  "portal.integrity.flag.RULE-FUEL-08": "{count, number} petits ravitaillements (moins de {small, number} L) de cette machine en {hours, number} h.",
+  "portal.integrity.threshold.minUsage": "Usage minimal entre deux ravitaillements",
+  "portal.integrity.threshold.minRefuels": "Nombre de petits ravitaillements",
+  "portal.integrity.threshold.smallPercent": "Petit : moins de cette part du réservoir",
+  "portal.integrity.threshold.windowHours": "Fenêtre de temps",
+  "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "Hors des heures de travail",
+  "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "Sans usage depuis le dernier plein",
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Petits pleins fréquents"
 }

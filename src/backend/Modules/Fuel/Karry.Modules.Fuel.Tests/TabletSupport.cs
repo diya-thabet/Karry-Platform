@@ -149,6 +149,9 @@ public sealed class TestIntegrity : Karry.Modules.Integrity.Contracts.IIntegrity
     {
         ["RULE-FUEL-01"] = new Dictionary<string, decimal> { ["variancePercent"] = 1m },
         ["RULE-FUEL-02"] = new Dictionary<string, decimal> { ["marginPercent"] = 5m },
+        ["RULE-FUEL-06"] = new Dictionary<string, decimal> { ["minUsage"] = 0.5m },
+        ["RULE-FUEL-07"] = new Dictionary<string, decimal> { ["hoursMarginMinutes"] = 30m },
+        ["RULE-FUEL-08"] = new Dictionary<string, decimal> { ["minRefuels"] = 3m, ["smallPercent"] = 25m, ["windowHours"] = 12m },
     };
 
     private readonly ConcurrentDictionary<string, Karry.Modules.Integrity.Contracts.RuleSettings> settings = new(StringComparer.Ordinal);
@@ -174,4 +177,14 @@ public sealed class TestIntegrity : Karry.Modules.Integrity.Contracts.IIntegrity
 
         return Task.CompletedTask;
     }
+}
+
+/// <summary>What the site's shift calendar says in a fuel test: working unless a test says it is not (nothing says: the rule judges nothing).</summary>
+public sealed class TestSiteHours : Karry.Modules.Organization.Contracts.ISiteHours
+{
+    private bool? answer = true;
+
+    public void Say(bool? open) => answer = open;
+
+    public Task<bool?> OpenAtAsync(Guid siteId, DateTimeOffset instant, TimeSpan margin, CancellationToken cancellationToken) => Task.FromResult(answer);
 }

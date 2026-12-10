@@ -2463,5 +2463,21 @@
   "portal.integrity.threshold.variancePercent": "Tolerance between the note and the dips",
   "portal.integrity.flag.RULE-FUEL-01": "The note says {delivered, number} L; the dips measure {measured, number} L ({percent, number} % apart, tolerance {tolerance, number} %).",
   "portal.integrity.flags.subject.fuel_delivery": "Deliveries",
-  "portal.fuel.flag.DELIVERY_VARIANCE": "The note differs from the dips"
+  "portal.fuel.flag.DELIVERY_VARIANCE": "The note differs from the dips",
+  "portal.integrity.rule.RULE-FUEL-07.title": "Refuel outside operating hours",
+  "portal.integrity.rule.RULE-FUEL-07.description": "A refuel is made while the site is working, from its shift calendar.",
+  "portal.integrity.flag.RULE-FUEL-07": "The refuel was made on {at, date, medium} at {at, time, short}, outside the site's shifts (margin {margin, number} min).",
+  "portal.integrity.rule.RULE-FUEL-06.title": "Refuel with no use since the last one",
+  "portal.integrity.rule.RULE-FUEL-06.description": "A machine's meter has moved since its last refuel.",
+  "portal.integrity.flag.RULE-FUEL-06": "The meter read {current, number} at this refuel and {previous, number} at the last: {used, number} used, less than the {minimum, number} expected.",
+  "portal.integrity.rule.RULE-FUEL-08.title": "Frequent small refuels",
+  "portal.integrity.rule.RULE-FUEL-08.description": "A machine is not refuelled in several small amounts in a short time.",
+  "portal.integrity.flag.RULE-FUEL-08": "{count, number} small refuels (under {small, number} L) of this machine within {hours, number} h.",
+  "portal.integrity.threshold.minUsage": "Least use between two refuels",
+  "portal.integrity.threshold.minRefuels": "Number of small refuels",
+  "portal.integrity.threshold.smallPercent": "Small means under this share of the tank",
+  "portal.integrity.threshold.windowHours": "Time window",
+  "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "Outside operating hours",
+  "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "No use since the last refuel",
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Frequent small refuels"
 }
