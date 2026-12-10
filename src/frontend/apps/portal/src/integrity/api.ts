@@ -64,6 +64,10 @@ export function closeReason(t: TFunction, reason: string): string {
     return t("portal.integrity.flags.reevaluated");
   }
 
+  if (reason.startsWith("case:")) {
+    return t("portal.integrity.flags.caseResolved", { resolution: reason.slice("case:".length) });
+  }
+
   return reason.startsWith("settled:") ? t("portal.integrity.flags.settled", { reason: reason.slice("settled:".length) }) : reason;
 }
 

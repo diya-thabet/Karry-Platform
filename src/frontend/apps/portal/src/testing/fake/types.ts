@@ -1,3 +1,4 @@
+import type { Dashboard, Leaderboard } from "../../integrity/dashboardApi";
 import type { ConsumptionReport, Delivery, Dip, Dispense, OtherUse, Reconciliation, Storage } from "../../fuel/api";
 import type { components } from "@karry/api-client";
 
@@ -57,6 +58,8 @@ export type SalesOrder = components["schemas"]["OrderResponse"];
 export type NumberingSettings = components["schemas"]["NumberingSettingsResponse"];
 
 export interface Sent {
+  /** The query string, when there is one. */
+  query?: string;
   method: string;
   path: string;
   body: unknown;
@@ -103,6 +106,9 @@ export interface FakeApiOptions {
   storages?: Storage[];
   /** What a machine's consumption answers; without it, no interval yet. */
   consumption?: ConsumptionReport;
+  /** What the integrity dashboard and its rankings answer; without them, all empty. */
+  dashboard?: Dashboard;
+  boards?: Leaderboard[];
   /** What reconciling a storage answers, whatever the period asked; without it, nothing was measured. */
   reconciliation?: Reconciliation;
   /** What the tablets signed on the storages (the lists answer the same for every storage). */
