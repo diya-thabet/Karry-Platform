@@ -44,6 +44,26 @@ public sealed record ScaleTicketDocumentIssued : DomainEvent
     public string Document { get; init; } = DocumentEnvelope.ScaleTicket;
 }
 
+/// <summary>A shift report as issued: its site and shift, the hashes and the token.</summary>
+public sealed record ShiftReportDocument
+{
+    public required DocumentEnvelopeId Id { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required DateOnly ShiftDate { get; init; }
+
+    public required string ShiftCode { get; init; }
+
+    public required string ContentHash { get; init; }
+
+    public required string PdfHash { get; init; }
+
+    public required string Token { get; init; }
+
+    public string? IssuedBy { get; init; }
+}
+
 /// <summary>
 /// A scale ticket's document as issued, or a daily close's: which ticket (or close), its printed reference and day, the
 /// hashes and the token.
@@ -215,45 +235,51 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
         return true;
     }
 
-    public static DocumentEnvelope IssueShiftReport(
-        TimeProvider clock, DocumentEnvelopeId id, TenantId tenant, Guid siteId, DateOnly shiftDate, string shiftCode, string contentHash, string pdfHash,
-        string token, string? issuedBy)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        ArgumentException.ThrowIfNullOrWhiteSpace(token);
-        var envelope = new DocumentEnvelope(id)
-        {
-            TenantId = tenant,
-            Type = ShiftReport,
-            SiteId = siteId,
-            ShiftDate = shiftDate,
-            ShiftCode = shiftCode,
-            ContentHash = contentHash,
-            PdfHash = pdfHash,
-            TokenHash = HashOf(token),
-            IssuedBy = issuedBy,
-            IssuedAt = clock.GetUtcNow(),
-        };
-        envelope.Raise(new ShiftReportIssued(id.Value, siteId, shiftDate, shiftCode, contentHash, pdfHash, issuedBy) { OccurredAt = envelope.IssuedAt });
-        return envelope;
-    }
-
-    /// <summary>
-    /// A scale ticket's PDF (ADR-0044) or its delivery note (ADR-0051 §4): a new envelope for each issue, ledgered with
-    /// both hashes and the ticket.
-    /// </summary>
-    public static DocumentEnvelope IssueScaleTicket(TimeProvider clock, TenantId tenant, TicketDocument document)
+    public static DocumentEnvelope IssueShiftReport(TimeProvider clock, TenantId tenant, ShiftReportDocument document)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(document.Token);
-        if (document.Type is not (ScaleTicket or DeliveryNote))
+        var envelope = new DocumentEnvelope(document.Id)
         {
-            throw new ArgumentException($"A ticket's document is a {ScaleTicket} or a {DeliveryNote}.", nameof(document));
-        }
+            TenantId = tenant,
+            Type = ShiftReport,
+            SiteId = document.SiteId,
+            ShiftDate = document.ShiftDate,
+            ShiftCode = document.ShiftCode,
+            ContentHash = document.ContentHash,
+            PdfHash = document.PdfHash,
+            TokenHash = HashOf(document.Token),
+            IssuedBy = document.IssuedBy,
+            IssuedAt = clock.GetUtcNow(),
+        };
+        envelope.Raise(new ShiftReportIssued(
+            document.Id.Value, document.SiteId, document.ShiftDate, document.ShiftCode, document.ContentHash, document.PdfHash, document.IssuedBy)
+        {
+            OccurredAt = envelope.IssuedAt,
+        });
+        return envelope;
+    }
 
+    /// <summary>
+    /// The document of one record: a scale ticket's PDF (ADR-0044) or delivery note (ADR-0051 §4), a daily close (ADR-0051
+    /// §6) or an order's delivery note of a day (ADR-0051 §4). A new envelope for each issue, ledgered with both hashes and
+    /// the record, by the event of the document's type.
+    /// </summary>
+    public static DocumentEnvelope IssueAbout(TimeProvider clock, TenantId tenant, TicketDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(document.Token);
         var envelope = OfSubject(clock, tenant, document);
-        envelope.Raise(new ScaleTicketDocumentIssued
+        envelope.Raise(Ledgered(document, envelope.IssuedAt));
+        return envelope;
+    }
+
+    /// <summary>What the ledger keeps of an issue; a type that is not about one record is refused.</summary>
+    private static DomainEvent Ledgered(TicketDocument document, DateTimeOffset at) => document.Type switch
+    {
+        ScaleTicket or DeliveryNote => new ScaleTicketDocumentIssued
         {
             EnvelopeId = document.Id.Value,
             SiteId = document.SiteId,
@@ -263,24 +289,9 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
             PdfHash = document.PdfHash,
             IssuedBy = document.IssuedBy,
             Document = document.Type,
-            OccurredAt = envelope.IssuedAt,
-        });
-        return envelope;
-    }
-
-    /// <summary>A daily close's PDF (ADR-0051 §6): a new envelope for each issue, ledgered with both hashes and the close.</summary>
-    public static DocumentEnvelope IssueDailyClose(TimeProvider clock, TenantId tenant, TicketDocument document)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(document);
-        ArgumentException.ThrowIfNullOrWhiteSpace(document.Token);
-        if (document.Type != DailyClose)
-        {
-            throw new ArgumentException($"A close's document is a {DailyClose}.", nameof(document));
-        }
-
-        var envelope = OfSubject(clock, tenant, document);
-        envelope.Raise(new DailyCloseDocumentIssued
+            OccurredAt = at,
+        },
+        DailyClose => new DailyCloseDocumentIssued
         {
             EnvelopeId = document.Id.Value,
             SiteId = document.SiteId,
@@ -289,24 +300,9 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
             ContentHash = document.ContentHash,
             PdfHash = document.PdfHash,
             IssuedBy = document.IssuedBy,
-            OccurredAt = envelope.IssuedAt,
-        });
-        return envelope;
-    }
-
-    /// <summary>An order's delivery note of a day (ADR-0051 §4): a new envelope for each issue, ledgered with both hashes and the order.</summary>
-    public static DocumentEnvelope IssueOrderNote(TimeProvider clock, TenantId tenant, TicketDocument document)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(document);
-        ArgumentException.ThrowIfNullOrWhiteSpace(document.Token);
-        if (document.Type != OrderNote)
-        {
-            throw new ArgumentException($"An order's note is a {OrderNote}.", nameof(document));
-        }
-
-        var envelope = OfSubject(clock, tenant, document);
-        envelope.Raise(new OrderNoteIssued
+            OccurredAt = at,
+        },
+        OrderNote => new OrderNoteIssued
         {
             EnvelopeId = document.Id.Value,
             SiteId = document.SiteId,
@@ -315,10 +311,10 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
             ContentHash = document.ContentHash,
             PdfHash = document.PdfHash,
             IssuedBy = document.IssuedBy,
-            OccurredAt = envelope.IssuedAt,
-        });
-        return envelope;
-    }
+            OccurredAt = at,
+        },
+        _ => throw new ArgumentException($"No document about one record is of type '{document.Type}'.", nameof(document)),
+    };
 
     /// <summary>The envelope of a document about one record (a ticket or a close), issued now.</summary>
     private static DocumentEnvelope OfSubject(TimeProvider clock, TenantId tenant, TicketDocument document) => new(document.Id)

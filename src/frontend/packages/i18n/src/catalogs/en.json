@@ -2484,5 +2484,10 @@
   "portal.integrity.rule.RULE-FUEL-03.description": "The meter reading given at a refuel fits what the machine's shift entries say.",
   "portal.integrity.flag.RULE-FUEL-03": "The meter read {reading, number} at this refuel; its shift entries say {expected, number} (tolerance {tolerance, number}).",
   "portal.integrity.threshold.meterTolerance": "Tolerance on the meter, in the meter's own unit",
-  "portal.fuel.flag.METER_MISMATCH": "Meter reading does not fit the shifts"
+  "portal.fuel.flag.METER_MISMATCH": "Meter reading does not fit the shifts",
+  "portal.noticeType.fuel.tank_variance": "Fuel stock variance",
+  "portal.noticeRules.audience.fuel.tank_variance": "To the site's managers, when a storage's stock does not add up.",
+  "portal.notice.fuel.tank_variance": "A storage's fuel stock does not add up.",
+  "portal.integrity.flag.RULE-FUEL-04": "On {day, date, medium}, {variance, number} L of fuel cannot be accounted for ({percent, number} % of what went out, tolerance {tolerance, number} %, the dipstick tells {uncertainty, number} L).",
+  "portal.integrity.flags.subject.fuel_storage_day": "Storage day"
 }

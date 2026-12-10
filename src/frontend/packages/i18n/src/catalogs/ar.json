@@ -2484,5 +2484,10 @@
   "portal.integrity.rule.RULE-FUEL-03.description": "قراءة العدّاد عند التزويد تتوافق مع ما تقوله مدخلات مناوبات الآلة.",
   "portal.integrity.flag.RULE-FUEL-03": "كان العدّاد يقرأ {reading, number} عند هذا التزويد؛ وتقول مدخلات مناوباته {expected, number} (التسامح {tolerance, number}).",
   "portal.integrity.threshold.meterTolerance": "التسامح في العدّاد، بوحدة العدّاد نفسه",
-  "portal.fuel.flag.METER_MISMATCH": "قراءة العدّاد لا تتوافق مع المناوبات"
+  "portal.fuel.flag.METER_MISMATCH": "قراءة العدّاد لا تتوافق مع المناوبات",
+  "portal.noticeType.fuel.tank_variance": "فرق مخزون الوقود",
+  "portal.noticeRules.audience.fuel.tank_variance": "إلى مسؤولي الموقع، عندما لا يتوازن مخزون خزان.",
+  "portal.notice.fuel.tank_variance": "مخزون الوقود في خزان لا يتوازن.",
+  "portal.integrity.flag.RULE-FUEL-04": "في {day, date, medium}، لا يمكن تفسير {variance, number} لتر من الوقود ({percent, number} % مما خرج، التسامح {tolerance, number} %، ويميز المقياس {uncertainty, number} لتر).",
+  "portal.integrity.flags.subject.fuel_storage_day": "الخزان واليوم"
 }

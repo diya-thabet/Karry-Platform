@@ -43,6 +43,24 @@ public sealed class FlagNoticesTests(IntegrityHost host) : IClassFixture<Integri
     }
 
     [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-004")]
+    public async Task A_tank_variance_notifies_its_sites_managers_once_and_another_fuel_rule_notifies_nobody()
+    {
+        var tenant = await ProvisionAsync();
+        var (site, storageDay) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        await SyncAsync(tenant, new FlagSubject("fuel_storage_day", storageDay), IntegrityRules.TankVariance, site, "2026-12-09");
+        await SyncAsync(tenant, new FlagSubject("fuel_dispense", Guid.CreateVersion7()), IntegrityRules.DispenseOverTank, site, "over-tank");
+
+        await DispatchAsync();
+        await DispatchAsync();
+
+        var notice = Of(tenant).Should().ContainSingle("only the tank variance is told, once").Subject;
+        (notice.Type, notice.SiteId, notice.Link).Should().Be((NoticeTypes.TankVariance, site, "/assets/integrity"));
+        notice.Parameters["subjectType"].Should().Be("fuel_storage_day");
+        notice.Parameters["subjectId"].Should().Be(storageDay.ToString("D"));
+    }
+
+    [Fact]
     public async Task An_unexplained_gap_raises_a_fraud_suspicion_that_the_executives_hear_of()
     {
         var tenant = await ProvisionAsync();

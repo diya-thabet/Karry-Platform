@@ -1,4 +1,5 @@
 using Karry.BuildingBlocks.Outbox;
+using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Integrity.Domain;
 using Karry.Modules.Notifications.Contracts;
 
@@ -6,7 +7,7 @@ namespace Karry.Modules.Integrity.Infrastructure;
 
 /// <summary>
 /// Flags people must hear of (ADR-0039 §2): a fraud suspicion (RULE-FO-11) to executives and company administrators,
-/// a missing end (RULE-FO-08) to the site's managers. Other rules wait for the console.
+/// a missing end (RULE-FO-08) and a tank variance (RULE-FUEL-04) to the site's managers. Other rules wait for the console.
 /// </summary>
 internal sealed class FlagNotices(IEnumerable<INotices> notices) : IDomainEventSubscriber<FlagOpened>
 {
@@ -17,6 +18,7 @@ internal sealed class FlagNotices(IEnumerable<INotices> notices) : IDomainEventS
         {
             IntegrityFlag.FraudRule => NoticeTypes.FraudSuspected,
             "RULE-FO-08" => NoticeTypes.MissingEnd,
+            IntegrityRules.TankVariance => NoticeTypes.TankVariance,
             _ => null,
         };
         if (type is null)

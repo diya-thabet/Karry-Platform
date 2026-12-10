@@ -140,9 +140,79 @@ public sealed class FuelReconciliationApiTests(SyncHost host) : IClassFixture<Sy
         await ReadAsync(scene, "to=2026-01-01", HttpStatusCode.BadRequest);
     }
 
-    private static async Task SendLateAsync(Scene scene, JsonObject dip)
+    private async Task<IReadOnlyList<JsonElement>> VarianceFlagsAsync(Scene scene, string status = "open")
     {
-        var response = await scene.Tablet.SendAsync(HttpMethod.Post, "/api/v1/sync/batches", new { commands = new[] { Command(scene.Tablet, 6, "fuel.dip.record.v1", Signed(scene.Tablet, "fuel.dip", "dipId", dip, scene.Operator)) } });
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.GetProperty("results")[0].GetProperty("status").GetString().Should().Be("accepted");
+        var response = await host.SendAsync(HttpMethod.Get, $"/api/v1/integrity/flags?rule=RULE-FUEL-04&status={status}&limit=100", scene.Admin);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        return [.. JsonDocument.Parse(body).RootElement.GetProperty("items").EnumerateArray().Select(i => i.Clone())];
+    }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-004")]
+    public async Task The_variance_flag_of_a_day_opens_when_the_closing_dip_arrives_and_closes_when_a_later_dip_explains_it()
+    {
+        var scene = await SceneAsync("fuel-recon-flag");
+        var (day, storage) = (scene.Day, scene.Storage);
+        var refuel = CoSigned(scene.Tablet, Dispense(storage, scene.Machine, At(day, 10)), scene.Operator, scene.Receiver);
+        await SendAsync(
+            scene,
+            DipCommandAt(scene, At(day.AddDays(-1), 12), 800),
+            ("fuel.delivery", Signed(scene.Tablet, "fuel.delivery", "deliveryId", DeliveryOf(storage, At(day, 9), 1_000), scene.Operator)),
+            ("fuel.dispense", refuel),
+            ("fuel.other_use", Signed(scene.Tablet, "fuel.other_use", "otherUseId", OtherUse(storage, At(day, 11)), scene.Operator)));
+        (await VarianceFlagsAsync(scene)).Should().BeEmpty("no closing dip yet: nothing to judge");
+
+        await SendLateAsync(scene, DipAt(storage, At(day, 18), 879), 5);
+        var opened = await VarianceFlagsAsync(scene);
+
+        var flag = opened.Should().ContainSingle("50 L is beyond 0.5 % of 160 L and beyond the dipstick's 20 L").Which;
+        flag.GetProperty("closedAt").ValueKind.Should().Be(JsonValueKind.Null);
+        flag.GetProperty("subject").GetProperty("type").GetString().Should().Be("fuel_storage_day");
+        flag.GetProperty("details").GetProperty("variance").GetString().Should().Be("50");
+        flag.GetProperty("details").GetProperty("uncertainty").GetString().Should().Be("20", "one 0.1 cm step is 10 L at each measure, read in the upload too");
+
+        await SendLateAsync(scene, DipAt(storage, At(day, 19), 883), 6);
+        (await VarianceFlagsAsync(scene)).Should().BeEmpty("nothing is left open");
+        var closed = await VarianceFlagsAsync(scene, "closed");
+
+        var settled = closed.Should().ContainSingle().Which;
+        settled.GetProperty("closeReason").GetString().Should().Be("re-evaluated", "10 L is within what the dipstick can tell apart");
+        settled.GetProperty("closedAt").ValueKind.Should().NotBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-004")]
+    public async Task A_record_older_than_a_day_without_a_dip_still_raises_and_clears_the_flag_of_the_day_it_changes()
+    {
+        var scene = await SceneAsync("fuel-recon-gap-day");
+        var (wednesday, storage) = (scene.Day, scene.Storage);
+        var monday = wednesday.AddDays(-2);
+        // Dips on Monday and Wednesday evening, none on Tuesday: Wednesday opens with Monday's dip, 8 000 L in and out.
+        await SendAsync(scene, DipCommandAt(scene, At(monday, 18), 800), DipCommandAt(scene, At(wednesday, 18), 800));
+        (await VarianceFlagsAsync(scene)).Should().BeEmpty("nothing moved and nothing is missing");
+
+        await SendLateAsync(scene, "fuel.delivery", "deliveryId", DeliveryOf(storage, At(monday, 20), 1_000), 3);
+        var opened = await VarianceFlagsAsync(scene);
+
+        var flag = opened.Should().ContainSingle("1 000 L delivered on Monday evening is not in Wednesday's tank").Which;
+        flag.GetProperty("details").GetProperty("day").GetString().Should().Be($"{wednesday:yyyy-MM-dd}");
+
+        var use = OtherUse(storage, At(monday, 21));
+        use["litres"] = 1_000;
+        await SendLateAsync(scene, "fuel.other_use", "otherUseId", use, 4);
+
+        (await VarianceFlagsAsync(scene)).Should().BeEmpty("Monday's other use explains the 1 000 L");
+        (await VarianceFlagsAsync(scene, "closed")).Should().ContainSingle().Which.GetProperty("closeReason").GetString().Should().Be("re-evaluated");
+    }
+
+    private static Task SendLateAsync(Scene scene, JsonObject dip, int sequence = 6) => SendLateAsync(scene, "fuel.dip", "dipId", dip, sequence);
+
+    private static async Task SendLateAsync(Scene scene, string type, string idName, JsonObject record, int sequence)
+    {
+        var command = Command(scene.Tablet, sequence, type + ".record.v1", Signed(scene.Tablet, type, idName, record, scene.Operator));
+        var response = await scene.Tablet.SendAsync(HttpMethod.Post, "/api/v1/sync/batches", new { commands = new[] { command } });
+        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement;
+        body.GetProperty("results")[0].GetProperty("status").GetString().Should().BeOneOf(["accepted", "conflict"], body.ToString());
     }
 }
