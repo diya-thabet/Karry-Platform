@@ -178,6 +178,31 @@ public sealed class EntriesApiTests(FieldOpsHost host) : IClassFixture<FieldOpsH
         entries.Should().OnlyContain(e => e.MeterKind == "hours" && e.OperatorId == person && e.AssetId == asset);
     }
 
+    [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-018")]
+    public async Task A_machines_meter_around_an_instant_is_what_its_entries_start_and_end_say_of_its_own_meter_kind()
+    {
+        var tenant = await ProvisionAsync();
+        var (site, asset, elsewhere, person) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        await InsertAsync(tenant, Guid.CreateVersion7(), 1, site, asset, person, "100.0", "108.5");
+        await InsertAsync(tenant, Guid.CreateVersion7(), 1, site, elsewhere, person, "5000.0", "5001.0");
+
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<Karry.BuildingBlocks.Tenancy.ITenantContext>().Set(new Karry.SharedKernel.Tenancy.TenantId(tenant));
+        var readings = scope.ServiceProvider.GetRequiredService<Contracts.IShiftMeterReadings>();
+        var day = new DateTimeOffset(2026, 11, 9, 0, 0, 0, TimeSpan.Zero);
+
+        var during = await readings.AroundAsync(asset, "hours", day.AddHours(10), Ct);
+        var before = await readings.AroundAsync(asset, "hours", day.AddHours(5), Ct);
+        var after = await readings.AroundAsync(asset, "hours", day.AddHours(15), Ct);
+        var wrongKind = await readings.AroundAsync(asset, "km", day.AddHours(10), Ct);
+
+        (during.Before?.Value, during.After?.Value).Should().Be((100.0m, 108.5m), "the start at 06:05 and the end at 14:00 bracket 10:00");
+        (before.Before, before.After?.Value).Should().Be((null, 100.0m));
+        (after.Before?.Value, after.After).Should().Be((108.5m, null));
+        (wrongKind.Before, wrongKind.After).Should().Be((null, null), "a km meter is not compared with hours");
+    }
+
     private static List<Guid> Ids(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()).ToList();
 
     private static string Admin(Guid tenant) => TestTokens.ForTenant(tenant, "admin-1");

@@ -2479,5 +2479,10 @@
   "portal.integrity.threshold.windowHours": "ߥߊ߯ߕߌ ߦߐߙߐ",
   "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "ߓߊ߯ߙߊ ߥߊ߯ߕߌ ߞߐ",
   "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "ߓߊ߯ߙߊ ߕߍ ߞߐߝߍ",
-  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "ߟߊߘߌߟߌ ߘߐߜ߭ߐߡߊ߲ߥ ߗߊߡߊ߲"
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "ߟߊߘߌߟߌ ߘߐߜ߭ߐߡߊ߲ߥ ߗߊߡߊ߲",
+  "portal.integrity.rule.RULE-FUEL-03.title": "ߟߊߘߌߟߌ ߞߐߡߔߌߕߍߙߌ ߕߍ ߓߊ߯ߙߊ ߢߐߜ߭ߐ߲ ߦߋ",
+  "portal.integrity.rule.RULE-FUEL-03.description": "ߞߐߡߔߌߕߍߙߌ min ߓߍ ߟߊߘߌߟߌ ߥߊ߯ߕߌ ߟߊ߸ ߊ ߓߍ ߢߐߜ߭ߐ߲ ߦߋ ߣߌ ߡߊߛߤߌߣߌ ߓߊ߯ߙߊ ߛߍߓߍ߲ߥ ߦߋ.",
+  "portal.integrity.flag.RULE-FUEL-03": "ߞߐߡߔߌߕߍߙߌ ߕߎ߲ ߓߋ {reading, number} ߟߊ ߟߊߘߌߟߌ ߌ߲ ߣߊ؛ ߊ ߞߊ ߓߊ߯ߙߊ ߛߍߓߍ߲ߥ ߓߊ ߝߐ {expected, number} (ߛߍߙߍ {tolerance, number}).",
+  "portal.integrity.threshold.meterTolerance": "ߞߐߡߔߌߕߍߙߌ ߛߍߙߍ߸ ߊ ߦߍߙߍ ߞߊ ߞߐߙߐ ߟߊ",
+  "portal.fuel.flag.METER_MISMATCH": "ߞߐߡߔߌߕߍߙߌ ߕߍ ߓߊ߯ߙߊ ߢߐߜ߭ߐ߲ ߦߋ"
 }

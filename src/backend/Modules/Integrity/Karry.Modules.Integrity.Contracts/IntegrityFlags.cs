@@ -87,6 +87,9 @@ public static class IntegrityRules
     /// <summary>A refuel of more litres than the machine's own tank holds, beyond the margin (US-P3-FUEL-03).</summary>
     public const string DispenseOverTank = "RULE-FUEL-02";
 
+    /// <summary>A refuel whose meter reading does not fit the machine's shift entries (US-P3-FUEL-03).</summary>
+    public const string RefuelMeterMismatch = "RULE-FUEL-03";
+
     /// <summary>A refuel of a machine whose meter has barely moved since its last refuel (US-P3-FUEL-03).</summary>
     public const string NoUsageSinceLastRefuel = "RULE-FUEL-06";
 

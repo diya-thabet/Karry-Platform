@@ -2479,5 +2479,10 @@
   "portal.integrity.threshold.windowHours": "Waati yɔrɔ",
   "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "Baara waati kɔ",
   "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "Baara tɛ kɔfɛ",
-  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Ladili dɔgɔmanw caman"
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Ladili dɔgɔmanw caman",
+  "portal.integrity.rule.RULE-FUEL-03.title": "Ladili kɔmpitɛri tɛ baara ɲɔgɔn ye",
+  "portal.integrity.rule.RULE-FUEL-03.description": "Kɔmpitɛri min bɛ ladili waati la, a bɛ ɲɔgɔn ye ni mashini baara sɛbɛnw ye.",
+  "portal.integrity.flag.RULE-FUEL-03": "Kɔmpitɛri tun be {reading, number} la ladili in na; a ka baara sɛbɛnw b’a fɔ {expected, number} (sɛrɛ {tolerance, number}).",
+  "portal.integrity.threshold.meterTolerance": "Kɔmpitɛri sɛrɛ, a yɛrɛ ka kɔrɔ la",
+  "portal.fuel.flag.METER_MISMATCH": "Kɔmpitɛri tɛ baara ɲɔgɔn ye"
 }
