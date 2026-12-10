@@ -30,7 +30,7 @@ Live status of Phase 3. The order, the content of each sub-phase and the way of 
 | P3.8 | Fuel storages, calibration, opening stock | ✅ | [Slice plan](p3.8-plan.md). Tanks and bowsers (#377), calibration versions with CSV import (#378), the opening stock declared after a fresh sign-in (#379), portal screens under Settings. Done when met: a dip on a storage reads with the table in force (the golden month's tables imported both ways). Offline sync of storages comes with P3.9. |
 | P3.9 | Fuel transactions: deliveries, dispenses, dips | ✅ | [Slice plan](p3.9-plan.md). Signed dip, delivery, refuel (two signatures, ADR-0052) and other use with the site manager's decision, each through the real upload; the tablet flows (offline, five languages, axe); the portal's tank control and storage page; the security review (§4 of the plan, `FuelSyncSecurityTests`); a demo tank and the browser test of a dip (CI only, first run pending). Open: browser specs for the refuel and the other-use approval. |
 | P3.10 | Tank reconciliation & fuel rules | ✅ | [Slice plan](p3.10-plan.md): engine, reconciliation API and portal card, rules FUEL-01 to 04 and 06 to 08, flags that follow late data, and the generator's month replayed with exactly the seeded flags. |
-| P3.11 | Consumption, baselines & anomaly detection | ⬜ | |
+| P3.11 | Consumption, baselines & anomaly detection | 🟡 | [Slice plan](p3.11-plan.md) (5 slices); the engine is built. |
 | P3.12 | Integrity cases, integrity & fuel dashboards | ⬜ | |
 | P3.13 | Monthly savings & integrity report | ⬜ | |
 | P3.14 | SMS & WhatsApp channels, quotas, fallback | ⬜ | Providers: owner (fakes until then) |
