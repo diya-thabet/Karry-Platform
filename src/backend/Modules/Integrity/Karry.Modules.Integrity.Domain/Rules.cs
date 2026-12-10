@@ -56,6 +56,10 @@ public static class RuleCatalog
         // P3.10: a storage whose stock does not add up (US-P3-FUEL-04 AC3, ADR-0046 §3).
         new("RULE-FUEL-01", "medium", false, [new("variancePercent", 1m, 0.1m, 20m, 1, "%")]),
         new("RULE-FUEL-02", "high", false, [new("marginPercent", 5m, 0m, 50m, 1, "%")]),
+        new("RULE-FUEL-06", "high", false, [new("minUsage", 0.5m, 0m, 24m, 1, "h")]),
+        new("RULE-FUEL-07", "medium", false, [new("hoursMarginMinutes", 30m, 0m, 240m, 0, "min")]),
+        new("RULE-FUEL-08", "medium", false,
+            [new("minRefuels", 3m, 2m, 20m, 0, "n"), new("smallPercent", 25m, 1m, 90m, 0, "%"), new("windowHours", 12m, 1m, 48m, 0, "h")]),
         new("RULE-FUEL-04", "high", false, [new("varianceTolerancePercent", 0.5m, 0.1m, 10m, 2, "%")]),
     ];
 

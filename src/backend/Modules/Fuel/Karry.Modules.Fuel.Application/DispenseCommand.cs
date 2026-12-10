@@ -102,6 +102,9 @@ public interface IDispenseStore
     /// <summary>The storage's refuels, newest first.</summary>
     Task<IReadOnlyList<FuelDispense>> ListAsync(StorageId storage, int take, CancellationToken cancellationToken);
 
+    /// <summary>The machine's refuels before the instant (of any storage), newest first.</summary>
+    Task<IReadOnlyList<EarlierRefuel>> BeforeAsync(Guid assetId, DateTimeOffset until, int take, CancellationToken cancellationToken);
+
     Task AddAsync(FuelDispense dispense, CancellationToken cancellationToken);
 }
 
@@ -111,7 +114,7 @@ public interface IDispenseStore
 /// attendant themself); only a payload of the wrong shape, an envelope bound to another record, an envelope Trust
 /// refuses, an unknown storage or an ID reused with other content is refused for good.
 /// </summary>
-public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore storages, FuelEvidence evidence, IAssetDirectory assets, FuelRuleJudging judging, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
+public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore storages, FuelEvidence evidence, IAssetDirectory assets, FuelRuleJudging judging, RefuelPatterns patterns, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
 {
     public const string Name = "fuel.dispense.record.v1";
 
@@ -180,6 +183,19 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
         var margin = await judging.TankMarginAsync(cancellationToken).ConfigureAwait(false);
         var machine = await MachineAsync(record, command, margin, cancellationToken).ConfigureAwait(false);
         flags.AddRange(machine.Flags);
+        var check = new RefuelCheck
+        {
+            DispenseId = record.DispenseId,
+            SiteId = command.SiteId,
+            AssetId = record.AssetId,
+            At = record.At,
+            Litres = record.Litres,
+            MeterId = record.MeterId,
+            MeterReading = record.MeterReading,
+            TankLitres = machine.TankLitres,
+        };
+        var found = await patterns.JudgeAsync(check, cancellationToken).ConfigureAwait(false);
+        flags.AddRange(found.Select(f => f.Flag));
         var entry = new DispenseEntry
         {
             Id = new DispenseId(record.DispenseId),
@@ -192,6 +208,7 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
         };
         var dispense = FuelDispense.Record(clock, tenant.Current ?? throw new InvalidOperationException("A sync command is handled in its tenant."), entry);
         await dispenses.AddAsync(dispense, cancellationToken).ConfigureAwait(false);
+        await patterns.RaiseAsync(check, found, transaction, cancellationToken).ConfigureAwait(false);
         if (machine is { Over: { } over })
         {
             await judging.RaiseOverTankAsync(over with { DispenseId = dispense.Id.Value, SiteId = command.SiteId }, transaction, cancellationToken).ConfigureAwait(false);
@@ -233,17 +250,19 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
 
         if (margin is not { } allowed || machine.FuelTankLitres is not { } tank || !DispenseRules.IsOverTank(record.Litres, tank, allowed))
         {
-            return new MachineCheck { Flags = flags };
+            return new MachineCheck { Flags = flags, TankLitres = machine.FuelTankLitres };
         }
 
         flags.Add(DispenseFlags.OverTank);
-        return new MachineCheck { Flags = flags, Over = new OverTankFinding { DispenseId = record.DispenseId, SiteId = command.SiteId, Litres = record.Litres, TankLitres = tank, MarginPercent = allowed } };
+        return new MachineCheck { Flags = flags, TankLitres = tank, Over = new OverTankFinding { DispenseId = record.DispenseId, SiteId = command.SiteId, Litres = record.Litres, TankLitres = tank, MarginPercent = allowed } };
     }
 
     /// <summary>What the machine's record says of a refuel: the flags, and the finding when it is over the tank.</summary>
     private sealed record MachineCheck
     {
         public required IReadOnlyList<string> Flags { get; init; }
+
+        public decimal? TankLitres { get; init; }
 
         public OverTankFinding? Over { get; init; }
     }

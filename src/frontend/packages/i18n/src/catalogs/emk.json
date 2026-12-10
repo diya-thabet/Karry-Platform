@@ -2463,5 +2463,21 @@
   "portal.integrity.threshold.variancePercent": "Sɛbɛn ni jauge sɛrɛ",
   "portal.integrity.flag.RULE-FUEL-01": "Sɛbɛn b’a fɔ litiri {delivered, number}; jauge b’a lajɛ litiri {measured, number} ({percent, number} % a ni, sɛrɛ {tolerance, number} %).",
   "portal.integrity.flags.subject.fuel_delivery": "Bɔliw",
-  "portal.fuel.flag.DELIVERY_VARIANCE": "Sɛbɛn tɛ jauge ɲɔgɔn ye"
+  "portal.fuel.flag.DELIVERY_VARIANCE": "Sɛbɛn tɛ jauge ɲɔgɔn ye",
+  "portal.integrity.rule.RULE-FUEL-07.title": "Mashini ladili baara waati kɔ",
+  "portal.integrity.rule.RULE-FUEL-07.description": "Mashini ladili bɛ kɛ yɔrɔ baara waati la, a ka waati sɛbɛn kɔnɔ.",
+  "portal.integrity.flag.RULE-FUEL-07": "Ladili kɛra {at, date, medium} {at, time, short}, yɔrɔ baara waati kɔ ({margin, number} minuti sɛrɛ).",
+  "portal.integrity.rule.RULE-FUEL-06.title": "Ladili baara tɛ kɔfɛ",
+  "portal.integrity.rule.RULE-FUEL-06.description": "Mashini kɔmpitɛri bɛ taa ka bɔ a ladili kɔfɛ.",
+  "portal.integrity.flag.RULE-FUEL-06": "Kɔmpitɛri tun be {current, number} la ladili in na, {previous, number} la ladili kɔrɔ la: baara {used, number}, a ka dɔgɔ ka tɛmɛ {minimum, number} kan.",
+  "portal.integrity.rule.RULE-FUEL-08.title": "Ladili dɔgɔmanw caman",
+  "portal.integrity.rule.RULE-FUEL-08.description": "Mashini tɛ ladili ni hakɛ dɔgɔmanw ye siɲɛ caman waati dɔgɔman kɔnɔ.",
+  "portal.integrity.flag.RULE-FUEL-08": "Ladili dɔgɔmanw {count, number} (litiri {small, number} ɲɛ) mashini in na waati {hours, number} kɔnɔ.",
+  "portal.integrity.threshold.minUsage": "Baara dɔgɔya ladili fila cɛ",
+  "portal.integrity.threshold.minRefuels": "Ladili dɔgɔmanw hakɛ",
+  "portal.integrity.threshold.smallPercent": "Dɔgɔman: tanki cɛmancɛ ɲɛ",
+  "portal.integrity.threshold.windowHours": "Waati yɔrɔ",
+  "portal.fuel.flag.REFUEL_OUT_OF_HOURS": "Baara waati kɔ",
+  "portal.fuel.flag.NO_USAGE_SINCE_LAST_REFUEL": "Baara tɛ kɔfɛ",
+  "portal.fuel.flag.FREQUENT_SMALL_REFUELS": "Ladili dɔgɔmanw caman"
 }

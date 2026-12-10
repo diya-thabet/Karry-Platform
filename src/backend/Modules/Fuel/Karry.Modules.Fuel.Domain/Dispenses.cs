@@ -28,6 +28,15 @@ public static class DispenseFlags
 
     /// <summary>The attendant signed as the receiver too: no second person saw it.</summary>
     public const string ReceiverIsAttendant = "RECEIVER_IS_ATTENDANT";
+
+    /// <summary>The refuel was made while the site was not working (RULE-FUEL-07).</summary>
+    public const string OutOfHours = "REFUEL_OUT_OF_HOURS";
+
+    /// <summary>The machine's meter has barely moved since its last refuel (RULE-FUEL-06).</summary>
+    public const string NoUsage = "NO_USAGE_SINCE_LAST_REFUEL";
+
+    /// <summary>Several small refuels of this machine in a short time (RULE-FUEL-08).</summary>
+    public const string FrequentSmall = "FREQUENT_SMALL_REFUELS";
 }
 
 /// <summary>The rules a refuel is checked by when it arrives.</summary>
