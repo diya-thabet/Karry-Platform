@@ -102,6 +102,9 @@ public static class IntegrityRules
     /// <summary>A storage whose opening + deliveries − dispenses − closing dip is off by more than the tolerance and the dipstick (US-P3-FUEL-04 AC3).</summary>
     public const string TankVariance = "RULE-FUEL-04";
 
+    /// <summary>A refuel that makes the machine burn far above its usual rate (US-P3-FUEL-07 AC2).</summary>
+    public const string FuelConsumption = "RULE-FUEL-05";
+
     /// <summary>A fact signed by someone who may not sign on the site's tablets (threat R-13).</summary>
     public const string UnknownSigner = "RULE-FO-09";
 

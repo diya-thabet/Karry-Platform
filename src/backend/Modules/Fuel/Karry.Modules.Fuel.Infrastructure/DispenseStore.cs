@@ -20,6 +20,11 @@ internal sealed class DispenseStore(FuelDbContext db) : IDispenseStore
         await db.Dispenses.AsNoTracking().Where(d => d.AssetId == assetId && d.At < until).OrderByDescending(d => d.At).Take(take)
             .Select(d => new EarlierRefuel(d.At, d.Litres, d.MeterId, d.MeterReading)).ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<RecordedRefuel>> SinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+        await db.Dispenses.AsNoTracking().Where(d => d.At >= since).OrderBy(d => d.At).ThenBy(d => d.Id)
+            .Select(d => new RecordedRefuel { Id = d.Id.Value, AssetId = d.AssetId, At = d.At, Litres = d.Litres, MeterId = d.MeterId, MeterReading = d.MeterReading })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public async Task AddAsync(FuelDispense delivery, CancellationToken cancellationToken)
     {
         db.Dispenses.Add(delivery);

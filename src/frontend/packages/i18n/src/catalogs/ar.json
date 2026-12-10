@@ -2507,5 +2507,11 @@
   "portal.fuel.reconciliation.no_closing": "لا يوجد بعد قياس يختم هذه الأيام.",
   "portal.fuel.reconciliation.ruleOff": "قاعدة الفرق معطَّلة: لا يُرفع أي تنبيه.",
   "portal.fuel.reconciliation.badPeriod": "اختر من 1 إلى {days, number} يومًا، من الأقدم إلى الأحدث.",
-  "portal.fuel.openStorage": "فتح الخزان"
+  "portal.fuel.openStorage": "فتح الخزان",
+  "portal.integrity.rule.RULE-FUEL-05.title": "استهلاك وقود أعلى بكثير من المعتاد",
+  "portal.integrity.rule.RULE-FUEL-05.description": "استهلكت آلة بين تزويدين أكثر بكثير في الساعة أو الكيلومتر مما تستهلكه عادةً هي أو نوعها.",
+  "portal.integrity.flag.RULE-FUEL-05": "استهلكت {asset} بين آخر تزويدين {rate, number} لتر لكل {unit}، أي أكثر بنسبة {percent, number} % من المعتاد {expected, number} لتر لكل {unit} ({samples, number} فترة {source, select, asset {للآلة نفسها} other {لنوعها}}).",
+  "portal.integrity.threshold.deviationPercent": "الزيادة عن المعدل المعتاد",
+  "portal.integrity.threshold.robustZ": "درجة متينة تتجاوز",
+  "portal.integrity.threshold.minIntervals": "الفترات المطلوبة"
 }

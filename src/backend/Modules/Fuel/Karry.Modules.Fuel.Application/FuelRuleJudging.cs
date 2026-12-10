@@ -43,8 +43,12 @@ public sealed record DeliveryVarianceFinding
 /// Judges signed fuel records against the fuel rules (ADR-0046, ADR-0036 §3) in the upload's transaction, so the record and
 /// its integrity flags commit together. A switched-off rule judges nothing and opens no flag.
 /// </summary>
-public sealed class FuelRuleJudging(IIntegrityFlags integrity, TankVarianceJudging tank)
+public sealed class FuelRuleJudging(IIntegrityFlags integrity, TankVarianceJudging tank, ConsumptionJudging consumption)
 {
+    /// <summary>Judges again a machine's consumption from a refuel just stored (RULE-FUEL-05, see <see cref="ConsumptionJudging"/>).</summary>
+    public Task JudgeConsumptionAsync(ArrivingRefuel arriving, ISyncTransaction transaction, CancellationToken cancellationToken) =>
+        consumption.JudgeAsync(arriving, transaction, cancellationToken);
+
     /// <summary>Reconciles again the days a record just stored belongs to, and keeps RULE-FUEL-04's flags in step (see <see cref="TankVarianceJudging"/>).</summary>
     public Task JudgeTankAsync(FuelStorage storage, DateTimeOffset at, ISyncTransaction transaction, CancellationToken cancellationToken) =>
         tank.JudgeAsync(storage, at, transaction, cancellationToken);

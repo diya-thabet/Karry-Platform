@@ -91,6 +91,7 @@ const explained: Record<string, readonly string[]> = {
   "RULE-FUEL-02": ["litres", "tank", "margin"],
   "RULE-FUEL-03": ["reading", "expected", "tolerance"],
   "RULE-FUEL-04": ["storage", "day", "variance", "percent", "tolerance", "uncertainty"],
+  "RULE-FUEL-05": ["asset", "meterKind", "rate", "expected", "percent", "source", "samples"],
   "RULE-FUEL-06": ["current", "previous", "used", "minimum"],
   "RULE-FUEL-07": ["at", "margin"],
   "RULE-FUEL-08": ["count", "small", "hours"],
@@ -110,6 +111,10 @@ function fuelExplanation(t: TFunction, rule: string, d: IntegrityFlag["details"]
       // A site day: noon keeps the same date in every time zone the portal is read in.
       return t("portal.integrity.flag.RULE-FUEL-04", {
         storage: d.storage ?? "", day: new Date(`${d.day ?? ""}T12:00:00`), variance: n("variance"), percent: n("percent"), tolerance: n("tolerance"), uncertainty: n("uncertainty"),
+      });
+    case "RULE-FUEL-05":
+      return t("portal.integrity.flag.RULE-FUEL-05", {
+        asset: d.asset ?? "", unit: d.meterKind === "hours" ? "h" : "km", rate: n("rate"), expected: n("expected"), percent: n("percent"), source: d.source ?? "", samples: n("samples"),
       });
     case "RULE-FUEL-06":
       return t("portal.integrity.flag.RULE-FUEL-06", { current: n("current"), previous: n("previous"), used: n("used"), minimum: n("minimum") });

@@ -2507,5 +2507,11 @@
   "portal.fuel.reconciliation.no_closing": "ߖߊߎߜ߭ߋ ߛߌ ߡߊ ߣߌ߲ ߘߏ߲ߥ ߘߊߕߎߜ߭ߎ ߝߐߟߐ.",
   "portal.fuel.reconciliation.ruleOff": "ߘߊ߲ߝߊߙߊ ߛߊߙߌߦߊ ߝߊߜ߭ߊߟߋ߲ ߘߏ߲ : ߕߊ߯ߡߊߛߌߦߍ߲ ߛߌ ߕߍ ߥߎߟߌ.",
   "portal.fuel.reconciliation.badPeriod": "ߘߏ߲ ߁ ߞߊ ߛߋ {days, number} ߡߊ ߛߎߜ߭ߊ߲ߘߌ߸ ߞߐߙߐߡߊ߲ ߝߐߟߐ.",
-  "portal.fuel.openStorage": "ߕߊ߲ߞߌ ߘߊߦߍߟߍ"
+  "portal.fuel.openStorage": "ߕߊ߲ߞߌ ߘߊߦߍߟߍ",
+  "portal.integrity.rule.RULE-FUEL-05.title": "ߕߎߟߏ߲ ߘߏ߲ߣߋ߲ ߞߊ ߗߊ ߞߏߛߍߓߍ",
+  "portal.integrity.rule.RULE-FUEL-05.description": "ߡߊߛߌ߲ ߘߐ ߦߋ ߕߎߟߏ߲ ߗߊߡߊ߲ ߘߏ߲ ߥߊ߯ߕߌ ߥߊߟߌߡߊ ߞߌߟߏߡߍߕߌߙߌ ߞߋߟߋ߲ ߣߊ߸ ߞߊ ߕߍߡߍ ߊ ߟߊߘߊߟߋ߲ ߞߊ߲.",
+  "portal.integrity.flag.RULE-FUEL-05": "{asset} ߦߋ ߟߌߕߌߙߌ {rate, number} ߘߏ߲ {unit} ߞߋߟߋ߲ ߣߊ߸ ߞߊ ߕߍߡߍ ߟߌߕߌߙߌ {expected, number} ߘߏ߲ {unit} ߞߋߟߋ߲ ߣߊ ߞߊ߲ ߣߌ {percent, number} % ߦߋ ({samples, number} ߥߊ߯ߕߌ߸ {source, select, asset {ߊ ߦߍߙߍ ߕߊ} other {ߊ ߛߎߜ߭ߎߦߊ ߕߊ}}).",
+  "portal.integrity.threshold.deviationPercent": "ߕߍߡߍߣߌ߲ ߟߊߘߊߟߋ߲ ߞߊ߲",
+  "portal.integrity.threshold.robustZ": "ߖߊߕߋ ߜߍߟߍ߲ ߕߍߡߍߣߌ߲",
+  "portal.integrity.threshold.minIntervals": "ߥߊ߯ߕߌ ߤߊߞߍ ߥߊߖߌߓߌ"
 }
