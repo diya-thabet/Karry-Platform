@@ -1,0 +1,68 @@
+---
+title: "ADR-0053: The monthly savings and integrity report"
+area: adr
+tags: [adr, phase-3, p3-13, report, savings, fuel, documents]
+source: "US-P3-INT-02; Phase 3 sub-phase plan (sub-phases.md, P3.13)"
+status: proposed
+last_updated: 2026-12-10
+---
+
+# ADR-0053: The monthly savings and integrity report
+
+> [Docs index](../README.md) › [ADRs](README.md) · [P3.13 slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.13-plan.md)
+
+- **Status:** Proposed (2026-12-10, P3.13)
+- **Date:** 2026-12-10
+
+## Context
+
+Executives get one document a month: what was found, what was fixed, and an estimate of the fuel it saved. An estimate
+nobody can check is worse than none, and no record holds a fuel price.
+
+## Decision
+
+### 1. When and for what
+
+One report per company and calendar month, made on the 1st of the next month on the company's clock (its time zone),
+or at the first run after it if the job was down. It holds what had reached the server by then, and says so.
+
+### 2. Fuel saved
+
+A machine's **baseline** is its first three months with measured use, all before the reported month, with at least 8
+intervals between them. It does not move afterwards, so a lasting improvement stays visible.
+
+```
+rate          = litres ÷ use                       (measured intervals only; hours and km apart)
+saved litres  = baseline rate × month's use − month's litres
+```
+
+A negative figure means the machine burnt more. A machine without a baseline is counted and not compared. Estimates
+(a failed meter) are left out. The worked example is in `FuelSavingsTests`.
+
+### 3. Value
+
+The company sets its fuel price per litre for a month, in its own currency; the report uses the latest price set for
+that month or an earlier one and names it. With no price, the report gives litres and no value.
+
+### 4. The document
+
+Its content hash is computed from the figures alone (sorted, invariant, no time of making). It is issued once per
+company and month: asking again returns the same envelope. The public verification page shows that the document is
+genuine, whose it is and for which month, not its figures. The e-mail carries a link to the portal, not the file.
+
+### 5. Where it lives
+
+Documents makes it; every figure comes through the owning module's contracts.
+
+## Consequences
+
+- No value is claimed in a company's first three months of refuels, or without a price.
+- A saving is a difference of rates, not proof of its cause: the report says so.
+
+## Alternatives considered
+
+| Option | Why not |
+|---|---|
+| The three months before each report as the baseline | A saving would vanish once it became the habit |
+| A price on each delivery | Changes the signed delivery record and the tablet; many sites do not see the invoice |
+| Comparing the company's total litres | More work burns more fuel: only a rate compares |
