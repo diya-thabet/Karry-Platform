@@ -46,6 +46,9 @@ public sealed partial class MaskingSuite : IDisposable
         ["MoneyInput.amount"] = "A generic amount with its currency: the property holding it carries the marker (CustomerInput.CreditLimit, sales.customers.credit-limit).",
         ["PriceQuoteResponse.priceListId"] = "The identifier of the price list version that gave the price, not a price (the unit price is sales.prices.unit-price).",
         ["ConsumptionLine.rate"] = "A machine's fuel burnt per hour or per kilometre, not a price or any money.",
+        ["IntervalPoint.rate"] = "The same burn rate, as a point of the fuel dashboard.",
+        ["TypeRate.rate"] = "The burn rate of a machine type, not a price or any money.",
+        ["FuelBoard.rates"] = "The list of those burn rates.",
     };
 
     /// <summary>Success responses that are not JSON (files): each must be written with <see cref="SensitiveExport"/>.</summary>

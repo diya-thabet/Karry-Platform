@@ -9268,6 +9268,72 @@
         }
       }
     },
+    "/api/v1/fuel/dashboard": {
+      "get": {
+        "tags": [
+          "ConsumptionEndpoints"
+        ],
+        "operationId": "ReadFuelDashboard",
+        "parameters": [
+          {
+            "name": "SiteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "From",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "To",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuelDashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fuel/machines/{assetId}/consumption": {
       "get": {
         "tags": [
@@ -18328,6 +18394,80 @@
         },
         "description": "The open flags of one rule and severity."
       },
+      "FuelBoard": {
+        "required": [
+          "rates",
+          "months",
+          "intervals",
+          "intervalCount",
+          "topDeviations",
+          "heat"
+        ],
+        "type": "object",
+        "properties": {
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TypeRate"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthLitres"
+            }
+          },
+          "intervals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntervalPoint"
+            },
+            "description": "The intervals with a rate, oldest first: all of them up to int FuelBoard.MostPoints, beyond that every anomaly and\nthe newest of the others."
+          },
+          "intervalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "How many intervals the period has, shown or not.",
+            "format": "int32"
+          },
+          "topDeviations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntervalPoint"
+            },
+            "description": "The intervals that burnt the most litres above their usual rate. Litres, not percent: a small refuel far above\nnormal matters less than a large one somewhat above, and litres compare hour and kilometre machines. Estimated\nintervals stay out: their usage is too low (the meter did not count), so their excess would be most of the refuel."
+          },
+          "heat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeatCell"
+            }
+          }
+        },
+        "description": "The consumption figures of a fuel dashboard (US-P3-FUEL-08)."
+      },
+      "FuelDashboard": {
+        "required": [
+          "consumption",
+          "tanks"
+        ],
+        "type": "object",
+        "properties": {
+          "consumption": {
+            "$ref": "#/components/schemas/FuelBoard"
+          },
+          "tanks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TankMonth"
+            }
+          }
+        },
+        "description": "The fuel dashboard of one site: its consumption figures and its storages' monthly variances."
+      },
       "HaulerInput": {
         "required": [
           "name",
@@ -18410,6 +18550,41 @@
             "type": "string"
           }
         }
+      },
+      "HeatCell": {
+        "required": [
+          "day",
+          "assetId",
+          "assetCode",
+          "litres"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetCode": {
+            "type": "string"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "anomaly": {
+            "type": "boolean",
+            "description": "An interval that ended that day was above normal."
+          }
+        },
+        "description": "What one machine took on one day."
       },
       "HoldListResponse": {
         "required": [
@@ -19003,6 +19178,107 @@
           }
         },
         "description": "An entity a flag is about or linked to."
+      },
+      "IntervalPoint": {
+        "required": [
+          "assetId",
+          "assetCode",
+          "dispenseId",
+          "storageId",
+          "previousDispenseId",
+          "previousStorageId",
+          "at",
+          "litres",
+          "usage",
+          "meterKind",
+          "rate"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetCode": {
+            "type": "string"
+          },
+          "dispenseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousDispenseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousStorageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "usage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "Hours or kilometres, as string IntervalPoint.MeterKind says.",
+            "format": "double"
+          },
+          "meterKind": {
+            "type": "string"
+          },
+          "rate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "usual": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The usual rate it is compared with; null while there is too little history.",
+            "format": "double"
+          },
+          "excessLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The litres above what the usual rate would have burnt for the same work (never below zero).",
+            "format": "double"
+          },
+          "estimated": {
+            "type": "boolean"
+          },
+          "anomaly": {
+            "type": "boolean",
+            "description": "Judged on read with the company's current limits (ADR-0047): not the open flags of the integrity dashboard, which a\ncase may have closed."
+          }
+        },
+        "description": "One interval as a point: what it worked, what it burnt, and the two refuels it lies between (the drill-down)."
       },
       "InviteUser": {
         "required": [
@@ -19883,6 +20159,37 @@
         },
         "description": "Sensitive field `sales.customers.credit-limit`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
         "x-karry-sensitive": "sales.customers.credit-limit"
+      },
+      "MonthLitres": {
+        "required": [
+          "month",
+          "litres",
+          "refuels"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "refuels": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "The litres filled in one calendar month."
       },
       "MovementTotals": {
         "required": [
@@ -23874,6 +24181,63 @@
           }
         }
       },
+      "TankMonth": {
+        "required": [
+          "storageId",
+          "storageCode",
+          "month",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "storageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storageCode": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "description": "As the reconciliation answers: `reconciled`, `no_opening` or `no_closing`."
+          },
+          "variance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "variancePercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "toleranceLitres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "exceeds": {
+            "type": "boolean"
+          }
+        },
+        "description": "What one storage's records could not account for in one month (RULE-FUEL-04, ADR-0046)."
+      },
       "TareInput": {
         "required": [
           "kg",
@@ -24540,6 +24904,50 @@
           }
         },
         "description": "A truck. `Plate` as written; `PlateKey` what plates are compared on. `Status`: active, unverified\n(created at the desk, flagged until verified) or archived. Masses in kg."
+      },
+      "TypeRate": {
+        "required": [
+          "assetType",
+          "meterKind",
+          "litres",
+          "usage",
+          "rate"
+        ],
+        "type": "object",
+        "properties": {
+          "assetType": {
+            "type": "string"
+          },
+          "meterKind": {
+            "type": "string"
+          },
+          "litres": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "The litres of the intervals whose usage is known (not every litre the type took).",
+            "format": "double"
+          },
+          "usage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "rate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "What a machine type burns per hour or per kilometre: the two are never added together."
       },
       "UnknownTruckInput": {
         "required": [
