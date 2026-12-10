@@ -2,9 +2,10 @@ import { AlertTriangle, Droplets, Fuel, Gauge } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "@karry/i18n";
 import { EmptyState, ErrorState, PageHeader, PageSkeleton, SelectField, StatCard } from "@karry/ui";
+import { useAccess } from "../app/api";
 import { useSiteNames } from "../assets/api";
 import { Trail } from "../shell/Trail";
-import { useStorages } from "./api";
+import { StoragesReadPermission, useStorages } from "./api";
 import { dashboardPeriods, lastDays, useFuelDashboard, type FuelDashboard } from "./dashboardApi";
 import { Intervals, Months, Rates, Tanks } from "./DashboardTables";
 import { useFuelFormat } from "./format";
@@ -25,8 +26,19 @@ function useFirstFuelSite(): string {
   return (sites.find((site) => storages.data?.some((storage) => storage.siteId === site.id)) ?? sites[0])?.id ?? "";
 }
 
-/** One site's fuel at a glance (US-P3-FUEL-08), with the way down to the refuels behind each figure. */
+/** The dashboard for who may read the storages; anyone else is told, not left waiting. */
 export function FuelDashboardPage() {
+  const { t } = useTranslation();
+  const { loaded, can } = useAccess();
+  if (loaded && !can(StoragesReadPermission)) {
+    return <EmptyState title={t("portal.fuel.dashboard.notAllowed")} />;
+  }
+
+  return <SiteDashboard />;
+}
+
+/** One site's fuel at a glance (US-P3-FUEL-08), with the way down to the refuels behind each figure. */
+function SiteDashboard() {
   const { t } = useTranslation();
   const { sites } = useSiteNames();
   const [chosen, setChosen] = useState("");

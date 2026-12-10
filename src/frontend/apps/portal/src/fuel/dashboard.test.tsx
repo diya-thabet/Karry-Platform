@@ -31,9 +31,9 @@ const dashboard: FuelDashboard = {
   tanks: [{ storageId: tank, storageCode: "CUV-01", month, status: "reconciled", variance: 250, variancePercent: 5, toleranceLitres: 25, exceeds: true }],
 };
 
-async function renderPage(language: "fr" | "en" | "ar" | "emk" | "nqo" = "en", found: FuelDashboard = dashboard) {
+async function renderPage(language: "fr" | "en" | "ar" | "emk" | "nqo" = "en", found: FuelDashboard = dashboard, permissions = reader) {
   const api = fakeApi({
-    permissions: reader, sites: [nord], fuelDashboard: found,
+    permissions, sites: [nord], fuelDashboard: found,
     storages: [{ id: tank, siteId: nord.id, code: "CUV-01", kind: "tank", product: "diesel", name: "Cuve", capacityLitres: 20000, status: "active", version: '"1"' }],
   });
   const i18n = await createI18n({ language, pseudo: false });
@@ -59,6 +59,21 @@ describe("the fuel dashboard (US-P3-FUEL-08)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "PEL-01" }));
 
     expect(await screen.findByRole("table", { name: "One machine's refuels" })).toBeInTheDocument();
+  });
+
+  it("names each month, and marks a day above normal in words", async () => {
+    await renderPage();
+
+    const months = await screen.findByRole("table", { name: "Litres per month" });
+    const named = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}T00:00:00Z`));
+    expect(within(months).getByText(named)).toBeInTheDocument();
+    expect(screen.getByText(/300 L, above normal/)).toBeInTheDocument();
+  });
+
+  it("tells someone who may not read the storages", async () => {
+    await renderPage("en", dashboard, ["organization.sites.read"]);
+
+    expect(await screen.findByText("You do not have access to the fuel dashboard.")).toBeInTheDocument();
   });
 
   it("says when a period has nothing", async () => {

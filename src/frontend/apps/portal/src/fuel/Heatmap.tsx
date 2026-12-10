@@ -48,7 +48,7 @@ export function Heatmap({ cells, days, onSelect }: { cells: HeatCell[]; days: st
                   <rect key={day} x={i * cell} y={0} width={cell - 1} height={cell * 2 - 1}
                     className={found?.anomaly ? "text-primary stroke-danger" : "text-primary"} strokeWidth={found?.anomaly ? 2 : 0}
                     fill="currentColor" opacity={found ? 0.25 + 0.75 * (Number(found.litres) / most) : 0.07}>
-                    {found && <title>{t("portal.fuel.dashboard.heat.cell", { day: format.day(day), litres: format.number(found.litres) })}</title>}
+                    {found && <title>{t(found.anomaly ? "portal.fuel.dashboard.heat.cellAbove" : "portal.fuel.dashboard.heat.cell", { day: format.day(day), litres: format.number(found.litres) })}</title>}
                   </rect>
                 );
               })}

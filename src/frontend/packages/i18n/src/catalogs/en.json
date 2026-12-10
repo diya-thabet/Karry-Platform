@@ -2652,5 +2652,7 @@
   "portal.fuel.dashboard.heat.recent": "The last {days, number} days of the period.",
   "portal.fuel.dashboard.heat.label": "{asset}: refuelled on {days, number} days",
   "portal.fuel.dashboard.heat.cell": "{day}: {litres} L",
-  "portal.fuel.dashboard.drill": "One machine's refuels"
+  "portal.fuel.dashboard.drill": "One machine's refuels",
+  "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} L, above normal",
+  "portal.fuel.dashboard.notAllowed": "You do not have access to the fuel dashboard."
 }

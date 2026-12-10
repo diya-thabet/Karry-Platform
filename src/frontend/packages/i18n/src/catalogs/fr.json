@@ -2652,5 +2652,7 @@
   "portal.fuel.dashboard.heat.recent": "Les {days, number} derniers jours de la période.",
   "portal.fuel.dashboard.heat.label": "{asset} : plein sur {days, number} jours",
   "portal.fuel.dashboard.heat.cell": "{day} : {litres} L",
-  "portal.fuel.dashboard.drill": "Les pleins d’un engin"
+  "portal.fuel.dashboard.drill": "Les pleins d’un engin",
+  "portal.fuel.dashboard.heat.cellAbove": "{day} : {litres} L, au-dessus de la normale",
+  "portal.fuel.dashboard.notAllowed": "Vous n’avez pas accès au tableau carburant."
 }

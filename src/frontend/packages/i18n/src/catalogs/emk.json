@@ -2652,5 +2652,7 @@
   "portal.fuel.dashboard.heat.recent": "Waati tele {days, number} laban.",
   "portal.fuel.dashboard.heat.label": "{asset}: tulon kɛra a la tele {days, number}",
   "portal.fuel.dashboard.heat.cell": "{day}: {litres} L",
-  "portal.fuel.dashboard.drill": "Masinɛ kelen tulonkɛlilu"
+  "portal.fuel.dashboard.drill": "Masinɛ kelen tulonkɛlilu",
+  "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} L, a cayara",
+  "portal.fuel.dashboard.notAllowed": "I tɛ se ka tulon walanda lajɛ."
 }

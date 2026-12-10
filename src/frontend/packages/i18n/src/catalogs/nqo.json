@@ -2652,5 +2652,7 @@
   "portal.fuel.dashboard.heat.recent": "ߥߊ߯ߕߌ ߕߋߟߋ {days, number} ߟߊߓߊ߲.",
   "portal.fuel.dashboard.heat.label": "{asset}: ߕߎߟߏ߲ ߞߍߙߊ ߊ ߟߊ ߕߋߟߋ {days, number}",
   "portal.fuel.dashboard.heat.cell": "{day}: {litres} ߟ",
-  "portal.fuel.dashboard.drill": "ߡߊߛߌߣߍ ߞߋߟߋ߲ ߕߎߟߏ߲ߞߍߟߌߟߎ"
+  "portal.fuel.dashboard.drill": "ߡߊߛߌߣߍ ߞߋߟߋ߲ ߕߎߟߏ߲ߞߍߟߌߟߎ",
+  "portal.fuel.dashboard.heat.cellAbove": "{day}: {litres} ߟ߸ ߊ ߗߊߦߊߙߊ",
+  "portal.fuel.dashboard.notAllowed": "ߌ ߕߍ ߛߋ ߞߊ ߕߎߟߏ߲ ߥߊߟߊ߲ߘߊ ߟߊߖߍ."
 }
