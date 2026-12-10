@@ -2515,5 +2515,22 @@
   "portal.integrity.threshold.robustZ": "Score robuste au-delà de",
   "portal.integrity.threshold.minIntervals": "Intervalles nécessaires",
   "portal.integrity.flag.RULE-FUEL-05.estimated": "Le compteur était en panne pendant cet intervalle : le taux est une estimation.",
-  "portal.integrity.threshold.estimatedDeviationPercent": "Dépassement toléré quand le taux est estimé"
+  "portal.integrity.threshold.estimatedDeviationPercent": "Dépassement toléré quand le taux est estimé",
+  "portal.fuel.consumption": "Consommation de carburant",
+  "portal.fuel.consumption.empty": "Il faut deux pleins avec relevé du compteur avant de pouvoir calculer.",
+  "portal.fuel.consumption.usage": "Travaillé",
+  "portal.fuel.consumption.rate": "Consommé",
+  "portal.fuel.consumption.usual": "Habituel",
+  "portal.fuel.consumption.state": "Constat",
+  "portal.fuel.consumption.anomaly": "Au-dessus de la normale",
+  "portal.fuel.consumption.estimated": "Estimé",
+  "portal.fuel.consumption.perUnit": "{value} L/{unit}",
+  "portal.fuel.consumption.explainTitle": "{at, date, medium} : {percent, number} % de carburant de plus que d’habitude",
+  "portal.fuel.consumption.interval": "Entre les pleins du {from} et du {to} : {litres, number} L pour {usage, number} {unit}.",
+  "portal.fuel.consumption.basis": "Soit {rate, number} L/{unit} ; on attendait {expected, number} L/{unit}, d’après {samples, number} intervalles {source, select, asset {de cette machine} other {de son type}}.",
+  "portal.fuel.consumption.causes": "À vérifier :",
+  "portal.fuel.consumption.cause.theft": "Du carburant qui n’a pas servi au travail : fuite ou prélèvement.",
+  "portal.fuel.consumption.cause.reading": "Un relevé de compteur mal saisi à l’un des deux pleins.",
+  "portal.fuel.consumption.cause.work": "Un travail plus lourd que d’habitude : terrain, charge, ralenti.",
+  "portal.fuel.consumption.cause.fault": "Une panne : fuite, injecteurs, filtres."
 }

@@ -2515,5 +2515,22 @@
   "portal.integrity.threshold.robustZ": "ߖߊߕߋ ߜߍߟߍ߲ ߕߍߡߍߣߌ߲",
   "portal.integrity.threshold.minIntervals": "ߥߊ߯ߕߌ ߤߊߞߍ ߥߊߖߌߓߌ",
   "portal.integrity.flag.RULE-FUEL-05.estimated": "ߞߏ߲ߕߍߙߌ ߕߌߢߊߣߌ߲ ߟߋ ߥߊ߯ߕߌ ߌ߲ ߞߐߣߐ: ߖߊߕߋ ߌ߲ ߦߋ ߡߌ߯ߙߌߦߊ ߟߋ ߦߋ.",
-  "portal.integrity.threshold.estimatedDeviationPercent": "ߕߍߡߍߣߌ߲ ߟߊߘߊߟߋ߲ ߞߊ߲߸ ߣߌ ߊ ߡߌ߯ߙߌߟߊ ߟߋ"
+  "portal.integrity.threshold.estimatedDeviationPercent": "ߕߍߡߍߣߌ߲ ߟߊߘߊߟߋ߲ ߞߊ߲߸ ߣߌ ߊ ߡߌ߯ߙߌߟߊ ߟߋ",
+  "portal.fuel.consumption": "ߕߎߟߏ߲ ߘߏ߲ߣߋ߲",
+  "portal.fuel.consumption.empty": "ߕߎߟߏ߲ ߘߏ߲ ߛߌߢߍ ߝߌߟߊ ߣߌ ߞߏ߲ߕߍߙߌ ߞߊߟߊ߲ߣߌ ߘߋ ߥߊߖߌߓߌ ߛߊߣߌ ߖߊߕߋ ߦߋ ߞߍ.",
+  "portal.fuel.consumption.usage": "ߓߊ߯ߙߊ",
+  "portal.fuel.consumption.rate": "ߘߏ߲ߣߋ߲",
+  "portal.fuel.consumption.usual": "ߊ ߟߊߘߊߟߋ߲",
+  "portal.fuel.consumption.state": "ߞߍߗߏߜ߭ߏ",
+  "portal.fuel.consumption.anomaly": "ߊ ߗߊߦߊߙߊ",
+  "portal.fuel.consumption.estimated": "ߡߌ߯ߙߌߦߊ",
+  "portal.fuel.consumption.perUnit": "ߟߌߕߌߙߌ {value}/{unit}",
+  "portal.fuel.consumption.explainTitle": "{at, date, medium}: ߕߎߟߏ߲ ߗߊߦߊߙߊ {percent, number} % ߞߊ ߕߍߡߍ ߊ ߟߊߘߊߟߋ߲ ߞߊ߲",
+  "portal.fuel.consumption.interval": "ߞߊ ߕߊ {from} ߕߎߟߏ߲ ߘߏ߲ ߣߊ ߞߊ ߕߊߜ߭ߊ {to} ߟߊ: ߟߌߕߌߙߌ {litres, number}߸ ߓߊ߯ߙߊ {usage, number} {unit}.",
+  "portal.fuel.consumption.basis": "ߏ ߦߋ ߟߌߕߌߙߌ {rate, number}/{unit} ߦߋ؛ ߟߌߕߌߙߌ {expected, number}/{unit} ߟߋ ߕߎ߲ ߡߊߞߐߣߐߣߋ߲߸ ߞߊ ߓߐ ߥߊ߯ߕߌ {samples, number} ߣߊ {source, select, asset {ߣߌ߲ ߡߊߛߌ߲ ߕߊ} other {ߊ ߛߎߜ߭ߎߦߊ ߕߊ}}.",
+  "portal.fuel.consumption.causes": "ߊ ߟߊߖߍ:",
+  "portal.fuel.consumption.cause.theft": "ߕߎߟߏ߲ min ߡߊ ߞߍ ߓߊ߯ߙߊ ߟߊ: ߓߐ߲ߓߐ߲ ߥߊߟߌߡߊ ߕߊߣߌ߲.",
+  "portal.fuel.consumption.cause.reading": "ߞߏ߲ߕߍߙߌ ߞߊߟߊ߲ߣߌ ߛߍߓߍ߲ߣߌ߲ ߝߌߢߍ ߣߊ ߕߎߟߏ߲ ߘߏ߲ ߞߋߟߋ߲ ߣߊ.",
+  "portal.fuel.consumption.cause.work": "ߓߊ߯ߙߊ ߜߍߟߍ߲ߡߊ߲ ߞߊ ߕߍߡߍ ߊ ߟߊߘߊߟߋ߲ ߞߊ߲: ߘߎߜ߭ߎߞߏߟߏ߸ ߘߏߣߌ߸ ߟߊߘߌߟߊ߲ ߟߊߡߊߙߊߟߌ.",
+  "portal.fuel.consumption.cause.fault": "ߕߌߢߍߣߌ߲: ߓߐ߲ߓߐ߲߸ ߌ߲ߖߍߞߌߕߍߙߌ߸ ߝߌߟߕߌߙߌ."
 }

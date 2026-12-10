@@ -2515,5 +2515,22 @@
   "portal.integrity.threshold.robustZ": "Jate gbɛlɛn tɛmɛnin",
   "portal.integrity.threshold.minIntervals": "Waati hakɛ wajibi",
   "portal.integrity.flag.RULE-FUEL-05.estimated": "Kontɛri tinyanin le waati in kɔnɔ: jate in ye miiriya le ye.",
-  "portal.integrity.threshold.estimatedDeviationPercent": "Tɛmɛnin ladalen kan, ni a miirila le"
+  "portal.integrity.threshold.estimatedDeviationPercent": "Tɛmɛnin ladalen kan, ni a miirila le",
+  "portal.fuel.consumption": "Tulon donnen",
+  "portal.fuel.consumption.empty": "Tulon don siɲɛ fila ni kontɛri kalanni de wajibi sani jate ye kɛ.",
+  "portal.fuel.consumption.usage": "Baara",
+  "portal.fuel.consumption.rate": "Donnen",
+  "portal.fuel.consumption.usual": "A ladalen",
+  "portal.fuel.consumption.state": "Kɛcogo",
+  "portal.fuel.consumption.anomaly": "A cayara",
+  "portal.fuel.consumption.estimated": "Miiriya",
+  "portal.fuel.consumption.perUnit": "litiri {value}/{unit}",
+  "portal.fuel.consumption.explainTitle": "{at, date, medium}: tulon cayara {percent, number} % ka tɛmɛ a ladalen kan",
+  "portal.fuel.consumption.interval": "K’a ta {from} tulon don na ka taga {to} la: litiri {litres, number}, baara {usage, number} {unit}.",
+  "portal.fuel.consumption.basis": "O ye litiri {rate, number}/{unit} ye; litiri {expected, number}/{unit} le tun makɔnɔnen, ka bɔ waati {samples, number} na {source, select, asset {nin masin ta} other {a suguya ta}}.",
+  "portal.fuel.consumption.causes": "A lajɛ:",
+  "portal.fuel.consumption.cause.theft": "Tulon min ma kɛ baara la: bɔnbɔn walima tanin.",
+  "portal.fuel.consumption.cause.reading": "Kontɛri kalanni sɛbɛnnin fiɲɛ na tulon don kelen na.",
+  "portal.fuel.consumption.cause.work": "Baara gbɛlɛnman ka tɛmɛ a ladalen kan: dugukolo, doni, ladilan lamarali.",
+  "portal.fuel.consumption.cause.fault": "Tiɲɛnin: bɔnbɔn, injɛkitɛri, filtiri."
 }

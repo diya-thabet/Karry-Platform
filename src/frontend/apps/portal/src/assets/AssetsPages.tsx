@@ -8,6 +8,8 @@ import { useAccess, useApi, useCurrentTenant } from "../app/api";
 import { VersionConflict } from "../app/VersionConflict";
 import { handlesVersionConflict, isVersionConflict } from "../app/conflicts";
 import { useRecordDraft } from "../app/recordDraft";
+import { ConsumptionPanel } from "../fuel/ConsumptionPanel";
+import { StoragesReadPermission } from "../fuel/api";
 import { HoldsReadPermission } from "../holds/HoldsPage";
 import { FlagsReadPermission } from "../integrity/api";
 import { Trail } from "../shell/Trail";
@@ -190,6 +192,7 @@ export function AssetPage({ assetId }: { assetId?: string }) {
         <AssetForm key={asset.data.id} asset={asset.data} />
         <PlacePanel asset={asset.data} />
         <FuelTankPanel asset={asset.data} />
+        {can(StoragesReadPermission) && <ConsumptionPanel assetId={asset.data.id} />}
         <div className="grid gap-8 lg:grid-cols-2">
           <PhotoPanel asset={asset.data} />
           <LabelPanel asset={asset.data} />
