@@ -24,12 +24,16 @@ public static class IntegrityPermissions
     /// </summary>
     public const string RulesManage = "integrity.rules.manage";
 
+    /// <summary>Open a case about flags of the caller's sites, assign it and comment on it (ADR-0048). Resolving takes <see cref="FlagsSettle"/>.</summary>
+    public const string CasesManage = "integrity.cases.manage";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(FlagsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Controller, Roles.SiteManager, Roles.MaintenancePlanner),
         new(FlagsSettle, ScopeKind.Site, privileged: true, Roles.TenantAdmin, Roles.Controller, Roles.SiteManager),
         new(RulesManage, ScopeKind.Tenant, privileged: true, Roles.TenantAdmin),
+        new(CasesManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.Executive, Roles.Controller, Roles.SiteManager),
     ];
 }
 

@@ -73,6 +73,8 @@ public sealed class IntegrityModule : IModule
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("DeclineIntegrityFlagSettlement");
 
+        CaseEndpoints.Map(endpoints);
+
         // Everyone who reads flags may see the thresholds that raised them.
         endpoints.MapGet("/rules", ListRulesAsync)
             .RequirePermission(IntegrityPermissions.FlagsRead)

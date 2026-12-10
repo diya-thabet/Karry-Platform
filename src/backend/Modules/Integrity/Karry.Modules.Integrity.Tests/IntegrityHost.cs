@@ -64,6 +64,7 @@ public sealed class IntegrityHost : IAsyncLifetime
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new IntegrityModule(), new Trust.Api.TrustModule()]);
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, Roles, SiteOf);
         builder.Services.AddSingleton<IReviewers>(new Linked(FieldAccountOf));
+        builder.Services.AddSingleton<IUserNames, KnownUsers>();
         builder.Services.AddSingleton<IFlagParticipants>(new Signers(SignedBy));
         builder.Services.AddSingleton<Notifications.Contracts.INotices>(Notices);
         app = builder.Build();
@@ -89,6 +90,16 @@ public sealed class IntegrityHost : IAsyncLifetime
             await server.DisposeAsync();
         }
     }
+}
+
+/// <summary>The company's office users are the administrators of the tests.</summary>
+internal sealed class KnownUsers : IUserNames
+{
+    public Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(subjects.Where(s => s.StartsWith("admin-", StringComparison.Ordinal)).ToDictionary(s => s, s => s));
+
+    public Task<IReadOnlyDictionary<Guid, string>> ByIdAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
 }
 
 internal sealed class Linked(ConcurrentDictionary<string, Guid> links) : IReviewers
