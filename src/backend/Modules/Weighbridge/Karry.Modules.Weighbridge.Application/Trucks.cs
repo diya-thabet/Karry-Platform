@@ -93,12 +93,25 @@ public interface IHaulerStore
     Task<bool> TrySaveAsync(Hauler hauler, CancellationToken cancellationToken);
 }
 
+/// <summary>Which trucks a search asks for; a part left out does not narrow it.</summary>
+public sealed record TruckSearch
+{
+    /// <summary>Letters and digits of a plate, or a part of one.</summary>
+    public string? PlateKey { get; init; }
+
+    public TruckStatus? Status { get; init; }
+
+    public Guid? HaulerId { get; init; }
+
+    public required int Limit { get; init; }
+}
+
 public interface ITruckStore
 {
     Task<Truck?> FindAsync(TruckId id, CancellationToken cancellationToken);
 
-    /// <summary>Trucks whose plate key contains <paramref name="plateKey"/> (any part of the plate), best match first.</summary>
-    Task<IReadOnlyList<Truck>> SearchAsync(string? plateKey, TruckStatus? status, Guid? haulerId, int limit, CancellationToken cancellationToken);
+    /// <summary>Trucks whose plate key contains the asked one (any part of the plate), best match first.</summary>
+    Task<IReadOnlyList<Truck>> SearchAsync(TruckSearch search, CancellationToken cancellationToken);
 
     /// <summary>
     /// Saves with its events, then runs <paramref name="alsoInTransaction"/> on the same connection and transaction (the
@@ -232,7 +245,7 @@ public sealed class TruckOperations(
         }
 
         var key = string.IsNullOrWhiteSpace(plate) ? null : TruckRules.Key(plate);
-        return Result.Success(await store.SearchAsync(key, wanted, haulerId, MaxResults, cancellationToken).ConfigureAwait(false));
+        return Result.Success(await store.SearchAsync(new TruckSearch { PlateKey = key, Status = wanted, HaulerId = haulerId, Limit = MaxResults }, cancellationToken).ConfigureAwait(false));
     }
 
     public async Task<Result<Truck>> GetAsync(TruckId id, CancellationToken cancellationToken) =>
