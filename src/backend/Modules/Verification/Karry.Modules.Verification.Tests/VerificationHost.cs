@@ -64,6 +64,7 @@ public sealed class VerificationHost : IAsyncLifetime
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new VerificationModule(), new Trust.Api.TrustModule(), new Notifications.Api.NotificationsModule()]);
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, Roles, SiteOf);
         builder.Services.AddSingleton<IReviewers>(People);
+        builder.Services.AddSingleton<IUserNames, NoNames>();
         builder.Services.AddSingleton<IReviewableRecords>(Operated);
         builder.Services.AddSingleton<INoticeAudiences>(Audiences);
         app = builder.Build();
@@ -136,4 +137,14 @@ public sealed class RoleHolders : INoticeAudiences
     public Task<Guid?> UserIdOfAsync(string subject, CancellationToken cancellationToken) => Task.FromResult<Guid?>(null);
 
     public Task<NoticeContact?> ContactOfAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<NoticeContact?>(null);
+}
+
+/// <summary>Nobody has a name here: a ranking shows the account.</summary>
+internal sealed class NoNames : IUserNames
+{
+    public Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());
+
+    public Task<IReadOnlyDictionary<Guid, string>> ByIdAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
 }
