@@ -121,7 +121,7 @@ public interface IDeliveryStore
 /// is off (no table, a dip outside it, another site's storage, a signer no longer allowed), with flags; the variance
 /// between the note and the dips is P3.10's rule (RULE-FUEL-01), computed from what is stored here.
 /// </summary>
-public sealed class RecordDelivery(IDeliveryStore deliveries, IStorageStore storages, FuelEvidence evidence, DipLitres litres, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
+public sealed class RecordDelivery(IDeliveryStore deliveries, IStorageStore storages, FuelEvidence evidence, DipLitres litres, FuelRuleJudging judging, TimeProvider clock, ITenantContext tenant) : ISyncCommandHandler
 {
     public const string Name = "fuel.delivery.record.v1";
 
@@ -159,15 +159,22 @@ public sealed class RecordDelivery(IDeliveryStore deliveries, IStorageStore stor
         }
 
         var refused = await evidence.RecordAsync(command, transaction, signed.Payload, cancellationToken).ConfigureAwait(false);
-        return refused ?? await StoredAsync(new SignedDelivery(record, signed), command, storage, cancellationToken).ConfigureAwait(false);
+        return refused ?? await StoredAsync(new SignedDelivery(record, signed), command, storage, transaction, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<HandlerOutcome> StoredAsync(SignedDelivery signed, VerifiedCommand command, FuelStorage storage, CancellationToken cancellationToken)
+    private async Task<HandlerOutcome> StoredAsync(SignedDelivery signed, VerifiedCommand command, FuelStorage storage, ISyncTransaction transaction, CancellationToken cancellationToken)
     {
         var (record, fuel) = (signed.Record, signed.Fuel);
         var measure = record.Measure();
         var read = await litres.ReadAsync(measure, command.SiteId, cancellationToken).ConfigureAwait(false);
-        var flags = await evidence.CircumstanceFlagsAsync(new SignedAt(storage, command, fuel), cancellationToken).ConfigureAwait(false);
+        var flags = (await evidence.CircumstanceFlagsAsync(new SignedAt(storage, command, fuel), cancellationToken).ConfigureAwait(false)).ToList();
+        var variance = await judging.JudgeDeliveryAsync(
+            new DeliveryCheck { DeliveryId = record.DeliveryId, SiteId = command.SiteId, Delivered = record.DeliveredLitres, Measured = read.Measured }, cancellationToken).ConfigureAwait(false);
+        if (variance is not null)
+        {
+            flags.Add(DeliveryFlags.VarianceFromDips);
+        }
+
         var entry = new DeliveryEntry
         {
             Id = new DeliveryId(record.DeliveryId),
@@ -178,6 +185,11 @@ public sealed class RecordDelivery(IDeliveryStore deliveries, IStorageStore stor
         };
         var delivery = FuelDelivery.Record(clock, tenant.Current ?? throw new InvalidOperationException("A sync command is handled in its tenant."), entry);
         await deliveries.AddAsync(delivery, cancellationToken).ConfigureAwait(false);
+        if (variance is not null)
+        {
+            await judging.RaiseDeliveryVarianceAsync(variance, transaction, cancellationToken).ConfigureAwait(false);
+        }
+
         return delivery.Flags.Count == 0 ? new HandlerOutcome.Accepted(delivery.Id.Value) : new HandlerOutcome.Conflict(delivery.Id.Value, delivery.Flags);
     }
 

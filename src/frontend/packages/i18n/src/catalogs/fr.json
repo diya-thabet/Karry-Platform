@@ -2457,5 +2457,11 @@
   "portal.integrity.rule.RULE-FUEL-02.description": "Un ravitaillement ne met pas plus de litres dans une machine que son réservoir n’en contient, dans la marge de l’entreprise.",
   "portal.integrity.threshold.marginPercent": "Marge au-dessus du réservoir de la machine",
   "portal.integrity.flag.RULE-FUEL-02": "{litres, number} L ont été mis dans une machine dont le réservoir contient {tank, number} L (marge {margin, number} %).",
-  "portal.integrity.flags.subject.fuel_dispense": "Ravitaillements"
+  "portal.integrity.flags.subject.fuel_dispense": "Ravitaillements",
+  "portal.integrity.rule.RULE-FUEL-01.title": "Livraison différente des jauges",
+  "portal.integrity.rule.RULE-FUEL-01.description": "Le bon d’une livraison correspond à ce que les jauges mesurent, dans la tolérance de l’entreprise.",
+  "portal.integrity.threshold.variancePercent": "Tolérance entre le bon et les jauges",
+  "portal.integrity.flag.RULE-FUEL-01": "Le bon indique {delivered, number} L ; les jauges mesurent {measured, number} L ({percent, number} % d’écart, tolérance {tolerance, number} %).",
+  "portal.integrity.flags.subject.fuel_delivery": "Livraisons",
+  "portal.fuel.flag.DELIVERY_VARIANCE": "Le bon diffère des jauges"
 }

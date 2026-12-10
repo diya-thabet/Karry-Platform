@@ -2457,5 +2457,11 @@
   "portal.integrity.rule.RULE-FUEL-02.description": "Mashini kɔnɔ tanki bɛ se ka minɛ ni litiri caman ma dɔrɔn, ka bɔ ɲɛmɔgɔ kɔnɔ.",
   "portal.integrity.threshold.marginPercent": "Mashini tanki kɔnɔ sɛrɛ",
   "portal.integrity.flag.RULE-FUEL-02": "Litiri {litres, number} donna mashini kɔnɔ min tanki be litiri {tank, number} minɛ (sɛrɛ {margin, number} %).",
-  "portal.integrity.flags.subject.fuel_dispense": "Kaburanti donniw"
+  "portal.integrity.flags.subject.fuel_dispense": "Kaburanti donniw",
+  "portal.integrity.rule.RULE-FUEL-01.title": "Doni tɛ jauge ɲɔgɔn ye",
+  "portal.integrity.rule.RULE-FUEL-01.description": "Doni sɛbɛn bɛ ɲɔgɔn ye ni jauge ye, ka bɔ ɲɛmɔgɔ kɔnɔ.",
+  "portal.integrity.threshold.variancePercent": "Sɛbɛn ni jauge sɛrɛ",
+  "portal.integrity.flag.RULE-FUEL-01": "Sɛbɛn b’a fɔ litiri {delivered, number}; jauge b’a lajɛ litiri {measured, number} ({percent, number} % a ni, sɛrɛ {tolerance, number} %).",
+  "portal.integrity.flags.subject.fuel_delivery": "Bɔliw",
+  "portal.fuel.flag.DELIVERY_VARIANCE": "Sɛbɛn tɛ jauge ɲɔgɔn ye"
 }

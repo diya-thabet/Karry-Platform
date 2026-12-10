@@ -147,6 +147,7 @@ public sealed class TestIntegrity : Karry.Modules.Integrity.Contracts.IIntegrity
     /// <summary>The catalogue's defaults of the rules the Fuel handlers read.</summary>
     private static readonly Dictionary<string, IReadOnlyDictionary<string, decimal>> Defaults = new(StringComparer.Ordinal)
     {
+        ["RULE-FUEL-01"] = new Dictionary<string, decimal> { ["variancePercent"] = 1m },
         ["RULE-FUEL-02"] = new Dictionary<string, decimal> { ["marginPercent"] = 5m },
     };
 

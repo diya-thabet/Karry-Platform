@@ -16,6 +16,24 @@ public static class DeliveryFlags
 {
     /// <summary>The delivery's dips could not both be read in litres, so the measured quantity is unknown.</summary>
     public const string NotMeasurable = "DELIVERY_NOT_MEASURABLE";
+
+    /// <summary>The note's litres differ from what the dips measure by more than the company's tolerance (RULE-FUEL-01).</summary>
+    public const string VarianceFromDips = "DELIVERY_VARIANCE";
+}
+
+/// <summary>The rule a delivery is checked by when it arrives (RULE-FUEL-01).</summary>
+public static class DeliveryRules
+{
+    /// <summary>The note and the dips may differ by this much, in percent of the note, before the delivery is flagged.</summary>
+    public const decimal DefaultVariancePercent = 1m;
+
+    /// <summary>How far the dips are from the note, in percent of the note to 0.001.</summary>
+    public static decimal VariancePercent(decimal delivered, decimal measured) =>
+        delivered > 0 ? Math.Round(Math.Abs(delivered - measured) / delivered * 100m, 3, MidpointRounding.ToEven) : 0m;
+
+    /// <summary>Strictly beyond the tolerance, on the exact litres.</summary>
+    public static bool Exceeds(decimal delivered, decimal measured, decimal tolerancePercent) =>
+        Math.Abs(delivered - measured) * 100m > tolerancePercent * delivered;
 }
 
 /// <summary>What the supplier's note says: who, the note's number, the litres ordered and the litres the supplier delivered.</summary>

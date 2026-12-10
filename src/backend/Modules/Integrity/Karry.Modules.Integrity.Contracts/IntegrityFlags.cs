@@ -81,6 +81,9 @@ public static class IntegrityRules
     /// <summary>A truck created at the desk for an unknown plate, open until someone verifies it (US-P3-SAL-04 AC2, P3.2).</summary>
     public const string UnverifiedTruck = "RULE-WB-09";
 
+    /// <summary>A delivery whose note differs from what the dips measure by more than the tolerance (US-P3-FUEL-02).</summary>
+    public const string DeliveryVariance = "RULE-FUEL-01";
+
     /// <summary>A refuel of more litres than the machine's own tank holds, beyond the margin (US-P3-FUEL-03).</summary>
     public const string DispenseOverTank = "RULE-FUEL-02";
 

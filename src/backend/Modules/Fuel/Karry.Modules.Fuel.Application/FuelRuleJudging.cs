@@ -1,4 +1,6 @@
+using System.Globalization;
 using Karry.BuildingBlocks.Sync;
+using Karry.Modules.Fuel.Domain;
 using Karry.Modules.Integrity.Contracts;
 
 namespace Karry.Modules.Fuel.Application;
@@ -15,6 +17,26 @@ public sealed record OverTankFinding
     public required decimal TankLitres { get; init; }
 
     public required decimal MarginPercent { get; init; }
+}
+
+/// <summary>A delivery's note and dips, to be compared with the company's tolerance.</summary>
+public sealed record DeliveryCheck
+{
+    public required Guid DeliveryId { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required decimal Delivered { get; init; }
+
+    public decimal? Measured { get; init; }
+}
+
+/// <summary>A delivery whose note and dips differ by more than the tolerance, as the review queue explains it.</summary>
+public sealed record DeliveryVarianceFinding
+{
+    public required DeliveryCheck Check { get; init; }
+
+    public required decimal ToleranceIs { get; init; }
 }
 
 /// <summary>
@@ -38,12 +60,45 @@ public sealed class FuelRuleJudging(IIntegrityFlags integrity)
         ArgumentNullException.ThrowIfNull(transaction);
         var details = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["litres"] = finding.Litres.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
-            ["tank"] = finding.TankLitres.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
-            ["margin"] = finding.MarginPercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
+            ["litres"] = finding.Litres.ToString("0.##", CultureInfo.InvariantCulture),
+            ["tank"] = finding.TankLitres.ToString("0.##", CultureInfo.InvariantCulture),
+            ["margin"] = finding.MarginPercent.ToString("0.#", CultureInfo.InvariantCulture),
         };
         return integrity.SyncAsync(
             transaction.Connection, transaction.Transaction, new FlagSubject(DispenseSubject, finding.DispenseId), IntegrityRules.DispenseOverTank,
             finding.SiteId, [new Finding("over-tank", [], [], details)], cancellationToken);
+    }
+
+    public const string DeliverySubject = "fuel_delivery";
+
+    /// <summary>The finding when the dips could be read and differ from the note by more than the company's tolerance (RULE-FUEL-01); none when they agree, could not be read, or the rule is off.</summary>
+    public async Task<DeliveryVarianceFinding?> JudgeDeliveryAsync(DeliveryCheck check, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        if (check.Measured is not { } measured)
+        {
+            return null;
+        }
+
+        var settings = await integrity.SettingsAsync(IntegrityRules.DeliveryVariance, cancellationToken).ConfigureAwait(false);
+        var tolerance = settings.Thresholds["variancePercent"];
+        return settings.Enabled && DeliveryRules.Exceeds(check.Delivered, measured, tolerance) ? new DeliveryVarianceFinding { Check = check, ToleranceIs = tolerance } : null;
+    }
+
+    public Task RaiseDeliveryVarianceAsync(DeliveryVarianceFinding finding, ISyncTransaction transaction, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(finding);
+        ArgumentNullException.ThrowIfNull(transaction);
+        var (check, measured) = (finding.Check, finding.Check.Measured.GetValueOrDefault());
+        var details = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["delivered"] = check.Delivered.ToString("0.##", CultureInfo.InvariantCulture),
+            ["measured"] = measured.ToString("0.##", CultureInfo.InvariantCulture),
+            ["percent"] = DeliveryRules.VariancePercent(check.Delivered, measured).ToString("0.###", CultureInfo.InvariantCulture),
+            ["tolerance"] = finding.ToleranceIs.ToString("0.#", CultureInfo.InvariantCulture),
+        };
+        return integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction, new FlagSubject(DeliverySubject, check.DeliveryId), IntegrityRules.DeliveryVariance,
+            check.SiteId, [new Finding("variance", [], [], details)], cancellationToken);
     }
 }
