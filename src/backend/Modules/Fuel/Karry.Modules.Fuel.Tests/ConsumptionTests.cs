@@ -42,6 +42,7 @@ public sealed class ConsumptionTests
 
     [Theory]
     [Trait("TestCase", "TC-P3-FUEL-005")]
+    [Trait("TestCase", "TC-P3-FUEL-006")]
     [InlineData(251, true)]
     [InlineData(220, false)]
     [InlineData(180, false)]
@@ -110,6 +111,33 @@ public sealed class ConsumptionTests
 
         weeks.Select(t => (t.From.Day, t.Litres, t.Refuels, t.Hours, t.Kilometres)).Should().Equal((2, 520m, 3, 11m, 400m), (9, 90m, 1, 0m, 0m));
         month.Select(t => (t.From.Day, t.Key, t.Litres)).Should().Equal((1, "haul_truck", 300m), (1, "loader", 310m));
+    }
+
+    [Fact]
+    public void The_order_the_refuels_arrive_in_changes_nothing_and_scaling_every_litre_scales_every_rate()
+    {
+        var shuffler = new Random(20261210);
+        var refuels = Machine(Guid.CreateVersion7(), [.. Enumerable.Range(0, 40).Select(_ => (decimal)shuffler.Next(150, 300))]);
+        var inOrder = Consumption.Assess(refuels, Limits);
+
+        var shuffled = Consumption.Assess(refuels.OrderBy(_ => shuffler.Next()), Limits);
+        var doubled = Consumption.Assess(refuels.Select(r => r with { Litres = r.Litres * 2 }), Limits);
+
+        shuffled.Select(Answer).Should().Equal(inOrder.Select(Answer));
+        doubled.Select(a => a.Interval.Rate).Should().Equal(inOrder.Select(a => a.Interval.Rate * 2));
+        doubled.Select(a => a.IsAnomaly).Should().Equal(inOrder.Select(a => a.IsAnomaly), "the share above normal and the score do not depend on the unit");
+    }
+
+    [Fact]
+    public void A_year_of_a_busy_site_is_judged_well_within_the_budget()
+    {
+        var site = Enumerable.Range(0, 60).SelectMany(_ => Machine(Guid.CreateVersion7(), Steady(365))).ToList();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var judged = Consumption.Assess(site, Limits);
+
+        judged.Should().HaveCount(60 * 365);
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30), "P3.11: twelve months of a site in under 30 s (the engine's share of it)");
     }
 
     [Fact]

@@ -11,6 +11,8 @@ export type Delivery = components["schemas"]["DeliveryResponse"];
 export type Dispense = components["schemas"]["DispenseResponse"];
 export type OtherUse = components["schemas"]["OtherUseResponse"];
 export type Reconciliation = components["schemas"]["ReconciliationReport"];
+export type ConsumptionLine = components["schemas"]["ConsumptionLine"];
+export type ConsumptionReport = components["schemas"]["ConsumptionReport"];
 
 export const StoragesReadPermission = "fuel.storages.read";
 export const StoragesManagePermission = "fuel.storages.manage";

@@ -3464,6 +3464,13 @@ export interface components {
             previousDispenseId: string;
             /** Format: date-time */
             previousAt: string;
+            /**
+             * Format: uuid
+             * @description Where each of the two refuels was filled: the page that lists it.
+             */
+            storageId: string;
+            /** Format: uuid */
+            previousStorageId: string;
             /** Format: double */
             litres: number | string;
             /**
