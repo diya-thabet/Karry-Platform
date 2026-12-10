@@ -2532,5 +2532,6 @@
   "portal.fuel.consumption.cause.theft": "Fuel that did not go into the work: spill or removal.",
   "portal.fuel.consumption.cause.reading": "A meter reading typed wrongly at one of the two refuels.",
   "portal.fuel.consumption.cause.work": "Heavier work than usual: ground, load, idling.",
-  "portal.fuel.consumption.cause.fault": "A fault: leak, injectors, filters."
+  "portal.fuel.consumption.cause.fault": "A fault: leak, injectors, filters.",
+  "portal.fuel.consumption.refuels": "The two refuels:"
 }

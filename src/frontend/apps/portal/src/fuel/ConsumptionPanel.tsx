@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "@karry/i18n";
 import { DataTable, EmptyState, ErrorState, StatusChip } from "@karry/ui";
 import { useApi } from "../app/api";
@@ -68,6 +69,12 @@ function State({ line }: { line: ConsumptionLine }) {
   );
 }
 
+/** A refuel, as a link to the storage whose records list it. */
+function RefuelLink({ storageId, at }: { storageId: string; at: string }) {
+  const format = useFuelFormat();
+  return <Link to="/settings/fuel-storages/$storageId" params={{ storageId }} className="text-primary underline underline-offset-4">{format.time(at)}</Link>;
+}
+
 /** One anomaly in words: the two refuels, what was expected and on what basis, and what to look at. */
 function Explanation({ line }: { line: ConsumptionLine }) {
   const { t } = useTranslation();
@@ -78,6 +85,11 @@ function Explanation({ line }: { line: ConsumptionLine }) {
     <article className="flex flex-col gap-2 rounded-lg border-[length:var(--karry-border-width)] border-divider p-4">
       <h3 className="font-semibold">{t("portal.fuel.consumption.explainTitle", { at: new Date(line.at), percent: Number(line.deviationPercent) })}</h3>
       <p>{t("portal.fuel.consumption.interval", { from: format.time(line.previousAt), to: format.time(line.at), litres: Number(line.litres), usage: Number(line.usage), unit })}</p>
+      <p className="flex flex-wrap gap-2">
+        <span>{t("portal.fuel.consumption.refuels")}</span>
+        <RefuelLink storageId={line.previousStorageId} at={line.previousAt} />
+        <RefuelLink storageId={line.storageId} at={line.at} />
+      </p>
       <p className="text-text-muted">
         {t("portal.fuel.consumption.basis", { rate: Number(line.rate), expected: Number(line.baseline?.median), samples: Number(line.baseline?.samples), source: line.baseline?.source ?? "", unit })}
       </p>

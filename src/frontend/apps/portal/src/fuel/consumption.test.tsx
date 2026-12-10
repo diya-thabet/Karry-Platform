@@ -15,6 +15,7 @@ const pel = asset();
 const line = (n: number, extra: Partial<ConsumptionLine> = {}): ConsumptionLine => ({
   dispenseId: `0192f0c1-0000-7000-8000-00000000d${String(n).padStart(3, "0")}`, at: `2026-12-0${String(n)}T15:00:00Z`,
   previousDispenseId: "0192f0c1-0000-7000-8000-00000000d000", previousAt: `2026-12-0${String(n - 1)}T15:00:00Z`,
+  storageId: "0192f0c1-0000-7000-8000-0000000005a1", previousStorageId: "0192f0c1-0000-7000-8000-0000000005a2",
   litres: 320, usage: 14.7, meterKind: "hours", rate: 21.769, estimated: false, anomaly: false, deviationPercent: 1.2,
   baseline: { source: "asset", median: 17.484, mad: 0.4, samples: 12 }, ...extra,
 });
@@ -44,6 +45,8 @@ describe("a machine's fuel consumption (US-P3-FUEL-06, US-P3-FUEL-07)", () => {
     expect(screen.getByRole("heading", { name: /24\.59 % more fuel than usual/ })).toBeInTheDocument();
     expect(screen.getByText(/17\.484 L\/h was expected, from 12 intervals of this machine/)).toBeInTheDocument();
     expect(screen.getByText("A fault: leak, injectors, filters.")).toBeInTheDocument();
+    expect(within(screen.getByRole("article")).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(
+      ["0192f0c1-0000-7000-8000-0000000005a2", "0192f0c1-0000-7000-8000-0000000005a1"].map((id) => `/settings/fuel-storages/${id}`));
   });
 
   it("says what is missing when no interval can be worked out", async () => {

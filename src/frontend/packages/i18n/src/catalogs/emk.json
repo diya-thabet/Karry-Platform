@@ -2532,5 +2532,6 @@
   "portal.fuel.consumption.cause.theft": "Tulon min ma kɛ baara la: bɔnbɔn walima tanin.",
   "portal.fuel.consumption.cause.reading": "Kontɛri kalanni sɛbɛnnin fiɲɛ na tulon don kelen na.",
   "portal.fuel.consumption.cause.work": "Baara gbɛlɛnman ka tɛmɛ a ladalen kan: dugukolo, doni, ladilan lamarali.",
-  "portal.fuel.consumption.cause.fault": "Tiɲɛnin: bɔnbɔn, injɛkitɛri, filtiri."
+  "portal.fuel.consumption.cause.fault": "Tiɲɛnin: bɔnbɔn, injɛkitɛri, filtiri.",
+  "portal.fuel.consumption.refuels": "Tulon don fila nin:"
 }

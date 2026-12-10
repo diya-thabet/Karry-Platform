@@ -2532,5 +2532,6 @@
   "portal.fuel.consumption.cause.theft": "Du carburant qui n’a pas servi au travail : fuite ou prélèvement.",
   "portal.fuel.consumption.cause.reading": "Un relevé de compteur mal saisi à l’un des deux pleins.",
   "portal.fuel.consumption.cause.work": "Un travail plus lourd que d’habitude : terrain, charge, ralenti.",
-  "portal.fuel.consumption.cause.fault": "Une panne : fuite, injecteurs, filtres."
+  "portal.fuel.consumption.cause.fault": "Une panne : fuite, injecteurs, filtres.",
+  "portal.fuel.consumption.refuels": "Les deux pleins :"
 }

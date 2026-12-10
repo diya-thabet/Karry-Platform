@@ -15525,6 +15525,8 @@
           "at",
           "previousDispenseId",
           "previousAt",
+          "storageId",
+          "previousStorageId",
           "litres"
         ],
         "type": "object",
@@ -15544,6 +15546,15 @@
           "previousAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "storageId": {
+            "type": "string",
+            "description": "Where each of the two refuels was filled: the page that lists it.",
+            "format": "uuid"
+          },
+          "previousStorageId": {
+            "type": "string",
+            "format": "uuid"
           },
           "litres": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",

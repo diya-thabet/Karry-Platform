@@ -245,6 +245,8 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
         report.GetProperty("intervals").EnumerateArray().Should().OnlyContain(
             i => i.GetProperty("estimated").GetBoolean() == (i.GetProperty("at").GetDateTimeOffset() >= failed));
         report.GetProperty("intervals").EnumerateArray().Should().Contain(i => i.GetProperty("estimated").GetBoolean());
+        report.GetProperty("intervals").EnumerateArray().Select(i => i.GetProperty("at").GetDateTimeOffset()).Should().BeInDescendingOrder("the newest interval comes first");
+        report.GetProperty("intervals").EnumerateArray().Should().OnlyContain(i => i.GetProperty("storageId").GetGuid() != Guid.Empty && i.GetProperty("previousStorageId").GetGuid() != Guid.Empty);
     }
 
     /// <summary>The totals by site and by machine both add up to the litres of the month's refuels (US-P3-FUEL-06 AC2).</summary>

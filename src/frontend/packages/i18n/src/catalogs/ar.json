@@ -2532,5 +2532,6 @@
   "portal.fuel.consumption.cause.theft": "وقود لم يُستعمل في العمل: تسرّب أو أخذ.",
   "portal.fuel.consumption.cause.reading": "قراءة عداد أُدخلت خطأً في أحد التزويدين.",
   "portal.fuel.consumption.cause.work": "عمل أثقل من المعتاد: أرض أو حمولة أو تشغيل بلا حركة.",
-  "portal.fuel.consumption.cause.fault": "عطل: تسرّب أو حاقنات أو مصافٍ."
+  "portal.fuel.consumption.cause.fault": "عطل: تسرّب أو حاقنات أو مصافٍ.",
+  "portal.fuel.consumption.refuels": "التزويدان:"
 }

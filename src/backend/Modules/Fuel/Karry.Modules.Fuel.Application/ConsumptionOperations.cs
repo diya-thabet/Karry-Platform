@@ -15,6 +15,11 @@ public sealed record ConsumptionLine
 
     public required DateTimeOffset PreviousAt { get; init; }
 
+    /// <summary>Where each of the two refuels was filled: the page that lists it.</summary>
+    public required Guid StorageId { get; init; }
+
+    public required Guid PreviousStorageId { get; init; }
+
     public required decimal Litres { get; init; }
 
     /// <summary>Hours or kilometres since the previous refuel; null without two readings of one meter.</summary>
@@ -63,10 +68,11 @@ public sealed class ConsumptionOperations(ConsumptionReading reading, IAssetDire
         }
 
         var assessment = await reading.SinceAsync(now - ConsumptionReading.History, cancellationToken).ConfigureAwait(false);
+        var filledFrom = assessment.Refuels.ToDictionary(r => r.Id, r => r.StorageId);
         var lines = new List<ConsumptionLine>();
         foreach (var judged in assessment.Intervals.Where(i => i.Interval.Current.AssetId == assetId).Reverse().Take(Take))
         {
-            lines.Add(await LineAsync(judged, cancellationToken).ConfigureAwait(false));
+            lines.Add(await LineAsync(judged, filledFrom, cancellationToken).ConfigureAwait(false));
         }
 
         return new ConsumptionReport { AssetId = assetId, AssetCode = machine.Code, Intervals = lines };
@@ -80,7 +86,7 @@ public sealed class ConsumptionOperations(ConsumptionReading reading, IAssetDire
         return site is { } on && caller.ScopeOf(FuelPermissions.StoragesRead).CoversSite(on) ? machine : null;
     }
 
-    private async Task<ConsumptionLine> LineAsync(IntervalAssessment judged, CancellationToken cancellationToken)
+    private async Task<ConsumptionLine> LineAsync(IntervalAssessment judged, Dictionary<Guid, Guid> filledFrom, CancellationToken cancellationToken)
     {
         var (interval, baseline) = (judged.Interval, judged.Baseline);
         var meter = interval.Current.MeterId is { } id ? await meters.FindAsync(id, cancellationToken).ConfigureAwait(false) : null;
@@ -90,6 +96,8 @@ public sealed class ConsumptionOperations(ConsumptionReading reading, IAssetDire
             At = interval.Current.At,
             PreviousDispenseId = interval.Previous.Id,
             PreviousAt = interval.Previous.At,
+            StorageId = filledFrom[interval.Current.Id],
+            PreviousStorageId = filledFrom[interval.Previous.Id],
             Litres = interval.Current.Litres,
             Usage = interval.Usage,
             MeterKind = meter?.Kind,
