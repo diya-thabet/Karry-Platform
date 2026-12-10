@@ -14,7 +14,11 @@ public readonly record struct IntegrityCaseId(Guid Value) : IEntityId<IntegrityC
 
 [EventType("integrity.case_opened.v1")]
 [AuditSubject("integrity_case", nameof(CaseId))]
-public sealed record CaseOpened(Guid CaseId, Guid? SiteId, string Title, string? Actor) : DomainEvent;
+public sealed record CaseOpened(Guid CaseId, Guid? SiteId, string Title, string? Actor) : DomainEvent
+{
+    /// <summary>What the case is about.</summary>
+    public IReadOnlyList<Guid> FlagIds { get; init; } = [];
+}
 
 [EventType("integrity.case_assigned.v1")]
 [AuditSubject("integrity_case", nameof(CaseId))]
@@ -40,6 +44,13 @@ public static class CaseResolutions
 
     /// <summary>The prefix of the close reason of a flag its case resolved: like a settled one, its key is never raised again.</summary>
     public const string ClosePrefix = "case:";
+
+    /// <summary>
+    /// The subjects that are one event each. Only on these is a resolved flag's key never raised again: on a truck or a
+    /// site the same key stands for whatever happens next, so its rule may speak again.
+    /// </summary>
+    public static IReadOnlyList<string> OneEventSubjects { get; } =
+        ["shift_entry", "signature_envelope", "sync_command", "scale_ticket", "fuel_dispense", "fuel_delivery", "fuel_storage_day"];
 }
 
 /// <summary>Why a step on a case is refused.</summary>
@@ -62,6 +73,12 @@ public static class CaseErrors
     public static readonly Error NeedsSettlement = Error.BusinessRule(
         "integrity.case_needs_settlement", "A continuity gap in this case is settled first, by two people.");
 
+    public static readonly Error Security = Error.BusinessRule(
+        "integrity.case_security_flag", "A case with an open security or fraud flag is not resolved: nobody dismisses it alone.");
+
+    public static readonly Error NotCorrected = Error.BusinessRule(
+        "integrity.case_not_corrected", "A flag of this case still holds: correct the record, and the flag closes by itself.");
+
     public static readonly Error UnknownAssignee = Error.Validation("integrity.case_assignee_unknown", "No such user.");
 
     public static readonly Error OwnRecord = Error.Forbidden("integrity.sod_own_record", "You signed one of the records of this case: another person resolves it.");
@@ -77,6 +94,8 @@ public sealed record NewCase
     public required string Title { get; init; }
 
     public string? Actor { get; init; }
+
+    public IReadOnlyList<Guid> FlagIds { get; init; } = [];
 }
 
 /// <summary>Who takes a step on a case, and by whose clock.</summary>
@@ -148,7 +167,7 @@ public sealed class IntegrityCase : AggregateRoot<IntegrityCaseId>, ITenantOwned
             OpenedAt = at,
             OpenedBy = opening.Actor,
         };
-        opened.Raise(new CaseOpened(opened.Id.Value, opening.SiteId, title, opening.Actor) { OccurredAt = at });
+        opened.Raise(new CaseOpened(opened.Id.Value, opening.SiteId, title, opening.Actor) { OccurredAt = at, FlagIds = opening.FlagIds });
         return opened;
     }
 

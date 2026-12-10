@@ -106,19 +106,59 @@ public sealed partial class FlagsTests
         listed.GetProperty("items").EnumerateArray().Should().BeEmpty();
     }
 
+    [Fact]
+    [Trait("Story", "US-P3-INT-01")]
+    public async Task A_resolved_flag_about_a_truck_is_raised_again_when_the_rule_finds_it_again()
+    {
+        var tenant = await ProvisionAsync();
+        var (truck, site) = (new FlagSubject("truck", Guid.CreateVersion7()), Guid.CreateVersion7());
+        await FindAsync(tenant, truck, site, IntegrityRules.UnverifiedTruck);
+
+        await ResolveAsync(tenant, (await ListAsync(tenant, "")).Single(), "explained");
+        await FindAsync(tenant, truck, site, IntegrityRules.UnverifiedTruck);
+
+        (await ListAsync(tenant, "")).Should().ContainSingle("a truck's key stands for whatever happens to it next");
+        (await ListAsync(tenant, "?status=all")).Should().HaveCount(2);
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-INT-01")]
+    public async Task No_case_dismisses_a_security_flag_or_calls_a_record_corrected_while_its_flag_holds()
+    {
+        var tenant = await ProvisionAsync();
+        var site = Guid.CreateVersion7();
+        await FindAsync(tenant, new FlagSubject("signature_envelope", Guid.CreateVersion7()), site, IntegrityRules.UnknownSigner);
+        await FindAsync(tenant, new FlagSubject("fuel_dispense", Guid.CreateVersion7()), site);
+        var flags = await ListAsync(tenant, "");
+
+        var security = await ResolveAsync(tenant, flags.Single(f => f.GetProperty("rule").GetString() == IntegrityRules.UnknownSigner), "false_alarm");
+        var corrected = await ResolveAsync(tenant, flags.Single(f => f.GetProperty("rule").GetString() == IntegrityRules.FuelConsumption), "data_corrected");
+
+        security.Should().Be((HttpStatusCode.UnprocessableEntity, "integrity.case_security_flag"));
+        corrected.Should().Be((HttpStatusCode.UnprocessableEntity, "integrity.case_not_corrected"));
+        (await ListAsync(tenant, "")).Should().HaveCount(2);
+    }
+
+    /// <summary>Opens a case on the flag and resolves it.</summary>
+    private async Task<(HttpStatusCode Status, string? Code)> ResolveAsync(Guid tenant, JsonElement flag, string resolution)
+    {
+        var opened = await CaseAsync(new(tenant, HttpMethod.Post, Cases, new { title = "Case", flagIds = new[] { Id(flag) } }));
+        var path = $"{Cases}/{Id(opened.GetProperty("case"))}/resolve";
+        return await RefusedAsync(new(tenant, HttpMethod.Post, path, new { resolution, comment = "Looked at." }) { Of = opened });
+    }
+
     private static Guid Id(JsonElement item) => item.GetProperty("id").GetGuid();
 
-    /// <summary>Runs RULE-FUEL-05 on a refuel as the fuel module would: one finding, the same every time.</summary>
-    private async Task FindAsync(Guid tenant, FlagSubject dispense, Guid site)
+    /// <summary>Runs a rule on a subject as its module would: one finding, the same every time.</summary>
+    private async Task FindAsync(Guid tenant, FlagSubject subject, Guid site, string rule = IntegrityRules.FuelConsumption)
     {
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
         await using var connection = new NpgsqlConnection(host.Database.App);
         await connection.OpenAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(Ct);
-        var finding = new Finding("consumption", [dispense], [], new Dictionary<string, string>());
-        await scope.ServiceProvider.GetRequiredService<IIntegrityFlags>().SyncAsync(
-            connection, transaction, dispense, IntegrityRules.FuelConsumption, site, [finding], Ct);
+        var finding = new Finding("key", [subject], [], new Dictionary<string, string>());
+        await scope.ServiceProvider.GetRequiredService<IIntegrityFlags>().SyncAsync(connection, transaction, subject, rule, site, [finding], Ct);
         await transaction.CommitAsync(Ct);
     }
 
@@ -171,7 +211,7 @@ public sealed partial class FlagsTests
         await using var connection = new NpgsqlConnection(host.Database.Admin);
         await connection.OpenAsync(Ct);
         await using var command = new NpgsqlCommand(
-            "SELECT type FROM integrity.outbox_messages WHERE tenant_id = $1 AND type LIKE 'integrity.case%' ORDER BY occurred_at, id", connection);
+            "SELECT event_type FROM audit.ledger_entries WHERE tenant_id = $1 AND event_type LIKE 'integrity.case%' ORDER BY seq", connection);
         command.Parameters.AddWithValue(tenant);
         await using var reader = await command.ExecuteReaderAsync(Ct);
         var events = new List<string>();

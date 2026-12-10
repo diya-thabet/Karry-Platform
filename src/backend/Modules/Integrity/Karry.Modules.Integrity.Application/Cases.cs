@@ -145,7 +145,14 @@ public sealed class CaseOperations(CaseDesk desk, FlagParticipation participatio
 
         var flags = found.Value;
         var company = tenant.Current ?? throw new InvalidOperationException("Cases are opened in a tenant.");
-        var opening = new NewCase { Tenant = company, SiteId = flags[0].SiteId, Title = input.Title, Actor = desk.Caller.Subject };
+        var opening = new NewCase
+        {
+            Tenant = company,
+            SiteId = flags[0].SiteId,
+            Title = input.Title,
+            Actor = desk.Caller.Subject,
+            FlagIds = [.. flags.Select(f => f.Id.Value)],
+        };
         var opened = IntegrityCase.Open(desk.Clock, opening);
         if (!opened.IsSuccess)
         {
@@ -211,6 +218,11 @@ public sealed class CaseOperations(CaseDesk desk, FlagParticipation participatio
             return file.Error;
         }
 
+        if (NotResolvable(file.Value, input.Resolution) is { } kept)
+        {
+            return kept;
+        }
+
         if (await RefusedToResolveAsync(file.Value, cancellationToken).ConfigureAwait(false) is { } barred)
         {
             return barred;
@@ -266,13 +278,25 @@ public sealed class CaseOperations(CaseDesk desk, FlagParticipation participatio
         return subject == handled.Assignee ? null : handled.Assign(desk.Step, subject);
     }
 
-    private async Task<Error?> RefusedToResolveAsync(CaseFile file, CancellationToken cancellationToken)
+    /// <summary>What no resolution closes: a gap awaiting settlement, a security or fraud flag, a record still wrong.</summary>
+    private static Error? NotResolvable(CaseFile file, string resolution)
     {
-        if (file.Flags.Any(f => f.IsOpen && f.Rule == IntegrityFlag.ContinuityRule))
+        var open = file.Flags.Where(f => f.IsOpen).ToList();
+        if (open.Any(f => f.Rule == IntegrityFlag.ContinuityRule))
         {
             return CaseErrors.NeedsSettlement;
         }
 
+        if (open.Any(f => RuleCatalog.Find(f.Rule) is { Security: true }))
+        {
+            return CaseErrors.Security;
+        }
+
+        return open.Count > 0 && resolution == CaseResolutions.DataCorrected ? CaseErrors.NotCorrected : null;
+    }
+
+    private async Task<Error?> RefusedToResolveAsync(CaseFile file, CancellationToken cancellationToken)
+    {
         foreach (var flag in file.Flags)
         {
             if (await participation.TookPartAsync(flag, cancellationToken).ConfigureAwait(false))
