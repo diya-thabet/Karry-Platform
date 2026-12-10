@@ -156,6 +156,9 @@ public sealed class IntegrityFlag : AggregateRoot<IntegrityFlagId>, ITenantOwned
     /// <summary>When RULE-FO-11 was raised about this gap (settled as unexplained, or open beyond 48 h): at most once.</summary>
     public DateTimeOffset? FraudSuspectedAt { get; private set; }
 
+    /// <summary>The case handling this flag (ADR-0048); a flag is in at most one.</summary>
+    public IntegrityCaseId? CaseId { get; private set; }
+
     /// <summary>Row version (<c>xmin</c>) for <c>If-Match</c>.</summary>
     public uint Version { get; private set; }
 
@@ -184,6 +187,18 @@ public sealed class IntegrityFlag : AggregateRoot<IntegrityFlagId>, ITenantOwned
         };
         flag.Raise(new FlagOpened(flag.Id.Value, rule, severity, subject.Type, subject.Id, key, siteId) { OccurredAt = at });
         return flag;
+    }
+
+    /// <summary>Puts an open flag that no case has into this one.</summary>
+    public Error? AttachTo(IntegrityCaseId caseId)
+    {
+        if (!IsOpen || CaseId is not null)
+        {
+            return CaseErrors.FlagTaken;
+        }
+
+        CaseId = caseId;
+        return null;
     }
 
     /// <summary>Closes an open flag with its reason; a closed flag stays as it is.</summary>

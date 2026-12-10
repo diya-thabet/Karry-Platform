@@ -71,10 +71,11 @@ internal sealed class FlagWriter(IntegrityDbContext db, ITenantContext tenant, T
     private IQueryable<IntegrityFlag> OfSubject(FlagSubject subject, string rule) =>
         db.Flags.Where(f => f.SubjectType == subject.Type).Where(f => f.SubjectId == subject.Id).Where(f => f.Rule == rule);
 
-    /// <summary>A key a person settled is never raised again, though the gap still holds (ADR-0037 §7).</summary>
+    /// <summary>A key a person settled or resolved in a case is never raised again, though it still holds (ADR-0037 §7, ADR-0048).</summary>
     private async Task<List<string>> SettledKeysAsync(FlagSubject subject, string rule, CancellationToken cancellationToken) =>
         await OfSubject(subject, rule)
-            .Where(f => f.CloseReason != null).Where(f => f.CloseReason!.StartsWith(SettlementReasons.ClosePrefix))
+            .Where(f => f.CloseReason != null)
+            .Where(f => f.CloseReason!.StartsWith(SettlementReasons.ClosePrefix) || f.CloseReason!.StartsWith(CaseResolutions.ClosePrefix))
             .Select(f => f.Key).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     /// <summary>The findings by key, the first of each, without the settled keys.</summary>
@@ -224,6 +225,10 @@ public static class IntegrityInfrastructure
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<FlagOpened>, FlagNotices>();
         services.AddScoped<IFlagStore, FlagStore>();
         services.AddScoped<FlagSettlements>();
+        services.AddScoped<FlagParticipation>();
+        services.AddScoped<ICaseStore, CaseStore>();
+        services.AddScoped<CaseDesk>();
+        services.AddScoped<CaseOperations>();
         services.AddSingleton<RaiseUnsettledGaps>();
         services.AddScoped<IRuleSettingStore, RuleSettingStore>();
         services.AddScoped<RuleSettingOperations>();

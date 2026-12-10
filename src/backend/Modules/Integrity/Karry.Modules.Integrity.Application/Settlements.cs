@@ -39,7 +39,7 @@ public sealed record SettlementDeclineInput(string? Comment);
 /// the proposer nor the approver may have signed one of the gap's entries (their linked field account, ADR-0037 §4).
 /// </summary>
 public sealed class FlagSettlements(
-    IFlagStore store, ICallerAccess caller, IReviewers reviewers, IEnumerable<IFlagParticipants> participants, TimeProvider clock)
+    IFlagStore store, ICallerAccess caller, FlagParticipation participation, TimeProvider clock)
 {
     public static readonly Error NotFound = Error.NotFound("integrity.flag_not_found", "No such flag.");
 
@@ -90,7 +90,7 @@ public sealed class FlagSettlements(
             return RecordVersions.Conflict;
         }
 
-        if (decides && await TookPartAsync(flag, cancellationToken).ConfigureAwait(false))
+        if (decides && await participation.TookPartAsync(flag, cancellationToken).ConfigureAwait(false))
         {
             return SettlementErrors.OwnGap;
         }
@@ -107,9 +107,13 @@ public sealed class FlagSettlements(
 
         return await store.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? flag : RecordVersions.Conflict;
     }
+}
 
+/// <summary>Whether the caller signed a record a flag is about: whoever did does not decide on it (ADR-0037 §4).</summary>
+public sealed class FlagParticipation(ICallerAccess caller, IReviewers reviewers, IEnumerable<IFlagParticipants> participants)
+{
     /// <summary>The caller as a person (their linked field account) against the people who signed the gap's entries.</summary>
-    private async Task<bool> TookPartAsync(IntegrityFlag flag, CancellationToken cancellationToken)
+    public async Task<bool> TookPartAsync(IntegrityFlag flag, CancellationToken cancellationToken)
     {
         if (caller.Subject is not { } subject || await reviewers.FieldAccountOfAsync(subject, cancellationToken).ConfigureAwait(false) is not { } person)
         {

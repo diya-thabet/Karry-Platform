@@ -26,6 +26,10 @@ public sealed class IntegrityDbContext(DbContextOptions<IntegrityDbContext> opti
 
     public DbSet<RuleSetting> RuleSettings => Set<RuleSetting>();
 
+    public DbSet<IntegrityCase> Cases => Set<IntegrityCase>();
+
+    public DbSet<CaseComment> CaseComments => Set<CaseComment>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -52,6 +56,8 @@ public sealed class IntegrityDbContext(DbContextOptions<IntegrityDbContext> opti
             flag.Property(f => f.SettlementComment).HasMaxLength(SettlementErrors.CommentMax);
             flag.Property(f => f.SettlementProposedBy).HasMaxLength(200);
             flag.Property(f => f.Version).IsRecordVersion();
+            flag.Property(f => f.CaseId).HasConversion(id => id!.Value.Value, value => new IntegrityCaseId(value));
+            flag.HasIndex(f => new { f.TenantId, f.CaseId }).HasFilter("case_id IS NOT NULL");
             flag.Property(f => f.Related).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<SubjectRef>>.Converter, Json<IReadOnlyList<SubjectRef>>.Comparer);
             flag.Property(f => f.Evidence).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<string>>.Converter, Json<IReadOnlyList<string>>.Comparer);
             flag.Property(f => f.Details).HasColumnType("jsonb").HasConversion(Json<IReadOnlyDictionary<string, string>>.Converter, Json<IReadOnlyDictionary<string, string>>.Comparer);
@@ -61,6 +67,8 @@ public sealed class IntegrityDbContext(DbContextOptions<IntegrityDbContext> opti
             // The 48 h run's search: open continuity gaps with no RULE-FO-11 yet (ADR-0037 §7).
             flag.HasIndex(f => new { f.TenantId, f.Rule, f.OpenedAt }).HasFilter("closed_at IS NULL AND fraud_suspected_at IS NULL");
         });
+
+        OnCases(modelBuilder);
 
         modelBuilder.Entity<RuleSetting>(setting =>
         {
@@ -75,6 +83,38 @@ public sealed class IntegrityDbContext(DbContextOptions<IntegrityDbContext> opti
                 .HasConversion(Json<IReadOnlyDictionary<string, decimal>>.Converter, Json<IReadOnlyDictionary<string, decimal>>.Comparer);
             setting.Property(s => s.Version).IsRecordVersion();
             setting.HasIndex(s => new { s.TenantId, s.Rule }).IsUnique(); // one row per rule and company
+        });
+    }
+
+    private static void OnCases(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<IntegrityCase>(found =>
+        {
+            found.ToTable("cases", t => t.HasCheckConstraint("ck_cases_resolved",
+                "(resolved_at IS NULL) = (resolution IS NULL) AND (resolved_at IS NULL) = (resolution_comment IS NULL)"));
+            found.HasKey(c => c.Id);
+            found.Ignore(c => c.DomainEvents);
+            found.Ignore(c => c.IsOpen);
+            found.Property(c => c.Id).HasConversion(id => id.Value, value => new IntegrityCaseId(value)).ValueGeneratedNever();
+            found.Property(c => c.Title).HasMaxLength(CaseErrors.TitleMax);
+            found.Property(c => c.Assignee).HasMaxLength(200);
+            found.Property(c => c.OpenedBy).HasMaxLength(200);
+            found.Property(c => c.ResolvedBy).HasMaxLength(200);
+            found.Property(c => c.Resolution).HasMaxLength(40);
+            found.Property(c => c.ResolutionComment).HasMaxLength(CaseErrors.TextMax);
+            found.Property(c => c.Version).IsRecordVersion();
+            found.HasIndex(c => new { c.TenantId, c.SiteId, c.OpenedAt });
+        });
+
+        modelBuilder.Entity<CaseComment>(comment =>
+        {
+            comment.ToTable("case_comments");
+            comment.HasKey(c => c.Id);
+            comment.Property(c => c.Id).ValueGeneratedNever();
+            comment.Property(c => c.CaseId).HasConversion(id => id.Value, value => new IntegrityCaseId(value));
+            comment.Property(c => c.By).HasMaxLength(200);
+            comment.Property(c => c.Text).HasMaxLength(CaseErrors.TextMax);
+            comment.HasIndex(c => new { c.TenantId, c.CaseId, c.At });
         });
     }
 

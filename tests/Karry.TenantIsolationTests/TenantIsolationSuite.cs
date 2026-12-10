@@ -95,6 +95,7 @@ public sealed class IsolationHost : IAsyncLifetime
         AHold = await SeedHoldAsync(A.Id, ASite, AAsset);
         // Integrity flags (P2.7): an open flag of A on its site, whose key (Alphaflag) B must never read.
         AFlag = await SeedFlagAsync(A.Id, ASite);
+        ACase = await SeedCaseAsync(A.Id, ASite);
         // Review items (P2.8): a pending item of A on its site, which B must never read, approve or reject.
         AReviewItem = await SeedReviewItemAsync(A.Id, ASite);
         // A notification of A (its link, /alpha-notice, is a marker too): B never reads or marks it.
@@ -103,6 +104,8 @@ public sealed class IsolationHost : IAsyncLifetime
 
     /// <summary>ID of an open continuity gap of tenant A (its key, <c>Alphaflag</c>, is a marker too): B never settles it.</summary>
     public Guid AFlag { get; private set; }
+
+    public Guid ACase { get; private set; }
 
     /// <summary>ID of a pending review item of tenant A (its record hash, <c>sha256:a1…</c>, is a marker too).</summary>
     public Guid AReviewItem { get; private set; }
@@ -295,6 +298,12 @@ public sealed class IsolationHost : IAsyncLifetime
             """
             INSERT INTO integrity.flags (id, tenant_id, rule, severity, subject_type, subject_id, key, site_id, related, evidence, details, opened_at)
             VALUES ($1, $2, 'RULE-FO-01', 'high', 'meter', gen_random_uuid(), 'Alphaflag', $3, '[]', '[]', '{}', now())
+            """, tenant, site);
+
+    private Task<Guid> SeedCaseAsync(Guid tenant, Guid site) => InsertAsync(
+            """
+            INSERT INTO integrity.cases (id, tenant_id, site_id, title, opened_at)
+            VALUES ($1, $2, $3, 'Alphacase', now())
             """, tenant, site);
 
     private Task<Guid> SeedNotificationAsync(Guid tenant) => InsertAsync(
@@ -658,7 +667,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
             host.AMaterial.ToString(), "Alphamaterial", "ALPHA-MAT", host.ACustomer.ToString(), "Alphacustomer", "ALPHA-CLI", "ALPHATAX42", "Alphacontact", "777777", host.AProduct.ToString(), "Alphaproduct", "ALPHA-PRD", host.APriceList.ToString(), "6543.21", host.AOrder.ToString(), "Alphaorder", "4242.424", host.AHauler.ToString(), "Alphahauler", "+216 99 424 242", host.ATruck.ToString(), host.AStorage.ToString(), "Alphatank", "ALPHA-TANK", "31313.13", "31217.31", "13079.57", "27272.72", "Alphasupplier", "ALPHA-BL-77", "35353.53", "34343.43", "45454.54", "6161616.16", "Alphagenerator", "52525.25", "Alphareason for the generator", "Alphadecline note", host.ANumberBlock.ToString(), host.ATicket.ToString(), host.AReversal.ToString(), "Alphareversal", "24242", "ALPHA 4242", "ALPHA4242", "14243", host.AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", host.AMeter.ToString(), "4242.5", IsolationHost.ALabelToken,
             host.AImport.ToString(), "Alphaimport.xlsx", "ALPHA-IMPORT", host.ADevice.ToString(), "Alphatablet",
             host.ASupportSession.ToString(), "Alphasupport", host.AEntry.ToString(), "Alphaentry", "4250.5", "Alphachecklist", host.AHold.ToString(), "Alphaflag", "Alphameterevent",
-            host.AReviewItem.ToString(), "sha256:a1a1a1a1", host.AFlag.ToString(), host.ANotification.ToString(), "/alpha-notice"],
+            host.AReviewItem.ToString(), "sha256:a1a1a1a1", host.AFlag.ToString(), host.ACase.ToString(), "Alphacase", host.ANotification.ToString(), "/alpha-notice"],
             $"{operationId} returned tenant A's data to tenant B");
         (await TenantRowCountsAsync(host.A.Id)).Should().Equal(before, $"{operationId} changed tenant A's rows");
     }
@@ -819,6 +828,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         ["itemId"] = host.AReviewItem.ToString(),
         ["notificationId"] = host.ANotification.ToString(),
         ["flagId"] = host.AFlag.ToString(),
+        ["caseId"] = host.ACase.ToString(),
         // A meter event photo of A (the seeded event names it): B never reads it.
         ["sha256"] = new string('a', 64),
         // A catalogue value, as an import kind: B gets its own checklist of that type, never A's.
