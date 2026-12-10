@@ -93,6 +93,7 @@ public sealed class FuelHost : IAsyncLifetime
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteHours>(Hours);
         builder.Services.AddSingleton<Karry.Modules.FieldOps.Contracts.IShiftMeterReadings>(Shifts);
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterDirectory, TestMeters>();
+        builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterEvents, TestMeterEvents>();
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IReviewers>(Reviewers);
         var roles = new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Attendant] = DefaultRoles.FuelAttendant };
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, roles, SiteOf);

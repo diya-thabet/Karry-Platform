@@ -32,7 +32,7 @@ public sealed record ConsumptionAssessment
 }
 
 /// <summary>Reads the refuels back and judges their intervals (derived on read, so late data needs no recompute).</summary>
-public sealed class ConsumptionReading(IDispenseStore refuels, IAssetDirectory assets, IIntegrityFlags integrity)
+public sealed class ConsumptionReading(IDispenseStore refuels, IAssetDirectory assets, IMeterEvents events, IIntegrityFlags integrity)
 {
     /// <summary>How far back a baseline can reach.</summary>
     public static readonly TimeSpan History = TimeSpan.FromDays(180);
@@ -53,6 +53,7 @@ public sealed class ConsumptionReading(IDispenseStore refuels, IAssetDirectory a
         var limits = new AnomalyLimits
         {
             Deviation = settings.Thresholds["deviationPercent"] / 100m,
+            EstimatedDeviation = settings.Thresholds["estimatedDeviationPercent"] / 100m,
             Score = settings.Thresholds["robustZ"],
             MinimumSamples = (int)settings.Thresholds["minIntervals"],
         };
@@ -66,6 +67,20 @@ public sealed class ConsumptionReading(IDispenseStore refuels, IAssetDirectory a
             MeterId = r.MeterId,
             MeterReading = r.MeterReading,
         });
-        return new ConsumptionAssessment { Intervals = Consumption.Assess(known, limits), Machines = machines, RuleEnabled = settings.Enabled };
+        var outages = await OutagesAsync(stored, cancellationToken).ConfigureAwait(false);
+        return new ConsumptionAssessment { Intervals = Consumption.Assess(known, limits, outages), Machines = machines, RuleEnabled = settings.Enabled };
+    }
+
+    /// <summary>When each meter the refuels were read on did not count.</summary>
+    private async Task<IReadOnlyList<MeterOutage>> OutagesAsync(IReadOnlyList<RecordedRefuel> stored, CancellationToken cancellationToken)
+    {
+        var outages = new List<MeterOutage>();
+        foreach (var meter in stored.Select(r => r.MeterId).OfType<Guid>().Distinct())
+        {
+            var history = await events.OfMeterAsync(meter, cancellationToken).ConfigureAwait(false);
+            outages.AddRange(MeterOutage.Of(meter, history.Select(e => (e.Kind, e.OccurredAt))));
+        }
+
+        return outages;
     }
 }

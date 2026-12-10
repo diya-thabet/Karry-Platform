@@ -28,6 +28,9 @@ public sealed record ConsumptionLine
 
     public Baseline? Baseline { get; init; }
 
+    /// <summary>The meter did not count for part of the interval (US-P3-FUEL-06 AC1).</summary>
+    public bool Estimated { get; init; }
+
     public decimal? DeviationPercent { get; init; }
 
     public bool Anomaly { get; init; }
@@ -93,6 +96,7 @@ public sealed class ConsumptionOperations(ConsumptionReading reading, IAssetDire
             Rate = interval.Rate is { } rate ? Math.Round(rate, 3) : null,
             Baseline = baseline,
             DeviationPercent = baseline is not null && interval.Rate is { } burnt ? Math.Round(baseline.DeviationOf(burnt) * 100m, 2) : null,
+            Estimated = interval.Estimated,
             Anomaly = judged.IsAnomaly,
         };
     }

@@ -150,6 +150,8 @@ describe("what a flag found, in words (US-P2-INT-01 AC2)", () => {
       "T-01 · On Dec 9, 2026, 50 L of fuel cannot be accounted for (31.25 % of what went out, tolerance 0.5 %, the dipstick tells 20 L)."],
     [{ rule: "RULE-FUEL-05", details: { asset: "EXC-101", meterKind: "hours", rate: "21.78", expected: "17.48", percent: "24.59", source: "type", samples: "20" } },
       "EXC-101 burnt 21.78 L/h between its last two refuels, 24.59 % above the usual 17.48 L/h (20 intervals of its type)."],
+    [{ rule: "RULE-FUEL-05", details: { asset: "CAM-2", meterKind: "km", rate: "0.8", expected: "0.5", percent: "60", source: "asset", samples: "9", estimated: "yes" } },
+      "CAM-2 burnt 0.8 L/km between its last two refuels, 60 % above the usual 0.5 L/km (9 intervals of its own). The meter had failed in this interval: the rate is an estimate."],
     [{ rule: "RULE-FUEL-06", details: { current: "1000.2", previous: "1000", used: "0.2", minimum: "0.5" } },
       "The meter read 1,000.2 at this refuel and 1,000 at the last: 0.2 used, less than the 0.5 expected."],
     [{ rule: "RULE-FUEL-08", details: { count: "3", small: "100", hours: "12" } }, "3 small refuels (under 100 L) of this machine within 12 h."],

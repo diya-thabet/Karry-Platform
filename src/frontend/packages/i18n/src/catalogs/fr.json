@@ -2513,5 +2513,7 @@
   "portal.integrity.flag.RULE-FUEL-05": "{asset} a consommé {rate, number} L/{unit} entre ses deux derniers pleins, {percent, number} % de plus que d’habitude, {expected, number} L/{unit} ({samples, number} intervalles {source, select, asset {de la machine} other {de son type}}).",
   "portal.integrity.threshold.deviationPercent": "Dépassement du taux habituel de",
   "portal.integrity.threshold.robustZ": "Score robuste au-delà de",
-  "portal.integrity.threshold.minIntervals": "Intervalles nécessaires"
+  "portal.integrity.threshold.minIntervals": "Intervalles nécessaires",
+  "portal.integrity.flag.RULE-FUEL-05.estimated": "Le compteur était en panne pendant cet intervalle : le taux est une estimation.",
+  "portal.integrity.threshold.estimatedDeviationPercent": "Dépassement toléré quand le taux est estimé"
 }

@@ -9,7 +9,7 @@ namespace Karry.Modules.Fuel.Tests;
 [Trait("Story", "US-P3-FUEL-07")]
 public sealed class ConsumptionTests
 {
-    private static readonly AnomalyLimits Limits = new() { Deviation = 0.18m, Score = 3.5m, MinimumSamples = 8 };
+    private static readonly AnomalyLimits Limits = new() { Deviation = 0.18m, EstimatedDeviation = 0.30m, Score = 3.5m, MinimumSamples = 8 };
 
     private static readonly DateTimeOffset Start = new(2026, 11, 2, 15, 0, 0, TimeSpan.Zero);
 
@@ -63,6 +63,23 @@ public sealed class ConsumptionTests
         var rates = Consumption.Assess(refuels, Limits).Select(a => a.Interval.Rate);
 
         rates.Should().Equal(new decimal?[] { null, null, null });
+    }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-007")]
+    public void While_a_meter_is_failed_the_interval_is_an_estimate_judged_with_the_looser_limit_and_left_out_of_the_baseline()
+    {
+        var refuels = Machine(Guid.CreateVersion7(), [.. Steady(10), 251m, 200m]);
+        var meter = refuels[0].MeterId!.Value;
+        var broken = refuels[^2].At.AddHours(-1);
+        var outages = MeterOutage.Of(meter, [("repaired", broken.AddMinutes(30)), ("failed", broken), ("replaced", broken.AddDays(-30))]);
+
+        var judged = Consumption.Assess(refuels, Limits, outages);
+
+        (judged[^2].Interval.Estimated, judged[^2].IsAnomaly).Should().Be((true, false), "25 % more is within the 30 % allowed to an estimate");
+        judged[^1].Interval.Estimated.Should().BeFalse("the meter was repaired before this interval began");
+        judged[^1].Baseline!.Samples.Should().Be(10, "the estimate did not enter the history");
+        MeterOutage.Of(meter, [("failed", broken)])[0].Overlaps(broken.AddDays(9), broken.AddDays(10)).Should().BeTrue("still failed");
     }
 
     [Fact]
