@@ -488,6 +488,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   P3.12 slice 6: `fuel/DashboardPage` at `/assets/fuel`, charts as inline SVG (ADR-0014 gap, see the plan). Demo step 4 is not met end to end: the demo company has no refuel history (seeding it would need signed records). P3.12 slice 6b: flags of RULE-FUEL-05 carry `assetId`, `storageId`, `previousStorageId` (older flags do not);
   `integrity/FlagLinks.tsx`. Demo step 4 clicks through in component tests; **open for the owner**: the demo company
   has no refuel history (it needs signed uploads: a demo device in `seed-demo`, or a tablet browser spec). Next: P3.13.
+P3.13 (ADR-0053, `p3.13-plan.md`, 7 slices): slice 1 built (`Fuel.Domain/FuelSavings.cs`). Next: slice 2, the fuel
+  price per month. For the owner: the fixed three-month baseline per machine and a typed fuel price.
   Hotspot refactor (2026-12-10): Weighbridge stores and DI are one file each (shared `SaveConflicts` helper in
   BuildingBlocks, usable by the other modules' stores); `ShiftEntryHandlersTests` and `TenantIsolationSuite` are partial
   files by job. New isolation seeding goes in `IsolationHost.cs` (add the value to `SecretsOfA`), new route values in

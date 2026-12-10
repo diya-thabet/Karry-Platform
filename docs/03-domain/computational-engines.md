@@ -85,6 +85,8 @@ Anomaly if        (r − r̃)/r̃ > threshold (default 18 %)  AND  z > 3.5
 
 Plus reconciliation checks: tank deliveries − dispensed − Δtank-dip; dispensed to an asset whose meters show no usage; dispensing outside shift; volume above tank capacity.
 
+**Fuel saved in a month** (monthly report): each machine's rate against its own fixed baseline, [ADR-0053](../adr/0053-monthly-report.md) §2.
+
 ## 10.7 Asset Cost & Finance Engine
 
 ```

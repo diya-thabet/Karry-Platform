@@ -32,7 +32,7 @@ Live status of Phase 3. The order, the content of each sub-phase and the way of 
 | P3.10 | Tank reconciliation & fuel rules | ✅ | [Slice plan](p3.10-plan.md): engine, reconciliation API and portal card, rules FUEL-01 to 04 and 06 to 08, flags that follow late data, and the generator's month replayed with exactly the seeded flags. |
 | P3.11 | Consumption, baselines & anomaly detection | ✅ | [Slice plan](p3.11-plan.md), 5 slices built; its last section lists the differences from the sub-phase. Not yet tried in a real browser. |
 | P3.12 | Integrity cases, integrity & fuel dashboards | 🟡 | [Slice plan](p3.12-plan.md) (6 slices). |
-| P3.13 | Monthly savings & integrity report | ⬜ | |
+| P3.13 | Monthly savings & integrity report | 🟡 | [Slice plan](p3.13-plan.md) (7 slices). |
 | P3.14 | SMS & WhatsApp channels, quotas, fallback | ⬜ | Providers: owner (fakes until then) |
 | P3.15 | Tenant export, support tooling, demo tenant, ROI | ⬜ | |
 | P3.16 | Hardening, production, pilot & exit gate M2 (**a** local/CI, **b** production/pilot) | ⬜ | P3.16b needs the carry-overs |
