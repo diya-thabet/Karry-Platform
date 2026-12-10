@@ -18928,6 +18928,14 @@
               "string"
             ]
           },
+          "caseId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The case handling the flag, when one does (ADR-0048).",
+            "format": "uuid"
+          },
           "settlement": {
             "oneOf": [
               {

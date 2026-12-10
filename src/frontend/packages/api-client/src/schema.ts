@@ -4344,6 +4344,11 @@ export interface components {
             closedAt: null | string;
             closeReason: null | string;
             closedBy?: null | string;
+            /**
+             * Format: uuid
+             * @description The case handling the flag, when one does (ADR-0048).
+             */
+            caseId?: null | string;
             settlement?: null | components["schemas"]["IntegrityFlagSettlementResponse"];
             /** Format: date-time */
             fraudSuspectedAt?: null | string;

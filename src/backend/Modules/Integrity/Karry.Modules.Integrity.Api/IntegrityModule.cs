@@ -226,6 +226,9 @@ public sealed record IntegrityFlagResponse(
 {
     public string? ClosedBy { get; init; }
 
+    /// <summary>The case handling the flag, when one does (ADR-0048).</summary>
+    public Guid? CaseId { get; init; }
+
     public IntegrityFlagSettlementResponse? Settlement { get; init; }
 
     public DateTimeOffset? FraudSuspectedAt { get; init; }
@@ -243,6 +246,7 @@ public sealed record IntegrityFlagResponse(
                 ? new(reason, comment, f.SettlementProposedBy, at)
                 : null,
             FraudSuspectedAt = f.FraudSuspectedAt,
+            CaseId = f.CaseId?.Value,
             Version = RecordVersionHttp.ETag(f.Version),
         };
     }

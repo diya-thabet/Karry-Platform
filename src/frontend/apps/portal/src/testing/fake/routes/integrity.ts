@@ -1,3 +1,4 @@
+import type { CaseFile } from "../../../integrity/casesApi";
 import type { IntegrityFlag, IntegrityRule } from "../types";
 import { json, matches, nextVersion, on, problem, query, stale, type Route } from "../http";
 import type { FakeState } from "../state";
@@ -76,10 +77,55 @@ const changeRule = (s: FakeState) => on("PUT", /^\/api\/v1\/integrity\/rules\/([
   return found.security && !input.enabled ? problem(400, "integrity.rule_locked") : json(200, (s.integrityRules[index] = changedRule(found, input)));
 });
 
-/** Integrity flags (settling a gap included) and the company's rules. */
+/** The cases opened during a test, by their flags; each change gives the case a new version. */
+function caseRoutes(s: FakeState): Route[] {
+  const files: CaseFile[] = [];
+  const found = (id: string) => files.find((file) => file.case.id === id);
+  const changed = (file: CaseFile | undefined, change: (file: CaseFile) => void) => {
+    if (!file) {
+      return problem(404, "integrity.case_not_found");
+    }
+
+    change(file);
+    file.case = { ...file.case, version: nextVersion(file.case.version) };
+    return json(200, file);
+  };
+
+  return [
+    on("GET", /^\/api\/v1\/integrity\/cases$/, () => json(200, { items: files.map((file) => file.case) })),
+    on("GET", /^\/api\/v1\/integrity\/cases\/([^/]+)$/, (_ctx, [id = ""]) => {
+      const file = found(id);
+      return file ? json(200, file) : problem(404, "integrity.case_not_found");
+    }),
+    on("POST", /^\/api\/v1\/integrity\/cases$/, ({ body }) => {
+      const input = body as { title: string; flagIds: string[] };
+      const id = `0192f0c1-0000-7000-8000-0000000ca5${String(files.length).padStart(2, "0")}`;
+      s.integrityFlags = s.integrityFlags.map((flag) => (input.flagIds.includes(flag.id) ? { ...flag, caseId: id } : flag));
+      const file: CaseFile = {
+        case: { id, siteId: null, title: input.title, assignee: null, openedAt: "2026-12-10T08:00:00Z", version: '"1"' },
+        flags: s.integrityFlags.filter((flag) => input.flagIds.includes(flag.id)),
+        comments: [],
+      };
+      files.push(file);
+      return json(200, file);
+    }),
+    on("PUT", /^\/api\/v1\/integrity\/cases\/([^/]+)\/assignee$/, ({ body }, [id = ""]) =>
+      changed(found(id), (file) => { file.case.assignee = (body as { assignee: string | null }).assignee; })),
+    on("POST", /^\/api\/v1\/integrity\/cases\/([^/]+)\/comments$/, ({ body }, [id = ""]) => changed(found(id), (file) => {
+      file.comments = [...file.comments, { id: `c-${String(file.comments.length)}`, at: "2026-12-10T09:00:00Z", by: "admin-1", text: (body as { text: string }).text }];
+    })),
+    on("POST", /^\/api\/v1\/integrity\/cases\/([^/]+)\/resolve$/, ({ body }, [id = ""]) => changed(found(id), (file) => {
+      const conclusion = body as { resolution: string; comment: string };
+      file.case = { ...file.case, resolvedAt: "2026-12-10T10:00:00Z", resolution: conclusion.resolution, resolutionComment: conclusion.comment };
+    })),
+  ];
+}
+
+/** Integrity flags (settling a gap included), cases and the company's rules. */
 export function integrityRoutes(s: FakeState): Route[] {
   return [
     settle(s),
+    ...caseRoutes(s),
     on("GET", /^\/api\/v1\/integrity\/dashboard$/, () => json(200, s.dashboard ?? { open: [], trend: [], counts: [] })),
     on("GET", /^\/api\/v1\/integrity\/leaderboard$/, () => json(200, { boards: s.boards ?? [] })),
     on("GET", /^\/api\/v1\/integrity\/flags$/, ({ url }) => json(200, page(flagged(s.integrityFlags, url), url))),

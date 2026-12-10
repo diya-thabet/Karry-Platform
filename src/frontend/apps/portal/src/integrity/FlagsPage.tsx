@@ -6,6 +6,7 @@ import { Button, DataTable, EmptyState, ErrorState, PageHeader, SelectField, Sta
 import { useAccess, useApi } from "../app/api";
 import { useSiteNames } from "../assets/api";
 import { Trail } from "../shell/Trail";
+import { FlagCase } from "./FlagCase";
 import { Settlement } from "./Settlement";
 import { closeReason, FlagsReadPermission, flagExplanation, flagsKey, RulesManagePermission, severityStatus, type IntegrityFlag } from "./api";
 
@@ -69,6 +70,11 @@ export function FlagsPage() {
         description={t("portal.integrity.flags.description")}
         actions={(
           <>
+            {can(FlagsReadPermission) && (
+              <Button variant="secondary" asChild>
+                <Link to="/assets/integrity/cases">{t("portal.integrity.case.list")}</Link>
+              </Button>
+            )}
             {can(FlagsReadPermission) && (
               <Button variant="secondary" asChild>
                 <Link to="/assets/integrity/dashboard">{t("portal.integrity.dashboard.title")}</Link>
@@ -147,7 +153,7 @@ export function FlagsPage() {
                 : (
                     <span className="flex flex-col items-start gap-2">
                       <StatusChip status="warning">{t("portal.integrity.flags.open")}</StatusChip>
-                      <Settlement flag={flag} />
+                      <span className="flex flex-col items-start gap-2"><Settlement flag={flag} /><FlagCase flag={flag} /></span>
                     </span>
                   )),
             },
