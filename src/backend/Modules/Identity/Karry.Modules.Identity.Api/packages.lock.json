@@ -160,7 +160,14 @@
         "type": "Project",
         "dependencies": {
           "Karry.Modules.Identity.Application": "[1.0.0, )",
+          "Karry.Modules.Integrity.Contracts": "[1.0.0, )",
           "MailKit": "[4.18.1, )"
+        }
+      },
+      "karry.modules.integrity.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
         }
       },
       "karry.modules.organization.contracts": {

@@ -11,6 +11,7 @@
     <InternalsVisibleTo Include="Karry.Modules.Identity.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Integrity/Karry.Modules.Integrity.Contracts/Karry.Modules.Integrity.Contracts.csproj" />
     <ProjectReference Include="../Karry.Modules.Identity.Application/Karry.Modules.Identity.Application.csproj" />
   </ItemGroup>
 </Project>

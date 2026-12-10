@@ -5,6 +5,7 @@ using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Application;
 using Karry.Modules.Identity.Contracts;
+using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Tenancy.Contracts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,6 +60,7 @@ public static class IdentityInfrastructure
         services.AddScoped<RoleDirectory>();
         services.AddScoped<UserAdministration>();
         services.AddScoped<IUserNames, UserNames>();
+        services.AddScoped<IDashboardCounts, UnsyncedDeviceCount>();
         services.AddScoped<IFieldSigners, FieldSigners>();
         services.AddScoped<IReviewers, Reviewers>();
         services.AddScoped<INoticeAudiences, NoticeAudiences>();

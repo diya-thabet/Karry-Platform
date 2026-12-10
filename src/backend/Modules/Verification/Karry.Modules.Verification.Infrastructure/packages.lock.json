@@ -458,6 +458,12 @@
           "Karry.SharedKernel": "[1.0.0, )"
         }
       },
+      "karry.modules.integrity.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
       "karry.modules.notifications.contracts": {
         "type": "Project",
         "dependencies": {

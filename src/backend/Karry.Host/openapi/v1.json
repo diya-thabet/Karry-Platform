@@ -12865,6 +12865,58 @@
         }
       }
     },
+    "/api/v1/integrity/dashboard": {
+      "get": {
+        "tags": [
+          "DashboardEndpoints"
+        ],
+        "operationId": "ReadIntegrityDashboard",
+        "parameters": [
+          {
+            "name": "SiteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Days",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrity/rules": {
       "get": {
         "tags": [
@@ -16919,6 +16971,56 @@
         },
         "description": "A customer. `AllowedSiteIds` empty means every site; `CreditLimit` is the sensitive field\n`sales.customers.credit-limit` (absent and listed in `maskedFields` for roles that may not read it)."
       },
+      "Dashboard": {
+        "required": [
+          "open",
+          "trend",
+          "counts"
+        ],
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlagTally"
+            }
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlagDay"
+            }
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardCount"
+            }
+          }
+        },
+        "description": "What the integrity dashboard shows: open flags, how they came in, and the modules' own numbers."
+      },
+      "DashboardCount": {
+        "required": [
+          "tile",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "tile": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "One number of the integrity dashboard that is not a flag (US-P3-INT-01 AC1)."
+      },
       "DayCloseResponse": {
         "required": [
           "id",
@@ -18089,6 +18191,32 @@
           }
         }
       },
+      "FlagDay": {
+        "required": [
+          "day",
+          "rule",
+          "opened"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "opened": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "The flags one rule opened on one day (UTC)."
+      },
       "FlagResponse": {
         "required": [
           "key",
@@ -18130,6 +18258,31 @@
           }
         },
         "description": "A declared flag: its default, this environment's configured value and the platform-wide value (null when not set).\nCompany and user overrides come before these."
+      },
+      "FlagTally": {
+        "required": [
+          "rule",
+          "severity",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "The open flags of one rule and severity."
       },
       "HaulerInput": {
         "required": [
@@ -24858,6 +25011,9 @@
     },
     {
       "name": "CaseEndpoints"
+    },
+    {
+      "name": "DashboardEndpoints"
     },
     {
       "name": "VerificationModule"

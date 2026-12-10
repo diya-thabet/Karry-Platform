@@ -63,6 +63,7 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
         await FlagsAreTheSeededOnesAsync(month);
         await MachinesShowTheOraclesConsumptionAsync(month);
         await TotalsAddUpToTheMonthsRefuelsAsync(month);
+        await TheDashboardCountsWhatTheTablesHoldAsync(month);
         await AFailedMeterMakesItsIntervalsEstimatesAsync(month);
     }
 
@@ -263,6 +264,17 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
         }
 
         await ReadAsync(await host.SendAsync(HttpMethod.Get, $"/api/v1/fuel/consumption?from={first}&to={last}&group=driver", month.Admin), HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>Every module's tile is on the dashboard, and the open fuel flags equal those the month raised (TC-P3-INT-003).</summary>
+    private async Task TheDashboardCountsWhatTheTablesHoldAsync(Month month)
+    {
+        var report = await ReadAsync(await host.SendAsync(HttpMethod.Get, "/api/v1/integrity/dashboard", month.Admin), HttpStatusCode.OK);
+
+        report.GetProperty("counts").EnumerateArray().Select(c => c.GetProperty("tile").GetString()).Should().Equal("overdue_reviews", "reversals", "unsynced_devices");
+        var anomalies = report.GetProperty("open").EnumerateArray().Single(t => t.GetProperty("rule").GetString() == "RULE-FUEL-05");
+        var listed = await ReadAsync(await host.SendAsync(HttpMethod.Get, "/api/v1/integrity/flags?rule=RULE-FUEL-05&limit=200", month.Admin), HttpStatusCode.OK);
+        anomalies.GetProperty("count").GetInt32().Should().Be(listed.GetProperty("items").GetArrayLength());
     }
 
     /// <summary>The seeded anomalies, flag for flag: the tank days and the delivery are the oracle's, the refuels the seeds'.</summary>

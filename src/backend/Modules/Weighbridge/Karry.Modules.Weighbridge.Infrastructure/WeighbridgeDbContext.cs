@@ -4,6 +4,7 @@ using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
 using Karry.SharedKernel.Results;
@@ -526,6 +527,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketOrders>();
         services.AddScoped<TicketRuleJudging>();
         services.AddScoped<ReversalRateJudging>();
+        services.AddScoped<IDashboardCounts, ReversalCount>();
         services.AddScoped<ExportSources>();
         services.AddScoped<TicketExporting>();
         services.AddSingleton<ITicketWorkbook, TicketWorkbook>();

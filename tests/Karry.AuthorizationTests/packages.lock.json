@@ -1085,6 +1085,7 @@
         "type": "Project",
         "dependencies": {
           "Karry.Modules.Identity.Application": "[1.0.0, )",
+          "Karry.Modules.Integrity.Contracts": "[1.0.0, )",
           "MailKit": "[4.18.1, )"
         }
       },
@@ -1460,6 +1461,7 @@
         "type": "Project",
         "dependencies": {
           "Karry.BuildingBlocks": "[1.0.0, )",
+          "Karry.Modules.Integrity.Contracts": "[1.0.0, )",
           "Karry.Modules.Notifications.Contracts": "[1.0.0, )",
           "Karry.Modules.Verification.Application": "[1.0.0, )",
           "Karry.Modules.Verification.Domain": "[1.0.0, )"
@@ -1506,6 +1508,7 @@
         "dependencies": {
           "ClosedXML": "[0.105.1, )",
           "Karry.BuildingBlocks": "[1.0.0, )",
+          "Karry.Modules.Integrity.Contracts": "[1.0.0, )",
           "Karry.Modules.Weighbridge.Application": "[1.0.0, )",
           "Karry.Modules.Weighbridge.Domain": "[1.0.0, )"
         }
