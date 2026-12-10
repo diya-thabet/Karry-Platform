@@ -68,7 +68,7 @@ public sealed class RuleSettingOperations(IRuleSettingStore store, ITenantContex
         if (setting is null)
         {
             var company = tenant.Current ?? throw new InvalidOperationException("Rule settings belong to a tenant.");
-            var created = RuleSetting.Create(clock, company, definition, input.Enabled, thresholds, caller.Subject);
+            var created = RuleSetting.Create(clock, company, definition, new RuleChange(input.Enabled, thresholds, caller.Subject));
             if (!created.IsSuccess)
             {
                 return created.Error;
@@ -78,7 +78,7 @@ public sealed class RuleSettingOperations(IRuleSettingStore store, ITenantContex
         }
         else
         {
-            var changed = setting.Change(clock, definition, input.Enabled, thresholds, caller.Subject);
+            var changed = setting.Change(clock, definition, new RuleChange(input.Enabled, thresholds, caller.Subject));
             if (!changed.IsSuccess)
             {
                 return changed.Error;
