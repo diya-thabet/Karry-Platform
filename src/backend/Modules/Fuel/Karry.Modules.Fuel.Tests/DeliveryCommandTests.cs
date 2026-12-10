@@ -39,6 +39,47 @@ public sealed class DeliveryCommandTests(FuelHost host) : IClassFixture<FuelHost
     }
 
     [Fact]
+    [Trait("TestCase", "TC-P3-FUEL-013")]
+    public async Task A_delivery_whose_dips_disagree_with_the_note_beyond_the_tolerance_raises_RULE_FUEL_01()
+    {
+        var yard = await FuelYard.CreateAsync(host);
+        (await yard.Admin.PostAsync($"{yard.Storage}/calibrations", new { effectiveFrom = Today.AddDays(-2), csv = "0;0\n100;10000" })).EnsureSuccessStatusCode();
+
+        // The note says 4 800 L, 1 % is 48 L: dips of 100 mm and 575 mm measure 4 750 L (50 L off), 576 mm measures 4 760 L (40 L off).
+        var off = Delivery(yard.StorageId);
+        off["dipAfterMm"] = 575;
+        var near = Delivery(yard.StorageId);
+        near["dipAfterMm"] = 576;
+
+        (await yard.Tablet.SendAsync(RecordDelivery.Name, yard.Tablet.Signed(near, DeliveryRecord.Type, "deliveryId"))).Should().BeOfType<HandlerOutcome.Accepted>("40 L of 4 800 L is inside 1 %");
+        var mine = new HashSet<Guid>();
+        mine.Add(Guid.Parse(near["deliveryId"]!.GetValue<string>()));
+        host.Integrity.Raised.Should().NotContain(r => r.Rule == "RULE-FUEL-01" && mine.Contains(r.Subject.Id));
+        var outcome = await yard.Tablet.SendAsync(RecordDelivery.Name, yard.Tablet.Signed(off, DeliveryRecord.Type, "deliveryId"));
+
+        outcome.Should().BeOfType<HandlerOutcome.Conflict>().Which.Flags.Should().Equal("DELIVERY_VARIANCE");
+        mine.Add(Guid.Parse(off["deliveryId"]!.GetValue<string>()));
+        var raised = host.Integrity.Raised.Where(r => r.Rule == "RULE-FUEL-01" && mine.Contains(r.Subject.Id)).Should().ContainSingle().Which;
+        (raised.Subject.Type, raised.Subject.Id, raised.Finding.Key).Should().Be(("fuel_delivery", Guid.Parse(off["deliveryId"]!.GetValue<string>()), "variance"));
+        raised.Finding.Details.Should().Contain(new KeyValuePair<string, string>("delivered", "4800")).And.Contain(new KeyValuePair<string, string>("measured", "4750"))
+            .And.Contain(new KeyValuePair<string, string>("percent", "1.042")).And.Contain(new KeyValuePair<string, string>("tolerance", "1"));
+
+        host.Integrity.Set("RULE-FUEL-01", enabled: true, new Dictionary<string, decimal> { ["variancePercent"] = 5m });
+        var wide = Delivery(yard.StorageId);
+        wide["dipAfterMm"] = 575;
+        mine.Add(Guid.Parse(wide["deliveryId"]!.GetValue<string>()));
+        (await yard.Tablet.SendAsync(RecordDelivery.Name, yard.Tablet.Signed(wide, DeliveryRecord.Type, "deliveryId"))).Should().BeOfType<HandlerOutcome.Accepted>("1.04 % is inside this company's 5 %");
+
+        host.Integrity.Set("RULE-FUEL-01", enabled: false, new Dictionary<string, decimal> { ["variancePercent"] = 1m });
+        var off2 = Delivery(yard.StorageId);
+        off2["dipAfterMm"] = 575;
+        mine.Add(Guid.Parse(off2["deliveryId"]!.GetValue<string>()));
+        (await yard.Tablet.SendAsync(RecordDelivery.Name, yard.Tablet.Signed(off2, DeliveryRecord.Type, "deliveryId"))).Should().BeOfType<HandlerOutcome.Accepted>("a switched-off rule judges nothing");
+        host.Integrity.Set("RULE-FUEL-01", enabled: true, new Dictionary<string, decimal> { ["variancePercent"] = 1m });
+        host.Integrity.Raised.Count(r => r.Rule == "RULE-FUEL-01" && mine.Contains(r.Subject.Id)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task A_delivery_with_something_off_is_stored_with_its_flags_never_refused()
     {
         var yard = await FuelYard.CreateAsync(host);
@@ -54,7 +95,7 @@ public sealed class DeliveryCommandTests(FuelHost host) : IClassFixture<FuelHost
 
         var kept = await Items(await yard.Admin.GetAsync($"{yard.Storage}/deliveries"));
         kept.Select(d => string.Join(' ', d.GetProperty("flags").EnumerateArray().Select(f => f.GetString()))).Should().BeEquivalentTo(
-            ["NO_CALIBRATION DELIVERY_NOT_MEASURABLE", "DIP_OUT_OF_RANGE DELIVERY_NOT_MEASURABLE", "STORAGE_NOT_ON_SITE"]);
+            ["NO_CALIBRATION DELIVERY_NOT_MEASURABLE", "DIP_OUT_OF_RANGE DELIVERY_NOT_MEASURABLE", "STORAGE_NOT_ON_SITE DELIVERY_VARIANCE"]);
         kept.Count(d => d.GetProperty("measuredLitres").ValueKind == JsonValueKind.Null).Should().Be(2);
     }
 

@@ -2457,5 +2457,11 @@
   "portal.integrity.rule.RULE-FUEL-02.description": "A refuel does not put more litres in a machine than its own tank holds, within the company's margin.",
   "portal.integrity.threshold.marginPercent": "Margin over the machine's tank",
   "portal.integrity.flag.RULE-FUEL-02": "{litres, number} L were put in a machine whose tank holds {tank, number} L (margin {margin, number} %).",
-  "portal.integrity.flags.subject.fuel_dispense": "Refuels"
+  "portal.integrity.flags.subject.fuel_dispense": "Refuels",
+  "portal.integrity.rule.RULE-FUEL-01.title": "Delivery differs from the dips",
+  "portal.integrity.rule.RULE-FUEL-01.description": "A delivery's note matches what the dips measure, within the company's tolerance.",
+  "portal.integrity.threshold.variancePercent": "Tolerance between the note and the dips",
+  "portal.integrity.flag.RULE-FUEL-01": "The note says {delivered, number} L; the dips measure {measured, number} L ({percent, number} % apart, tolerance {tolerance, number} %).",
+  "portal.integrity.flags.subject.fuel_delivery": "Deliveries",
+  "portal.fuel.flag.DELIVERY_VARIANCE": "The note differs from the dips"
 }

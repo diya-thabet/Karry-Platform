@@ -2457,5 +2457,11 @@
   "portal.integrity.rule.RULE-FUEL-02.description": "ߡߊߛߤߌߣߌ ߞߐߣߐ ߕߊ߲ߞߌ ߓߍ ߛߋ ߞߊ ߡߌߣߍ ߣߌ ߟߌߕߌߙߌ ߗߊߡߊ߲ ߡߊ ߘߐߙߐ߲߸ ߞߊ ߓߐ ߢߍߡߐߜ߭ߐ ߞߐߣߐ.",
   "portal.integrity.threshold.marginPercent": "ߡߊߛߤߌߣߌ ߕߊ߲ߞߌ ߞߐߣߐ ߛߍߙߍ",
   "portal.integrity.flag.RULE-FUEL-02": "ߟߌߕߌߙߌ {litres, number} ߘߏ߲ߣߊ ߡߊߛߤߌߣߌ ߞߐߣߐ min ߕߊ߲ߞߌ ߓߋ ߟߌߕߌߙߌ {tank, number} ߡߌߣߍ (ߛߍߙߍ {margin, number} %).",
-  "portal.integrity.flags.subject.fuel_dispense": "ߞߊߓߎߙߊ߲ߕߌ ߘߏ߲ߣߌߥ"
+  "portal.integrity.flags.subject.fuel_dispense": "ߞߊߓߎߙߊ߲ߕߌ ߘߏ߲ߣߌߥ",
+  "portal.integrity.rule.RULE-FUEL-01.title": "ߘߏߣߌ ߕߍ ߖߊߎߜ߭ߋ ߢߐߜ߭ߐ߲ ߦߋ",
+  "portal.integrity.rule.RULE-FUEL-01.description": "ߘߏߣߌ ߛߍߓߍ߲ ߓߍ ߢߐߜ߭ߐ߲ ߦߋ ߣߌ ߖߊߎߜ߭ߋ ߦߋ߸ ߞߊ ߓߐ ߢߍߡߐߜ߭ߐ ߞߐߣߐ.",
+  "portal.integrity.threshold.variancePercent": "ߛߍߓߍ߲ ߣߌ ߖߊߎߜ߭ߋ ߛߍߙߍ",
+  "portal.integrity.flag.RULE-FUEL-01": "ߛߍߓߍ߲ ߓߊ ߝߐ ߟߌߕߌߙߌ {delivered, number}؛ ߖߊߎߜ߭ߋ ߓߊ ߟߊߖߍ ߟߌߕߌߙߌ {measured, number} ({percent, number} % ߊ ߣߌ߸ ߛߍߙߍ {tolerance, number} %).",
+  "portal.integrity.flags.subject.fuel_delivery": "ߓߐߟߌߥ",
+  "portal.fuel.flag.DELIVERY_VARIANCE": "ߛߍߓߍ߲ ߕߍ ߖߊߎߜ߭ߋ ߢߐߜ߭ߐ߲ ߦߋ"
 }

@@ -2457,5 +2457,11 @@
   "portal.integrity.rule.RULE-FUEL-02.description": "لا يضع التزويد بالوقود في الآلة لترات أكثر مما يتسع له خزانها، ضمن هامش الشركة.",
   "portal.integrity.threshold.marginPercent": "الهامش فوق خزان الآلة",
   "portal.integrity.flag.RULE-FUEL-02": "تم وضع {litres, number} لتر في آلة يتسع خزانها لـ {tank, number} لتر (الهامش {margin, number} %).",
-  "portal.integrity.flags.subject.fuel_dispense": "عمليات التزويد"
+  "portal.integrity.flags.subject.fuel_dispense": "عمليات التزويد",
+  "portal.integrity.rule.RULE-FUEL-01.title": "التسليم يختلف عن القياس",
+  "portal.integrity.rule.RULE-FUEL-01.description": "تطابق وثيقة التسليم ما يقيسه المقياس، ضمن تسامح الشركة.",
+  "portal.integrity.threshold.variancePercent": "التسامح بين الوثيقة والقياس",
+  "portal.integrity.flag.RULE-FUEL-01": "تذكر الوثيقة {delivered, number} لتر؛ ويقيس المقياس {measured, number} لتر (فرق {percent, number} %، التسامح {tolerance, number} %).",
+  "portal.integrity.flags.subject.fuel_delivery": "عمليات التسليم",
+  "portal.fuel.flag.DELIVERY_VARIANCE": "الوثيقة تختلف عن القياس"
 }
