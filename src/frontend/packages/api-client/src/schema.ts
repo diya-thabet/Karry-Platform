@@ -2004,6 +2004,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fuel/consumption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadFuelConsumptionTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/fuel/machines/{assetId}/consumption": {
         parameters: {
             query?: never;
@@ -3475,6 +3491,32 @@ export interface components {
             assetId: string;
             assetCode: string;
             intervals: components["schemas"]["ConsumptionLine"][];
+        };
+        /** @description The fuel one machine, type or site took in one period. */
+        ConsumptionTotal: {
+            /**
+             * Format: date
+             * @description The first day of the period.
+             */
+            from: string;
+            /** @description The machine's or site's ID, or the type's code. */
+            key: string;
+            /** Format: double */
+            litres: number | string;
+            /** Format: int32 */
+            refuels: number | string;
+            /** Format: double */
+            hours: number | string;
+            /** Format: double */
+            kilometres: number | string;
+        };
+        /** @description A total with what to call its machine, type or site. */
+        ConsumptionTotalLine: {
+            total: components["schemas"]["ConsumptionTotal"];
+            label: string;
+        };
+        ConsumptionTotalsReport: {
+            items: components["schemas"]["ConsumptionTotalLine"][];
         };
         ConversionFactorResponse: {
             name: string;
@@ -12857,6 +12899,43 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReadFuelConsumptionTotals: {
+        parameters: {
+            query?: {
+                From?: string;
+                To?: string;
+                /** @description `day` (default), `week` or `month`. */
+                By?: string;
+                /** @description `asset` (default), `type` or `site`. */
+                Group?: string;
+                SiteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsumptionTotalsReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

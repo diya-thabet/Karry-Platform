@@ -11,6 +11,8 @@ public sealed record RecordedRefuel
 
     public required Guid AssetId { get; init; }
 
+    public required Guid StorageId { get; init; }
+
     public required DateTimeOffset At { get; init; }
 
     public required decimal Litres { get; init; }
@@ -24,6 +26,9 @@ public sealed record RecordedRefuel
 public sealed record ConsumptionAssessment
 {
     public required IReadOnlyList<IntervalAssessment> Intervals { get; init; }
+
+    /// <summary>Every refuel read, oldest first, including a machine's first (which closes no interval).</summary>
+    public required IReadOnlyList<RecordedRefuel> Refuels { get; init; }
 
     /// <summary>The machines the refuels are of; a machine the registry does not know is left out of the intervals.</summary>
     public required IReadOnlyDictionary<Guid, AssetSummary> Machines { get; init; }
@@ -68,7 +73,7 @@ public sealed class ConsumptionReading(IDispenseStore refuels, IAssetDirectory a
             MeterReading = r.MeterReading,
         });
         var outages = await OutagesAsync(stored, cancellationToken).ConfigureAwait(false);
-        return new ConsumptionAssessment { Intervals = Consumption.Assess(known, limits, outages), Machines = machines, RuleEnabled = settings.Enabled };
+        return new ConsumptionAssessment { Intervals = Consumption.Assess(known, limits, outages), Refuels = stored, Machines = machines, RuleEnabled = settings.Enabled };
     }
 
     /// <summary>When each meter the refuels were read on did not count.</summary>
