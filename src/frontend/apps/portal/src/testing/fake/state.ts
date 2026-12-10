@@ -44,6 +44,7 @@ function records(options: FakeApiOptions) {
     storages: [...(options.storages ?? [])],
     reconciliation: options.reconciliation,
     consumption: options.consumption,
+    fuelDashboard: options.fuelDashboard,
     dashboard: options.dashboard,
     boards: options.boards,
     dips: [...(options.dips ?? [])],

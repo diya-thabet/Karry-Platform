@@ -6,7 +6,7 @@ import { Button, Card, Checkbox, DataTable, Dialog, EmptyState, ErrorState, Page
 import { useAccess, useApi } from "../app/api";
 import { Trail } from "../shell/Trail";
 import { useSites } from "../sites/api";
-import { storagesKey, StoragesManagePermission, useStorages, type Storage } from "./api";
+import { storagesKey, StoragesManagePermission, StoragesReadPermission, useStorages, type Storage } from "./api";
 import { useFuelFormat } from "./format";
 import { storageInput, useStorageDraft } from "./draft";
 import { DetailFields, IdentityFields } from "./StorageForm";
@@ -24,7 +24,14 @@ export function StoragesPage() {
         title={t("portal.fuel.title")}
         description={t("portal.fuel.description")}
       />
-      {can(StoragesManagePermission) && <div><Button onClick={() => { setRegistering(true); }}>{t("portal.fuel.register")}</Button></div>}
+      <div className="flex flex-wrap gap-2">
+        {can(StoragesManagePermission) && <Button onClick={() => { setRegistering(true); }}>{t("portal.fuel.register")}</Button>}
+        {can(StoragesReadPermission) && (
+          <Button variant="secondary" asChild>
+            <Link to="/assets/fuel">{t("portal.fuel.dashboard.title")}</Link>
+          </Button>
+        )}
+      </div>
       <StorageList />
       {registering && <RegisterDialog onClose={() => { setRegistering(false); }} />}
     </div>

@@ -96,4 +96,7 @@ const decide = (s: FakeState) => on("POST", /^\/api\/v1\/fuel\/other-uses\/([^/]
   return json(200, decided);
 });
 
-export const fuelRoutes = (s: FakeState) => [list(s), register(s), get(s), change(s), move(s), calibrations(s), addCalibration(s), openings(s), declare(s), reconciliation(s), consumption(s), ...movements(s), decide(s)];
+const dashboard = (s: FakeState) => on("GET", /^\/api\/v1\/fuel\/dashboard$/, () =>
+  json(200, s.fuelDashboard ?? { consumption: { rates: [], months: [], intervals: [], intervalCount: 0, topDeviations: [], heat: [] }, tanks: [] }));
+
+export const fuelRoutes = (s: FakeState) => [dashboard(s), list(s), register(s), get(s), change(s), move(s), calibrations(s), addCalibration(s), openings(s), declare(s), reconciliation(s), consumption(s), ...movements(s), decide(s)];
