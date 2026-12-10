@@ -528,6 +528,7 @@ public static class WeighbridgeInfrastructure
         services.AddScoped<TicketRuleJudging>();
         services.AddScoped<ReversalRateJudging>();
         services.AddScoped<IDashboardCounts, ReversalCount>();
+        services.AddScoped<ILeaderboards, WeighmasterBoard>();
         services.AddScoped<ExportSources>();
         services.AddScoped<TicketExporting>();
         services.AddSingleton<ITicketWorkbook, TicketWorkbook>();

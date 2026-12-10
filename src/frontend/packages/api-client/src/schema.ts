@@ -2724,6 +2724,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrity/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadIntegrityLeaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrity/rules": {
         parameters: {
             query?: never;
@@ -4398,6 +4414,26 @@ export interface components {
             verification: null | components["schemas"]["LedgerVerificationReport"];
             verifiedBy: null | string;
             verifiedByName: null | string;
+        };
+        /**
+         * @description One line of a ranking: a site or a person, what they did in the period and how much of it stands out. What stands out
+         *     is the board's own: serious flags of a site, reversed tickets of a weighmaster, late decisions of a controller.
+         */
+        LeaderRow: {
+            key: string;
+            name: null | string;
+            /** Format: int32 */
+            total: number | string;
+            /** Format: int32 */
+            flagged: number | string;
+        };
+        /** @description A ranking, the most standing out first. */
+        Leaderboard: {
+            board: string;
+            rows: components["schemas"]["LeaderRow"][];
+        };
+        LeaderboardResponse: {
+            boards: components["schemas"]["Leaderboard"][];
         };
         LedgerVerificationReport: {
             valid: boolean;
@@ -15747,6 +15783,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReadIntegrityLeaderboard: {
+        parameters: {
+            query?: {
+                days?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaderboardResponse"];
                 };
             };
             /** @description Bad Request */

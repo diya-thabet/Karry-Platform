@@ -27,6 +27,9 @@ public static class IntegrityPermissions
     /// <summary>Open a case about flags of the caller's sites, assign it and comment on it (ADR-0048). Resolving takes <see cref="FlagsSettle"/>.</summary>
     public const string CasesManage = "integrity.cases.manage";
 
+    /// <summary>Read the rankings of sites, weighmasters and controllers (US-P3-INT-01 AC2): it names people, so it is company-wide only.</summary>
+    public const string LeaderboardRead = "integrity.leaderboard.read";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(FlagsRead, ScopeKind.Site, privileged: false,
@@ -34,6 +37,7 @@ public static class IntegrityPermissions
         new(FlagsSettle, ScopeKind.Site, privileged: true, Roles.TenantAdmin, Roles.Controller, Roles.SiteManager),
         new(RulesManage, ScopeKind.Tenant, privileged: true, Roles.TenantAdmin),
         new(CasesManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.Executive, Roles.Controller, Roles.SiteManager),
+        new(LeaderboardRead, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.Executive),
     ];
 }
 

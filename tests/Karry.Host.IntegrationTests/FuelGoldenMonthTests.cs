@@ -271,6 +271,8 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
     {
         var report = await ReadAsync(await host.SendAsync(HttpMethod.Get, "/api/v1/integrity/dashboard", month.Admin), HttpStatusCode.OK);
 
+        var ranked = await ReadAsync(await host.SendAsync(HttpMethod.Get, "/api/v1/integrity/leaderboard", month.Admin), HttpStatusCode.OK);
+        ranked.GetProperty("boards").EnumerateArray().Select(b => b.GetProperty("board").GetString()).Should().Equal("controllers", "sites", "weighmasters");
         report.GetProperty("counts").EnumerateArray().Select(c => c.GetProperty("tile").GetString()).Should().Equal("overdue_reviews", "reversals", "unsynced_devices");
         var anomalies = report.GetProperty("open").EnumerateArray().Single(t => t.GetProperty("rule").GetString() == "RULE-FUEL-05");
         var listed = await ReadAsync(await host.SendAsync(HttpMethod.Get, "/api/v1/integrity/flags?rule=RULE-FUEL-05&limit=200", month.Admin), HttpStatusCode.OK);

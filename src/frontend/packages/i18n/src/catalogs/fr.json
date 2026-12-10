@@ -1579,6 +1579,7 @@
   "portal.integrity.flags.settled": "Réglé : {reason, select, meter_replaced {compteur remplacé} meter_reset {compteur remis à zéro ou bouclé} maintenance_run {marche de maintenance entre les postes} towing {remorquage ou transport} unexplained {inexpliqué} other {autre raison}}",
   "permissions.integrity.rules.manage": "Activer ou désactiver les règles d’intégrité et régler leurs seuils",
   "permissions.integrity.cases.manage": "Ouvrir des dossiers sur les signalements de vos sites, les attribuer et les commenter",
+  "permissions.integrity.leaderboard.read": "Voir les classements des sites, des peseurs et des contrôleurs",
   "permissions.notifications.rules.manage": "Activer ou désactiver les règles de notification de l’entreprise",
   "permissions.verification.items.read": "Voir les saisies à vérifier de vos sites",
   "permissions.verification.items.review": "Valider ou rejeter les saisies de vos sites (jamais les vôtres)",

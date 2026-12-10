@@ -10,6 +10,7 @@ namespace Karry.Modules.Integrity.Tests;
 public sealed partial class FlagsTests
 {
     private const string Dashboard = "/api/v1/integrity/dashboard";
+    private const string Leaderboards = "/api/v1/integrity/leaderboard";
 
     [Fact]
     [Trait("Story", "US-P3-INT-01")]
@@ -62,6 +63,28 @@ public sealed partial class FlagsTests
 
         watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2), "P3.12: twelve months of one site");
         report.GetProperty("open")[0].GetProperty("count").GetInt32().Should().Be(2500);
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-INT-01")]
+    [Trait("TestCase", "TC-P3-INT-002")]
+    public async Task The_leaderboard_is_for_those_with_its_company_wide_permission_only()
+    {
+        var tenant = await ProvisionAsync();
+        var (quiet, loud) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        host.SiteOf[IntegrityHost.SiteManager] = loud;
+        foreach (var site in new[] { quiet, loud, loud })
+        {
+            await FindAsync(tenant, new FlagSubject("fuel_dispense", Guid.CreateVersion7()), site);
+        }
+
+        var manager = await RefusedAsync(new(tenant, HttpMethod.Get, Leaderboards) { Subject = IntegrityHost.SiteManager });
+        var ranked = await CaseAsync(new(tenant, HttpMethod.Get, Leaderboards));
+
+        manager.Status.Should().Be(HttpStatusCode.Forbidden, "a site manager reads their site's flags but ranks nobody");
+        var sites = ranked.GetProperty("boards").EnumerateArray().Single(b => b.GetProperty("board").GetString() == "sites");
+        sites.GetProperty("rows").EnumerateArray().Select(r => (r.GetProperty("key").GetGuid(), r.GetProperty("flagged").GetInt32()))
+            .Should().Equal((loud, 2), (quiet, 1));
     }
 
     private static string Open(JsonElement report) => string.Join(

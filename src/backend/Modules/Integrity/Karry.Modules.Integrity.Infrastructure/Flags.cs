@@ -234,6 +234,8 @@ public static class IntegrityInfrastructure
         services.AddScoped<CaseOperations>();
         services.AddScoped<IFlagCounter, FlagCounter>();
         services.AddScoped<DashboardOperations>();
+        services.AddScoped<ILeaderboards, FlagCounter>();
+        services.AddScoped<RankingOperations>();
         services.AddSingleton<RaiseUnsettledGaps>();
         services.AddScoped<IRuleSettingStore, RuleSettingStore>();
         services.AddScoped<RuleSettingOperations>();

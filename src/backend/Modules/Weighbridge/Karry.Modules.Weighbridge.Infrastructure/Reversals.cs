@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Karry.BuildingBlocks.Persistence;
+using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
@@ -143,5 +144,28 @@ internal sealed class ReversalCount(WeighbridgeDbContext db) : IDashboardCounts
         }
 
         return new DashboardCount(DashboardTiles.Reversals, await reversals.CountAsync(cancellationToken).ConfigureAwait(false));
+    }
+}
+
+/// <summary>The weighmasters by the share of their tickets reversed in the period (US-P3-INT-01 AC2).</summary>
+internal sealed class WeighmasterBoard(WeighbridgeDbContext db, IUserNames names) : ILeaderboards
+{
+    public async Task<Leaderboard> RankAsync(DashboardScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        var tickets = db.Tickets.AsNoTracking().Where(t => t.SecondPass.At >= scope.Since);
+        if (scope.Sites is { } sites)
+        {
+            tickets = tickets.Where(t => sites.Contains(t.SiteId));
+        }
+
+        var rows = await tickets
+            .Select(t => new { t.Weighmaster, Reversed = db.Reversals.Any(r => r.TicketId == t.Id && r.Status == ReversalStatus.Effective) })
+            .GroupBy(t => t.Weighmaster)
+            .Select(g => new { Weighmaster = g.Key, Tickets = g.Count(), Reversed = g.Sum(t => t.Reversed ? 1 : 0) })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var known = await names.ByIdAsync([.. rows.Select(r => r.Weighmaster)], cancellationToken).ConfigureAwait(false);
+        return Leaderboard.Of(
+            Leaderboard.Weighmasters, rows.Select(r => new LeaderRow(r.Weighmaster.ToString("D"), known.GetValueOrDefault(r.Weighmaster), r.Tickets, r.Reversed)));
     }
 }

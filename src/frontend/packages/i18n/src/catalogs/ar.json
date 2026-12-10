@@ -1579,6 +1579,7 @@
   "portal.integrity.flags.settled": "سُوّيت: {reason, select, meter_replaced {استُبدل العدّاد} meter_reset {أُعيد ضبط العدّاد أو أكمل دورته} maintenance_run {تشغيل للصيانة بين الورديات} towing {قَطر أو نقل} unexplained {غير مفسَّرة} other {سبب آخر}}",
   "permissions.integrity.rules.manage": "تفعيل قواعد النزاهة أو تعطيلها وضبط حدودها",
   "permissions.integrity.cases.manage": "فتح ملفات حول تنبيهات مواقعك وإسنادها والتعليق عليها",
+  "permissions.integrity.leaderboard.read": "عرض ترتيب المواقع والوزّانين والمدققين",
   "permissions.notifications.rules.manage": "تفعيل قواعد الإشعارات الخاصة بالشركة أو تعطيلها",
   "permissions.verification.items.read": "عرض الإدخالات المنتظرة للمراجعة في مواقعك",
   "permissions.verification.items.review": "اعتماد إدخالات مواقعك أو رفضها (وليس إدخالاتك أبدًا)",
