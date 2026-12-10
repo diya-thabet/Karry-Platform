@@ -44,6 +44,8 @@ public static class FuelInfrastructure
         services.AddScoped<ConsumptionReading>();
         services.AddScoped<ConsumptionJudging>();
         services.AddScoped<ConsumptionOperations>();
+        services.AddScoped<FuelRegistry>();
+        services.AddScoped<ConsumptionTotalsOperations>();
         services.AddScoped<RefuelPatterns>();
         services.AddScoped<RefuelMeterJudging>();
         services.AddScoped<DipLitres>();

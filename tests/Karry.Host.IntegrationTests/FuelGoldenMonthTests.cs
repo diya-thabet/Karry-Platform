@@ -62,6 +62,7 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
         await BooksAreTheOraclesAsync(month);
         await FlagsAreTheSeededOnesAsync(month);
         await MachinesShowTheOraclesConsumptionAsync(month);
+        await TotalsAddUpToTheMonthsRefuelsAsync(month);
         await AFailedMeterMakesItsIntervalsEstimatesAsync(month);
     }
 
@@ -244,6 +245,22 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
         report.GetProperty("intervals").EnumerateArray().Should().OnlyContain(
             i => i.GetProperty("estimated").GetBoolean() == (i.GetProperty("at").GetDateTimeOffset() >= failed));
         report.GetProperty("intervals").EnumerateArray().Should().Contain(i => i.GetProperty("estimated").GetBoolean());
+    }
+
+    /// <summary>The totals by site and by machine both add up to the litres of the month's refuels (US-P3-FUEL-06 AC2).</summary>
+    private async Task TotalsAddUpToTheMonthsRefuelsAsync(Month month)
+    {
+        var (first, last) = (month.Day(Text(month.Data, "start")), DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        var expected = month.All("dispenses").Sum(d => Number(d, "litres"));
+        foreach (var group in new[] { "site", "asset" })
+        {
+            var report = await ReadAsync(await host.SendAsync(HttpMethod.Get, $"/api/v1/fuel/consumption?from={first}&to={last}&by=month&group={group}", month.Admin), HttpStatusCode.OK);
+            var totals = report.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("total")).ToList();
+            totals.Sum(t => t.GetProperty("litres").GetDecimal()).Should().Be(expected, group);
+            totals.Sum(t => t.GetProperty("refuels").GetInt32()).Should().Be(month.All("dispenses").Count(), group);
+        }
+
+        await ReadAsync(await host.SendAsync(HttpMethod.Get, $"/api/v1/fuel/consumption?from={first}&to={last}&group=driver", month.Admin), HttpStatusCode.BadRequest);
     }
 
     /// <summary>The seeded anomalies, flag for flag: the tank days and the delivery are the oracle's, the refuels the seeds'.</summary>

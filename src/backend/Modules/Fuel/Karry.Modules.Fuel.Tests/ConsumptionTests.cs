@@ -83,6 +83,36 @@ public sealed class ConsumptionTests
     }
 
     [Fact]
+    [Trait("Story", "US-P3-FUEL-06")]
+    public void Totals_add_up_by_week_from_Monday_or_by_month_and_never_mix_hours_with_kilometres()
+    {
+        var loader = new FuelUse
+        {
+            Day = new DateOnly(2026, 11, 2),
+            AssetId = Guid.CreateVersion7(),
+            AssetType = "loader",
+            SiteId = Guid.CreateVersion7(),
+            Litres = 100m,
+            Usage = 5m,
+            MeterKind = "hours",
+        };
+        var truck = loader with { AssetId = Guid.CreateVersion7(), AssetType = "haul_truck", Litres = 300m, Usage = 400m, MeterKind = "km" };
+        FuelUse[] uses =
+        [
+            loader,
+            loader with { Day = new DateOnly(2026, 11, 8), Litres = 120m, Usage = 6m },
+            loader with { Day = new DateOnly(2026, 11, 9), Litres = 90m, Usage = null },
+            truck with { Day = new DateOnly(2026, 11, 8) },
+        ];
+
+        var weeks = ConsumptionTotals.Of(uses, TotalPeriod.Week, TotalGroup.Site);
+        var month = ConsumptionTotals.Of(uses, TotalPeriod.Month, TotalGroup.Type);
+
+        weeks.Select(t => (t.From.Day, t.Litres, t.Refuels, t.Hours, t.Kilometres)).Should().Equal((2, 520m, 3, 11m, 400m), (9, 90m, 1, 0m, 0m));
+        month.Select(t => (t.From.Day, t.Key, t.Litres)).Should().Equal((1, "haul_truck", 300m), (1, "loader", 310m));
+    }
+
+    [Fact]
     [Trait("TestCase", "TC-P3-FUEL-008")]
     public void The_generated_month_has_the_oracles_intervals_baselines_and_anomalies()
     {
