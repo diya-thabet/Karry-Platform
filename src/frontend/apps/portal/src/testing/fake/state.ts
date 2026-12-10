@@ -42,6 +42,7 @@ function records(options: FakeApiOptions) {
     trucks: [...(options.trucks ?? [])],
     haulers: [...(options.haulers ?? [])],
     storages: [...(options.storages ?? [])],
+    reconciliation: options.reconciliation,
     dips: [...(options.dips ?? [])],
     deliveries: [...(options.deliveries ?? [])],
     dispenses: [...(options.dispenses ?? [])],

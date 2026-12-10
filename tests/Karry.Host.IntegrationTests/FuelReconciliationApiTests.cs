@@ -170,6 +170,8 @@ public sealed class FuelReconciliationApiTests(SyncHost host) : IClassFixture<Sy
         flag.GetProperty("closedAt").ValueKind.Should().Be(JsonValueKind.Null);
         flag.GetProperty("subject").GetProperty("type").GetString().Should().Be("fuel_storage_day");
         flag.GetProperty("details").GetProperty("variance").GetString().Should().Be("50");
+        flag.GetProperty("details").GetProperty("storageId").GetString().Should().Be(storage.ToString("D"), "the review queue links to the storage");
+        flag.GetProperty("details").GetProperty("storage").GetString().Should().NotBeNullOrEmpty();
         flag.GetProperty("details").GetProperty("uncertainty").GetString().Should().Be("20", "one 0.1 cm step is 10 L at each measure, read in the upload too");
 
         await SendLateAsync(scene, DipAt(storage, At(day, 19), 883), 6);

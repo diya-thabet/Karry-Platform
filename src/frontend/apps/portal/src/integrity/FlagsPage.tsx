@@ -103,6 +103,11 @@ export function FlagsPage() {
               cell: (flag) => (
                 <span className="flex flex-col gap-1">
                   <span>{subject(flag)}</span>
+                  {flag.details.storageId && (
+                    <Link to="/settings/fuel-storages/$storageId" params={{ storageId: flag.details.storageId }} className="text-primary underline-offset-4 hover:underline">
+                      {t("portal.fuel.openStorage")}
+                    </Link>
+                  )}
                   {flag.evidence.length > 0 && (
                     <span className="text-sm text-text-muted">{t("portal.integrity.flags.evidence", { count: flag.evidence.length })}</span>
                   )}

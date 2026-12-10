@@ -59,6 +59,11 @@ const declare = (s: FakeState) => on("POST", one("\\/opening-stock"), ({ body })
   return json(201, opening);
 });
 
+const reconciliation = (s: FakeState) => on("GET", one("\\/reconciliation"), ({ url }, [id = ""]) => {
+  const period = { storageId: id, from: url.searchParams.get("from") ?? "", to: url.searchParams.get("to") ?? "" };
+  return json(200, { ...(s.reconciliation ?? { status: "no_opening", ruleEnabled: true }), ...period });
+});
+
 const movements = (s: FakeState) => [
   on("GET", one("\\/dips"), () => json(200, { items: s.dips })),
   on("GET", one("\\/deliveries"), () => json(200, { items: s.deliveries })),
@@ -88,4 +93,4 @@ const decide = (s: FakeState) => on("POST", /^\/api\/v1\/fuel\/other-uses\/([^/]
   return json(200, decided);
 });
 
-export const fuelRoutes = (s: FakeState) => [list(s), register(s), get(s), change(s), move(s), calibrations(s), addCalibration(s), openings(s), declare(s), ...movements(s), decide(s)];
+export const fuelRoutes = (s: FakeState) => [list(s), register(s), get(s), change(s), move(s), calibrations(s), addCalibration(s), openings(s), declare(s), reconciliation(s), ...movements(s), decide(s)];
