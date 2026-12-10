@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Persistence (EF Core mappings, migrations), adapters implementing Application ports. -->
   <ItemGroup>
+    <ProjectReference Include="../../Integrity/Karry.Modules.Integrity.Contracts/Karry.Modules.Integrity.Contracts.csproj" />
     <ProjectReference Include="../Karry.Modules.Verification.Application/Karry.Modules.Verification.Application.csproj" />
     <ProjectReference Include="../Karry.Modules.Verification.Domain/Karry.Modules.Verification.Domain.csproj" />
     <ProjectReference Include="../../Notifications/Karry.Modules.Notifications.Contracts/Karry.Modules.Notifications.Contracts.csproj" />

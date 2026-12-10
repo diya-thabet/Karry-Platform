@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Karry.BuildingBlocks.Persistence;
+using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -126,5 +127,21 @@ internal sealed class ReversalStore(WeighbridgeDbContext db) : ITicketReversalSt
             db.ChangeTracker.Clear();
             return false;
         }
+    }
+}
+
+/// <summary>The tickets reversed in the period, for the integrity dashboard (US-P3-INT-01 AC1).</summary>
+internal sealed class ReversalCount(WeighbridgeDbContext db) : IDashboardCounts
+{
+    public async Task<DashboardCount> CountAsync(DashboardScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        var reversals = db.Reversals.AsNoTracking().Where(r => r.Status == ReversalStatus.Effective && r.RequestedAt >= scope.Since);
+        if (scope.Sites is { } sites)
+        {
+            reversals = reversals.Where(r => sites.Contains(r.SiteId));
+        }
+
+        return new DashboardCount(DashboardTiles.Reversals, await reversals.CountAsync(cancellationToken).ConfigureAwait(false));
     }
 }

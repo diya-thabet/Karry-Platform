@@ -3,6 +3,7 @@ using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Verification.Application;
 using Karry.Modules.Verification.Contracts;
 using Karry.Modules.Verification.Domain;
@@ -263,6 +264,7 @@ public static class VerificationInfrastructure
         services.AddOutboxDispatcher<VerificationDbContext>(eventAssemblies: typeof(Domain.ReviewItem).Assembly);
         services.AddScoped<IReviewIntake, ReviewIntake>();
         services.AddScoped<IReviewCounts, ReviewCountsReader>();
+        services.AddScoped<IDashboardCounts, OverdueReviewCount>();
         services.AddScoped<IReviewOutcomes, ReviewOutcomesReader>();
         services.AddScoped<IReviewItemReader, ReviewItemReader>();
         services.AddScoped<ReviewReading>();
@@ -276,5 +278,23 @@ public static class VerificationInfrastructure
         services.AddScoped<ReviewPolicies>();
         services.AddSingleton<EscalateOverdueReviews>();
         return services;
+    }
+}
+
+/// <summary>The reviews past their due time, for the integrity dashboard (US-P3-INT-01 AC1).</summary>
+internal sealed class OverdueReviewCount(VerificationDbContext db) : IDashboardCounts
+{
+    public async Task<DashboardCount> CountAsync(DashboardScope scope, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        var waiting = db.Items.AsNoTracking()
+            .Where(i => i.Status == ReviewStatuses.Pending || i.Status == ReviewStatuses.AwaitingSecond)
+            .Where(i => i.DueAt < scope.Now);
+        if (scope.Sites is { } sites)
+        {
+            waiting = waiting.Where(i => sites.Contains(i.SiteId));
+        }
+
+        return new DashboardCount(DashboardTiles.OverdueReviews, await waiting.CountAsync(cancellationToken).ConfigureAwait(false));
     }
 }

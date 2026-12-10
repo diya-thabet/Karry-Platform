@@ -74,6 +74,7 @@ public sealed class IntegrityModule : IModule
             .WithName("DeclineIntegrityFlagSettlement");
 
         CaseEndpoints.Map(endpoints);
+        DashboardEndpoints.Map(endpoints);
 
         // Everyone who reads flags may see the thresholds that raised them.
         endpoints.MapGet("/rules", ListRulesAsync)

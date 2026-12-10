@@ -2708,6 +2708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrity/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReadIntegrityDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrity/rules": {
         parameters: {
             query?: never;
@@ -3777,6 +3793,18 @@ export interface components {
             version: string;
             maskedFields?: null | string[];
         };
+        /** @description What the integrity dashboard shows: open flags, how they came in, and the modules' own numbers. */
+        Dashboard: {
+            open: components["schemas"]["FlagTally"][];
+            trend: components["schemas"]["FlagDay"][];
+            counts: components["schemas"]["DashboardCount"][];
+        };
+        /** @description One number of the integrity dashboard that is not a flag (US-P3-INT-01 AC1). */
+        DashboardCount: {
+            tile: string;
+            /** Format: int32 */
+            count: number | string;
+        };
         /** @description A day's close: who signed it and when, and the totals it signed. */
         DayCloseResponse: {
             /** Format: uuid */
@@ -4108,6 +4136,14 @@ export interface components {
         FlagCatalogResponse: {
             items: components["schemas"]["FlagResponse"][];
         };
+        /** @description The flags one rule opened on one day (UTC). */
+        FlagDay: {
+            /** Format: date */
+            day: string;
+            rule: string;
+            /** Format: int32 */
+            opened: number | string;
+        };
         /**
          * @description A declared flag: its default, this environment's configured value and the platform-wide value (null when not set).
          *     Company and user overrides come before these.
@@ -4120,6 +4156,13 @@ export interface components {
             platform: null | boolean;
             /** Format: date-time */
             platformChangedAt: null | string;
+        };
+        /** @description The open flags of one rule and severity. */
+        FlagTally: {
+            rule: string;
+            severity: string;
+            /** Format: int32 */
+            count: number | string;
         };
         HaulerInput: {
             name: null | string;
@@ -15676,6 +15719,38 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReadIntegrityDashboard: {
+        parameters: {
+            query?: {
+                SiteId?: string;
+                Days?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
