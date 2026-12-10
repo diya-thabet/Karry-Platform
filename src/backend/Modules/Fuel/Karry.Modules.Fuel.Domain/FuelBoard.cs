@@ -127,7 +127,8 @@ public sealed record FuelBoard
 
     /// <summary>
     /// The intervals that burnt the most litres above their usual rate. Litres, not percent: a small refuel far above
-    /// normal matters less than a large one somewhat above, and litres compare hour and kilometre machines.
+    /// normal matters less than a large one somewhat above, and litres compare hour and kilometre machines. Estimated
+    /// intervals stay out: their usage is too low (the meter did not count), so their excess would be most of the refuel.
     /// </summary>
     public required IReadOnlyList<IntervalPoint> TopDeviations { get; init; }
 
@@ -143,7 +144,7 @@ public sealed record FuelBoard
             Months = MonthsOf(refuels),
             Intervals = Shown(points),
             IntervalCount = points.Count,
-            TopDeviations = [.. points.Where(p => p.ExcessLitres > 0).OrderByDescending(p => p.ExcessLitres).Take(TopCount)],
+            TopDeviations = [.. points.Where(p => p.ExcessLitres > 0 && !p.Estimated).OrderByDescending(p => p.ExcessLitres).Take(TopCount)],
             Heat = HeatOf(refuels),
         };
     }
