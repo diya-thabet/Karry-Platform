@@ -25,6 +25,11 @@ import type { FakeApiOptions, ReviewItem, ShiftEntry } from "./fake/types";
 export * from "./fake/factories";
 export type { FakeApiOptions, NumberBlock, Sent } from "./fake/types";
 
+/** The query a call came with, when it had one. */
+function queryOf(url: URL): { query?: string } {
+  return url.search ? { query: url.search } : {};
+}
+
 /**
  * The Karry API as the portal's tests meet it: one route module per API module (`fake/routes`), over one state per
  * test (`fake/state`). A call is answered in this order: a support visit's checks, what every page reads at sign-in,
@@ -88,7 +93,7 @@ export function fakeApi(options: FakeApiOptions) {
 
     const isJson = request.headers.get("Content-Type")?.includes("json") ?? false;
     ctx.body = ["POST", "PUT"].includes(request.method) && isJson ? await request.clone().json().catch(() => null) : null;
-    sent.push({ method: request.method, path, body: ctx.body });
+    sent.push({ method: request.method, path, body: ctx.body, ...queryOf(ctx.url) });
     return testSwitch(request) ?? answer(routes, ctx) ?? problem(404, "test.unknown_route");
   };
 

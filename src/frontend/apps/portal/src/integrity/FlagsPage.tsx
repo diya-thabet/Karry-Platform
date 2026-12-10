@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, DataTable, EmptyState, ErrorState, PageHeader, SelectField, StatusChip } from "@karry/ui";
@@ -11,7 +11,11 @@ import { closeReason, FlagsReadPermission, flagExplanation, flagsKey, RulesManag
 
 const statuses = ["open", "closed", "all"] as const;
 type FlagStatus = (typeof statuses)[number];
-const rules = ["RULE-FO-01", "RULE-FO-02", "RULE-FO-03", "RULE-FO-04", "RULE-FO-05", "RULE-FO-06", "RULE-FO-07", "RULE-FO-08", "RULE-FO-09", "RULE-FO-10", "RULE-FO-11"] as const;
+const rules = [
+  "RULE-FO-01", "RULE-FO-02", "RULE-FO-03", "RULE-FO-04", "RULE-FO-05", "RULE-FO-06", "RULE-FO-07", "RULE-FO-08", "RULE-FO-09", "RULE-FO-10", "RULE-FO-11",
+  "RULE-WB-01", "RULE-WB-02", "RULE-WB-03", "RULE-WB-04", "RULE-WB-05", "RULE-WB-06", "RULE-WB-07", "RULE-WB-09",
+  "RULE-FUEL-01", "RULE-FUEL-02", "RULE-FUEL-03", "RULE-FUEL-04", "RULE-FUEL-05", "RULE-FUEL-06", "RULE-FUEL-07", "RULE-FUEL-08",
+] as const;
 const subjects = ["shift_entry", "meter", "sync_command", "truck", "scale_ticket", "site", "fuel_dispense", "fuel_delivery", "fuel_storage_day"] as const;
 const any = "any";
 const pageSize = 50;
@@ -48,7 +52,8 @@ export function FlagsPage() {
   const { sites, name } = useSiteNames();
   const [status, setStatus] = useState<FlagStatus>("open");
   const [siteId, setSiteId] = useState("");
-  const [rule, setRule] = useState("");
+  const { rule: asked } = useSearch({ strict: false });
+  const [rule, setRule] = useState(asked ?? "");
   const flags = useFlags(status, siteId, rule);
   const rows = flags.data?.pages.flatMap((page) => page.items) ?? [];
   const at = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -62,10 +67,19 @@ export function FlagsPage() {
         breadcrumbs={<Trail steps={[{ to: "/assets", label: t("portal.nav.assets") }]} />}
         title={t("portal.integrity.flags.title")}
         description={t("portal.integrity.flags.description")}
-        actions={can(RulesManagePermission) && (
-          <Button variant="secondary" asChild>
-            <Link to="/settings/integrity">{t("portal.integrity.rules.title")}</Link>
-          </Button>
+        actions={(
+          <>
+            {can(FlagsReadPermission) && (
+              <Button variant="secondary" asChild>
+                <Link to="/assets/integrity/dashboard">{t("portal.integrity.dashboard.title")}</Link>
+              </Button>
+            )}
+            {can(RulesManagePermission) && (
+              <Button variant="secondary" asChild>
+                <Link to="/settings/integrity">{t("portal.integrity.rules.title")}</Link>
+              </Button>
+            )}
+          </>
         )}
       />
       <div className="flex flex-wrap items-end gap-3">

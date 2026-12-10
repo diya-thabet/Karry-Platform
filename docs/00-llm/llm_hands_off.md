@@ -482,6 +482,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   P3.12 started ([slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.12-plan.md), 6 slices). Slice 1, cases: `IntegrityCase`, a flag's `case_id` set once (the `integrity.only_close` trigger allows it), comments append-only, `integrity.cases.manage`; a resolved flag closes as `case:<resolution>` and is never raised again; an open continuity gap is settled first. Next: slice 2, tiles and trends.
   P3.12 slice 2: `GET /integrity/dashboard` (flags counted in Integrity; overdue reviews, reversals, silent devices through `IDashboardCounts`, implemented by their modules). ADR-0048 amended: no read model. Next: slice 3, leaderboard.
   P3.12 slice 3: `GET /integrity/leaderboard` over `ILeaderboards` (sites, weighmasters, controllers), `integrity.leaderboard.read`. Next: slice 4, portal integrity dashboard and cases (load the `dataviz` skill before chart code).
+  P3.12 slice 4a: `integrity/DashboardPage.tsx` (+ `Trend`, `Rankings`); sparklines are inline SVG, no chart library; not tried in a real browser. Next: 4b, the cases screens.
   For the owner: only the tenant admin (second factor) adds a calibration table; say if site managers should too.
   For the owner: confirm a site manager may manage storages without a second factor, and that a bowser never changes site.
   A module layer joins `Karry.slnx` only in the PR that gives it code (the coverage gate counts an empty project as 0 %).

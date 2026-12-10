@@ -80,6 +80,8 @@ const changeRule = (s: FakeState) => on("PUT", /^\/api\/v1\/integrity\/rules\/([
 export function integrityRoutes(s: FakeState): Route[] {
   return [
     settle(s),
+    on("GET", /^\/api\/v1\/integrity\/dashboard$/, () => json(200, s.dashboard ?? { open: [], trend: [], counts: [] })),
+    on("GET", /^\/api\/v1\/integrity\/leaderboard$/, () => json(200, { boards: s.boards ?? [] })),
     on("GET", /^\/api\/v1\/integrity\/flags$/, ({ url }) => json(200, page(flagged(s.integrityFlags, url), url))),
     on("GET", /^\/api\/v1\/integrity\/rules$/, () => json(200, { items: s.integrityRules })),
     changeRule(s),
