@@ -1,4 +1,5 @@
 import type { Dashboard, Leaderboard } from "../../integrity/dashboardApi";
+import type { FuelDashboard } from "../../fuel/dashboardApi";
 import type { ConsumptionReport, Delivery, Dip, Dispense, OtherUse, Reconciliation, Storage } from "../../fuel/api";
 import type { components } from "@karry/api-client";
 
@@ -109,6 +110,8 @@ export interface FakeApiOptions {
   /** What the integrity dashboard and its rankings answer; without them, all empty. */
   dashboard?: Dashboard;
   boards?: Leaderboard[];
+  /** What the fuel dashboard of any site and period answers. */
+  fuelDashboard?: FuelDashboard;
   /** What reconciling a storage answers, whatever the period asked; without it, nothing was measured. */
   reconciliation?: Reconciliation;
   /** What the tablets signed on the storages (the lists answer the same for every storage). */

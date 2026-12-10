@@ -10,6 +10,7 @@ import { ComingSoon } from "./shell/Placeholders";
 import { MaterialPage, MaterialsPage } from "./materials/MaterialsPages";
 import { CustomerPage, CustomersPage, PriceListsPage, ProductPage, ProductsPage } from "./sales/SalesPages";
 import { HaulersPage, TruckPage, TrucksPage } from "./weighbridge/TrucksPages";
+import { FuelDashboardPage } from "./fuel/DashboardPage";
 import { StoragePage } from "./fuel/StoragePage";
 import { StoragesPage } from "./fuel/StoragesPage";
 import { NumberingPage } from "./weighbridge/NumberingPage";
@@ -204,6 +205,7 @@ const integrityFlags = createRoute({
   component: FlagsPage,
   validateSearch: (search: Record<string, unknown>): { rule?: string } => (typeof search.rule === "string" ? { rule: search.rule } : {}),
 });
+const fuelDashboard = createRoute({ getParentRoute: () => company, path: "/assets/fuel", component: FuelDashboardPage });
 const integrityCases = createRoute({ getParentRoute: () => company, path: "/assets/integrity/cases", component: CasesPage });
 const integrityCase = createRoute({
   getParentRoute: () => company,
@@ -231,7 +233,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, newAsset, asset,
+        home, ...routes, audit, review, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset,
       ]),
       operatorArea.addChildren([companies, operatorCompany]),
     ]),
