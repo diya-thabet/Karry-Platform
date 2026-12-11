@@ -2730,5 +2730,16 @@
   "portal.dataExport.until": "متاحة حتى",
   "portal.dataExport.file": "الملف",
   "portal.dataExport.download": "تنزيل",
-  "portal.dataExport.downloadOf": "تنزيل النسخة المطلوبة في {date}"
+  "portal.dataExport.downloadOf": "تنزيل النسخة المطلوبة في {date}",
+  "portal.help.title": "المساعدة والملاحظات",
+  "portal.help.description": "راسلوا دعم Karry: مشكلة أو سؤال أو فكرة.",
+  "portal.help.message": "رسالتكم",
+  "portal.help.reference": "مرجع الخطأ",
+  "portal.help.referenceHint": "يُملأ من آخر خطأ، إن وُجد.",
+  "portal.help.shareDevice": "تضمين معلومات عن هذا الجهاز (المتصفح وحجم الشاشة)",
+  "portal.help.send": "إرسال إلى الدعم",
+  "portal.help.sent": "أُرسلت. سيرد الدعم على بريدكم الإلكتروني.",
+  "errors.tenancy.export_in_progress": "هناك نسخة قيد التحضير بالفعل.",
+  "errors.tenancy.export_unavailable": "تخزين الملفات غير مُعد على هذا الخادم.",
+  "errors.tenancy.feedback_too_many": "أرسلتم رسائل كثيرة خلال الساعة الأخيرة. حاولوا لاحقًا."
 }

@@ -22,6 +22,7 @@ public sealed class EndpointAuthorizationTests
         ["GetCurrentAccess"] = "The caller's own permission codes (which screens to show); the API still checks every call.",
         ["GetMyNotifications"] = "The caller's own notifications only (looked up by the token's subject); nobody reads another's (ADR-0039 §3).",
         ["MarkNotificationRead"] = "Marks one of the caller's own notifications read; another's is a 404.",
+        ["SendFeedback"] = "Every person of a company may ask for help (US-P3-OPS-02); it only writes the caller's own message, limited per hour.",
         ["MarkAllNotificationsRead"] = "Marks the caller's own unread notifications read, nobody else's.",
         ["GetMyNotificationPreferences"] = "The caller's own channel choices only (looked up by the token's subject) (ADR-0039 §2).",
         ["GetPushKey"] = "The VAPID public key every browser subscribes with; it is public by design (RFC 8292) and only answered while push is on.",

@@ -47,6 +47,8 @@ public sealed class TenancyModule : IModule
         services.AddTenancyInfrastructure(connectionString);
         services.AddObjectStore(configuration);
         services.AddScoped<TenantExports>();
+        services.AddScoped<Feedbacks>();
+        services.Configure<SupportOptions>(configuration.GetSection(SupportOptions.Section));
         services.AddScoped<ProvisionTenantHandler>();
         services.AddScoped<TenantOverview>();
         services.AddScoped<IValidator<ProvisionTenant>, ProvisionTenantValidator>();
@@ -55,6 +57,7 @@ public sealed class TenancyModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         ExportEndpoints.Map(endpoints);
+        FeedbackEndpoints.Map(endpoints);
 
         // Platform operators provision tenants: no tenant in their token; idempotent by key and by slug.
         endpoints.MapPost("/tenants", ProvisionAsync)

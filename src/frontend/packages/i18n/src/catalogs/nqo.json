@@ -2730,5 +2730,16 @@
   "portal.dataExport.until": "ߓߍ ߛߐߙߐ ߝߏ",
   "portal.dataExport.file": "ߜ߭ߊߝߋ",
   "portal.dataExport.download": "ߞߊ ߟߊߖߌߜ߭ߌ߲",
-  "portal.dataExport.downloadOf": "ߞߏߔߌ ߘߋߟߌߟߋ߲ {date} ߟߊߖߌߜ߭ߌ߲"
+  "portal.dataExport.downloadOf": "ߞߏߔߌ ߘߋߟߌߟߋ߲ {date} ߟߊߖߌߜ߭ߌ߲",
+  "portal.help.title": "ߘߍߡߍ ߊߣߌ ߤߊߞߌߟߌߣߊߥ",
+  "portal.help.description": "ߊߥ ߦߋ ߛߍߓߍ߲ ߗߌ Karry ߘߍߡߍߓߊߜ߭ߊߥ ߡߊ: ߜ߭ߍߟߍߦߊ߸ ߢߌߣߌ߲ߞߊߟߌ ߥߊߟߌߡߊ ߤߊߞߌߟߌߣߊ.",
+  "portal.help.message": "ߊߥ ߞߊ ߗߌߞߊ߲",
+  "portal.help.reference": "ߝߌߟߌ ߕߊ߯ߡߊߛߌߦߍ߲",
+  "portal.help.referenceHint": "ߊ ߓߍ ߝߊ ߞߊ ߓߐ ߝߌߟߌ ߟߊߓߊ߲ ߣߊ߸ ߣߊ ߛߐߙߐߟߊ.",
+  "portal.help.shareDevice": "ߣߌ߲ ߡߌߣߍ߲ ߌ߲ ߞߎ߲ߣߊߝߏߣߌ ߝߊߙߊ ߊ ߞߊ߲ (ߣߊߝ߭ߌߜ߭ߊߕߋߎߙ ߊߣߌ ߋߗߙߊ߲ ߓߏߢߊ)",
+  "portal.help.send": "ߊ ߗߌ ߘߍߡߍߓߊߜ߭ߊߥ ߡߊ",
+  "portal.help.sent": "ߊ ߗߌߙߊ. ߘߍߡߍߓߊߜ߭ߊߥ ߓߍߣߊ ߊߥ ߖߊ߯ߓߌ ߊߥ ߞߊ e-mail ߞߊ߲.",
+  "errors.tenancy.export_in_progress": "ߞߏߔߌ ߘߐ ߓߍ ߞߊ ߟߊߓߍ߲ ߞߊߓߊ߲.",
+  "errors.tenancy.export_unavailable": "ߜ߭ߊߝߋ ߡߊߙߊߦߐߙߐ ߡߊ ߟߊߓߍ߲ ߣߌ߲ ߛߋߙߝ߭ߋߎߙ ߌ߲ ߞߊ߲.",
+  "errors.tenancy.feedback_too_many": "ߌ ߦߋ ߗߌߞߊ߲ ߗߊߡߊ߲ ߗߌ ߟߍߙߍ ߞߋߟߋ߲ ߞߐߣߐ. ߊ ߟߊߖߍ ߞߐߝߍ."
 }

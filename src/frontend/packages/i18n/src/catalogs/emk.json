@@ -2730,5 +2730,16 @@
   "portal.dataExport.until": "Bɛ sɔrɔ fo",
   "portal.dataExport.file": "Gafe",
   "portal.dataExport.download": "K'a lajigin",
-  "portal.dataExport.downloadOf": "Kopi delilen {date} lajigin"
+  "portal.dataExport.downloadOf": "Kopi delilen {date} lajigin",
+  "portal.help.title": "Dɛmɛ ani hakilinaw",
+  "portal.help.description": "Aw ye sɛbɛn ci Karry dɛmɛbagaw ma: gɛlɛya, ɲininkali walima hakilina.",
+  "portal.help.message": "Aw ka cikan",
+  "portal.help.reference": "Fili taamasiyɛn",
+  "portal.help.referenceHint": "A bɛ fa ka bɔ fili laban na, n'a sɔrɔla.",
+  "portal.help.shareDevice": "Nin minɛn in kunnafoni fara a kan (navigateur ani écran bonya)",
+  "portal.help.send": "A ci dɛmɛbagaw ma",
+  "portal.help.sent": "A cira. Dɛmɛbagaw bɛna aw jaabi aw ka e-mail kan.",
+  "errors.tenancy.export_in_progress": "Kopi dɔ bɛ ka labɛn kaban.",
+  "errors.tenancy.export_unavailable": "Gafe marayɔrɔ ma labɛn nin serveur in kan.",
+  "errors.tenancy.feedback_too_many": "I ye cikan caman ci lɛrɛ kelen kɔnɔ. A lajɛ kɔfɛ."
 }

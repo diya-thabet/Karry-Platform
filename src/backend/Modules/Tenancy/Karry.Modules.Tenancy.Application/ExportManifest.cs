@@ -55,6 +55,7 @@ public static class ExportManifest
     [
         new("tenancy.tenants", "id slug name legal_name status created_at currency language time_zone unit_system fiscal_year_start_month primary_colour logo_sha256 settings_changed_at") { TenantColumn = "id" },
         new("tenancy.exports", "id requested_by requested_at hidden_fields ready_at expires_at size sha256 file_deleted_at"),
+        new("tenancy.feedback", "id message sent_by reply_to page reference app_version device sent_at delivered_at"),
         new("assets.assets", "id code name type make model serial_number plate year acquired_on site_id status created_at changed_at disposed_at photo_bytes photo_content_type photo_sha256 fuel_tank_litres", "label_token search_text"),
         new("assets.meters", "id asset_id kind initial_reading installed_on status offset last_value last_read_at created_at changed_at"),
         new("assets.meter_events", "id meter_id asset_id kind occurred_at value_before value_after reason photos recorded_at recorded_by"),
