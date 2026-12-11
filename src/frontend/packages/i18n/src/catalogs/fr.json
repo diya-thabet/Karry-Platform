@@ -2672,5 +2672,17 @@
   "verify.field.month": "Mois",
   "portal.noticeType.report.monthly": "Rapport mensuel",
   "portal.noticeRules.audience.report.monthly": "Aux dirigeants et aux administrateurs, aussi par e-mail, quand le rapport du mois écoulé est prêt.",
-  "portal.notice.report.monthly": "Le rapport mensuel de {month} est prêt."
+  "portal.notice.report.monthly": "Le rapport mensuel de {month} est prêt.",
+  "portal.nav.reports": "Rapports",
+  "portal.reports.description": "Le rapport d'économies et d'intégrité de chaque mois, établi le 1er. Chaque PDF porte un code pour le vérifier.",
+  "portal.reports.none": "Aucun rapport pour l'instant",
+  "portal.reports.noneHint": "Le premier est établi le 1er du mois qui suit les premiers enregistrements.",
+  "portal.reports.noAccess": "Vous ne pouvez pas lire les rapports de l'entreprise",
+  "portal.reports.noAccessHint": "Ils sont destinés aux dirigeants et aux administrateurs de l'entreprise.",
+  "portal.reports.month": "Mois",
+  "portal.reports.made": "Établi le",
+  "portal.reports.file": "Rapport",
+  "portal.reports.download": "Télécharger",
+  "portal.reports.downloadOf": "Télécharger le rapport de {month}",
+  "permissions.documents.monthly-reports.read": "Lire les rapports mensuels de l'entreprise"
 }

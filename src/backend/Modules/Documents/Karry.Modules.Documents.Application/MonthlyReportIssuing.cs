@@ -2,14 +2,23 @@ using System.Security.Cryptography;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Documents.Domain;
 using Karry.SharedKernel.Identity;
+using Karry.SharedKernel.Results;
 using Microsoft.Extensions.Options;
 
 namespace Karry.Modules.Documents.Application;
+
+/// <summary>A report in the archive: its envelope, the month it is of and when it was made.</summary>
+public sealed record MonthlyReportListing(Guid Id, DateOnly Month, DateTimeOffset MadeAt);
 
 /// <summary>The current company's monthly reports (RLS).</summary>
 public interface IMonthlyReportStore
 {
     Task<MonthlyReport?> FindAsync(DateOnly month, CancellationToken cancellationToken);
+
+    Task<MonthlyReport?> FindByIdAsync(Guid envelopeId, CancellationToken cancellationToken);
+
+    /// <summary>The reports made, the newest month first.</summary>
+    Task<IReadOnlyList<MonthlyReportListing>> ListAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Saves the report with its envelope and the ledger entry; false, with nothing saved, when the month already has one.
@@ -32,6 +41,8 @@ public sealed record ReportPress(IMonthlyReportStore Store, IMonthlyReportRender
 /// </summary>
 public sealed class MonthlyReportIssuing(MonthlyReportContents contents, ReportPress press, ITenantContext tenant, TimeProvider clock)
 {
+    public static readonly Error NotFound = Error.NotFound("documents.not_found", "No such report.");
+
     public async Task<MonthlyReport> IssueAsync(DateOnly month, CancellationToken cancellationToken)
     {
         var first = new DateOnly(month.Year, month.Month, 1);

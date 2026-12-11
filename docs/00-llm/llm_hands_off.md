@@ -495,8 +495,9 @@ P3.13 (ADR-0053, `p3.13-plan.md`, 7 slices): slices 1 (`Fuel.Domain/FuelSavings.
   Slice 5 built: `MonthlyReportJob` (hourly; 07:00 to noon on the company's clock, any day while last month's report
   is missing; nothing recorded, no report), notice `report.monthly` with its own e-mail (`NoticeMail`). Workers needs
   `Documents__VerifyOrigin` in a deployment (the QR is signed for good; the default is localhost). An empty company's
-  figures are recomputed each hour of the morning. Next: slice 6, the portal's `/reports` page: the e-mail already
-  links there, so it must ship before any deployment. For the owner: the fixed three-month baseline per machine and a typed fuel price.
+  figures are recomputed each hour of the morning. Slice 6 built: `/reports` and `GET /api/v1/documents/monthly-reports[/{id}]`, permission
+  `documents.monthly-reports.read` (tenant admin, executive). Next: slice 7, a refuel history with signed uploads in
+  the demo company (also closes P3.12 demo step 4), then P3.13's demo step 5. For the owner: the fixed three-month baseline per machine and a typed fuel price.
   Hotspot refactor (2026-12-10): Weighbridge stores and DI are one file each (shared `SaveConflicts` helper in
   BuildingBlocks, usable by the other modules' stores); `ShiftEntryHandlersTests` and `TenantIsolationSuite` are partial
   files by job. New isolation seeding goes in `IsolationHost.cs` (add the value to `SecretsOfA`), new route values in

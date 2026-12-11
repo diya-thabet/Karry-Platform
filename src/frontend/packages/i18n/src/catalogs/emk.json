@@ -2672,5 +2672,17 @@
   "verify.field.month": "Kalo",
   "portal.noticeType.report.monthly": "Kalo rapɔri",
   "portal.noticeRules.audience.report.monthly": "Kuntigilu ni mara tigilu ma, e-mail fanan na, ni kalo tɛmɛnin rapɔri bɛ sɔrɔla.",
-  "portal.notice.report.monthly": "{month} kalo rapɔri bɛ sɔrɔla."
+  "portal.notice.report.monthly": "{month} kalo rapɔri bɛ sɔrɔla.",
+  "portal.nav.reports": "Rapɔriw",
+  "portal.reports.description": "Kalo o kalo mara ni tiɲɛ rapɔri, a bɛ dilan kalo tile fɔlɔ. PDF bɛɛ bɛ ni taamasiyɛn ye walasa k'a sɛgɛsɛgɛ.",
+  "portal.reports.none": "Rapɔri si tɛ yen fɔlɔ",
+  "portal.reports.noneHint": "Fɔlɔ bɛ dilan kalo nata tile fɔlɔ, ko dɔ sɛbɛnnen kɔfɛ.",
+  "portal.reports.noAccess": "I tɛ se ka sosiyete rapɔriw kalan",
+  "portal.reports.noAccessHint": "U bɛ kɛ kuntigiw ni sosiyete mara tigiw de ye.",
+  "portal.reports.month": "Kalo",
+  "portal.reports.made": "Dilan don",
+  "portal.reports.file": "Rapɔri",
+  "portal.reports.download": "K'a lajigin",
+  "portal.reports.downloadOf": "{month} rapɔri lajigin",
+  "permissions.documents.monthly-reports.read": "Ka sosiyete kalo rapɔriw kalan"
 }

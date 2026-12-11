@@ -19,6 +19,7 @@ import { orderRoutes } from "./fake/routes/orders";
 import { reversalRoutes } from "./fake/routes/reversals";
 import { weighbridgeRoutes } from "./fake/routes/weighbridge";
 import { fuelRoutes } from "./fake/routes/fuel";
+import { reportRoutes } from "./fake/routes/reports";
 import { createState } from "./fake/state";
 import type { FakeApiOptions, ReviewItem, ShiftEntry } from "./fake/types";
 
@@ -43,7 +44,7 @@ export function fakeApi(options: FakeApiOptions) {
   const routes = [
     ...tenancyRoutes(s, options), ...billingRoutes(s), ...organizationRoutes(s, options), ...verificationRoutes(s), ...fieldopsRoutes(s),
     ...notificationsRoutes(s, options), ...integrityRoutes(s), ...materialsRoutes(s), ...salesRoutes(s, options), ...weighbridgeRoutes(s), ...reversalRoutes(s), ...orderRoutes(s), ...fuelRoutes(s),
-    ...importsRoutes(s, options), ...auditRoutes(s, options), ...assetsRoutes(s), ...identityRoutes(s, options),
+    ...importsRoutes(s, options), ...reportRoutes(options), ...auditRoutes(s, options), ...assetsRoutes(s), ...identityRoutes(s, options),
   ];
 
   /** A support visit (ADR-0029 §4): the named session must be running; then reads only. */

@@ -157,6 +157,8 @@ export interface FakeApiOptions {
   notices?: Notice[];
   /** Notice types the company switched off (default: none). */
   noticeRulesOff?: string[];
+  /** The archive of monthly reports. */
+  monthlyReports?: { id: string; month: string; madeAt: string }[];
   /** The VAPID key while Web Push is on for the company (default: off, 404). */
   pushKey?: string;
   /** What `GET /identity/me/field-account` answers (default: linked, no namesake). */

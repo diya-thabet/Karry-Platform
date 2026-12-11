@@ -3204,6 +3204,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/monthly-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListMonthlyReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/monthly-reports/{reportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMonthlyReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/verify/{envelopeId}": {
         parameters: {
             query?: never;
@@ -4727,6 +4759,15 @@ export interface components {
             litres: number | string;
             /** Format: int32 */
             refuels: number | string;
+        };
+        /** @description A report in the archive: its envelope, the month it is of and when it was made. */
+        MonthlyReportListing: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            month: string;
+            /** Format: date-time */
+            madeAt: string;
         };
         /** @description What came in and what went out of a storage between two moments, in litres. */
         MovementTotals: {
@@ -17291,6 +17332,55 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMonthlyReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyReportListing"][];
+                };
+            };
+        };
+    };
+    GetMonthlyReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {
