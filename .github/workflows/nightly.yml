@@ -63,6 +63,30 @@ jobs:
       - name: Run 2
         run: dotnet test --solution Karry.slnx -c Release --no-build --filter-not-trait "Category=Timing"
 
+  # P3.16a weighbridge peak (docs/05-quality/load-testing.md §1): 50 sites, one desk each, 60 signed tickets from every
+  # desk (one peak hour of the whole fleet, sent as fast as the server takes them) through the real upload. Nothing is
+  # refused, every ticket is stored once, each site's numbers are unique and without a gap. Every build runs it small.
+  peak:
+    name: weighbridge peak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+      - run: dotnet restore Karry.slnx --locked-mode
+      - run: dotnet build tests/Karry.Host.IntegrationTests -c Release --no-restore
+      - name: 50 sites × 60 tickets
+        env:
+          PEAK_SITES: "50"
+          PEAK_TICKETS: "60"
+          PEAK_REPORT: ${{ runner.temp }}/peak.txt
+        run: dotnet test --project tests/Karry.Host.IntegrationTests -c Release --no-build --filter-class "*WeighbridgePeakTests"
+      - name: Result
+        if: always()
+        run: cat "$RUNNER_TEMP/peak.txt" >> "$GITHUB_STEP_SUMMARY" || true
+
   mutation:
     # Stryker.NET 5 with the Microsoft Testing Platform runner. Trust.Domain (hashing, chain verification, anchors) and
     # Trust.Application (anchoring, verification against anchors); the tests use real PostgreSQL (Docker on the runner).

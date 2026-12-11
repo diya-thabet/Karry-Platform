@@ -40,6 +40,7 @@
 | **Security headers, page policy (CSP), ZAP scan** | [05-quality/security-testing.md](05-quality/security-testing.md) |
 | **Code health** (CodeScene targets, PR gate, backlog) | [05-quality/code-health.md](05-quality/code-health.md) |
 | **Load tests** (k6: how to run, thresholds, results, findings) | [05-quality/load-testing.md](05-quality/load-testing.md) |
+| **Ticket security review** (immutability, reversals: claim → test) | [05-quality/ticket-security-review.md](05-quality/ticket-security-review.md) |
 | Technical spike results (RLS, offline, device keys, extensions) | [../spikes/README.md](../spikes/README.md) |
 | **What is a technical spike?** Phase 0 spikes explained in simple English | [04-phases/phase-00-discovery/spikes-explained.md](04-phases/phase-00-discovery/spikes-explained.md) |
 | Golden examples / expected values for formula tests | [03-domain/formulas-worked-examples.md](03-domain/formulas-worked-examples.md) |
