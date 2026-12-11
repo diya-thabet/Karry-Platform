@@ -94,6 +94,7 @@ The matrix above is the target for the whole product. In code it is the union of
 | `verification.policies.manage` | tenant | yes | Tenant Admin | Publish a review policy version (US-P2-VER-05; P2.8 slice 5): auto-approval, four-eyes thresholds, SLA, escalation role; recent sign-in; ledgered and named on every auto-approval it makes |
 | `imports.files.manage` | tenant | yes | Tenant Admin | Excel import (US-P1-ORG-03, ADR-0027): templates, uploads, reports, commit and discard; each kind also needs the permission of the data it writes |
 | `tenancy.settings.manage` | tenant | yes | Tenant Admin | Users, roles, masking, policies (F): company settings and logo (P1.11; every member reads them) |
+| `tenancy.export.request` | tenant | yes | Tenant Admin | All of the company's data as a ZIP of CSV files (P3.15, ADR-0050): ask (recent sign-in), list and download |
 | `billing.subscription.read` | tenant | no | Tenant Admin, Executive, Finance | Billing & plan (P1.10: plan, state, usage, invoices; changes are made by Karry operators until self-service in Phase 10) |
 
 Sensitive fields declared by modules (US-P1-IAM-07; levels per default role, others masked):

@@ -5,6 +5,7 @@ using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Entitlements;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.BuildingBlocks.Modules;
+using Karry.BuildingBlocks.Storage;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Tenancy.Application;
@@ -44,6 +45,8 @@ public sealed class TenancyModule : IModule
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddTenancyInfrastructure(connectionString);
+        services.AddObjectStore(configuration);
+        services.AddScoped<TenantExports>();
         services.AddScoped<ProvisionTenantHandler>();
         services.AddScoped<TenantOverview>();
         services.AddScoped<IValidator<ProvisionTenant>, ProvisionTenantValidator>();
@@ -51,6 +54,8 @@ public sealed class TenancyModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
+        ExportEndpoints.Map(endpoints);
+
         // Platform operators provision tenants: no tenant in their token; idempotent by key and by slug.
         endpoints.MapPost("/tenants", ProvisionAsync)
             .AllowWithoutTenant()

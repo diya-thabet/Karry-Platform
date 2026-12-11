@@ -40,6 +40,7 @@ internal static class WorkerServices
         }
 
         services.AddTenancyInfrastructure(connectionString);
+        services.AddObjectStore(configuration);
         services.AddTrustInfrastructure(connectionString);
         services.AddTrustAnchoring(configuration);
         services.AddTrustServerSigning(configuration); // countersigning (ADR-0033 §4)
@@ -144,6 +145,7 @@ internal static class WorkerServices
         ScheduledJob.Of<UsageSnapshotJob>("usage-snapshot", UsageSnapshotJob.Schedule),
         ScheduledJob.Of<ShiftInstanceJob>("shift-instances", ShiftInstanceJob.Schedule),
         ScheduledJob.Of<ImportRetentionJob>("import-retention", ImportRetentionJob.Schedule),
+        ScheduledJob.Of<ExportRetentionJob>("export-retention", ExportRetentionJob.Schedule),
         ScheduledJob.Of<SyncGapJob>("sync-gaps", SyncGapJob.Schedule),
         ScheduledJob.Of<ReviewEscalationJob>("review-escalation", ReviewEscalationJob.Schedule),
         ScheduledJob.Of<UnsettledGapsJob>("unsettled-gaps", UnsettledGapsJob.Schedule),

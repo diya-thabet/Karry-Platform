@@ -74,6 +74,7 @@ public sealed partial class TenantIsolationSuite
         ["truckId"] = host.ATruck.ToString(),
         ["storageId"] = host.AStorage.ToString(),
         ["reportId"] = host.AReport.ToString(),
+        ["exportId"] = host.AExport.ToString(),
         ["otherUseId"] = host.AOtherUse.ToString(),
         ["blockId"] = host.ANumberBlock.ToString(),
         ["ticketId"] = host.ATicket.ToString(),

@@ -17,6 +17,9 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options)
     /// <summary>Company logos: public by design (sign-in page, threat model R-07), so platform data like the catalog.</summary>
     public DbSet<TenantLogo> Logos => Set<TenantLogo>();
 
+    /// <summary>Each company's exports (tenant-owned, RLS), unlike the catalog above.</summary>
+    public DbSet<TenantExport> Exports => Set<TenantExport>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -41,6 +44,18 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options)
             tenant.Ignore(t => t.Settings);
             tenant.Ignore(t => t.DomainEvents);
             tenant.Ignore(t => t.AggregateKey);
+        });
+
+        modelBuilder.Entity<TenantExport>(export =>
+        {
+            export.ToTable("exports");
+            export.HasKey(e => e.Id);
+            export.Property(e => e.Id).HasConversion(id => id.Value, value => new TenantExportId(value)).ValueGeneratedNever();
+            export.Property(e => e.RequestedBy).HasMaxLength(255);
+            export.Property(e => e.Sha256).HasMaxLength(64);
+            export.HasIndex(e => new { e.TenantId, e.RequestedAt });
+            export.Ignore(e => e.DomainEvents);
+            export.Ignore(e => e.AggregateKey);
         });
 
         modelBuilder.Entity<TenantLogo>(logo =>
