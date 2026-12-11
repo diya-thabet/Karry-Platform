@@ -3,6 +3,7 @@ using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Documents.Contracts;
 using Karry.Modules.Integrity.Application;
 using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Integrity.Domain;
@@ -218,6 +219,7 @@ public static class IntegrityInfrastructure
     /// <summary>Flags (ADR-0036): their storage, the contract other modules raise them through, the portal's reading and the rule settings.</summary>
     public static IServiceCollection AddIntegrityInfrastructure(this IServiceCollection services, string connectionString)
     {
+        services.AddScoped<IReportFigures, IntegrityFigures>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<IntegrityDbContext>(connectionString);
         // Its events reach other modules (notices, ADR-0039): dispatched by the Workers.

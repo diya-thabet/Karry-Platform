@@ -4,5 +4,8 @@
   <ItemGroup>
     <ProjectReference Include="../../../Karry.SharedKernel/Karry.SharedKernel.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NodaTime" />
+  </ItemGroup>
 
 </Project>

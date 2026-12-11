@@ -2,6 +2,7 @@ using Karry.BuildingBlocks.Imports;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
+using Karry.Modules.Documents.Contracts;
 using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
@@ -15,6 +16,7 @@ public static class WeighbridgeInfrastructure
     /// <summary>Hauler, truck and numbering storage and operations; the outbox delivers the module's events.</summary>
     public static IServiceCollection AddWeighbridgeInfrastructure(this IServiceCollection services, string connectionString)
     {
+        services.AddScoped<IReportFigures, WeighbridgeFigures>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<WeighbridgeDbContext>(connectionString);
         services.AddOutboxDispatcher<WeighbridgeDbContext>(eventAssemblies: typeof(Truck).Assembly);

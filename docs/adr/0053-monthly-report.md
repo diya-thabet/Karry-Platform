@@ -24,7 +24,8 @@ nobody can check is worse than none, and no record holds a fuel price.
 ### 1. When and for what
 
 One report per company and calendar month, made on the 1st of the next month on the company's clock (its time zone),
-or at the first run after it if the job was down. It holds what had reached the server by then, and says so.
+or at the first run after it if the job was down. A month runs from midnight to midnight on that clock, and a record counts in it by the time the server took it: a late
+upload falls in the next month, so the figures of a month never change.
 
 ### 2. Fuel saved
 
@@ -54,6 +55,17 @@ genuine, whose it is and for which month, not its figures. The e-mail carries a 
 ### 5. Where it lives
 
 Documents makes it; every figure comes through the owning module's contracts.
+
+### 6. What each figure counts
+
+| Figure | Definition |
+|---|---|
+| Flags opened; flags resolved by a case; flags cleared | By opening and closing time. A flag closed through a case is a person's decision; one cleared closed when judged again |
+| Cases resolved | By resolution time |
+| Ticket corrections | Reversals that took effect (a signed ticket is corrected no other way, ADR-0051) |
+| Signed records | Distinct records signed, however many signatures or versions (paper forms replaced) |
+| Entries decided; hours to decide | From reaching the review queue to the first approval, rejection or correction; median and 90th percentile by nearest rank. Policy approvals are not counted |
+| Entries waiting | In the queue at the month's end with no decision |
 
 ## Consequences
 

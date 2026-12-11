@@ -489,7 +489,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
   `integrity/FlagLinks.tsx`. Demo step 4 clicks through in component tests; **open for the owner**: the demo company
   has no refuel history (it needs signed uploads: a demo device in `seed-demo`, or a tablet browser spec). Next: P3.13.
 P3.13 (ADR-0053, `p3.13-plan.md`, 7 slices): slices 1 (`Fuel.Domain/FuelSavings.cs`) and 2 (fuel price per month,
-  `/api/v1/fuel/prices`) built. Next: slice 3, the figures through each module's contracts and the report's content. For the owner: the fixed three-month baseline per machine and a typed fuel price.
+  `/api/v1/fuel/prices`) built. Slice 3a built (`IReportFigures` in Documents.Contracts,
+  four sources). Next: 3b (fuel figures and content; see the plan's notes on the 180-day trap). For the owner: the fixed three-month baseline per machine and a typed fuel price.
   Hotspot refactor (2026-12-10): Weighbridge stores and DI are one file each (shared `SaveConflicts` helper in
   BuildingBlocks, usable by the other modules' stores); `ShiftEntryHandlersTests` and `TenantIsolationSuite` are partial
   files by job. New isolation seeding goes in `IsolationHost.cs` (add the value to `SecretsOfA`), new route values in
