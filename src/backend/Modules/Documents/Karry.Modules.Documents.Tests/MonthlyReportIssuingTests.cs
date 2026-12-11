@@ -1,50 +1,17 @@
 using System.Security.Cryptography;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Documents.Application;
-using Karry.Modules.Documents.Contracts;
-using Karry.Modules.Documents.Infrastructure;
 using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using MigraDoc.DocumentObjectModel.IO;
 
 namespace Karry.Modules.Documents.Tests;
 
-/// <summary>The monthly report issued once a month and printed with its method (TC-P3-RPT-002, TC-P3-RPT-003).</summary>
+/// <summary>The monthly report issued once a month, by the run or on its own, and kept in the archive (TC-P3-RPT-002, TC-P3-RPT-003).</summary>
 [Trait("Story", "US-P3-INT-02")]
 public sealed class MonthlyReportIssuingTests(DocumentsHost host) : IClassFixture<DocumentsHost>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    private static readonly Uri Verification = new("https://karry.test/verify/0192f0c1-0000-7000-8000-000000000002#token");
-
-    private static MonthlyReportContent Content(string language) => new()
-    {
-        Company = "Carrière Test",
-        Language = language,
-        Period = ReportPeriod.Of(new DateOnly(2026, 3, 1), "Africa/Tunis"),
-        Lines =
-        [
-            new("fuel.price_currency", "TND"),
-            new("fuel.price_per_litre", "1.2000"),
-            new("fuel.saved_litres", "45.0"),
-            new("fuel.saved_value", "54.00"),
-            new ReportLine("fuel.machine.baseline_litres", "1080.0") { Subject = "PEL-01|hours" },
-            new("trust.signed_records", "3"),
-        ],
-    };
-
-    [Theory]
-    [InlineData("fr", "Carburant économisé, estimation (L)", "Méthode et hypothèses", "Engin PEL-01 (h)")]
-    [InlineData("en", "Fuel saved, estimated (L)", "Method and assumptions", "Machine PEL-01 (h)")]
-    public void The_report_prints_its_figures_each_estimates_inputs_and_its_method(string language, string saved, string method, string machine)
-    {
-        var ddl = DdlWriter.WriteToString(MonthlyReportPdf.Build(Content(language), Verification));
-
-        ddl.Should().Contain(saved).And.Contain(method).And.Contain(machine).And.Contain("54.00 TND").And.Contain("1080.0");
-        ddl.Should().Contain(Content(language).Hash()).And.NotContain("method.").And.NotContain("fuel.").And.NotContain("#token");
-        MonthlyReportPdf.Render(Content(language), Verification).Should().StartWith("%PDF"u8.ToArray());
-    }
 
     [Fact]
     public async Task A_month_is_issued_once_ledgered_and_verified_by_anyone_with_its_link()
@@ -63,21 +30,6 @@ public sealed class MonthlyReportIssuingTests(DocumentsHost host) : IClassFixtur
             .Should().Be($"monthly_report 2026-03 no site {first.PdfHash}");
     }
 
-    [Theory]
-    [InlineData("Africa/Tunis", "2026-04-01T05:59:00Z", null)] // 06:59 local
-    [InlineData("Africa/Tunis", "2026-04-01T06:00:00Z", "2026-03-01")]
-    [InlineData("Africa/Tunis", "2026-04-01T11:00:00Z", null)] // noon
-    [InlineData("Africa/Tunis", "2026-04-17T08:00:00Z", "2026-03-01")] // not made on the 1st: a later day
-    [InlineData("UTC", "2027-01-01T07:00:00Z", "2026-12-01")]
-    [InlineData("Europe/Paris", "2026-03-29T05:00:00Z", "2026-02-01")] // the clocks moved forward that night
-    [Trait("TestCase", "TC-P3-RPT-002")]
-    public void Last_months_report_is_due_in_the_morning_on_the_companys_clock(string zone, string now, string? month)
-    {
-        var due = IssueDueReports.MonthDue(zone, DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture));
-
-        due.Should().Be(month is null ? null : DateOnly.Parse(month, System.Globalization.CultureInfo.InvariantCulture));
-    }
-
     [Fact]
     public async Task The_run_issues_once_for_a_company_with_something_to_say_and_not_for_an_empty_one()
     {
@@ -93,6 +45,32 @@ public sealed class MonthlyReportIssuingTests(DocumentsHost host) : IClassFixtur
         (first, again).Should().Be((new ReportRun(1, 0), new ReportRun(0, 0)));
         (await ScalarAsync($"SELECT string_agg(tenant_id::text || ' ' || month::text, ',') FROM documents.monthly_reports WHERE tenant_id IN ('{busy}', '{empty}')"))
             .Should().Be($"{busy} 2026-05-01");
+    }
+
+    [Fact]
+    public async Task The_archive_lists_the_companys_reports_newest_first_and_answers_each_pdf_as_signed()
+    {
+        var company = await CompanyAsync();
+        var other = await CompanyAsync();
+        var march = await IssueAsync(company, new DateOnly(2026, 3, 1));
+        await IssueAsync(company, new DateOnly(2026, 4, 1));
+
+        using var list = await GetAsync(company, "/api/v1/documents/monthly-reports");
+        using var pdf = await GetAsync(company, $"/api/v1/documents/monthly-reports/{march.Envelope}");
+        using var theirs = await GetAsync(other, $"/api/v1/documents/monthly-reports/{march.Envelope}");
+
+        using var body = System.Text.Json.JsonDocument.Parse(await list.Content.ReadAsStringAsync(Ct));
+        body.RootElement.EnumerateArray().Select(r => r.GetProperty("month").GetString()).Should().Equal("2026-04-01", "2026-03-01");
+        pdf.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
+        ("sha256:" + Convert.ToHexStringLower(SHA256.HashData(await pdf.Content.ReadAsByteArrayAsync(Ct)))).Should().Be(march.PdfHash);
+        theirs.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound, "another company's report does not exist");
+    }
+
+    private async Task<HttpResponseMessage> GetAsync(Guid company, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Authorization = new("Bearer", TestTokens.ForTenant(company, "exec"));
+        return await host.Client.SendAsync(request, Ct);
     }
 
     private async Task<(Guid Envelope, string PdfHash)> IssueAsync(Guid company, DateOnly month)

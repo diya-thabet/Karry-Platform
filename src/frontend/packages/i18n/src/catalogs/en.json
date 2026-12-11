@@ -2672,5 +2672,17 @@
   "verify.field.month": "Month",
   "portal.noticeType.report.monthly": "Monthly report",
   "portal.noticeRules.audience.report.monthly": "To executives and company administrators, by e-mail too, when last month's report is ready.",
-  "portal.notice.report.monthly": "The monthly report of {month} is ready."
+  "portal.notice.report.monthly": "The monthly report of {month} is ready.",
+  "portal.nav.reports": "Reports",
+  "portal.reports.description": "Each month's savings and integrity report, made on the 1st. Every PDF carries a code to check it.",
+  "portal.reports.none": "No report yet",
+  "portal.reports.noneHint": "The first one is made on the 1st of the month after something is recorded.",
+  "portal.reports.noAccess": "You cannot read the company's reports",
+  "portal.reports.noAccessHint": "They are for executives and company administrators.",
+  "portal.reports.month": "Month",
+  "portal.reports.made": "Made on",
+  "portal.reports.file": "Report",
+  "portal.reports.download": "Download",
+  "portal.reports.downloadOf": "Download the report of {month}",
+  "permissions.documents.monthly-reports.read": "Read the company's monthly reports"
 }

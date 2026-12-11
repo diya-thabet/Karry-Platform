@@ -14697,6 +14697,63 @@
         }
       }
     },
+    "/api/v1/documents/monthly-reports": {
+      "get": {
+        "tags": [
+          "MonthlyReportEndpoints"
+        ],
+        "operationId": "ListMonthlyReports",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MonthlyReportListing"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/monthly-reports/{reportId}": {
+      "get": {
+        "tags": [
+          "MonthlyReportEndpoints"
+        ],
+        "operationId": "GetMonthlyReport",
+        "parameters": [
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/verify/{envelopeId}": {
       "post": {
         "tags": [
@@ -20294,6 +20351,29 @@
         },
         "description": "The litres filled in one calendar month."
       },
+      "MonthlyReportListing": {
+        "required": [
+          "id",
+          "month",
+          "madeAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "month": {
+            "type": "string",
+            "format": "date"
+          },
+          "madeAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "A report in the archive: its envelope, the month it is of and when it was made."
+      },
       "MovementTotals": {
         "required": [
           "delivered",
@@ -25690,6 +25770,9 @@
     },
     {
       "name": "ScaleTicketEndpoints"
+    },
+    {
+      "name": "MonthlyReportEndpoints"
     }
   ]
 }

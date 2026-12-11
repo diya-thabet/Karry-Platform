@@ -31,12 +31,19 @@ public static class DocumentsPermissions
     /// </summary>
     public const string ScaleTicketsRead = "documents.scale-tickets.read";
 
+    /// <summary>
+    /// Read the company's monthly savings and integrity reports (US-P3-INT-02): the people who are told of one. A report
+    /// is the company's, not a site's, and shows what fuel cost.
+    /// </summary>
+    public const string MonthlyReportsRead = "documents.monthly-reports.read";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(ShiftReportsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Controller, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Operator),
         new(ScaleTicketsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.Commercial, Roles.Controller, Roles.SiteManager, Roles.Weighmaster),
+        new(MonthlyReportsRead, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.Executive),
     ];
 }
 

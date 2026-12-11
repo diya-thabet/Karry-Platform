@@ -2672,5 +2672,17 @@
   "verify.field.month": "الشهر",
   "portal.noticeType.report.monthly": "التقرير الشهري",
   "portal.noticeRules.audience.report.monthly": "إلى المسيّرين ومديري الشركة، وبالبريد الإلكتروني أيضًا، عندما يصبح تقرير الشهر الماضي جاهزًا.",
-  "portal.notice.report.monthly": "التقرير الشهري لـ {month} جاهز."
+  "portal.notice.report.monthly": "التقرير الشهري لـ {month} جاهز.",
+  "portal.nav.reports": "التقارير",
+  "portal.reports.description": "تقرير التوفير والنزاهة لكل شهر، يُعدّ في اليوم الأول. يحمل كل ملف PDF رمزًا للتحقق منه.",
+  "portal.reports.none": "لا يوجد تقرير بعد",
+  "portal.reports.noneHint": "يُعدّ أول تقرير في اليوم الأول من الشهر الذي يلي أول التسجيلات.",
+  "portal.reports.noAccess": "لا يمكنك قراءة تقارير الشركة",
+  "portal.reports.noAccessHint": "إنها مخصصة للمسيّرين ومديري الشركة.",
+  "portal.reports.month": "الشهر",
+  "portal.reports.made": "تاريخ الإعداد",
+  "portal.reports.file": "التقرير",
+  "portal.reports.download": "تنزيل",
+  "portal.reports.downloadOf": "تنزيل تقرير {month}",
+  "permissions.documents.monthly-reports.read": "قراءة التقارير الشهرية للشركة"
 }

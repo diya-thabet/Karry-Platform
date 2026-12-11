@@ -6,6 +6,7 @@ import { HoldsPage } from "./holds/HoldsPage";
 import { PlanPage } from "./billing/PlanPage";
 import { HomePage } from "./home/HomePage";
 import { ImportsPage } from "./imports/ImportsPage";
+import { ReportsPage } from "./reports/ReportsPage";
 import { ComingSoon } from "./shell/Placeholders";
 import { MaterialPage, MaterialsPage } from "./materials/MaterialsPages";
 import { CustomerPage, CustomersPage, PriceListsPage, ProductPage, ProductsPage } from "./sales/SalesPages";
@@ -84,12 +85,13 @@ const operatorCompany = createRoute({
   },
 });
 const routes = sections
-  .filter((section) => !["/", "/settings", "/sites", "/assets", "/audit", "/review", "/weighbridge", "/sales/orders"].includes(section.path))
+  .filter((section) => !["/", "/settings", "/sites", "/assets", "/audit", "/review", "/reports", "/weighbridge", "/sales/orders"].includes(section.path))
   .map((section) => createRoute({ getParentRoute: () => company, path: section.path, component: () => <ComingSoon titleKey={section.key} /> }));
 
 const home = createRoute({ getParentRoute: () => company, path: "/", component: HomePage });
 const audit = createRoute({ getParentRoute: () => company, path: "/audit", component: AuditPage });
 const review = createRoute({ getParentRoute: () => company, path: "/review", component: QueuePage });
+const reports = createRoute({ getParentRoute: () => company, path: "/reports", component: ReportsPage });
 const board = createRoute({ getParentRoute: () => company, path: "/review/board", component: BoardPage });
 const entryHistory = createRoute({ getParentRoute: () => company, path: "/review/history", component: EntryHistoryPage });
 const notifications = createRoute({ getParentRoute: () => company, path: "/notifications", component: NotificationsPage });
@@ -233,7 +235,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset,
+        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset,
       ]),
       operatorArea.addChildren([companies, operatorCompany]),
     ]),

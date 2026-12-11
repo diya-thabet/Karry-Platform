@@ -2672,5 +2672,17 @@
   "verify.field.month": "ߞߊߟߏ",
   "portal.noticeType.report.monthly": "ߞߊߟߏ ߙߊߔߐߙߌ",
   "portal.noticeRules.audience.report.monthly": "ߞߎ߲ߕߌߜ߭ߌߟߎ ߣߌ ߡߊߙߊ ߕߌߜ߭ߌߟߎ ߡߊ߸ e-mail ߝߊߣߊ߲ ߣߊ߸ ߣߌ ߞߊߟߏ ߕߍߡߍߣߌ߲ ߙߊߔߐߙߌ ߓߍ ߛߐߙߐߟߊ.",
-  "portal.notice.report.monthly": "{month} ߞߊߟߏ ߙߊߔߐߙߌ ߓߍ ߛߐߙߐߟߊ."
+  "portal.notice.report.monthly": "{month} ߞߊߟߏ ߙߊߔߐߙߌ ߓߍ ߛߐߙߐߟߊ.",
+  "portal.nav.reports": "ߙߊߔߐߙߌߥ",
+  "portal.reports.description": "ߞߊߟߏ ߏ ߞߊߟߏ ߡߊߙߊ ߣߌ ߕߌߢߍ ߙߊߔߐߙߌ߸ ߊ ߓߍ ߘߌߟߊ߲ ߞߊߟߏ ߕߌߟߋ ߝߐߟߐ. PDF ߓߍ߯ ߓߍ ߣߌ ߕߊ߯ߡߊߛߌߦߍ߲ ߦߋ ߥߊߟߊߛߊ ߞߊ ߛߍߜ߭ߍߛߍߜ߭ߍ.",
+  "portal.reports.none": "ߙߊߔߐߙߌ ߛߌ ߕߍ ߦߋ߲ ߝߐߟߐ",
+  "portal.reports.noneHint": "ߝߐߟߐ ߓߍ ߘߌߟߊ߲ ߞߊߟߏ ߣߊߕߊ ߕߌߟߋ ߝߐߟߐ߸ ߞߏ ߘߐ ߛߍߓߍ߲ߣߋ߲ ߞߐߝߍ.",
+  "portal.reports.noAccess": "ߌ ߕߍ ߛߋ ߞߊ ߛߏߛߌߦߋߕߋ ߙߊߔߐߙߌߥ ߞߊߟߊ߲",
+  "portal.reports.noAccessHint": "ߎ ߓߍ ߞߍ ߞߎ߲ߕߌߜ߭ߌߥ ߣߌ ߛߏߛߌߦߋߕߋ ߡߊߙߊ ߕߌߜ߭ߌߥ ߘߋ ߦߋ.",
+  "portal.reports.month": "ߞߊߟߏ",
+  "portal.reports.made": "ߘߌߟߊ߲ ߘߏ߲",
+  "portal.reports.file": "ߙߊߔߐߙߌ",
+  "portal.reports.download": "ߞߊ ߟߊߖߌߜ߭ߌ߲",
+  "portal.reports.downloadOf": "{month} ߙߊߔߐߙߌ ߟߊߖߌߜ߭ߌ߲",
+  "permissions.documents.monthly-reports.read": "ߞߊ ߛߏߛߌߦߋߕߋ ߞߊߟߏ ߙߊߔߐߙߌߥ ߞߊߟߊ߲"
 }

@@ -86,7 +86,7 @@ public sealed class IsolationHost : IAsyncLifetime
         ASupportSession = await SeedSupportSessionAsync();
         // Signatures (P2.3): a stored signature envelope of A, whose verification B must not read.
         AEnvelope = await SeedEnvelopeAsync();
-        await SeedMonthlyReportAsync();
+        AReport = await SeedMonthlyReportAsync();
         // Shift entries (P2.4): a closed entry of A on its machine, whose list and versions B must not read.
         AEntry = await SeedShiftEntryAsync();
         // Pre-start checklists (P2.6): A's excavator checklist, whose item text B must never read.
@@ -124,6 +124,8 @@ public sealed class IsolationHost : IAsyncLifetime
 
     /// <summary>ID of a signature envelope of tenant A (its record type, <c>alpha.envelope</c>, is a marker too).</summary>
     public Guid AEnvelope { get; private set; }
+
+    public Guid AReport { get; private set; }
 
     /// <summary>ID of a support session on tenant A (its operator name, <c>Alphasupport</c>, is a marker too).</summary>
     public Guid ASupportSession { get; private set; }
