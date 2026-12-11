@@ -3,6 +3,7 @@
   <!-- The shift report's content (ADR-0040 §2): read only through the owning modules' contracts, masked per reader. -->
   <ItemGroup>
     <PackageReference Include="NodaTime" />
+    <ProjectReference Include="../Karry.Modules.Documents.Contracts/Karry.Modules.Documents.Contracts.csproj" />
     <ProjectReference Include="../Karry.Modules.Documents.Domain/Karry.Modules.Documents.Domain.csproj" />
     <ProjectReference Include="../Karry.Modules.Documents.Contracts/Karry.Modules.Documents.Contracts.csproj" />
     <ProjectReference Include="../../Assets/Karry.Modules.Assets.Contracts/Karry.Modules.Assets.Contracts.csproj" />

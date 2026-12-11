@@ -293,6 +293,13 @@
           "Karry.SharedKernel": "[1.0.0, )"
         }
       },
+      "karry.modules.documents.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )",
+          "NodaTime": "[3.3.5, )"
+        }
+      },
       "karry.modules.fieldops.contracts": {
         "type": "Project",
         "dependencies": {

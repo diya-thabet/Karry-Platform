@@ -58,6 +58,7 @@ public static class DocumentsInfrastructure
         services.AddScoped<IVerificationKeys>(sp => sp.GetRequiredService<EnvelopeStore>());
         services.AddScoped<DocumentVerification>();
         services.AddSingleton<IShiftReportRenderer, ShiftReportRenderer>();
+        services.AddScoped<MonthlyReportContents>();
         services.AddScoped<ShiftReportIssuing>();
         services.AddScoped<TicketDocumentSources>();
         services.AddScoped<ScaleTicketContents>();

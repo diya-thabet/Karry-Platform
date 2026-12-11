@@ -1,6 +1,7 @@
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
+using Karry.Modules.Documents.Contracts;
 using Karry.Modules.Fuel.Application;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -28,6 +29,8 @@ public static class FuelInfrastructure
         services.AddScoped<OpeningStockOperations>();
         services.AddScoped<IFuelPriceStore, FuelPriceStore>();
         services.AddScoped<FuelPriceOperations>();
+        services.AddScoped<IReportedRefuels, DispenseStore>();
+        services.AddScoped<IReportFigures, FuelFigures>();
         services.AddScoped<IDipStore, DipStore>();
         services.AddScoped<IDeliveryStore, DeliveryStore>();
         services.AddScoped<IDispenseStore, DispenseStore>();

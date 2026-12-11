@@ -17,6 +17,9 @@ public sealed record RecordedRefuel
 
     public required decimal Litres { get; init; }
 
+    /// <summary>When the server took it: the month the report counts it in.</summary>
+    public DateTimeOffset ReceivedAt { get; init; }
+
     public Guid? MeterId { get; init; }
 
     public decimal? MeterReading { get; init; }
@@ -45,6 +48,13 @@ public sealed class ConsumptionReading(IDispenseStore refuels, IAssetDirectory a
     public async Task<ConsumptionAssessment> SinceAsync(DateTimeOffset since, CancellationToken cancellationToken)
     {
         var stored = await refuels.SinceAsync(since, cancellationToken).ConfigureAwait(false);
+        return await AssessAsync(stored, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The intervals of these refuels, oldest first, judged with the company's limits.</summary>
+    public async Task<ConsumptionAssessment> AssessAsync(IReadOnlyList<RecordedRefuel> stored, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
         var machines = new Dictionary<Guid, AssetSummary>();
         foreach (var id in stored.Select(r => r.AssetId).Distinct())
         {
