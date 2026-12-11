@@ -138,7 +138,7 @@ public sealed record OrderNoteIssued : DomainEvent
 /// <summary>The server signed an issued document's envelope (ADR-0040 §3): ledgered with the key version.</summary>
 [EventType("documents.envelope_signed.v1")]
 [AuditSubject("document", nameof(EnvelopeId), Site = nameof(SiteId))]
-public sealed record EnvelopeSigned(Guid EnvelopeId, Guid SiteId, string KeyId, string Signature) : DomainEvent;
+public sealed record EnvelopeSigned(Guid EnvelopeId, Guid? SiteId, string KeyId, string Signature) : DomainEvent;
 
 /// <summary>
 /// One issued document (ADR-0040 §3): what it is about, the hash of its content (printed in its footer) and of its PDF,
@@ -160,6 +160,9 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
     /// <summary>An order's delivery note of a day (ADR-0051 §4): its loads and their total, without a price.</summary>
     public const string OrderNote = "order_delivery_note";
 
+    /// <summary>The company's monthly savings and integrity report (ADR-0053): of no site.</summary>
+    public const string MonthlyReport = "monthly_report";
+
     private DocumentEnvelope(DocumentEnvelopeId id)
         : base(id)
     {
@@ -175,7 +178,8 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
 
     public string Type { get; private set; } = null!;
 
-    public Guid SiteId { get; private set; }
+    /// <summary>The site the document is of; none for the company's monthly report.</summary>
+    public Guid? SiteId { get; private set; }
 
     /// <summary>The document's day: the shift's date, or the company's day of a ticket.</summary>
     public DateOnly ShiftDate { get; private set; }
@@ -235,30 +239,56 @@ public sealed class DocumentEnvelope : AggregateRoot<DocumentEnvelopeId>, ITenan
         return true;
     }
 
-    public static DocumentEnvelope IssueShiftReport(TimeProvider clock, TenantId tenant, ShiftReportDocument document)
+    public static DocumentEnvelope IssueMonthlyReport(TimeProvider clock, TenantId tenant, MonthlyReportDocument document)
     {
-        ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(document);
-        ArgumentException.ThrowIfNullOrWhiteSpace(document.Token);
-        var envelope = new DocumentEnvelope(document.Id)
+        var envelope = Printed(clock, tenant, new Print(document.Id, document.ContentHash, document.PdfHash, document.Token));
+        envelope.Type = MonthlyReport;
+        envelope.ShiftDate = document.Month;
+        envelope.Reference = document.Month.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+        envelope.Raise(new MonthlyReportIssued
         {
-            TenantId = tenant,
-            Type = ShiftReport,
-            SiteId = document.SiteId,
-            ShiftDate = document.ShiftDate,
-            ShiftCode = document.ShiftCode,
+            EnvelopeId = document.Id.Value,
+            Month = document.Month,
             ContentHash = document.ContentHash,
             PdfHash = document.PdfHash,
-            TokenHash = HashOf(document.Token),
-            IssuedBy = document.IssuedBy,
-            IssuedAt = clock.GetUtcNow(),
-        };
+            OccurredAt = envelope.IssuedAt,
+        });
+        return envelope;
+    }
+
+    public static DocumentEnvelope IssueShiftReport(TimeProvider clock, TenantId tenant, ShiftReportDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var envelope = Printed(clock, tenant, new Print(document.Id, document.ContentHash, document.PdfHash, document.Token));
+        envelope.Type = ShiftReport;
+        envelope.SiteId = document.SiteId;
+        envelope.ShiftDate = document.ShiftDate;
+        envelope.ShiftCode = document.ShiftCode;
+        envelope.IssuedBy = document.IssuedBy;
         envelope.Raise(new ShiftReportIssued(
             document.Id.Value, document.SiteId, document.ShiftDate, document.ShiftCode, document.ContentHash, document.PdfHash, document.IssuedBy)
         {
             OccurredAt = envelope.IssuedAt,
         });
         return envelope;
+    }
+
+    /// <summary>What every printed document has: its ID, its hashes and the token of its QR.</summary>
+    private sealed record Print(DocumentEnvelopeId Id, string ContentHash, string PdfHash, string Token);
+
+    private static DocumentEnvelope Printed(TimeProvider clock, TenantId tenant, Print print)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentException.ThrowIfNullOrWhiteSpace(print.Token);
+        return new DocumentEnvelope(print.Id)
+        {
+            TenantId = tenant,
+            ContentHash = print.ContentHash,
+            PdfHash = print.PdfHash,
+            TokenHash = HashOf(print.Token),
+            IssuedAt = clock.GetUtcNow(),
+        };
     }
 
     /// <summary>

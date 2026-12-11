@@ -2667,5 +2667,7 @@
   "portal.fuel.prices.none": "لا يوجد سعر بعد",
   "errors.fuel.price_month_invalid": "أدخل شهرًا من 2020 فما بعد، على ألا يتجاوز الشهر القادم.",
   "errors.fuel.price_invalid": "سعر اللتر أكبر من 0 ولا يتجاوز 1000000، بأربع منازل عشرية على الأكثر.",
-  "errors.fuel.price_currency_invalid": "أدخل رمز عملة مدعومًا."
+  "errors.fuel.price_currency_invalid": "أدخل رمز عملة مدعومًا.",
+  "verify.type.monthly_report": "التقرير الشهري",
+  "verify.field.month": "الشهر"
 }

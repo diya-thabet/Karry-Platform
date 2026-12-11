@@ -171,7 +171,7 @@ namespace Karry.Modules.Documents.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("signed_at");
 
-                    b.Property<Guid>("SiteId")
+                    b.Property<Guid?>("SiteId")
                         .HasColumnType("uuid")
                         .HasColumnName("site_id");
 
@@ -212,8 +212,44 @@ namespace Karry.Modules.Documents.Infrastructure.Migrations
 
                     b.ToTable("envelopes", "documents", t =>
                         {
-                            t.HasCheckConstraint("ck_envelopes_subject", "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type IN ('scale_ticket', 'delivery_note', 'daily_close', 'order_delivery_note') AND subject_id IS NOT NULL AND reference IS NOT NULL)");
+                            t.HasCheckConstraint("ck_envelopes_subject", "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type IN ('scale_ticket', 'delivery_note', 'daily_close', 'order_delivery_note') AND subject_id IS NOT NULL AND reference IS NOT NULL) OR (type = 'monthly_report' AND site_id IS NULL AND reference IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Karry.Modules.Documents.Domain.MonthlyReport", b =>
+                {
+                    b.Property<Guid>("EnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("envelope_id");
+
+                    b.Property<DateTimeOffset>("MadeAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("made_at");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<byte[]>("Pdf")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("pdf");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("EnvelopeId")
+                        .HasName("pk_monthly_reports");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_monthly_reports_tenant_id");
+
+                    b.HasIndex("TenantId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ix_monthly_reports_tenant_id_month");
+
+                    b.ToTable("monthly_reports", "documents");
                 });
 
             modelBuilder.Entity("Karry.Modules.Documents.Domain.VerificationKey", b =>

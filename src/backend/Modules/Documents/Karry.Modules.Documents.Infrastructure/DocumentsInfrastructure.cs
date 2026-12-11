@@ -59,6 +59,10 @@ public static class DocumentsInfrastructure
         services.AddScoped<DocumentVerification>();
         services.AddSingleton<IShiftReportRenderer, ShiftReportRenderer>();
         services.AddScoped<MonthlyReportContents>();
+        services.AddScoped<IMonthlyReportStore, MonthlyReportStore>();
+        services.AddSingleton<IMonthlyReportRenderer, MonthlyReportRenderer>();
+        services.AddScoped<ReportPress>();
+        services.AddScoped<MonthlyReportIssuing>();
         services.AddScoped<ShiftReportIssuing>();
         services.AddScoped<TicketDocumentSources>();
         services.AddScoped<ScaleTicketContents>();

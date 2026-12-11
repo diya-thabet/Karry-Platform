@@ -491,8 +491,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 P3.13 (ADR-0053, `p3.13-plan.md`, 7 slices): slices 1 (`Fuel.Domain/FuelSavings.cs`) and 2 (fuel price per month,
   `/api/v1/fuel/prices`) built. Slice 3a built (`IReportFigures` in Documents.Contracts,
   four sources). 3b built (`FuelFigures`,
-  `MonthlyReportContents`). Next: slice 4, the PDF (words for each line code and method code), envelope, once per
-  company and month, public verification. For the owner: the fixed three-month baseline per machine and a typed fuel price.
+  `MonthlyReportContents`). Slice 4 built (`MonthlyReportIssuing`, `MonthlyReportPdf`, envelope without a site).
+  Next: slice 5, the Workers job (company time zone, 07:00 on the 1st) and the executives' notice and e-mail. For the owner: the fixed three-month baseline per machine and a typed fuel price.
   Hotspot refactor (2026-12-10): Weighbridge stores and DI are one file each (shared `SaveConflicts` helper in
   BuildingBlocks, usable by the other modules' stores); `ShiftEntryHandlersTests` and `TenantIsolationSuite` are partial
   files by job. New isolation seeding goes in `IsolationHost.cs` (add the value to `SecretsOfA`), new route values in

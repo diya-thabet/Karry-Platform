@@ -6,7 +6,11 @@ namespace Karry.Modules.Tenancy.Contracts;
 /// A tenant as other modules see it: its address label, display name and IANA time zone (the company's clock, for
 /// "today" when nothing more local applies, e.g. a material's density version).
 /// </summary>
-public sealed record TenantSummary(TenantId Id, string Slug, string Name, string TimeZone = "UTC");
+public sealed record TenantSummary(TenantId Id, string Slug, string Name, string TimeZone = "UTC")
+{
+    /// <summary>The company's language, for what is printed for the company rather than for one reader.</summary>
+    public string Language { get; init; } = "fr";
+}
 
 /// <summary>The list of tenants, for platform jobs that work tenant by tenant (ledger anchoring, usage snapshots).</summary>
 public interface ITenantDirectory

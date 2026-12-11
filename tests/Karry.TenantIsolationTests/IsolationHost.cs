@@ -86,6 +86,7 @@ public sealed class IsolationHost : IAsyncLifetime
         ASupportSession = await SeedSupportSessionAsync();
         // Signatures (P2.3): a stored signature envelope of A, whose verification B must not read.
         AEnvelope = await SeedEnvelopeAsync();
+        await SeedMonthlyReportAsync();
         // Shift entries (P2.4): a closed entry of A on its machine, whose list and versions B must not read.
         AEntry = await SeedShiftEntryAsync();
         // Pre-start checklists (P2.6): A's excavator checklist, whose item text B must never read.
@@ -279,6 +280,12 @@ public sealed class IsolationHost : IAsyncLifetime
             """
             INSERT INTO identity.support_sessions (id, tenant_id, mode, operator_subject, operator_name, reason, started_at, ends_at)
             VALUES ($1, $2, 'BreakGlass', 'op-alpha', 'Alphasupport', 'Alpha incident: the customer cannot be reached tonight', now(), now() + interval '1 hour')
+            """, A.Id);
+
+    private Task<Guid> SeedMonthlyReportAsync() => InsertAsync(
+            """
+            INSERT INTO documents.monthly_reports (envelope_id, tenant_id, month, pdf, made_at)
+            VALUES ($1, $2, DATE '2026-01-01', 'A6c706861', now())
             """, A.Id);
 
     private Task<Guid> SeedEnvelopeAsync() => InsertAsync(

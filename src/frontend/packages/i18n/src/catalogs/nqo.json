@@ -2667,5 +2667,7 @@
   "portal.fuel.prices.none": "ߛߐ߲ߜ߭ߐ ߛߌ ߕߍ ߦߋ߲ ߝߐߟߐ",
   "errors.fuel.price_month_invalid": "ߞߊߟߏ ߘߐ ߘߌ ߞߊߓߌߣߌ ߂߀߂߀߸ ߊ ߞߊߣߊ ߕߍߡߍ ߞߊߟߏ ߣߊߕߊ ߞߊ߲.",
   "errors.fuel.price_invalid": "ߟߌߕߌߙߌ ߛߐ߲ߜ߭ߐ ߞߊ ߞߊ߲ ߞߊ ߕߍߡߍ ߀ ߞߊ߲߸ ߊ ߞߊߣߊ ߕߍߡߍ ߁߀߀߀߀߀߀ ߞߊ߲߸ ߘߋߛߌߡߊߟߌ ߄ ߘߐߙߐ߲.",
-  "errors.fuel.price_currency_invalid": "ߥߊߙߌ ߞߏߘߋ ߛߐ߲ߣߋ߲ ߘߐ ߘߌ."
+  "errors.fuel.price_currency_invalid": "ߥߊߙߌ ߞߏߘߋ ߛߐ߲ߣߋ߲ ߘߐ ߘߌ.",
+  "verify.type.monthly_report": "ߞߊߟߏ ߙߊߔߐߙߌ",
+  "verify.field.month": "ߞߊߟߏ"
 }

@@ -88,7 +88,9 @@ public sealed class DocumentVerification(IVerificationKeys keys, IServiceScopeFa
         }
 
         var company = await scope.ServiceProvider.GetRequiredService<ITenantDirectory>().FindAsync(envelope.TenantId, cancellationToken).ConfigureAwait(false);
-        var site = await scope.ServiceProvider.GetRequiredService<ISiteDirectory>().FindAsync(envelope.SiteId, cancellationToken).ConfigureAwait(false);
+        var site = envelope.SiteId is { } siteId
+            ? await scope.ServiceProvider.GetRequiredService<ISiteDirectory>().FindAsync(siteId, cancellationToken).ConfigureAwait(false)
+            : null;
         var signature = envelope is { Signature: { } value, SignatureKeyId: { } keyId, SignedAt: { } signedAt }
             ? new DocumentSignature(keyId, value, signedAt)
             : null;
