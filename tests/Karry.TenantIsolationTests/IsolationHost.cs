@@ -3,10 +3,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.BuildingBlocks.Persistence;
+using Karry.BuildingBlocks.Storage;
 using Karry.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Karry.TenantIsolationTests;
@@ -88,6 +90,8 @@ public sealed class IsolationHost : IAsyncLifetime
         AEnvelope = await SeedEnvelopeAsync();
         AReport = await SeedMonthlyReportAsync();
         await SeedPhoneMessageAsync();
+        AExport = await SeedExportAsync();
+        await SeedUserAsync(new(A.Id, "Alphaadmin", "alpha.admin@iso-a.test", AdminSubjectOfA));
         // Shift entries (P2.4): a closed entry of A on its machine, whose list and versions B must not read.
         AEntry = await SeedShiftEntryAsync();
         // Pre-start checklists (P2.6): A's excavator checklist, whose item text B must never read.
@@ -296,6 +300,20 @@ public sealed class IsolationHost : IAsyncLifetime
             INSERT INTO notifications.message_deliveries (id, tenant_id, recipient_id, channel, key, text, status, attempts, next_attempt_at, created_at)
             VALUES ($1, $2, gen_random_uuid(), 'sms', 'alpha-message', 'Alpha message text', 'Sent', 1, now(), now())
             """, A.Id);
+
+    private Task<Guid> SeedExportAsync() => InsertAsync(
+            """
+            INSERT INTO tenancy.exports (id, tenant_id, requested_at, hidden_fields, ready_at, expires_at, size, sha256)
+            VALUES ($1, $2, now() - interval '2 hours', '{}', now() - interval '2 hours', now() + interval '6 days', 1, 'alpha-export')
+            """, A.Id);
+
+    /// <summary>A real administrator of tenant A, for what only A may do with its own data.</summary>
+    public const string AdminSubjectOfA = "admin-a";
+
+    public IServiceProvider Services => factory!.Services;
+
+    /// <summary>The ID of a ready export of A, to download from outside.</summary>
+    public Guid AExport { get; private set; }
 
     private Task<Guid> SeedEnvelopeAsync() => InsertAsync(
             """
@@ -622,7 +640,11 @@ public sealed class IsolationHost : IAsyncLifetime
             builder.UseEnvironment("Testing");
             builder.UseSetting("ConnectionStrings:Karry", connectionString);
             builder.UseSetting("RateLimits:Enabled", "false"); // one attacker calls every operation many times (limits: RateLimitTests)
-            builder.ConfigureTestServices(services => services.TrustTestIssuer());
+            builder.ConfigureTestServices(services =>
+            {
+                services.TrustTestIssuer();
+                services.AddSingleton<IObjectStore, InMemoryObjectStore>(); // exports and photos run without a storage server
+            });
         }
     }
 }

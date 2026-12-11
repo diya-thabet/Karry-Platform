@@ -13,9 +13,13 @@ public static class TenancyPermissions
     /// <summary>Change the company's settings and logo (US-P1-TEN-04).</summary>
     public const string SettingsManage = "tenancy.settings.manage";
 
+    /// <summary>Take all of the company's data out (US-P3-OPS-04).</summary>
+    public const string ExportRequest = "tenancy.export.request";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(SettingsManage, ScopeKind.Tenant, privileged: true, Roles.TenantAdmin),
+        new(ExportRequest, ScopeKind.Tenant, privileged: true, Roles.TenantAdmin),
     ];
 }
 
