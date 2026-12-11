@@ -52,6 +52,9 @@ public interface INotificationStore
 
     void Add(MessageDelivery delivery);
 
+    /// <summary>How many messages were sent from <paramref name="from"/> on, for the month's quota.</summary>
+    Task<int> MessagesSentSinceAsync(DateTimeOffset from, CancellationToken cancellationToken);
+
     /// <summary>Deletes the notifications, e-mail deliveries and pushes created before <paramref name="cutoff"/>; returns how many rows went.</summary>
     Task<int> DeleteBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 

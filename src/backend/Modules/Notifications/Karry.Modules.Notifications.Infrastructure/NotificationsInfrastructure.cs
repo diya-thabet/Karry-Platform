@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Karry.BuildingBlocks.Entitlements;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
@@ -84,6 +85,9 @@ internal sealed class NotificationStore(NotificationsDbContext db) : INotificati
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public void Add(MessageDelivery delivery) => db.MessageDeliveries.Add(delivery);
+
+    public Task<int> MessagesSentSinceAsync(DateTimeOffset from, CancellationToken cancellationToken) =>
+        db.MessageDeliveries.CountAsync(d => d.Status == DeliveryStatus.Sent && d.SentAt >= from, cancellationToken);
 
     public async Task<int> DeleteBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
         await db.Notifications.Where(n => n.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false)
@@ -173,6 +177,11 @@ public static class NotificationsInfrastructure
         services.TryAddSingleton<IWhatsAppSender>(sp => sp.GetRequiredService<PhoneStandIn>());
         services.AddScoped<PhoneSenders>();
         services.AddScoped<PhoneAlerts>();
+        services.AddScoped<PhoneQuota>();
+        services.AddScoped<PhoneFallback>();
+        services.AddScoped<PhoneLine>();
+        services.AddScoped<PhoneRules>();
+        services.AddScoped<IUsageSource, MessagesThisMonth>();
         services.AddScoped<PhoneDeliveries>();
         services.AddSingleton<DeliverPhoneMessages>();
         services.AddScoped<NoticeDelivery>();

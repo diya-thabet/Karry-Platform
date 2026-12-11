@@ -2686,5 +2686,10 @@
   "portal.reports.downloadOf": "تنزيل تقرير {month}",
   "permissions.documents.monthly-reports.read": "قراءة التقارير الشهرية للشركة",
   "portal.notices.channel.whatsapp": "واتساب",
-  "portal.notices.channel.sms": "رسالة نصية (إذا كان واتساب معطلاً)"
+  "portal.notices.channel.sms": "رسالة نصية (إذا كان واتساب معطلاً)",
+  "metrics.messages": "رسائل SMS وواتساب هذا الشهر",
+  "portal.noticeType.notifications.messages_blocked": "توقفت الرسائل إلى الهواتف",
+  "portal.noticeRules.audience.notifications.messages_blocked": "إلى مديري الشركة، عندما يتعذر إرسال التنبيهات إلى الهواتف.",
+  "portal.notice.notifications.messages_blocked.over_quota": "نفدت رسائل هذا الشهر: تُرسل التنبيهات الآن بالبريد الإلكتروني.",
+  "portal.notice.notifications.messages_blocked.undelivered": "تعذر وصول بعض التنبيهات إلى الهاتف: أُرسلت بالبريد الإلكتروني."
 }

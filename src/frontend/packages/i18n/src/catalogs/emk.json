@@ -2686,5 +2686,10 @@
   "portal.reports.downloadOf": "{month} rapɔri lajigin",
   "permissions.documents.monthly-reports.read": "Ka sosiyete kalo rapɔriw kalan",
   "portal.notices.channel.whatsapp": "WhatsApp",
-  "portal.notices.channel.sms": "SMS (ni WhatsApp datugulen don)"
+  "portal.notices.channel.sms": "SMS (ni WhatsApp datugulen don)",
+  "metrics.messages": "SMS ni WhatsApp cikanw nin kalo in na",
+  "portal.noticeType.notifications.messages_blocked": "Cikanw ka taa telefɔniw na jɔra",
+  "portal.noticeRules.audience.notifications.messages_blocked": "Sosiyete mara tigiw ma, ni lasɔmiw tɛ se ka taa telefɔniw na tugun.",
+  "portal.notice.notifications.messages_blocked.over_quota": "Nin kalo cikanw banna: lasɔmiw bɛ taa e-mail fɛ sisan.",
+  "portal.notice.notifications.messages_blocked.undelivered": "Lasɔmi dɔw ma se telefɔni na: u cira e-mail fɛ."
 }

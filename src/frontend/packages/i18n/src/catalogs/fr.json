@@ -2686,5 +2686,10 @@
   "portal.reports.downloadOf": "Télécharger le rapport de {month}",
   "permissions.documents.monthly-reports.read": "Lire les rapports mensuels de l'entreprise",
   "portal.notices.channel.whatsapp": "WhatsApp",
-  "portal.notices.channel.sms": "SMS (si WhatsApp est désactivé)"
+  "portal.notices.channel.sms": "SMS (si WhatsApp est désactivé)",
+  "metrics.messages": "Messages SMS et WhatsApp ce mois-ci",
+  "portal.noticeType.notifications.messages_blocked": "Messages vers les téléphones arrêtés",
+  "portal.noticeRules.audience.notifications.messages_blocked": "Aux administrateurs de l'entreprise, quand les alertes ne peuvent plus arriver sur les téléphones.",
+  "portal.notice.notifications.messages_blocked.over_quota": "Les messages du mois sont épuisés : les alertes partent désormais par e-mail.",
+  "portal.notice.notifications.messages_blocked.undelivered": "Des alertes n'ont pas pu arriver sur un téléphone : elles ont été envoyées par e-mail."
 }

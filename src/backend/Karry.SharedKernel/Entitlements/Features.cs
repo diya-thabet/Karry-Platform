@@ -82,7 +82,10 @@ public static class Limits
     /// <summary>Years of data retention.</summary>
     public const string RetentionYears = "retention-years";
 
-    public static IReadOnlyList<string> All { get; } = [OfficeUsers, AssetsPerSite, EdgeAgentsPerSite, RetentionYears];
+    /// <summary>SMS and WhatsApp messages sent for the company in a month (ADR-0049); beyond it, alerts go by e-mail.</summary>
+    public const string MessagesPerMonth = "messages-per-month";
+
+    public static IReadOnlyList<string> All { get; } = [OfficeUsers, AssetsPerSite, EdgeAgentsPerSite, RetentionYears, MessagesPerMonth];
 
     public static bool IsKnown(string? code) => code is not null && All.Contains(code, StringComparer.Ordinal);
 }
@@ -106,7 +109,10 @@ public static class Metrics
 
     public const string StorageBytes = "storage-bytes";
 
-    public static IReadOnlyList<string> All { get; } = [OfficeUsers, Sites, Assets, StorageBytes];
+    /// <summary>SMS and WhatsApp messages sent this month.</summary>
+    public const string Messages = "messages";
+
+    public static IReadOnlyList<string> All { get; } = [OfficeUsers, Sites, Assets, StorageBytes, Messages];
 
     public static bool IsKnown(string? code) => code is not null && All.Contains(code, StringComparer.Ordinal);
 
@@ -115,6 +121,7 @@ public static class Metrics
     {
         OfficeUsers => Limits.OfficeUsers,
         Assets => Limits.AssetsPerSite,
+        Messages => Limits.MessagesPerMonth,
         _ => null,
     };
 }
