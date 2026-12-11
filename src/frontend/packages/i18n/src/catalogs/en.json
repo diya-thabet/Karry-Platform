@@ -2667,5 +2667,7 @@
   "portal.fuel.prices.none": "No price yet",
   "errors.fuel.price_month_invalid": "Give a month from 2020 on, not after next month.",
   "errors.fuel.price_invalid": "A price per litre is above 0 and at most 1,000,000, with at most 4 decimals.",
-  "errors.fuel.price_currency_invalid": "Give a supported currency code."
+  "errors.fuel.price_currency_invalid": "Give a supported currency code.",
+  "verify.type.monthly_report": "Monthly report",
+  "verify.field.month": "Month"
 }

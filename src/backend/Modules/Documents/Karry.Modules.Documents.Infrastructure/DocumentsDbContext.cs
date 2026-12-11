@@ -14,6 +14,8 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
 
     public DbSet<DocumentEnvelope> Envelopes => Set<DocumentEnvelope>();
 
+    public DbSet<MonthlyReport> MonthlyReports => Set<MonthlyReport>();
+
     /// <summary>Global (no RLS, declared): read by the public verification before any company is known.</summary>
     public DbSet<VerificationKey> VerificationKeys => Set<VerificationKey>();
 
@@ -25,7 +27,7 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
             // A shift report names its shift, a ticket's document (the ticket or its delivery note) its ticket and the number it printed, a daily close's its close and day, an order's note its order and day.
             envelope.ToTable("envelopes", t => t.HasCheckConstraint(
                 "ck_envelopes_subject",
-                "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type IN ('scale_ticket', 'delivery_note', 'daily_close', 'order_delivery_note') AND subject_id IS NOT NULL AND reference IS NOT NULL)"));
+                "(type = 'shift_report' AND shift_code IS NOT NULL) OR (type IN ('scale_ticket', 'delivery_note', 'daily_close', 'order_delivery_note') AND subject_id IS NOT NULL AND reference IS NOT NULL) OR (type = 'monthly_report' AND site_id IS NULL AND reference IS NOT NULL)"));
             envelope.HasKey(e => e.Id);
             envelope.Ignore(e => e.DomainEvents);
             envelope.Property(e => e.Id).HasConversion(id => id.Value, value => new DocumentEnvelopeId(value)).ValueGeneratedNever();
@@ -44,6 +46,13 @@ public sealed class DocumentsDbContext(DbContextOptions<DocumentsDbContext> opti
             envelope.HasIndex(e => new { e.TenantId, e.SubjectId });
             // The Workers sign the envelopes still without a signature (slice 3c).
             envelope.HasIndex(e => new { e.TenantId, e.SignedAt });
+        });
+        modelBuilder.Entity<MonthlyReport>(report =>
+        {
+            report.ToTable("monthly_reports");
+            report.HasKey(r => r.EnvelopeId);
+            report.Property(r => r.EnvelopeId).ValueGeneratedNever();
+            report.HasIndex(r => new { r.TenantId, r.Month }).IsUnique();
         });
         modelBuilder.Entity<VerificationKey>(key =>
         {

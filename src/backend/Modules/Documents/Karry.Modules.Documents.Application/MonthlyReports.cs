@@ -18,6 +18,9 @@ public sealed record MonthlyReportContent
 
     public required ReportPeriod Period { get; init; }
 
+    /// <summary>The company's language: how it is printed, not what it says, so it is not hashed.</summary>
+    public string Language { get; init; } = "fr";
+
     /// <summary>Ordered by code, then subject.</summary>
     public required IReadOnlyList<ReportLine> Lines { get; init; }
 
@@ -80,6 +83,7 @@ public sealed class MonthlyReportContents(IEnumerable<IReportFigures> sources, I
         {
             Company = company.Name,
             Period = period,
+            Language = company.Language,
             Lines = [.. lines.OrderBy(l => l.Code, StringComparer.Ordinal).ThenBy(l => l.Subject, StringComparer.Ordinal)],
         };
     }

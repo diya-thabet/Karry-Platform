@@ -51,7 +51,9 @@ and in kilometres is two comparisons.
 ### 4. The document
 
 Its content hash is computed from the figures alone (sorted, invariant, no time of making). It is issued once per
-company and month: asking again returns the same envelope. The public verification page shows that the document is
+company and month: asking again returns the same envelope. The PDF is kept with it (`documents.monthly_reports`), as
+the QR's token is never stored; the envelope has no site. It is printed in French or English by the company's
+language (Arabic and N'Ko fall back to French, like the other documents). The public verification page shows that the document is
 genuine, whose it is and for which month, not its figures. The e-mail carries a link to the portal, not the file.
 
 ### 5. Where it lives

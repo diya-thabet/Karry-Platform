@@ -104,18 +104,38 @@ export function VerifyPage({ api, address }: { api: ApiClient; address: VerifyAd
   );
 }
 
+/** A label, its value, and whether the value is data shown as it is. */
+type Row = [string, string, boolean];
+
+/**
+ * What the document is of: the company's monthly report names its month and no site; a shift report its site and shift;
+ * another document (a weighbridge ticket) its site, day and the reference it prints.
+ */
+function useDocumentRows(document: VerifiedDocument): Row[] {
+  const { t, i18n } = useTranslation();
+  const written = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(intlLocale(i18n.language), { ...options, timeZone: "UTC" }).format(new Date(`${document.shiftDate}T00:00:00Z`));
+  if (document.type === "monthly_report") {
+    return [[t("verify.field.month"), written({ month: "long", year: "numeric" }), false]];
+  }
+
+  const date = written({ dateStyle: "long" });
+  const rows: Row[] = [
+    [t("verify.field.site"), `${document.siteCode} · ${document.siteName}`, true],
+    document.shiftCode ? [t("verify.field.shift"), `${date} · ${document.shiftCode}`, false] : [t("verify.field.date"), date, false],
+  ];
+  return document.reference ? [...rows, [t("verify.field.ticket"), document.reference, true]] : rows;
+}
+
 function Verified({ document }: { document: VerifiedDocument }) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${document.shiftDate}T00:00:00Z`));
   const issued = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(document.issuedAt));
-  const rows: [string, string, boolean][] = [
+  const about = useDocumentRows(document);
+  const rows: Row[] = [
     [t("verify.field.type"), t(`verify.type.${document.type}`, { defaultValue: document.type }), false],
     [t("verify.field.company"), document.company, true],
-    [t("verify.field.site"), `${document.siteCode} · ${document.siteName}`, true],
-    // A shift report names its shift; another document (a weighbridge ticket) its day and the reference it prints.
-    document.shiftCode ? [t("verify.field.shift"), `${date} · ${document.shiftCode}`, false] : [t("verify.field.date"), date, false],
-    ...(document.reference ? [[t("verify.field.ticket"), document.reference, true] as [string, string, boolean]] : []),
+    ...about,
     [t("verify.field.issued"), issued, false],
     [t("verify.field.contentHash"), document.contentHash, true],
     [t("verify.field.pdfHash"), document.pdfHash, true],

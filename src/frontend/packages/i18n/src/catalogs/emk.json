@@ -2667,5 +2667,7 @@
   "portal.fuel.prices.none": "Sɔngɔ si tɛ yen fɔlɔ",
   "errors.fuel.price_month_invalid": "Kalo dɔ di kabini 2020, a kana tɛmɛ kalo nata kan.",
   "errors.fuel.price_invalid": "Litiri sɔngɔ ka kan ka tɛmɛ 0 kan, a kana tɛmɛ 1000000 kan, desimali 4 dɔrɔn.",
-  "errors.fuel.price_currency_invalid": "Wari kode sɔnnen dɔ di."
+  "errors.fuel.price_currency_invalid": "Wari kode sɔnnen dɔ di.",
+  "verify.type.monthly_report": "Kalo rapɔri",
+  "verify.field.month": "Kalo"
 }

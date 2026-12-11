@@ -99,6 +99,15 @@ describe("public verification page (ADR-0040 §4, US-P2-SIG-06)", () => {
     expect(screen.queryByText("Poste")).not.toBeInTheDocument();
   });
 
+  it("names the company's monthly report by its month, with no site", async () => {
+    await open(server({ document: { type: "monthly_report", shiftCode: "", siteCode: "", siteName: "", reference: "2026-11", shiftDate: "2026-11-01" } }), `#${token}`, "en");
+
+    expect(await screen.findByText("Monthly report")).toBeInTheDocument();
+    expect(screen.getByText("November 2026")).toBeInTheDocument();
+    expect(screen.queryByText("Site")).not.toBeInTheDocument();
+    expect(screen.queryByText("2026-11")).not.toBeInTheDocument();
+  });
+
   it("says not found for a wrong token, with nothing about the document", async () => {
     await open(server(), "#wrong-token");
 

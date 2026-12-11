@@ -1,0 +1,66 @@
+using System.Security.Cryptography;
+using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Documents.Domain;
+using Karry.SharedKernel.Identity;
+using Microsoft.Extensions.Options;
+
+namespace Karry.Modules.Documents.Application;
+
+/// <summary>The current company's monthly reports (RLS).</summary>
+public interface IMonthlyReportStore
+{
+    Task<MonthlyReport?> FindAsync(DateOnly month, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves the report with its envelope and the ledger entry; false, with nothing saved, when the month already has one.
+    /// </summary>
+    Task<bool> TryAddAsync(DocumentEnvelope envelope, MonthlyReport report, CancellationToken cancellationToken);
+}
+
+/// <summary>Draws the monthly report as a PDF (Documents.Infrastructure).</summary>
+public interface IMonthlyReportRenderer
+{
+    byte[] Render(MonthlyReportContent content, Uri verification);
+}
+
+/// <summary>What issuing takes besides the content: the store, the renderer and where the public page is.</summary>
+public sealed record ReportPress(IMonthlyReportStore Store, IMonthlyReportRenderer Renderer, IOptions<DocumentsOptions> Options);
+
+/// <summary>
+/// Issues a company's report of a month once (ADR-0053 §4): asking again answers the one already made, whatever has
+/// happened since.
+/// </summary>
+public sealed class MonthlyReportIssuing(MonthlyReportContents contents, ReportPress press, ITenantContext tenant, TimeProvider clock)
+{
+    public async Task<MonthlyReport> IssueAsync(DateOnly month, CancellationToken cancellationToken)
+    {
+        var first = new DateOnly(month.Year, month.Month, 1);
+        if (await press.Store.FindAsync(first, cancellationToken).ConfigureAwait(false) is { } made)
+        {
+            return made;
+        }
+
+        var company = tenant.Current ?? throw new InvalidOperationException("A report belongs to a company.");
+        var content = await contents.OfAsync(first, cancellationToken).ConfigureAwait(false);
+        var id = EntityId.New<DocumentEnvelopeId>(clock);
+        var token = DocumentEnvelope.NewToken();
+        var pdf = press.Renderer.Render(content, press.Options.Value.VerificationFor(id.Value, token));
+        var envelope = DocumentEnvelope.IssueMonthlyReport(clock, company, new MonthlyReportDocument
+        {
+            Id = id,
+            Month = first,
+            ContentHash = content.Hash(),
+            PdfHash = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(pdf)),
+            Token = token,
+        });
+        var report = new MonthlyReport { EnvelopeId = id.Value, TenantId = company, Month = first, Pdf = pdf, MadeAt = envelope.IssuedAt };
+        if (await press.Store.TryAddAsync(envelope, report, cancellationToken).ConfigureAwait(false))
+        {
+            return report;
+        }
+
+        // Another run made it between the look and the save: that one is the report.
+        return await press.Store.FindAsync(first, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("The month's report was refused and is not there.");
+    }
+}
