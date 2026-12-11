@@ -27,7 +27,12 @@ export function TenantsPage() {
       <PageHeader
         title={t("portal.operator.companies")}
         description={t("portal.operator.companiesDescription")}
-        actions={<Button onClick={() => { setCreating(true); }}>{t("portal.operator.newCompany")}</Button>}
+        actions={
+          <div className="flex items-center gap-3">
+            <Link to="/operator/roi" className="text-sm font-medium text-primary hover:underline">{t("portal.operator.roiLink")}</Link>
+            <Button onClick={() => { setCreating(true); }}>{t("portal.operator.newCompany")}</Button>
+          </div>
+        }
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard icon={Building2} label={t("portal.operator.companyCount")} value={tenants.isPending ? undefined : count(rows.length)} />

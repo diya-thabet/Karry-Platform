@@ -18,6 +18,7 @@ import { NumberingPage } from "./weighbridge/NumberingPage";
 import { ReversalsPage } from "./weighbridge/ReversalsPage";
 import { OrdersPage } from "./sales/OrdersPage";
 import { TicketPage, TicketsPage } from "./weighbridge/TicketsPages";
+import { RoiPage } from "./operator/RoiPage";
 import { TenantPage } from "./operator/TenantPage";
 import { TenantsPage } from "./operator/TenantsPage";
 import { sections } from "./shell/sections";
@@ -79,6 +80,7 @@ const operatorArea = createRoute({
   },
 });
 const companies = createRoute({ getParentRoute: () => operatorArea, path: "/operator", component: TenantsPage });
+const operatorRoi = createRoute({ getParentRoute: () => operatorArea, path: "/operator/roi", component: RoiPage });
 const operatorCompany = createRoute({
   getParentRoute: () => operatorArea,
   path: "/operator/companies/$tenantId",
@@ -243,7 +245,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
       company.addChildren([
         home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset,
       ]),
-      operatorArea.addChildren([companies, operatorCompany]),
+      operatorArea.addChildren([companies, operatorRoi, operatorCompany]),
     ]),
     context,
     ...(history ? { history } : {}),
