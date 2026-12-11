@@ -1,6 +1,6 @@
 import { StoragesReadPermission } from "../fuel/api";
 import { Link } from "@tanstack/react-router";
-import { Bell, Building2, ClipboardCheck, Contact, CreditCard, FileSpreadsheet, Fuel, Hash, Layers, LifeBuoy, ListChecks, MessageSquare, Package, ScanEye, ShieldCheck, Tablet, Tags, Truck, Users } from "lucide-react";
+import { Bell, Building2, ClipboardCheck, Contact, CreditCard, Download, FileSpreadsheet, Fuel, Hash, Layers, LifeBuoy, ListChecks, MessageSquare, Package, ScanEye, ShieldCheck, Tablet, Tags, Truck, Users } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import { PageHeader } from "@karry/ui";
 import { BillingReadPermission, DevicesManagePermission, SupportManagePermission, useAccess } from "../app/api";
@@ -13,6 +13,7 @@ import { CustomersReadPermission, ProductsReadPermission } from "../sales/api";
 import { ItemsReadPermission } from "../verification/api";
 import { TrucksReadPermission } from "../weighbridge/api";
 import { NumberingManagePermission } from "../weighbridge/numbering";
+import { ExportRequestPermission } from "./ExportPage";
 
 /** Settings: the company's (read-only without the permission) and only the other screens the person may use (the API checks every call anyway). */
 export function SettingsPage() {
@@ -35,6 +36,7 @@ export function SettingsPage() {
     { to: "/settings/review-policies", icon: ListChecks, label: t("portal.reviewPolicies.title"), hint: t("portal.settings.reviewPoliciesHint"), permission: ItemsReadPermission },
     { to: "/settings/notifications", icon: Bell, label: t("portal.noticeRules.title"), hint: t("portal.settings.noticeRulesHint"), permission: NoticeRulesManagePermission },
     { to: "/settings/messages", icon: MessageSquare, label: t("portal.messages.title"), hint: t("portal.settings.messagesHint"), permission: NoticeRulesManagePermission },
+    { to: "/settings/export", icon: Download, label: t("portal.dataExport.title"), hint: t("portal.settings.exportHint"), permission: ExportRequestPermission },
     { to: "/settings/imports", icon: FileSpreadsheet, label: t("portal.imports.title"), hint: t("portal.settings.importsHint"), permission: ImportsPermission },
     { to: "/settings/support", icon: LifeBuoy, label: t("portal.support.title"), hint: t("portal.settings.supportHint"), permission: SupportManagePermission },
     { to: "/settings/plan", icon: CreditCard, label: t("portal.plan.title"), hint: t("portal.settings.planHint"), permission: BillingReadPermission },
