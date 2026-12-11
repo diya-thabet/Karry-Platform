@@ -67,6 +67,7 @@ public sealed class VerificationHost : IAsyncLifetime
         builder.Services.AddSingleton<IUserNames, NoNames>();
         builder.Services.AddSingleton<IReviewableRecords>(Operated);
         builder.Services.AddSingleton<INoticeAudiences>(Audiences);
+        builder.Services.AddSingleton<IAppAddresses, TestPortal>();
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();
@@ -147,4 +148,10 @@ internal sealed class NoNames : IUserNames
 
     public Task<IReadOnlyDictionary<Guid, string>> ByIdAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());
+}
+
+/// <summary>Where each company's portal is, which Identity would say: a notice that is e-mailed links there.</summary>
+internal sealed class TestPortal : IAppAddresses
+{
+    public Uri PortalFor(string slug) => new($"https://{slug}.karry.test");
 }

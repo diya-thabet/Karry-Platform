@@ -2669,5 +2669,8 @@
   "errors.fuel.price_invalid": "A price per litre is above 0 and at most 1,000,000, with at most 4 decimals.",
   "errors.fuel.price_currency_invalid": "Give a supported currency code.",
   "verify.type.monthly_report": "Monthly report",
-  "verify.field.month": "Month"
+  "verify.field.month": "Month",
+  "portal.noticeType.report.monthly": "Monthly report",
+  "portal.noticeRules.audience.report.monthly": "To executives and company administrators, by e-mail too, when last month's report is ready.",
+  "portal.notice.report.monthly": "The monthly report of {month} is ready."
 }

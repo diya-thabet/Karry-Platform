@@ -24,6 +24,9 @@ public sealed record MonthlyReportContent
     /// <summary>Ordered by code, then subject.</summary>
     public required IReadOnlyList<ReportLine> Lines { get; init; }
 
+    /// <summary>Nothing was recorded: every figure is nought.</summary>
+    public bool IsEmpty => Lines.All(l => l.Value == "0");
+
     /// <summary>
     /// What the method section has to say (US-P3-INT-02 AC2), as codes the reader's words come from: how a month is cut,
     /// and for each estimate, or each one that could not be made, how and why. Its inputs are among the lines.

@@ -2669,5 +2669,8 @@
   "errors.fuel.price_invalid": "Litiri sɔngɔ ka kan ka tɛmɛ 0 kan, a kana tɛmɛ 1000000 kan, desimali 4 dɔrɔn.",
   "errors.fuel.price_currency_invalid": "Wari kode sɔnnen dɔ di.",
   "verify.type.monthly_report": "Kalo rapɔri",
-  "verify.field.month": "Kalo"
+  "verify.field.month": "Kalo",
+  "portal.noticeType.report.monthly": "Kalo rapɔri",
+  "portal.noticeRules.audience.report.monthly": "Kuntigilu ni mara tigilu ma, e-mail fanan na, ni kalo tɛmɛnin rapɔri bɛ sɔrɔla.",
+  "portal.notice.report.monthly": "{month} kalo rapɔri bɛ sɔrɔla."
 }

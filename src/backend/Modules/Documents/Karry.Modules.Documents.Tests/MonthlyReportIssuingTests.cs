@@ -63,6 +63,38 @@ public sealed class MonthlyReportIssuingTests(DocumentsHost host) : IClassFixtur
             .Should().Be($"monthly_report 2026-03 no site {first.PdfHash}");
     }
 
+    [Theory]
+    [InlineData("Africa/Tunis", "2026-04-01T05:59:00Z", null)] // 06:59 local
+    [InlineData("Africa/Tunis", "2026-04-01T06:00:00Z", "2026-03-01")]
+    [InlineData("Africa/Tunis", "2026-04-01T11:00:00Z", null)] // noon
+    [InlineData("Africa/Tunis", "2026-04-17T08:00:00Z", "2026-03-01")] // not made on the 1st: a later day
+    [InlineData("UTC", "2027-01-01T07:00:00Z", "2026-12-01")]
+    [InlineData("Europe/Paris", "2026-03-29T05:00:00Z", "2026-02-01")] // the clocks moved forward that night
+    [Trait("TestCase", "TC-P3-RPT-002")]
+    public void Last_months_report_is_due_in_the_morning_on_the_companys_clock(string zone, string now, string? month)
+    {
+        var due = IssueDueReports.MonthDue(zone, DateTimeOffset.Parse(now, System.Globalization.CultureInfo.InvariantCulture));
+
+        due.Should().Be(month is null ? null : DateOnly.Parse(month, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task The_run_issues_once_for_a_company_with_something_to_say_and_not_for_an_empty_one()
+    {
+        var busy = await CompanyAsync();
+        var empty = await CompanyAsync();
+        host.Recorded[busy] = 3;
+        var now = new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero);
+        var reports = host.Services.GetRequiredService<IssueDueReports>();
+
+        var first = await reports.RunAtAsync(now, Ct);
+        var again = await reports.RunAtAsync(now.AddHours(1), Ct);
+
+        (first, again).Should().Be((new ReportRun(1, 0), new ReportRun(0, 0)));
+        (await ScalarAsync($"SELECT string_agg(tenant_id::text || ' ' || month::text, ',') FROM documents.monthly_reports WHERE tenant_id IN ('{busy}', '{empty}')"))
+            .Should().Be($"{busy} 2026-05-01");
+    }
+
     private async Task<(Guid Envelope, string PdfHash)> IssueAsync(Guid company, DateOnly month)
     {
         await using var scope = host.Services.CreateAsyncScope();

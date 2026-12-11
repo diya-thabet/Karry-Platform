@@ -23,7 +23,10 @@ public static class NoticeTypes
     /// <summary>A storage's stock does not add up (RULE-FUEL-04): the site's managers.</summary>
     public const string TankVariance = "fuel.tank_variance";
 
-    public static IReadOnlyList<string> All { get; } = [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance];
+    /// <summary>Last month's report is there (US-P3-INT-02 AC3): executives and company administrators, by e-mail too.</summary>
+    public const string MonthlyReport = "report.monthly";
+
+    public static IReadOnlyList<string> All { get; } = [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport];
 }
 
 /// <summary>

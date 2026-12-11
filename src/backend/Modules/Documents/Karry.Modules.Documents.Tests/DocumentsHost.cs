@@ -43,6 +43,9 @@ public sealed class DocumentsHost : IAsyncLifetime
 
     public TicketRenderer TicketRenderer { get; } = new();
 
+    /// <summary>The companies in which something was recorded, for the monthly report.</summary>
+    public ConcurrentDictionary<Guid, int> Recorded { get; } = new();
+
     public KarryDatabase Database { get; private set; } = null!;
 
     public HttpClient Client { get; private set; } = null!;
@@ -66,6 +69,7 @@ public sealed class DocumentsHost : IAsyncLifetime
         builder.Services.TrustTestIssuer();
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new DocumentsModule(), new Trust.Api.TrustModule()]);
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin);
+        builder.Services.AddScoped<Karry.Modules.Documents.Contracts.IReportFigures>(sp => new RecordedFigures(Recorded, sp.GetRequiredService<ITenantContext>()));
         builder.Services.AddSingleton<ISiteDirectory>(Field);
         builder.Services.AddSingleton<IShiftEntriesOfShift>(Field);
         builder.Services.AddSingleton<IReviewOutcomes>(Field);
@@ -103,6 +107,14 @@ public sealed class DocumentsHost : IAsyncLifetime
             await server.DisposeAsync();
         }
     }
+}
+
+/// <summary>A module's figure for the monthly report: what was recorded in the company.</summary>
+internal sealed class RecordedFigures(ConcurrentDictionary<Guid, int> recorded, ITenantContext tenant) : Karry.Modules.Documents.Contracts.IReportFigures
+{
+    public Task<IReadOnlyList<Karry.Modules.Documents.Contracts.ReportLine>> ReadAsync(Karry.Modules.Documents.Contracts.ReportPeriod period, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Karry.Modules.Documents.Contracts.ReportLine>>(
+            [Karry.Modules.Documents.Contracts.ReportLine.Count("test.records", recorded.GetValueOrDefault(tenant.Current!.Value.Value))]);
 }
 
 /// <summary>What the field modules hold, per site: its entries, their reviews and signature images, and the evidence.</summary>
