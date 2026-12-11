@@ -2711,5 +2711,6 @@
   "portal.messages.error.no_number": "This person has no phone number.",
   "portal.messages.error.not_configured": "No message provider is set up.",
   "portal.messages.error.over_quota": "The month's messages are used up; it went by e-mail.",
-  "portal.messages.error.provider_failed": "The provider could not deliver it."
+  "portal.messages.error.provider_failed": "The provider could not deliver it.",
+  "portal.messages.status.delivered": "Delivered"
 }

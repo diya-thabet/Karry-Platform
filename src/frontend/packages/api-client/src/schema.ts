@@ -3028,6 +3028,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/messaging/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReportMessageStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/rules": {
         parameters: {
             query?: never;
@@ -4680,6 +4696,11 @@ export interface components {
             /** Format: date-time */
             archivedAt: null | string;
             version: string;
+        };
+        /** @description A provider's report: the reference it was given with the message, and `delivered` or `failed`. */
+        MessageStatusReport: {
+            reference: null | string;
+            status: null | string;
         };
         /** @description A page of readings, newest first; the next page starts after `NextCursor` (a reading ID). */
         MeterEventInput: {
@@ -16899,6 +16920,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PhoneMessageResponse"][];
+                };
+            };
+        };
+    };
+    ReportMessageStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageStatusReport"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

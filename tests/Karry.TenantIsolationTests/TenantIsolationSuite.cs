@@ -17,6 +17,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
     /// <summary>Operations without tenant data, reviewed one by one. Adding one is a security decision.</summary>
     private static readonly Dictionary<string, string> Exemptions = new(StringComparer.Ordinal)
     {
+        ["ReportMessageStatus"] = "Anonymous provider callback signed with the platform's secret (NotificationsTests.Callback: bad signature refused, a sent message only); no tenant token reaches anything through it.",
         ["ProvisionTenant"] = "Platform operator only (policy platform-operator); a tenant token is refused with 403.",
         ["ListPlans"] = "Plan catalogue: platform data, platform operators only; a tenant token is refused with 403.",
         ["GetPlanVersions"] = "Plan catalogue: platform data, platform operators only; a tenant token is refused with 403.",

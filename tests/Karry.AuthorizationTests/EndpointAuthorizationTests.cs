@@ -78,6 +78,7 @@ public sealed class EndpointAuthorizationTests
         ["GetTenantLogo"] = "Anonymous login branding (threat model R-07): the company logo, an image only (type read from the content, nosniff).",
         ["AcceptInvitation"] = "Anonymous: the single-use invitation token is the credential and names the tenant.",
         ["EnrollDevice"] = "Anonymous: the single-use 15-minute enrollment code is the credential, looked up only under the company the slug names (ADR-0028).",
+        ["ReportMessageStatus"] = "Anonymous provider callback (ADR-0049 §3): the HMAC of the body with the shared secret is the credential, closed (404) without a secret; it only moves a sent message to delivered or failed and answers nothing about it.",
         ["VerifyDocument"] = "Anonymous public verification (ADR-0040 §4): the 128-bit token from the QR's fragment is the credential; every miss is the same 404 after the same work, limited per address; no name and no company ID in the answer.",
     };
 

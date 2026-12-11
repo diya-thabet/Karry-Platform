@@ -11,6 +11,12 @@ public sealed class MessagingOptions
 
     /// <summary>Pretend to send (local and demo only). Off, and with no provider chosen, a message is not configured and fails.</summary>
     public bool Fake { get; set; }
+
+    /// <summary>
+    /// The secret a provider signs its status reports with (from the secrets store, 32 characters or more). Unset, the
+    /// callback is closed.
+    /// </summary>
+    public string? CallbackSecret { get; set; }
 }
 
 /// <summary>

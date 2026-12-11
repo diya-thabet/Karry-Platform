@@ -5,7 +5,7 @@ import { useAccess, useApi } from "../app/api";
 import { Trail } from "../shell/Trail";
 import { NoticeRulesManagePermission } from "./api";
 
-const chips: Record<string, Status> = { sent: "ok", pending: "pending", failed: "error" };
+const chips: Record<string, Status> = { sent: "ok", delivered: "ok", pending: "pending", failed: "error" };
 
 /** The reasons a message is not on a phone that have words of their own; another code says only that it failed. */
 const reasons = ["no_number", "not_configured", "over_quota", "provider_failed"];

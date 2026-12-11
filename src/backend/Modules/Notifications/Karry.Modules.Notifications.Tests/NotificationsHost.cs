@@ -31,6 +31,8 @@ public sealed class NotificationsHost : IAsyncLifetime
     /// <summary>The SMS and WhatsApp providers: they keep what they were given.</summary>
     public PhoneInbox Phones { get; } = new();
 
+    public const string CallbackSecret = "karry-test-callback-secret-0123456789";
+
     /// <summary>The plans' monthly message limits, by company; a company not listed has none.</summary>
     public MessagePlans Plans { get; } = new();
 
@@ -56,7 +58,7 @@ public sealed class NotificationsHost : IAsyncLifetime
 
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Karry"] = Database.App });
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Karry"] = Database.App, ["Notifications:Messaging:CallbackSecret"] = CallbackSecret });
         builder.Services.AddKarryApiConventions();
         builder.Services.AddKarryTenancy(builder.Configuration);
         builder.Services.TrustTestIssuer();

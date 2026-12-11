@@ -501,7 +501,9 @@ P3.13 (ADR-0053, `p3.13-plan.md`, 7 slices): slices 1 (`Fuel.Domain/FuelSavings.
   (P3.15). P3.14 in progress: [slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.14-plan.md); slice 1 built
   (`PhoneAlerts`, `DeliverPhoneMessages`, `PhoneStandIn`; `Notifications__Messaging__Fake=true` for demos). Slice 2 built (`PhoneQuota`,
   `PhoneFallback`, limit `messages-per-month`). Slice 5 built (`/settings/messages`). Slice 3 (quiet hours) deferred:
-  every phone message is critical today. Next: slice 4, the signed delivery-status callback. For the owner: the fixed three-month baseline per machine and a typed fuel price.
+  every phone message is critical today. Slice 4 built (`MessageStatusReports`, secret
+  `Notifications__Messaging__CallbackSecret`). P3.14 is done but quiet hours. Next: P3.15, tenant export, support
+  tooling, demo tenant and ROI. For the owner: the fixed three-month baseline per machine and a typed fuel price.
   Hotspot refactor (2026-12-10): Weighbridge stores and DI are one file each (shared `SaveConflicts` helper in
   BuildingBlocks, usable by the other modules' stores); `ShiftEntryHandlersTests` and `TenantIsolationSuite` are partial
   files by job. New isolation seeding goes in `IsolationHost.cs` (add the value to `SecretsOfA`), new route values in

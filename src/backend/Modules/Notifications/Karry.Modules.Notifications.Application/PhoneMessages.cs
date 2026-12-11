@@ -5,8 +5,11 @@ using Microsoft.Extensions.Logging;
 
 namespace Karry.Modules.Notifications.Application;
 
-/// <summary>A message to a phone number in international form, by WhatsApp or SMS.</summary>
-public sealed record PhoneMessage(string Channel, string Number, string Text);
+/// <summary>
+/// A message to a phone number in international form, by WhatsApp or SMS, with the reference the provider reports its
+/// status by.
+/// </summary>
+public sealed record PhoneMessage(string Channel, string Number, string Text, string Reference);
 
 public enum PhoneOutcome
 {
@@ -90,7 +93,7 @@ public sealed class PhoneDeliveries(INotificationStore store, PhoneLine line, Ph
             return;
         }
 
-        switch (await line.Senders.SendAsync(new PhoneMessage(delivery.Channel, number, delivery.Text), cancellationToken).ConfigureAwait(false))
+        switch (await line.Senders.SendAsync(new PhoneMessage(delivery.Channel, number, delivery.Text, MessageReference.Of(delivery)), cancellationToken).ConfigureAwait(false))
         {
             case PhoneOutcome.Sent:
                 delivery.Sent(clock);

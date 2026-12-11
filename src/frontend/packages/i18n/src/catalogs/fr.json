@@ -2711,5 +2711,6 @@
   "portal.messages.error.no_number": "Cette personne n'a pas de numéro de téléphone.",
   "portal.messages.error.not_configured": "Aucun fournisseur de messages n'est configuré.",
   "portal.messages.error.over_quota": "Les messages du mois sont épuisés ; l'alerte est partie par e-mail.",
-  "portal.messages.error.provider_failed": "Le fournisseur n'a pas pu le remettre."
+  "portal.messages.error.provider_failed": "Le fournisseur n'a pas pu le remettre.",
+  "portal.messages.status.delivered": "Remis"
 }
