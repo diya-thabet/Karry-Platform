@@ -20,6 +20,7 @@ import { reversalRoutes } from "./fake/routes/reversals";
 import { weighbridgeRoutes } from "./fake/routes/weighbridge";
 import { fuelRoutes } from "./fake/routes/fuel";
 import { reportRoutes } from "./fake/routes/reports";
+import { exportRoutes } from "./fake/routes/exports";
 import { messageRoutes } from "./fake/routes/messages";
 import { createState } from "./fake/state";
 import type { FakeApiOptions, ReviewItem, ShiftEntry } from "./fake/types";
@@ -43,7 +44,7 @@ export function fakeApi(options: FakeApiOptions) {
   const early = sessionRoutes(s, options);
   // Identity last: its routes answer any other path as unknown.
   const routes = [
-    ...tenancyRoutes(s, options), ...billingRoutes(s), ...organizationRoutes(s, options), ...verificationRoutes(s), ...fieldopsRoutes(s),
+    ...exportRoutes(options), ...tenancyRoutes(s, options), ...billingRoutes(s), ...organizationRoutes(s, options), ...verificationRoutes(s), ...fieldopsRoutes(s),
     ...messageRoutes(options), ...notificationsRoutes(s, options), ...integrityRoutes(s), ...materialsRoutes(s), ...salesRoutes(s, options), ...weighbridgeRoutes(s), ...reversalRoutes(s), ...orderRoutes(s), ...fuelRoutes(s),
     ...importsRoutes(s, options), ...reportRoutes(options), ...auditRoutes(s, options), ...assetsRoutes(s), ...identityRoutes(s, options),
   ];

@@ -157,6 +157,8 @@ export interface FakeApiOptions {
   notices?: Notice[];
   /** Notice types the company switched off (default: none). */
   noticeRulesOff?: string[];
+  /** The company's data exports. */
+  exports?: { id: string; status: string; requestedAt: string; expiresAt: string | null; size: number | null }[];
   /** The company's latest phone messages. */
   phoneMessages?: { id: string; recipientId: string; channel: string; text: string; status: string; error: string | null; createdAt: string }[];
   /** The archive of monthly reports. */

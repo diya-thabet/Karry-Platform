@@ -504,8 +504,8 @@ P3.13 (ADR-0053, `p3.13-plan.md`, 7 slices): slices 1 (`Fuel.Domain/FuelSavings.
   every phone message is critical today. Slice 4 built (`MessageStatusReports`, secret
   `Notifications__Messaging__CallbackSecret`). P3.14 is done but quiet hours. Next: P3.15, tenant export, support
   tooling, demo tenant and ROI ([plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.15-plan.md)). Slice 1 built
-  (export): a new tenant table or column goes in `ExportManifest` or the isolation suite fails. Next: slice 2, the
-  export page. For the owner: the fixed three-month baseline per machine and a typed fuel price.
+  (export): a new tenant table or column goes in `ExportManifest` or the isolation suite fails. Slice 2 built (`/settings/export`). Next: slice 3, in-app
+  help and feedback. For the owner: the fixed three-month baseline per machine and a typed fuel price.
   Hotspot refactor (2026-12-10): Weighbridge stores and DI are one file each (shared `SaveConflicts` helper in
   BuildingBlocks, usable by the other modules' stores); `ShiftEntryHandlersTests` and `TenantIsolationSuite` are partial
   files by job. New isolation seeding goes in `IsolationHost.cs` (add the value to `SecretsOfA`), new route values in
