@@ -691,6 +691,7 @@ All 22 stories are covered; none is split across more than three sub-phases.
 | A7 | ROI calculator as a spreadsheet or web page | An operator console page | Internal sales tool; the public website (ADR-0041) must not carry it |
 | A8 | M2 also used for the Phase 2 exit | M2 only for the Phase 3 exit (pilot live) | Roadmap §6.1 |
 | A9 | No code-health work planned | Sub-phase **P3.Q** after P3.2: the five CodeScene refactoring priorities, each its own PR | The first CodeScene analysis (2026-11-28): average 9.25, but the portal's fake API at 2.84 is the top hotspot every portal PR edits, and the *Prevent Hotspot Decline* gate would block the next one |
+| A10 | Weighbridge peak proved by a nightly **k6** script (§3.5) | A nightly **.NET test** on the demo tablet (`WeighbridgePeakTests`): 50 sites × 60 signed tickets through the real upload, small on every build | A k6 setup needs 50 sites, 50 enrolled desks and number blocks over HTTP and Keycloak; the demo tablet already signs and uploads as a desk does and runs under the build. It replays one peak hour at once (far above the hour's 0.83 tickets a second), so it proves correctness (every ticket once, numbers without a gap) and headroom, not wall-clock HTTP latency, which the shift-change k6 run measures |
 
 ---
 
