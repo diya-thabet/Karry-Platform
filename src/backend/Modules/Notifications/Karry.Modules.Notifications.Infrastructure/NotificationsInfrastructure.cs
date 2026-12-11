@@ -86,11 +86,14 @@ internal sealed class NotificationStore(NotificationsDbContext db) : INotificati
 
     public void Add(MessageDelivery delivery) => db.MessageDeliveries.Add(delivery);
 
+    public Task<MessageDelivery?> FindMessageAsync(MessageDeliveryId id, CancellationToken cancellationToken) =>
+        db.MessageDeliveries.SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
+
     public async Task<IReadOnlyList<MessageDelivery>> RecentMessagesAsync(int take, CancellationToken cancellationToken) =>
         await db.MessageDeliveries.AsNoTracking().OrderByDescending(d => d.CreatedAt).Take(take).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public Task<int> MessagesSentSinceAsync(DateTimeOffset from, CancellationToken cancellationToken) =>
-        db.MessageDeliveries.CountAsync(d => d.Status == DeliveryStatus.Sent && d.SentAt >= from, cancellationToken);
+        db.MessageDeliveries.CountAsync(d => d.SentAt >= from, cancellationToken);
 
     public async Task<int> DeleteBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
         await db.Notifications.Where(n => n.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false)
@@ -187,6 +190,7 @@ public static class NotificationsInfrastructure
         services.AddScoped<IUsageSource, MessagesThisMonth>();
         services.AddScoped<PhoneDeliveries>();
         services.AddSingleton<DeliverPhoneMessages>();
+        services.AddSingleton<MessageStatusReports>();
         services.AddScoped<NoticeDelivery>();
         services.AddScoped<INotices, NoticeInbox>();
         services.AddScoped<NotificationReading>();

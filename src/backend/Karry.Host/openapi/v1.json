@@ -14100,6 +14100,49 @@
         }
       }
     },
+    "/api/v1/notifications/messaging/status": {
+      "post": {
+        "tags": [
+          "MessageStatusEndpoints"
+        ],
+        "operationId": "ReportMessageStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageStatusReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/rules": {
       "get": {
         "tags": [
@@ -20015,6 +20058,28 @@
         },
         "description": "A material; `Densities` lists its versions, oldest first (each valid until the next one)."
       },
+      "MessageStatusReport": {
+        "required": [
+          "reference",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A provider's report: the reference it was given with the message, and `delivered` or `failed`."
+      },
       "MeterEventInput": {
         "required": [
           "kind",
@@ -25831,6 +25896,9 @@
     },
     {
       "name": "MessageEndpoints"
+    },
+    {
+      "name": "MessageStatusEndpoints"
     },
     {
       "name": "DocumentsModule"

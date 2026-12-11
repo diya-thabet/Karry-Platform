@@ -8,6 +8,9 @@ public enum DeliveryStatus
     Pending = 0,
     Sent = 1,
     Failed = 2,
+
+    /// <summary>The provider says it arrived.</summary>
+    Delivered = 3,
 }
 
 /// <summary>
@@ -32,14 +35,14 @@ public abstract class OutgoingDelivery : ITenantOwned
 
     public string Text { get; protected set; } = null!;
 
-    public DeliveryStatus Status { get; private set; }
+    public DeliveryStatus Status { get; protected set; }
 
     public int Attempts { get; private set; }
 
     public DateTimeOffset NextAttemptAt { get; protected set; }
 
     /// <summary>Why the last attempt failed, as a code (<c>smtp_failed</c>, <c>not_configured</c>, <c>no_address</c>), never a message.</summary>
-    public string? LastError { get; private set; }
+    public string? LastError { get; protected set; }
 
     public DateTimeOffset CreatedAt { get; protected set; }
 

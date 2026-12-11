@@ -73,6 +73,7 @@ public sealed class NotificationsModule : IModule
             .WithName("SetMyNotificationPreference");
 
         MessageEndpoints.Map(endpoints);
+        MessageStatusEndpoints.Map(endpoints);
 
         endpoints.MapGet("/rules", ListRulesAsync)
             .RequirePermission(NotificationsPermissions.RulesManage)

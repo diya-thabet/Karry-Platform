@@ -52,6 +52,8 @@ public interface INotificationStore
 
     void Add(MessageDelivery delivery);
 
+    Task<MessageDelivery?> FindMessageAsync(MessageDeliveryId id, CancellationToken cancellationToken);
+
     /// <summary>The company's latest phone messages, newest first.</summary>
     Task<IReadOnlyList<MessageDelivery>> RecentMessagesAsync(int take, CancellationToken cancellationToken);
 

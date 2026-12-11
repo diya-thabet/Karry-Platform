@@ -2711,5 +2711,6 @@
   "portal.messages.error.no_number": "Nin mɔgɔ in tɛ telefɔni nimɔrɔ sɔrɔ.",
   "portal.messages.error.not_configured": "Cikan labɔla si ma labɛn.",
   "portal.messages.error.over_quota": "Kalo cikanw banna; a cira e-mail fɛ.",
-  "portal.messages.error.provider_failed": "Labɔla ma se k'a lase."
+  "portal.messages.error.provider_failed": "Labɔla ma se k'a lase.",
+  "portal.messages.status.delivered": "A sera"
 }

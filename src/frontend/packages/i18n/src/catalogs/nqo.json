@@ -2711,5 +2711,6 @@
   "portal.messages.error.no_number": "ߣߌ߲ ߡߐߜ߭ߐ ߌ߲ ߕߍ ߕߋߟߋߝߐߣߌ ߣߌߡߐߙߐ ߛߐߙߐ.",
   "portal.messages.error.not_configured": "ߗߌߞߊ߲ ߟߊߓߐߟߊ ߛߌ ߡߊ ߟߊߓߍ߲.",
   "portal.messages.error.over_quota": "ߞߊߟߏ ߗߌߞߊ߲ߥ ߓߊ߲ߣߊ؛ ߊ ߗߌߙߊ e-mail ߝߍ.",
-  "portal.messages.error.provider_failed": "ߟߊߓߐߟߊ ߡߊ ߛߋ ߞߊ ߟߊߛߋ."
+  "portal.messages.error.provider_failed": "ߟߊߓߐߟߊ ߡߊ ߛߋ ߞߊ ߟߊߛߋ.",
+  "portal.messages.status.delivered": "ߊ ߛߋߙߊ"
 }
