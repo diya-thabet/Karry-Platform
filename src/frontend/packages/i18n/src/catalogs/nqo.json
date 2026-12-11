@@ -2686,5 +2686,10 @@
   "portal.reports.downloadOf": "{month} ߙߊߔߐߙߌ ߟߊߖߌߜ߭ߌ߲",
   "permissions.documents.monthly-reports.read": "ߞߊ ߛߏߛߌߦߋߕߋ ߞߊߟߏ ߙߊߔߐߙߌߥ ߞߊߟߊ߲",
   "portal.notices.channel.whatsapp": "WhatsApp",
-  "portal.notices.channel.sms": "SMS (ߣߌ WhatsApp ߘߊߕߎߜ߭ߎߟߋ߲ ߘߏ߲)"
+  "portal.notices.channel.sms": "SMS (ߣߌ WhatsApp ߘߊߕߎߜ߭ߎߟߋ߲ ߘߏ߲)",
+  "metrics.messages": "SMS ߣߌ WhatsApp ߗߌߞߊ߲ߥ ߣߌ߲ ߞߊߟߏ ߌ߲ ߣߊ",
+  "portal.noticeType.notifications.messages_blocked": "ߗߌߞߊ߲ߥ ߞߊ ߕߊ߯ ߕߋߟߋߝߐߣߌߥ ߣߊ ߖߐߙߊ",
+  "portal.noticeRules.audience.notifications.messages_blocked": "ߛߏߛߌߦߋߕߋ ߡߊߙߊ ߕߌߜ߭ߌߥ ߡߊ߸ ߣߌ ߟߊߛߐߡߌߥ ߕߍ ߛߋ ߞߊ ߕߊ߯ ߕߋߟߋߝߐߣߌߥ ߣߊ ߕߎߜ߭ߎ߲.",
+  "portal.notice.notifications.messages_blocked.over_quota": "ߣߌ߲ ߞߊߟߏ ߗߌߞߊ߲ߥ ߓߊ߲ߣߊ: ߟߊߛߐߡߌߥ ߓߍ ߕߊ߯ e-mail ߝߍ ߛߌߛߊ߲.",
+  "portal.notice.notifications.messages_blocked.undelivered": "ߟߊߛߐߡߌ ߘߐߥ ߡߊ ߛߋ ߕߋߟߋߝߐߣߌ ߣߊ: ߎ ߗߌߙߊ e-mail ߝߍ."
 }

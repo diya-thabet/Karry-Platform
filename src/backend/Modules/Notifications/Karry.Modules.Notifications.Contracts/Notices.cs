@@ -26,7 +26,10 @@ public static class NoticeTypes
     /// <summary>Last month's report is there (US-P3-INT-02 AC3): executives and company administrators, by e-mail too.</summary>
     public const string MonthlyReport = "report.monthly";
 
-    public static IReadOnlyList<string> All { get; } = [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport];
+    /// <summary>Messages to phones stopped (quota spent or undeliverable): company administrators (TC-P3-NOT-001).</summary>
+    public const string MessagesBlocked = "notifications.messages_blocked";
+
+    public static IReadOnlyList<string> All { get; } = [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport, MessagesBlocked];
 }
 
 /// <summary>

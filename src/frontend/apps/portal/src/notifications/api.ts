@@ -13,37 +13,36 @@ export const noticesKey = ["notifications", "mine"] as const;
 export const noticesPollMs = 30_000;
 
 /** The notice types the portal writes in words (ADR-0039 §2). */
-export const noticeTypes = ["review.rejected", "review.escalated", "asset.unsafe", "integrity.fraud_suspected", "integrity.missing_end", "fuel.tank_variance", "report.monthly"] as const;
+export const noticeTypes = ["review.rejected", "review.escalated", "asset.unsafe", "integrity.fraud_suspected", "integrity.missing_end", "fuel.tank_variance", "report.monthly", "notifications.messages_blocked"] as const;
 
 /** The portal's pages a notice may open; another link (a tablet's page) is not followed here. */
-const portalPages = ["/review", "/assets/holds", "/assets/integrity", "/reports"] as const;
+const portalPages = ["/review", "/assets/holds", "/assets/integrity", "/reports", "/settings/plan"] as const;
 
 /** The page a notice opens in the portal, or null when it belongs to another app (the tablet's history). */
 export function portalLink(link: string): (typeof portalPages)[number] | null {
   return portalPages.find((page) => page === link) ?? null;
 }
 
+type NoticeWords = (t: TFunction, notice: Notice) => string;
+
+/** How each type of notice is written, from the values it carries. */
+const words: Record<(typeof noticeTypes)[number], NoticeWords> = {
+  "review.rejected": (t, { parameters: p }) =>
+    t("portal.notice.review.rejected", { reason: t(`portal.review.reason.${p.reasonCode ?? "other"}`, { defaultValue: p.reasonCode ?? "" }) }),
+  "review.escalated": (t, notice) => t("portal.notice.review.escalated", { dueAt: new Date(notice.parameters.dueAt ?? notice.createdAt) }),
+  "asset.unsafe": (t) => t("portal.notice.asset.unsafe"),
+  "integrity.fraud_suspected": (t) => t("portal.notice.integrity.fraud_suspected"),
+  "integrity.missing_end": (t) => t("portal.notice.integrity.missing_end"),
+  "fuel.tank_variance": (t) => t("portal.notice.fuel.tank_variance"),
+  "report.monthly": (t, { parameters: p }) => t("portal.notice.report.monthly", { month: p.month ?? "" }),
+  "notifications.messages_blocked": (t, { parameters: p }) =>
+    p.reason === "over_quota" ? t("portal.notice.notifications.messages_blocked.over_quota") : t("portal.notice.notifications.messages_blocked.undelivered"),
+};
+
 /** A notice in the reader's words, from its type and the values it carries (never a sentence stored on the server). */
 export function noticeText(t: TFunction, notice: Notice): string {
-  const p = notice.parameters;
-  switch (notice.type) {
-    case "review.rejected":
-      return t("portal.notice.review.rejected", { reason: t(`portal.review.reason.${p.reasonCode ?? "other"}`, { defaultValue: p.reasonCode ?? "" }) });
-    case "review.escalated":
-      return t("portal.notice.review.escalated", { dueAt: new Date(p.dueAt ?? notice.createdAt) });
-    case "asset.unsafe":
-      return t("portal.notice.asset.unsafe");
-    case "integrity.fraud_suspected":
-      return t("portal.notice.integrity.fraud_suspected");
-    case "integrity.missing_end":
-      return t("portal.notice.integrity.missing_end");
-    case "fuel.tank_variance":
-      return t("portal.notice.fuel.tank_variance");
-    case "report.monthly":
-      return t("portal.notice.report.monthly", { month: p.month ?? "" });
-    default:
-      return t("portal.notice.other");
-  }
+  const write = (words as Partial<Record<string, NoticeWords>>)[notice.type];
+  return write ? write(t, notice) : t("portal.notice.other");
 }
 
 /**

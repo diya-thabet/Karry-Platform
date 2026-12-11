@@ -13,6 +13,7 @@ const noticeChannels: Record<string, string[]> = {
   "integrity.missing_end": ["in_app", "digest"],
   "fuel.tank_variance": ["in_app", "digest", "whatsapp", "sms"],
   "report.monthly": ["in_app"],
+  "notifications.messages_blocked": ["in_app"],
 };
 
 /** The company's notice rules (on unless the test switched them off) and the person's channel choices (all on at first). */

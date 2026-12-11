@@ -154,6 +154,10 @@ public static partial class NoticeRules
             Channels = [NoticeChannels.InApp, NoticeChannels.Digest, NoticeChannels.WhatsApp, NoticeChannels.Sms],
             Parameters = ["flagId", "subjectType", "subjectId"],
         },
+        ["notifications.messages_blocked"] = new(Person: false, NoticeRole: false, [], ["tenant-admin"])
+        {
+            Parameters = ["reason"],
+        },
         ["report.monthly"] = new(Person: false, NoticeRole: false, [], ["executive", "tenant-admin"])
         {
             Parameters = ["month"],

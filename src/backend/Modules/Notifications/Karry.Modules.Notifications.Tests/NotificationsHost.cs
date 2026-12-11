@@ -31,6 +31,9 @@ public sealed class NotificationsHost : IAsyncLifetime
     /// <summary>The SMS and WhatsApp providers: they keep what they were given.</summary>
     public PhoneInbox Phones { get; } = new();
 
+    /// <summary>The plans' monthly message limits, by company; a company not listed has none.</summary>
+    public MessagePlans Plans { get; } = new();
+
     /// <summary>The mail server the e-mails go to (ADR-0039 §4).</summary>
     public Mailbox Mailbox { get; } = new();
 
@@ -61,6 +64,7 @@ public sealed class NotificationsHost : IAsyncLifetime
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin);
         builder.Services.AddSingleton<INoticeAudiences>(People);
         builder.Services.AddSingleton<ISmsSender>(Phones);
+        builder.Services.AddSingleton<Karry.BuildingBlocks.Entitlements.IEntitlementResolver>(Plans);
         builder.Services.AddSingleton<IWhatsAppSender>(Phones);
         builder.Services.AddSingleton<IEmailSender>(Mailbox);
         builder.Services.AddSingleton(Organization);

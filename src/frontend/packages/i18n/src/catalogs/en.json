@@ -2686,5 +2686,10 @@
   "portal.reports.downloadOf": "Download the report of {month}",
   "permissions.documents.monthly-reports.read": "Read the company's monthly reports",
   "portal.notices.channel.whatsapp": "WhatsApp",
-  "portal.notices.channel.sms": "SMS (if WhatsApp is off)"
+  "portal.notices.channel.sms": "SMS (if WhatsApp is off)",
+  "metrics.messages": "SMS and WhatsApp messages this month",
+  "portal.noticeType.notifications.messages_blocked": "Messages to phones stopped",
+  "portal.noticeRules.audience.notifications.messages_blocked": "To company administrators, when alerts can no longer go to phones.",
+  "portal.notice.notifications.messages_blocked.over_quota": "This month's phone messages are used up: alerts now go by e-mail.",
+  "portal.notice.notifications.messages_blocked.undelivered": "Some alerts could not reach a phone: they were sent by e-mail."
 }

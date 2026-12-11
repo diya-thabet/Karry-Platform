@@ -1,5 +1,6 @@
 using Karry.Modules.Notifications.Application;
 using Karry.Modules.Notifications.Contracts;
+using Karry.Modules.Notifications.Domain;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,6 +34,49 @@ public sealed partial class NotificationsTests
         mine.Should().OnlyContain(m => m.Text.Contains("écart de stock") && m.Text.Contains("/assets/integrity") && !m.Text.Contains("150"));
         (await StatusAsync($"SELECT status || ' ' || last_error FROM notifications.message_deliveries WHERE tenant_id = '{tenant}' AND recipient_id = '{noPhone}'"))
             .Should().Be("Failed no_number", "a person with no number is given up, and it can be seen");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-NOT-01")]
+    [Trait("TestCase", "TC-P3-NOT-001")]
+    public async Task Beyond_the_months_quota_the_alert_goes_by_email_and_the_administrator_is_told_once()
+    {
+        var (tenant, site, admin) = (await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var (first, second, third) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        host.People.Holders[("site-manager", site)] = [first, second, third];
+        host.People.Holders[("tenant-admin", null)] = [admin];
+        (host.People.Numbers[first], host.People.Numbers[second], host.People.Numbers[third]) = ("+21621000001", "+21621000002", "+21621000003");
+        host.Plans.Monthly[tenant] = 1;
+
+        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(1), Ct);
+        host.People.Holders.Remove(("tenant-admin", null), out _);
+
+        host.Phones.Received.Count(m => m.Number.StartsWith("+2162100000", StringComparison.Ordinal)).Should().Be(1);
+        (await StatusAsync($"SELECT count(*)::text FROM notifications.email_deliveries WHERE tenant_id = '{tenant}' AND kind = 'fallback'")).Should().Be("2");
+        (await StatusAsync($"SELECT count(*) || ' ' || min(recipient_id::text) || ' ' || min(parameters::json ->> 'reason') FROM notifications.notifications WHERE tenant_id = '{tenant}' AND type = 'notifications.messages_blocked'"))
+            .Should().Be($"1 {admin} over_quota");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-NOT-01")]
+    [Trait("TestCase", "TC-P3-NOT-004")]
+    public async Task A_message_the_provider_keeps_refusing_is_retried_then_given_up_visibly_and_emailed()
+    {
+        var (tenant, site, manager) = (await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        host.People.Holders[("site-manager", site)] = [manager];
+        host.People.Numbers[manager] = "+21622000001";
+        host.Phones.Unreachable["+21622000001"] = true;
+
+        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
+        for (var attempt = 1; attempt <= MessageDelivery.MaxAttempts; attempt++)
+        {
+            await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddDays(attempt), Ct);
+        }
+
+        (await StatusAsync($"SELECT status || ' ' || attempts || ' ' || last_error FROM notifications.message_deliveries WHERE tenant_id = '{tenant}'"))
+            .Should().Be("Failed 6 provider_failed");
+        (await StatusAsync($"SELECT count(*)::text FROM notifications.email_deliveries WHERE tenant_id = '{tenant}' AND kind = 'fallback'")).Should().Be("1");
     }
 
     private async Task<string> StatusAsync(string sql)
