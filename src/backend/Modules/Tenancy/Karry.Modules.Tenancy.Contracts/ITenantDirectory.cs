@@ -10,6 +10,9 @@ public sealed record TenantSummary(TenantId Id, string Slug, string Name, string
 {
     /// <summary>The company's language, for what is printed for the company rather than for one reader.</summary>
     public string Language { get; init; } = "fr";
+
+    /// <summary>A demo company (ADR-0054): its history is made up, so nothing is sent to anyone for it.</summary>
+    public bool Demo { get; init; }
 }
 
 /// <summary>The list of tenants, for platform jobs that work tenant by tenant (ledger anchoring, usage snapshots).</summary>

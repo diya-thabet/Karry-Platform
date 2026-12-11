@@ -40,21 +40,21 @@ internal static class DemoSeed
 
     private static readonly string[] Week = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-    private static readonly ShiftPatternInput TwoTwelves = new(
+    internal static readonly ShiftPatternInput TwoTwelves = new(
     [
         new ShiftInput("JOUR", "Jour", "06:00", "18:00", Week),
         new ShiftInput("NUIT", "Nuit", "18:00", "06:00", Week),
     ]);
 
     /// <summary>3 × 8 h from Monday to Saturday: the plant stops on Sundays.</summary>
-    private static readonly ShiftPatternInput ThreeEights = new(
+    internal static readonly ShiftPatternInput ThreeEights = new(
     [
         new ShiftInput("M", "Matin", "06:00", "14:00", Week[..6]),
         new ShiftInput("A", "Après-midi", "14:00", "22:00", Week[..6]),
         new ShiftInput("N", "Nuit", "22:00", "06:00", Week[..6]),
     ]);
 
-    private static readonly DemoHoliday[] Tunisia =
+    internal static readonly DemoHoliday[] Tunisia =
     [
         new(1, 1, "Jour de l’an"), new(3, 20, "Fête de l’indépendance"), new(4, 9, "Journée des martyrs"), new(5, 1, "Fête du travail"),
         new(7, 25, "Fête de la République"), new(8, 13, "Fête de la femme"), new(10, 15, "Fête de l’évacuation"), new(12, 17, "Fête de la révolution"),
@@ -201,98 +201,114 @@ internal static class DemoSeed
         Console.WriteLine($"{tenant}: {registered} demo truck(s) registered");
     }
 
+    /// <summary>What one demo company is made of.</summary>
+    internal sealed record DemoCompanyData(
+        UpdateTenantSettings Settings, DemoSite[] Sites, MaterialInput[] Materials, DemoAsset[] Assets, string? FuelSite, (DemoSale Sale, TruckInput[] Trucks)? Desk = null, int ExtraAssets = 0);
+
+    /// <summary>
+    /// Provisions a demo company and fills it, each part through its own module as a Tenant Admin named seed-demo: settings,
+    /// the trial and the sites bought, sites, materials, machines, checklists, the diesel tank and the weighbridge desk.
+    /// </summary>
+    internal static async Task<TenantId> SeedCompanyAsync(IServiceProvider services, ProvisionTenant tenant, DemoCompanyData data, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var result = await scope.ServiceProvider.GetRequiredService<ProvisionTenantHandler>()
+            .HandleAsync(tenant, cancellationToken).ConfigureAwait(false);
+        if (!result.IsSuccess)
+        {
+            throw new InvalidOperationException($"Demo tenant {tenant.Slug}: {result.Error.Code}");
+        }
+
+        var id = new TenantId(result.Value.Id);
+        await using (var settings = services.CreateAsyncScope())
+        {
+            settings.ServiceProvider.GetRequiredService<ITenantContext>().Set(id);
+            var current = await settings.ServiceProvider.GetRequiredService<ITenantSettingsStore>().FindAsync(id, cancellationToken).ConfigureAwait(false);
+            if (current is { SettingsChangedAt: null })
+            {
+                var applied = await settings.ServiceProvider.GetRequiredService<TenantSettingsOperations>()
+                    .UpdateAsync(id, data.Settings, actor: "seed-demo", cancellationToken).ConfigureAwait(false);
+                if (!applied.IsSuccess)
+                {
+                    throw new InvalidOperationException($"Demo tenant {tenant.Slug} settings: {applied.Error.Code}");
+                }
+            }
+        }
+
+        await using (var billing = services.CreateAsyncScope())
+        {
+            billing.ServiceProvider.GetRequiredService<ITenantContext>().Set(id);
+            await billing.ServiceProvider.GetServices<ITenantProvisionedHandler>().OfType<TrialOnProvisioning>().Single()
+                .HandleAsync(new TenantSummary(id, tenant.Slug, tenant.Name), cancellationToken).ConfigureAwait(false);
+
+            // The demo sites must be bought, as a customer would (ADR-0024: the sites meter counts against them).
+            // Demo:ExtraAssets buys machines beyond the plan the same way (the load suite's shift change registers
+            // one machine per tablet: 300, tests/load/shift-change.js).
+            var subscriptions = billing.ServiceProvider.GetRequiredService<SubscriptionOperations>();
+            var terms = (await subscriptions.CurrentAsync(cancellationToken).ConfigureAwait(false))!.Terms;
+            var extraAssets = Math.Max(Math.Max(terms.ExtraAssets, data.ExtraAssets), billing.ServiceProvider.GetRequiredService<IConfiguration>().GetValue("Demo:ExtraAssets", 0));
+            if (terms.Sites < data.Sites.Length || terms.ExtraAssets < extraAssets)
+            {
+                var bought = await subscriptions.ChangeAsync(
+                    new ChangeSubscription(terms.PlanCode, terms.PlanVersion, PlanPriceDto.PeriodName(terms.Period), Math.Max(terms.Sites, data.Sites.Length), extraAssets,
+                        terms.AddOns, terms.ExtraFeatures, terms.LimitOverrides),
+                    actor: "seed-demo", cancellationToken).ConfigureAwait(false);
+                if (!bought.IsSuccess)
+                {
+                    throw new InvalidOperationException($"Demo tenant {tenant.Slug} sites: {bought.Error.Code}");
+                }
+            }
+        }
+
+        await using (var organization = services.CreateAsyncScope())
+        {
+            var seeded = await organization.ServiceProvider.GetRequiredService<DemoSitesSeeder>()
+                .SeedAsync(id, data.Sites, cancellationToken).ConfigureAwait(false);
+            Console.WriteLine($"{tenant.Slug}: {seeded} demo site(s) created");
+        }
+
+        await using (var catalogue = services.CreateAsyncScope())
+        {
+            var seeded = await catalogue.ServiceProvider.GetRequiredService<DemoMaterialsSeeder>()
+                .SeedAsync(id, data.Materials, cancellationToken).ConfigureAwait(false);
+            Console.WriteLine($"{tenant.Slug}: {seeded} demo material(s) created");
+        }
+
+        await using (var fleet = services.CreateAsyncScope())
+        {
+            var seeded = await fleet.ServiceProvider.GetRequiredService<DemoAssetsSeeder>()
+                .SeedAsync(id, data.Assets, cancellationToken).ConfigureAwait(false);
+            Console.WriteLine($"{tenant.Slug}: {seeded} demo machine(s) created");
+        }
+
+        await using (var checks = services.CreateAsyncScope())
+        {
+            var seeded = await checks.ServiceProvider.GetRequiredService<DemoChecklistsSeeder>().SeedAsync(id, cancellationToken).ConfigureAwait(false);
+            Console.WriteLine($"{tenant.Slug}: {seeded} demo pre-start checklist(s) published");
+        }
+
+        if (data.FuelSite is not null)
+        {
+            await using var fuel = services.CreateAsyncScope();
+            DemoCaller.ActAsTenantAdmin(fuel.ServiceProvider, id);
+            var seeded = await fuel.ServiceProvider.GetRequiredService<DemoFuelSeeder>().SeedAsync(data.FuelSite, cancellationToken).ConfigureAwait(false);
+            Console.WriteLine($"{tenant.Slug}: {seeded} demo fuel tank(s) created");
+        }
+
+        if (data.Desk is { } desk)
+        {
+            await SeedWeighbridgeAsync(services, id, desk, cancellationToken).ConfigureAwait(false);
+        }
+
+        return id;
+    }
+
     public static async Task RunAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         foreach (var tenant in Tenants)
         {
             await using var scope = services.CreateAsyncScope();
-            var result = await scope.ServiceProvider.GetRequiredService<ProvisionTenantHandler>()
-                .HandleAsync(tenant, cancellationToken).ConfigureAwait(false);
-            if (!result.IsSuccess)
-            {
-                throw new InvalidOperationException($"Demo tenant {tenant.Slug}: {result.Error.Code}");
-            }
-
-            await using (var settings = services.CreateAsyncScope())
-            {
-                var id = new TenantId(result.Value.Id);
-                settings.ServiceProvider.GetRequiredService<ITenantContext>().Set(id);
-                var current = await settings.ServiceProvider.GetRequiredService<ITenantSettingsStore>().FindAsync(id, cancellationToken).ConfigureAwait(false);
-                if (current is { SettingsChangedAt: null })
-                {
-                    var applied = await settings.ServiceProvider.GetRequiredService<TenantSettingsOperations>()
-                        .UpdateAsync(id, Settings[tenant.Slug], actor: "seed-demo", cancellationToken).ConfigureAwait(false);
-                    if (!applied.IsSuccess)
-                    {
-                        throw new InvalidOperationException($"Demo tenant {tenant.Slug} settings: {applied.Error.Code}");
-                    }
-                }
-            }
-
-            await using (var billing = services.CreateAsyncScope())
-            {
-                var id = new TenantId(result.Value.Id);
-                billing.ServiceProvider.GetRequiredService<ITenantContext>().Set(id);
-                await billing.ServiceProvider.GetServices<ITenantProvisionedHandler>().OfType<TrialOnProvisioning>().Single()
-                    .HandleAsync(new TenantSummary(id, tenant.Slug, tenant.Name), cancellationToken).ConfigureAwait(false);
-
-                // The demo sites must be bought, as a customer would (ADR-0024: the sites meter counts against them).
-                // Demo:ExtraAssets buys machines beyond the plan the same way (the load suite's shift change registers
-                // one machine per tablet: 300, tests/load/shift-change.js).
-                var subscriptions = billing.ServiceProvider.GetRequiredService<SubscriptionOperations>();
-                var terms = (await subscriptions.CurrentAsync(cancellationToken).ConfigureAwait(false))!.Terms;
-                var extraAssets = Math.Max(terms.ExtraAssets, billing.ServiceProvider.GetRequiredService<IConfiguration>().GetValue("Demo:ExtraAssets", 0));
-                if (terms.Sites < Sites[tenant.Slug].Length || terms.ExtraAssets < extraAssets)
-                {
-                    var bought = await subscriptions.ChangeAsync(
-                        new ChangeSubscription(terms.PlanCode, terms.PlanVersion, PlanPriceDto.PeriodName(terms.Period), Math.Max(terms.Sites, Sites[tenant.Slug].Length), extraAssets,
-                            terms.AddOns, terms.ExtraFeatures, terms.LimitOverrides),
-                        actor: "seed-demo", cancellationToken).ConfigureAwait(false);
-                    if (!bought.IsSuccess)
-                    {
-                        throw new InvalidOperationException($"Demo tenant {tenant.Slug} sites: {bought.Error.Code}");
-                    }
-                }
-            }
-
-            await using (var organization = services.CreateAsyncScope())
-            {
-                var seeded = await organization.ServiceProvider.GetRequiredService<DemoSitesSeeder>()
-                    .SeedAsync(new TenantId(result.Value.Id), Sites[tenant.Slug], cancellationToken).ConfigureAwait(false);
-                Console.WriteLine($"{tenant.Slug}: {seeded} demo site(s) created");
-            }
-
-            await using (var catalogue = services.CreateAsyncScope())
-            {
-                var seeded = await catalogue.ServiceProvider.GetRequiredService<DemoMaterialsSeeder>()
-                    .SeedAsync(new TenantId(result.Value.Id), Materials[tenant.Slug], cancellationToken).ConfigureAwait(false);
-                Console.WriteLine($"{tenant.Slug}: {seeded} demo material(s) created");
-            }
-
-            await using (var fleet = services.CreateAsyncScope())
-            {
-                var seeded = await fleet.ServiceProvider.GetRequiredService<DemoAssetsSeeder>()
-                    .SeedAsync(new TenantId(result.Value.Id), Assets[tenant.Slug], cancellationToken).ConfigureAwait(false);
-                Console.WriteLine($"{tenant.Slug}: {seeded} demo machine(s) created");
-            }
-
-            await using (var checks = services.CreateAsyncScope())
-            {
-                var seeded = await checks.ServiceProvider.GetRequiredService<DemoChecklistsSeeder>().SeedAsync(new TenantId(result.Value.Id), cancellationToken).ConfigureAwait(false);
-                Console.WriteLine($"{tenant.Slug}: {seeded} demo pre-start checklist(s) published");
-            }
-
-            await using (var fuel = services.CreateAsyncScope())
-            {
-                DemoCaller.ActAsTenantAdmin(fuel.ServiceProvider, new TenantId(result.Value.Id));
-                var seeded = await fuel.ServiceProvider.GetRequiredService<DemoFuelSeeder>().SeedAsync(FuelSites[tenant.Slug], cancellationToken).ConfigureAwait(false);
-                Console.WriteLine($"{tenant.Slug}: {seeded} demo fuel tank(s) created");
-            }
-
-            if (Weighbridge.TryGetValue(tenant.Slug, out var desk))
-            {
-                await SeedWeighbridgeAsync(services, new TenantId(result.Value.Id), desk, cancellationToken).ConfigureAwait(false);
-            }
+            var id = await SeedCompanyAsync(services, tenant, new DemoCompanyData(Settings[tenant.Slug], Sites[tenant.Slug], Materials[tenant.Slug], Assets[tenant.Slug], FuelSites[tenant.Slug], Weighbridge.TryGetValue(tenant.Slug, out var desk) ? desk : null), cancellationToken).ConfigureAwait(false);
 
             var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
             if (string.IsNullOrWhiteSpace(configuration["Identity:Keycloak:BaseUrl"]))
@@ -303,7 +319,7 @@ internal static class DemoSeed
 
             await using var users = services.CreateAsyncScope();
             var created = await users.ServiceProvider.GetRequiredService<DemoUsersSeeder>().SeedAsync(
-                new TenantId(result.Value.Id), configuration["Identity:DemoPassword"] ?? DemoPassword, cancellationToken).ConfigureAwait(false);
+                id, configuration["Identity:DemoPassword"] ?? DemoPassword, cancellationToken).ConfigureAwait(false);
             Console.WriteLine($"{tenant.Slug}: {created} demo user(s) created");
         }
 

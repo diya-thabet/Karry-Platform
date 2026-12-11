@@ -120,6 +120,7 @@ public static class IdentityInfrastructure
         services.AddScoped<IDomainEventSubscriber<Domain.UserInvited>, ImportedUserAccounts>();
         services.AddScoped<IFirstAdminInvitation, FirstAdminInvitation>();
         services.AddScoped<DemoUsersSeeder>();
+        services.AddScoped<DemoFieldUsersSeeder>();
         services.AddScoped<ITenantProvisionedHandler, KeycloakTenantSetup>();
     }
 }

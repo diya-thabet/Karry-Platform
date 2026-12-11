@@ -17,6 +17,7 @@
 | `06-operations/` | Infrastructure, DevOps & observability, release management, runbooks | [README](06-operations/README.md) |
 | `07-management/` | Team & governance, risk register, open questions, everything still wanted from the team | [README](07-management/README.md) |
 | `08-user-help/` | End-user help articles in French and English (from Phase 1) | [README](08-user-help/README.md) |
+| `09-docs/` | **Developer tutorial** in simple English with diagrams: backend, frontend, glossary, where to look when something breaks | [README](09-docs/README.md) |
 | `adr/` | Architecture Decision Records (one file per decision) | [README](adr/README.md) |
 
 ## Where do I find…?
@@ -24,6 +25,7 @@
 | I need… | Go to |
 |---|---|
 | What has been decided, mistakes to avoid, current state, next steps | [00-llm/llm_hands_off.md](00-llm/llm_hands_off.md) |
+| **New developer: how the whole system works** (tutorial, diagrams, symptom → where to look) | [09-docs/README.md](09-docs/README.md) |
 | Everything the owner or team still has to give or decide (providers, accounts, prices, hardware, reviews) | [07-management/still_wanted_from_team.md](07-management/still_wanted_from_team.md) |
 | How to work: testing, CI, security, git, Definition of Done | [00-llm/llm_guidelines.md](00-llm/llm_guidelines.md) |
 | **Current phase status** (what is done, what is waiting on the owner) | [04-phases/phase-00-discovery/tracker.md](04-phases/phase-00-discovery/tracker.md) (Phase 0), [04-phases/phase-01-platform-foundation/tracker.md](04-phases/phase-01-platform-foundation/tracker.md) (Phase 1) |
