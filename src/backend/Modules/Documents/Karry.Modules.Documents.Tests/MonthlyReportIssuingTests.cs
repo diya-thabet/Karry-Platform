@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Documents.Application;
@@ -64,6 +65,24 @@ public sealed class MonthlyReportIssuingTests(DocumentsHost host) : IClassFixtur
         pdf.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
         ("sha256:" + Convert.ToHexStringLower(SHA256.HashData(await pdf.Content.ReadAsByteArrayAsync(Ct)))).Should().Be(march.PdfHash);
         theirs.StatusCode.Should().Be(System.Net.HttpStatusCode.NotFound, "another company's report does not exist");
+    }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-RPT-003")]
+    public async Task Anyone_with_the_QRs_address_verifies_the_report_as_the_companys_of_no_site()
+    {
+        var company = await CompanyAsync();
+        var report = await IssueAsync(company, new DateOnly(2026, 3, 1));
+        var address = host.ReportPrints.Addresses[report.Envelope];
+
+        using var answer = await host.Client.PostAsJsonAsync(
+            $"/api/v1/documents/verify/{report.Envelope}", new { token = address.Fragment.TrimStart('#'), pdfHash = report.PdfHash }, Ct);
+
+        answer.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+        var document = await answer.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct);
+        (document.GetProperty("type").GetString(), document.GetProperty("siteCode").GetString(), document.GetProperty("reference").GetString())
+            .Should().Be(("monthly_report", string.Empty, "2026-03"));
+        document.GetProperty("pdfMatches").GetBoolean().Should().BeTrue();
     }
 
     private async Task<HttpResponseMessage> GetAsync(Guid company, string path)

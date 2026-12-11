@@ -43,6 +43,9 @@ public sealed class DocumentsHost : IAsyncLifetime
 
     public TicketRenderer TicketRenderer { get; } = new();
 
+    /// <summary>The monthly reports printed, each with the verification address of its QR.</summary>
+    public RecordingReportRenderer ReportPrints { get; } = new();
+
     /// <summary>The companies in which something was recorded, for the monthly report.</summary>
     public ConcurrentDictionary<Guid, int> Recorded { get; } = new();
 
@@ -84,6 +87,7 @@ public sealed class DocumentsHost : IAsyncLifetime
         builder.Services.AddSingleton<Karry.Modules.Weighbridge.Contracts.IDayCloseFacts>(Tickets);
         builder.Services.AddSingleton<Karry.Modules.Sales.Contracts.ISalesDirectory>(Tickets);
         builder.Services.AddSingleton<Karry.Modules.Documents.Application.IScaleTicketRenderer>(TicketRenderer);
+        builder.Services.AddSingleton<Karry.Modules.Documents.Application.IMonthlyReportRenderer>(ReportPrints);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();
@@ -106,6 +110,19 @@ public sealed class DocumentsHost : IAsyncLifetime
         {
             await server.DisposeAsync();
         }
+    }
+}
+
+/// <summary>The real monthly report, remembering each QR's address (its token is stored nowhere).</summary>
+public sealed class RecordingReportRenderer : Karry.Modules.Documents.Application.IMonthlyReportRenderer
+{
+    /// <summary>The address of each printed report, by its envelope.</summary>
+    public ConcurrentDictionary<Guid, Uri> Addresses { get; } = new();
+
+    public byte[] Render(Karry.Modules.Documents.Application.MonthlyReportContent content, Uri verification)
+    {
+        Addresses[Guid.Parse(verification.Segments[^1])] = verification;
+        return Karry.Modules.Documents.Infrastructure.MonthlyReportPdf.Render(content, verification);
     }
 }
 
