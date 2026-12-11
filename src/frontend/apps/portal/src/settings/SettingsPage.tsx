@@ -1,6 +1,6 @@
 import { StoragesReadPermission } from "../fuel/api";
 import { Link } from "@tanstack/react-router";
-import { Bell, Building2, Hash, ClipboardCheck, Contact, CreditCard, FileSpreadsheet, Fuel, Layers, LifeBuoy, ListChecks, Package, ScanEye, ShieldCheck, Tablet, Tags, Truck, Users } from "lucide-react";
+import { Bell, Building2, ClipboardCheck, Contact, CreditCard, FileSpreadsheet, Fuel, Hash, Layers, LifeBuoy, ListChecks, MessageSquare, Package, ScanEye, ShieldCheck, Tablet, Tags, Truck, Users } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import { PageHeader } from "@karry/ui";
 import { BillingReadPermission, DevicesManagePermission, SupportManagePermission, useAccess } from "../app/api";
@@ -34,6 +34,7 @@ export function SettingsPage() {
     { to: "/settings/integrity", icon: ScanEye, label: t("portal.integrity.rules.title"), hint: t("portal.settings.integrityHint"), permission: FlagsReadPermission },
     { to: "/settings/review-policies", icon: ListChecks, label: t("portal.reviewPolicies.title"), hint: t("portal.settings.reviewPoliciesHint"), permission: ItemsReadPermission },
     { to: "/settings/notifications", icon: Bell, label: t("portal.noticeRules.title"), hint: t("portal.settings.noticeRulesHint"), permission: NoticeRulesManagePermission },
+    { to: "/settings/messages", icon: MessageSquare, label: t("portal.messages.title"), hint: t("portal.settings.messagesHint"), permission: NoticeRulesManagePermission },
     { to: "/settings/imports", icon: FileSpreadsheet, label: t("portal.imports.title"), hint: t("portal.settings.importsHint"), permission: ImportsPermission },
     { to: "/settings/support", icon: LifeBuoy, label: t("portal.support.title"), hint: t("portal.settings.supportHint"), permission: SupportManagePermission },
     { to: "/settings/plan", icon: CreditCard, label: t("portal.plan.title"), hint: t("portal.settings.planHint"), permission: BillingReadPermission },

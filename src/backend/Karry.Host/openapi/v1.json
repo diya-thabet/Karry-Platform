@@ -14077,6 +14077,29 @@
         }
       }
     },
+    "/api/v1/notifications/messages": {
+      "get": {
+        "tags": [
+          "MessageEndpoints"
+        ],
+        "operationId": "ListPhoneMessages",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneMessageResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notifications/rules": {
       "get": {
         "tags": [
@@ -21397,6 +21420,47 @@
           }
         }
       },
+      "PhoneMessageResponse": {
+        "required": [
+          "id",
+          "recipientId",
+          "channel",
+          "text",
+          "status",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recipientId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "One message: to whom, by which channel, its words and where it stands (`pending`, `sent` or\n`failed`), with the code of the last failure."
+      },
       "PlanListResponse": {
         "required": [
           "items"
@@ -25764,6 +25828,9 @@
     },
     {
       "name": "NotificationsModule"
+    },
+    {
+      "name": "MessageEndpoints"
     },
     {
       "name": "DocumentsModule"
