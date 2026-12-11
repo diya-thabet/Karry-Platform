@@ -73,8 +73,17 @@ public sealed class Tenant : AggregateRoot<TenantId>, ITenantAudited
 
     public DateTimeOffset? SettingsChangedAt { get; private set; }
 
+    /// <summary>
+    /// Set only on a demo company, by the demo generator (US-P3-GRW-01 AC2): when it expires, after which it can be erased.
+    /// Null on a real company, which can never be erased this way.
+    /// </summary>
+    public DateTimeOffset? DemoExpiresAt { get; private set; }
+
     /// <summary>The record version (PostgreSQL <c>xmin</c>): changes with every save; the settings form sends it back as <c>If-Match</c> (H-C1).</summary>
     public uint Version { get; private set; }
+
+    /// <summary>Marks a company just created by the demo generator; a company that already has a date keeps it.</summary>
+    public void MarkDemo(DateTimeOffset expiresAt) => DemoExpiresAt ??= expiresAt;
 
     public TenantSettings Settings => new(LegalName, PrimaryColour, Language, Currency, UnitSystem, TimeZone, FiscalYearStartMonth);
 

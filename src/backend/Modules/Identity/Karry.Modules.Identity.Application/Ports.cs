@@ -96,6 +96,9 @@ public interface IIdentityStore
     Task<Result<bool>> SaveAsync(CancellationToken cancellationToken);
 
     /// <summary>The users with any of these e-mails (lower-case), phones or employee IDs (tracked, for an import), whatever their status.</summary>
+    /// <summary>The sign-in accounts of the company's users (to close them when an expired demo company is erased).</summary>
+    Task<IReadOnlyList<string>> SubjectsAsync(CancellationToken cancellationToken);
+
     Task<IReadOnlyList<UserAccount>> FindForImportAsync(
         IReadOnlyCollection<string> emails, IReadOnlyCollection<string> phones, IReadOnlyCollection<string> employeeIds, CancellationToken cancellationToken);
 

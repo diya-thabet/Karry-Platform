@@ -108,6 +108,8 @@ public sealed class ImportSignInFailuresTests
 
         public HashSet<Guid> Recorded { get; } = [];
 
+        public Task<IReadOnlyList<string>> SubjectsAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<UserAccount?> FindBySubjectAsync(string subject, CancellationToken cancellationToken) =>
             Task.FromResult(subject == "known" ? user : null);
 
