@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Karry.Modules.Fuel.Infrastructure;
 
-internal sealed class DispenseStore(FuelDbContext db) : IDispenseStore
+internal sealed class DispenseStore(FuelDbContext db) : IDispenseStore, IReportedRefuels
 {
     public Task JoinAsync(ISyncTransaction transaction, CancellationToken cancellationToken) => db.JoinAsync(transaction, cancellationToken);
 
@@ -22,7 +22,12 @@ internal sealed class DispenseStore(FuelDbContext db) : IDispenseStore
 
     public async Task<IReadOnlyList<RecordedRefuel>> SinceAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
         await db.Dispenses.AsNoTracking().Where(d => d.At >= since).OrderBy(d => d.At).ThenBy(d => d.Id)
-            .Select(d => new RecordedRefuel { Id = d.Id.Value, AssetId = d.AssetId, StorageId = d.StorageId.Value, At = d.At, Litres = d.Litres, MeterId = d.MeterId, MeterReading = d.MeterReading })
+            .Select(d => new RecordedRefuel { Id = d.Id.Value, AssetId = d.AssetId, StorageId = d.StorageId.Value, At = d.At, Litres = d.Litres, ReceivedAt = d.ReceivedAt, MeterId = d.MeterId, MeterReading = d.MeterReading })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<RecordedRefuel>> ReceivedBeforeAsync(DateTimeOffset instant, CancellationToken cancellationToken) =>
+        await db.Dispenses.AsNoTracking().Where(d => d.ReceivedAt < instant).OrderBy(d => d.At).ThenBy(d => d.Id)
+            .Select(d => new RecordedRefuel { Id = d.Id.Value, AssetId = d.AssetId, StorageId = d.StorageId.Value, At = d.At, Litres = d.Litres, ReceivedAt = d.ReceivedAt, MeterId = d.MeterId, MeterReading = d.MeterReading })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public async Task AddAsync(FuelDispense delivery, CancellationToken cancellationToken)
