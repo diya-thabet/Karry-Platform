@@ -114,6 +114,7 @@ public sealed class FuelDashboardTests(FuelHost host) : IClassFixture<FuelHost>
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
     public async Task A_year_of_one_site_is_answered_in_under_two_seconds()
     {
         var yard = await FuelYard.CreateAsync(host);
