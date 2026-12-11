@@ -1,5 +1,15 @@
 using System.Globalization;
+using Karry.BuildingBlocks.Storage;
+using Karry.BuildingBlocks.Tenancy;
+using Karry.Host;
+using Karry.Modules.Identity.Application;
+using Karry.Modules.Tenancy.Application;
+using Karry.Modules.Tenancy.Domain;
 using Karry.Modules.Tenancy.Infrastructure;
+using Karry.SharedKernel.Results;
+using Karry.SharedKernel.Tenancy;
+using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Karry.TenantIsolationTests;
@@ -31,12 +41,32 @@ public sealed class TenantPurgeTests(IsolationHost host) : IClassFixture<Isolati
 
         await SetDemoExpiryAsync(a, DateTimeOffset.UtcNow.AddMinutes(-1));
         Assert.Equal([a], await purge.ExpiredAsync(Ct));
-        Assert.True(await purge.PurgeAsync(a, Ct));
+        var accounts = new ClosedAccounts();
+        await using var server = host.With(services => services.AddSingleton<IIdentityProvider>(accounts));
+        var files = (InMemoryObjectStore)server.Services.GetRequiredService<IObjectStore>();
+        var export = await StoreExportFileAsync(server.Services, files, a);
+        await DemoPurge.RunAsync(server.Services, host.Database.Owner, Ct); // the `purge-demos` command
+
+        Assert.DoesNotContain(export, files.Objects.Keys);
+        Assert.Contains(IsolationHost.AdminSubjectOfA, accounts.Closed);
+        Assert.DoesNotContain(IsolationHost.AttackerSubject, accounts.Closed); // the other company's administrator
 
         Assert.Empty(await RowsOfAsync(a));
         Assert.Equal(others, await RowsOfAsync(b));
         Assert.Equal(0, await ScalarAsync(a, "SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgenabled = 'D'")); // append-only again
         Assert.False(await purge.PurgeAsync(a, Ct));
+    }
+
+    /// <summary>Makes A's seeded export a finished one with its file in storage; the file's key.</summary>
+    private async Task<string> StoreExportFileAsync(IServiceProvider services, InMemoryObjectStore files, Guid tenant)
+    {
+        await ScalarAsync(tenant, "UPDATE tenancy.exports SET ready_at = now(), file_deleted_at = NULL WHERE id = @export", ("export", host.AExport));
+        await using var scope = services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
+        var export = await scope.ServiceProvider.GetRequiredService<ITenantExportStore>().FindAsync(new TenantExportId(host.AExport), Ct);
+        var key = ExportFiles.Key(export!);
+        await files.PutAsync(key, [1, 2, 3], "application/zip", Ct);
+        return key;
     }
 
     private async Task SetDemoExpiryAsync(Guid tenant, DateTimeOffset at) =>
@@ -99,5 +129,27 @@ public sealed class TenantPurgeTests(IsolationHost host) : IClassFixture<Isolati
         scope.Parameters.AddWithValue("company", tenant.ToString("D", CultureInfo.InvariantCulture));
         await scope.ExecuteNonQueryAsync(Ct);
         return connection;
+    }
+
+    /// <summary>Records which sign-in accounts were closed; nothing else is asked of it.</summary>
+    private sealed class ClosedAccounts : IIdentityProvider
+    {
+        public List<string> Closed { get; } = [];
+
+        public Task DisableAndSignOutAsync(string subject, CancellationToken cancellationToken)
+        {
+            Closed.Add(subject);
+            return Task.CompletedTask;
+        }
+
+        public Task<Result<string>> CreateAccountAsync(NewAccount account, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<Result<string>> ActivateAsync(string subject, string password, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task SetMfaRequiredAsync(string subject, bool required, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task SignOutAsync(string subject, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task EnsureTenantAsync(TenantId tenant, string slug, string name, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
