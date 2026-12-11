@@ -63,6 +63,8 @@ public static class DocumentsInfrastructure
         services.AddSingleton<IMonthlyReportRenderer, MonthlyReportRenderer>();
         services.AddScoped<ReportPress>();
         services.AddScoped<MonthlyReportIssuing>();
+        services.AddSingleton<IssueDueReports>();
+        services.AddScoped<IDomainEventSubscriber<MonthlyReportIssued>, ReportNotices>();
         services.AddScoped<ShiftReportIssuing>();
         services.AddScoped<TicketDocumentSources>();
         services.AddScoped<ScaleTicketContents>();

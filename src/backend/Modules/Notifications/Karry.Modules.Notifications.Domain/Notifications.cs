@@ -105,6 +105,9 @@ public sealed record AudienceRule(bool Person, bool NoticeRole, IReadOnlyList<st
 
     /// <summary>Shown on the site's tablets (the pull's <c>notices</c>): its push goes to the site's tablets, not a browser.</summary>
     public bool Tablet { get; init; }
+
+    /// <summary>E-mailed on its own as the notice is made, for a company-wide notice no site's digest would carry.</summary>
+    public bool Mailed { get; init; }
 }
 
 /// <summary>The default rules of Phase 2 (ADR-0039 §2), reviewed as code; a company may switch one off.</summary>
@@ -145,6 +148,11 @@ public static partial class NoticeRules
         {
             Channels = [NoticeChannels.InApp, NoticeChannels.Digest],
             Parameters = ["flagId", "subjectType", "subjectId"],
+        },
+        ["report.monthly"] = new(Person: false, NoticeRole: false, [], ["executive", "tenant-admin"])
+        {
+            Parameters = ["month"],
+            Mailed = true,
         },
     };
 

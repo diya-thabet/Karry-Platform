@@ -184,6 +184,7 @@
           "Karry.BuildingBlocks": "[1.0.0, )",
           "Karry.Modules.Documents.Application": "[1.0.0, )",
           "Karry.Modules.Documents.Domain": "[1.0.0, )",
+          "Karry.Modules.Notifications.Contracts": "[1.0.0, )",
           "PDFsharp-MigraDoc": "[6.2.4, )",
           "QRCoder": "[1.8.1, )",
           "System.Security.Cryptography.Pkcs": "[10.0.13, )"
@@ -196,6 +197,12 @@
         }
       },
       "karry.modules.identity.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.notifications.contracts": {
         "type": "Project",
         "dependencies": {
           "Karry.SharedKernel": "[1.0.0, )"

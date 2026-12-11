@@ -40,8 +40,29 @@ public sealed class MonthlyReportIssuing(MonthlyReportContents contents, ReportP
             return made;
         }
 
-        var company = tenant.Current ?? throw new InvalidOperationException("A report belongs to a company.");
         var content = await contents.OfAsync(first, cancellationToken).ConfigureAwait(false);
+        return await PrintAsync(content, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The month's report made now, or null when there is nothing to make: it exists already, or nothing was recorded.
+    /// </summary>
+    public async Task<MonthlyReport?> IssueIfRecordedAsync(DateOnly month, CancellationToken cancellationToken)
+    {
+        var first = new DateOnly(month.Year, month.Month, 1);
+        if (await press.Store.FindAsync(first, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            return null;
+        }
+
+        var content = await contents.OfAsync(first, cancellationToken).ConfigureAwait(false);
+        return content.IsEmpty ? null : await PrintAsync(content, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<MonthlyReport> PrintAsync(MonthlyReportContent content, CancellationToken cancellationToken)
+    {
+        var first = content.Period.Month;
+        var company = tenant.Current ?? throw new InvalidOperationException("A report belongs to a company.");
         var id = EntityId.New<DocumentEnvelopeId>(clock);
         var token = DocumentEnvelope.NewToken();
         var pdf = press.Renderer.Render(content, press.Options.Value.VerificationFor(id.Value, token));

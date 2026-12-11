@@ -155,6 +155,8 @@ public static class NotificationsInfrastructure
         services.AddModuleDbContext<NotificationsDbContext>(connectionString);
         services.AddOutboxDispatcher<NotificationsDbContext>(eventAssemblies: typeof(Notification).Assembly);
         services.AddScoped<INotificationStore, NotificationStore>();
+        services.AddScoped<NoticeMail>();
+        services.AddScoped<NoticeSenders>();
         services.AddScoped<NoticeDelivery>();
         services.AddScoped<INotices, NoticeInbox>();
         services.AddScoped<NotificationReading>();

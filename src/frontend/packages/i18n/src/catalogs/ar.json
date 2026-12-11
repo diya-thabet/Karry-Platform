@@ -2669,5 +2669,8 @@
   "errors.fuel.price_invalid": "سعر اللتر أكبر من 0 ولا يتجاوز 1000000، بأربع منازل عشرية على الأكثر.",
   "errors.fuel.price_currency_invalid": "أدخل رمز عملة مدعومًا.",
   "verify.type.monthly_report": "التقرير الشهري",
-  "verify.field.month": "الشهر"
+  "verify.field.month": "الشهر",
+  "portal.noticeType.report.monthly": "التقرير الشهري",
+  "portal.noticeRules.audience.report.monthly": "إلى المسيّرين ومديري الشركة، وبالبريد الإلكتروني أيضًا، عندما يصبح تقرير الشهر الماضي جاهزًا.",
+  "portal.notice.report.monthly": "التقرير الشهري لـ {month} جاهز."
 }

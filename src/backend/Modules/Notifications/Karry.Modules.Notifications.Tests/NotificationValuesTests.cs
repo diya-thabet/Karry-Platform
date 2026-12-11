@@ -25,7 +25,7 @@ public sealed class NotificationValuesTests
     [Fact]
     public void Every_notice_type_is_listed_once_and_named_by_its_module()
     {
-        NoticeTypes.All.Should().OnlyHaveUniqueItems().And.HaveCount(6)
+        NoticeTypes.All.Should().OnlyHaveUniqueItems().And.HaveCount(7)
             .And.OnlyContain(t => t.Split('.').Length == 2, "module.event: the words of each type live under its key in every language");
     }
 }

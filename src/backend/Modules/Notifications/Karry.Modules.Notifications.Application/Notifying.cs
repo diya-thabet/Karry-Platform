@@ -53,51 +53,25 @@ public interface INotificationStore
     Task SaveAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>What carries a notice beyond the notification centre: the push services and, for some, an e-mail.</summary>
+public sealed record NoticeSenders(PushFanOut Push, NoticeMail Mail);
+
 /// <summary>
 /// Who receives a notice and what they get (ADR-0039 §1, §2): the rule of its type gives the audience, resolved now
 /// through Identity; each person gets one notification per event, however often the event is delivered.
 /// </summary>
-public sealed class NoticeDelivery(INotificationStore store, INoticeAudiences audiences, PushFanOut push, TimeProvider clock)
+public sealed class NoticeDelivery(INotificationStore store, INoticeAudiences audiences, NoticeSenders senders, TimeProvider clock)
 {
     /// <summary>Stores the notice's notifications; returns how many people it reached for the first time.</summary>
     public async Task<int> DeliverAsync(TenantId tenant, Notice notice, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(notice);
-        if (NoticeRules.For(notice.Type) is not { } rule)
+        if (await RuleInForceAsync(notice.Type, cancellationToken).ConfigureAwait(false) is not { } rule)
         {
             return 0;
         }
 
-        // A company may switch a default rule off (ADR-0039 §2): no new notice of that type for anyone.
-        if (await store.RuleSettingAsync(notice.Type, cancellationToken).ConfigureAwait(false) is { Enabled: false })
-        {
-            return 0;
-        }
-
-        // Only what every reader may see is kept (ADR-0039 §6, TC-P2-NOT-004), whatever the producer sent.
-        var parameters = NoticeRules.Mask(rule, notice.Parameters);
-
-        var recipients = new HashSet<Guid>();
-        if (rule.Person && notice.Person is { } person)
-        {
-            recipients.Add(person);
-        }
-
-        if (rule.NoticeRole && notice.Role is { } role && notice.SiteId is { } roleSite)
-        {
-            recipients.UnionWith(await audiences.HoldersAsync([role], roleSite, cancellationToken).ConfigureAwait(false));
-        }
-
-        if (rule.SiteRoles.Count > 0 && notice.SiteId is { } site)
-        {
-            recipients.UnionWith(await audiences.HoldersAsync(rule.SiteRoles, site, cancellationToken).ConfigureAwait(false));
-        }
-
-        if (rule.CompanyRoles.Count > 0)
-        {
-            recipients.UnionWith(await audiences.HoldersAsync(rule.CompanyRoles, null, cancellationToken).ConfigureAwait(false));
-        }
-
+        var recipients = await RecipientsAsync(rule, notice, cancellationToken).ConfigureAwait(false);
         if (recipients.Count == 0)
         {
             return 0;
@@ -105,15 +79,70 @@ public sealed class NoticeDelivery(INotificationStore store, INoticeAudiences au
 
         var already = await store.AlreadyNotifiedAsync(notice.SourceEventId, recipients, cancellationToken).ConfigureAwait(false);
         var reached = recipients.Where(r => !already.Contains(r)).ToList();
+
+        // Only what every reader may see is kept (ADR-0039 §6, TC-P2-NOT-004), whatever the producer sent.
+        var parameters = NoticeRules.Mask(rule, notice.Parameters);
         foreach (var recipient in reached)
         {
             store.Add(Notification.For(clock, tenant, recipient, notice.Type, parameters, notice.Link, notice.SiteId, notice.SourceEventId));
         }
 
         // Web Push (ADR-0039 §5), in the same transaction: only for the people reached now, so a redelivered event alerts nobody twice.
-        await push.QueueAsync(new PushAlert(tenant, rule, notice), reached, cancellationToken).ConfigureAwait(false);
+        await senders.Push.QueueAsync(new PushAlert(tenant, rule, notice), reached, cancellationToken).ConfigureAwait(false);
+        if (rule.Mailed)
+        {
+            await senders.Mail.QueueAsync(new MailedNotice(tenant, notice.SourceEventId, parameters, reached), cancellationToken).ConfigureAwait(false);
+        }
+
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return reached.Count;
+    }
+
+    /// <summary>The rule of a type, or null when nobody hears of it: a company may switch a default rule off (ADR-0039 §2).</summary>
+    private async Task<AudienceRule?> RuleInForceAsync(string type, CancellationToken cancellationToken)
+    {
+        if (NoticeRules.For(type) is not { } rule)
+        {
+            return null;
+        }
+
+        return await store.RuleSettingAsync(type, cancellationToken).ConfigureAwait(false) is { Enabled: false } ? null : rule;
+    }
+
+    /// <summary>The person the notice names and the holders of the roles its rule gives it to.</summary>
+    private async Task<HashSet<Guid>> RecipientsAsync(AudienceRule rule, Notice notice, CancellationToken cancellationToken)
+    {
+        var recipients = new HashSet<Guid>();
+        if (rule.Person && notice.Person is { } person)
+        {
+            recipients.Add(person);
+        }
+
+        foreach (var (roles, site) in RolesToAsk(rule, notice))
+        {
+            recipients.UnionWith(await audiences.HoldersAsync(roles, site, cancellationToken).ConfigureAwait(false));
+        }
+
+        return recipients;
+    }
+
+    // Roles on a site, or across the company when the site is null.
+    private static IEnumerable<(IReadOnlyList<string> Roles, Guid? Site)> RolesToAsk(AudienceRule rule, Notice notice)
+    {
+        if (rule.NoticeRole && notice is { Role: { } role, SiteId: { } roleSite })
+        {
+            yield return ([role], roleSite);
+        }
+
+        if (rule.SiteRoles.Count > 0 && notice.SiteId is { } site)
+        {
+            yield return (rule.SiteRoles, site);
+        }
+
+        if (rule.CompanyRoles.Count > 0)
+        {
+            yield return (rule.CompanyRoles, null);
+        }
     }
 }
 
@@ -152,7 +181,7 @@ public sealed class NotificationReading(INotificationStore store, INoticeAudienc
     {
         var me = await MeAsync(cancellationToken).ConfigureAwait(false);
         var notification = await store.FindAsync(new NotificationId(id), cancellationToken).ConfigureAwait(false);
-        if (notification is null || me is null || notification.RecipientId != me)
+        if (notification is null || notification.RecipientId != me)
         {
             return NotFound;
         }
