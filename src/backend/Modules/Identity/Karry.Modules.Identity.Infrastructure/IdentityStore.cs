@@ -101,6 +101,9 @@ internal sealed class IdentityStore(IdentityDbContext db) : IIdentityStore
         }
     }
 
+    public async Task<IReadOnlyList<string>> SubjectsAsync(CancellationToken cancellationToken) =>
+        await db.Users.Where(u => u.Subject != null).Select(u => u.Subject!).ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<UserAccount>> FindForImportAsync(
         IReadOnlyCollection<string> emails, IReadOnlyCollection<string> phones, IReadOnlyCollection<string> employeeIds, CancellationToken cancellationToken) =>
         await db.Users.Where(u => (u.Email != null && emails.Contains(u.Email)) || (u.Phone != null && phones.Contains(u.Phone))

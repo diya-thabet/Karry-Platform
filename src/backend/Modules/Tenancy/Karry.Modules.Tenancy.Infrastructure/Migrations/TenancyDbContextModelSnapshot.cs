@@ -198,6 +198,10 @@ namespace Karry.Modules.Tenancy.Infrastructure.Migrations
                         .HasColumnType("character varying(3)")
                         .HasColumnName("currency");
 
+                    b.Property<DateTimeOffset?>("DemoExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("demo_expires_at");
+
                     b.Property<int>("FiscalYearStartMonth")
                         .HasColumnType("integer")
                         .HasColumnName("fiscal_year_start_month");

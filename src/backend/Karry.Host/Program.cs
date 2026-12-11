@@ -71,6 +71,20 @@ if (args is ["seed-demo", ..])
     return 0;
 }
 
+// `Karry.Host purge-demos`: erase demo companies past their date (ADR-0054); allowed in production, where they run.
+if (args is ["purge-demos", ..])
+{
+    var owner = app.Configuration.GetConnectionString("KarryOwner");
+    if (string.IsNullOrWhiteSpace(owner))
+    {
+        await Console.Error.WriteLineAsync("ConnectionStrings:KarryOwner is required to erase demo companies.").ConfigureAwait(false);
+        return 2;
+    }
+
+    await DemoPurge.RunAsync(app.Services, owner, CancellationToken.None).ConfigureAwait(false);
+    return 0;
+}
+
 // `Karry.Host demo-import-files [directory]`: the two Excel files of the P1.14 demo scenario (writes files only).
 if (args is ["demo-import-files", .. var rest])
 {

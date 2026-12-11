@@ -312,6 +312,10 @@ public sealed class IsolationHost : IAsyncLifetime
 
     public IServiceProvider Services => factory!.Services;
 
+    /// <summary>The same server with some services replaced, for one test.</summary>
+    public WebApplicationFactory<Program> With(Action<IServiceCollection> replace) =>
+        factory!.WithWebHostBuilder(builder => builder.ConfigureTestServices(replace));
+
     /// <summary>The ID of a ready export of A, to download from outside.</summary>
     public Guid AExport { get; private set; }
 
