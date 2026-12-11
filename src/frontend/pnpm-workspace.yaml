@@ -110,7 +110,16 @@ overrides:
   workbox-build: 7.4.0
   workbox-window: 7.4.0
   rollup@2: 2.80.0
-  serialize-javascript: 7.1.2
+  serialize-javascript: 7.1.4
+  # Advisories published 2026-12 against the dev tooling chains (eslint, storybook, workbox, the router's seroval);
+  # each pin is the patched release that is at least 7 days old.
+  cross-spawn@7: 7.1.2
+  ws@8: 8.23.1
+  seroval@1: 1.8.5
+  minimatch@10: 11.0.10
+  glob@11: 14.0.7
+  glob@13: 14.0.7
+  terser@5: 5.51.4
 
 # Reviewed peer-dependency exceptions:
 peerDependencyRules:
