@@ -2684,5 +2684,7 @@
   "portal.reports.file": "ߙߊߔߐߙߌ",
   "portal.reports.download": "ߞߊ ߟߊߖߌߜ߭ߌ߲",
   "portal.reports.downloadOf": "{month} ߙߊߔߐߙߌ ߟߊߖߌߜ߭ߌ߲",
-  "permissions.documents.monthly-reports.read": "ߞߊ ߛߏߛߌߦߋߕߋ ߞߊߟߏ ߙߊߔߐߙߌߥ ߞߊߟߊ߲"
+  "permissions.documents.monthly-reports.read": "ߞߊ ߛߏߛߌߦߋߕߋ ߞߊߟߏ ߙߊߔߐߙߌߥ ߞߊߟߊ߲",
+  "portal.notices.channel.whatsapp": "WhatsApp",
+  "portal.notices.channel.sms": "SMS (ߣߌ WhatsApp ߘߊߕߎߜ߭ߎߟߋ߲ ߘߏ߲)"
 }

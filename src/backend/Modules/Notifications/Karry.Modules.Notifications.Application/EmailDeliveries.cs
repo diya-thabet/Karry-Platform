@@ -1,8 +1,5 @@
 using Karry.BuildingBlocks.Messaging;
-using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Contracts;
-using Karry.Modules.Tenancy.Contracts;
-using Karry.SharedKernel.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -61,30 +58,11 @@ public sealed partial class DeliverEmails(IServiceScopeFactory scopes, TimeProvi
 
     public async Task<EmailDeliveryRun> RunAtAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
-        IReadOnlyList<TenantId> tenants;
-        await using (var scope = scopes.CreateAsyncScope())
-        {
-            tenants = await scope.ServiceProvider.GetRequiredService<ITenantDirectory>().ListAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        var sent = 0;
-        var failed = 0;
-        foreach (var tenant in tenants)
-        {
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
-                sent += await scope.ServiceProvider.GetRequiredService<EmailDeliveries>().SendDueAsync(now, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                failed++;
-                LogFailed(logger, ex, tenant.Value);
-            }
-        }
-
-        return new EmailDeliveryRun(sent, failed);
+        var run = await scopes.ForEachCompanyAsync(
+            services => services.GetRequiredService<EmailDeliveries>().SendDueAsync(now, cancellationToken),
+            (exception, company) => LogFailed(logger, exception, company.Value),
+            cancellationToken).ConfigureAwait(false);
+        return new EmailDeliveryRun(run.Done, run.Failed);
     }
 
     [LoggerMessage(EventId = 7601, Level = LogLevel.Error, Message = "Sending the due e-mails of tenant {Tenant} failed")]

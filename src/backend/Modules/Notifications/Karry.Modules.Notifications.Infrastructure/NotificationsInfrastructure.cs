@@ -77,9 +77,18 @@ internal sealed class NotificationStore(NotificationsDbContext db) : INotificati
 
     public void Add(EmailDelivery delivery) => db.EmailDeliveries.Add(delivery);
 
+    public async Task<IReadOnlyList<MessageDelivery>> DueMessagesAsync(DateTimeOffset now, int take, CancellationToken cancellationToken) =>
+        await db.MessageDeliveries
+            .Where(d => d.Status == DeliveryStatus.Pending && d.NextAttemptAt <= now)
+            .OrderBy(d => d.NextAttemptAt).Take(take)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public void Add(MessageDelivery delivery) => db.MessageDeliveries.Add(delivery);
+
     public async Task<int> DeleteBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
         await db.Notifications.Where(n => n.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false)
         + await db.EmailDeliveries.Where(d => d.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false)
+        + await db.MessageDeliveries.Where(d => d.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false)
         + await db.PushPings.Where(p => p.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
@@ -157,6 +166,15 @@ public static class NotificationsInfrastructure
         services.AddScoped<INotificationStore, NotificationStore>();
         services.AddScoped<NoticeMail>();
         services.AddScoped<NoticeSenders>();
+        // SMS and WhatsApp (ADR-0049): the stand-in until providers are chosen.
+        services.AddOptions<MessagingOptions>().BindConfiguration(MessagingOptions.Section);
+        services.TryAddSingleton<PhoneStandIn>();
+        services.TryAddSingleton<ISmsSender>(sp => sp.GetRequiredService<PhoneStandIn>());
+        services.TryAddSingleton<IWhatsAppSender>(sp => sp.GetRequiredService<PhoneStandIn>());
+        services.AddScoped<PhoneSenders>();
+        services.AddScoped<PhoneAlerts>();
+        services.AddScoped<PhoneDeliveries>();
+        services.AddSingleton<DeliverPhoneMessages>();
         services.AddScoped<NoticeDelivery>();
         services.AddScoped<INotices, NoticeInbox>();
         services.AddScoped<NotificationReading>();

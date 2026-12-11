@@ -21,6 +21,9 @@ public interface INoticeAudiences
     /// user who left or has no e-mail address (a phone-only operator).
     /// </summary>
     Task<NoticeContact?> ContactOfAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>An active user's phone number, looked up when a message is sent: null for a user who left or has none.</summary>
+    Task<string?> PhoneOfAsync(Guid userId, CancellationToken cancellationToken);
 }
 
 /// <summary>An active user's e-mail address and name.</summary>

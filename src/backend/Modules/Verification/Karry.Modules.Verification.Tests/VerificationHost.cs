@@ -138,6 +138,8 @@ public sealed class RoleHolders : INoticeAudiences
     public Task<Guid?> UserIdOfAsync(string subject, CancellationToken cancellationToken) => Task.FromResult<Guid?>(null);
 
     public Task<NoticeContact?> ContactOfAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<NoticeContact?>(null);
+
+    public Task<string?> PhoneOfAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 }
 
 /// <summary>Nobody has a name here: a ranking shows the account.</summary>

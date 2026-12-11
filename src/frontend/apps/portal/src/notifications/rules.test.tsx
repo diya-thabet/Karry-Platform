@@ -22,7 +22,7 @@ describe("the company's notice rules (ADR-0039 §2, P2.10 slice 4)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Notification rules" }));
     const unsafe = await screen.findByRole("region", { name: "Machine held as unsafe" });
     expect(within(unsafe).getByText(/site's managers and maintenance planners/)).toBeInTheDocument();
-    expect(within(unsafe).getByText("By: In the app and Push alert")).toBeInTheDocument();
+    expect(within(unsafe).getByText("By: In the app, Push alert, WhatsApp, and SMS (if WhatsApp is off)")).toBeInTheDocument();
     expect(within(unsafe).getByRole("checkbox", { name: "Machine held as unsafe: Sent by the company" })).toBeChecked();
   });
 

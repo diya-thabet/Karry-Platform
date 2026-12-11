@@ -8,10 +8,10 @@ import type { FuelPrice } from "../../fuel/prices";
 const noticeChannels: Record<string, string[]> = {
   "review.rejected": ["in_app", "push"],
   "review.escalated": ["in_app", "digest"],
-  "asset.unsafe": ["in_app", "push"],
-  "integrity.fraud_suspected": ["in_app", "digest"],
+  "asset.unsafe": ["in_app", "push", "whatsapp", "sms"],
+  "integrity.fraud_suspected": ["in_app", "digest", "whatsapp", "sms"],
   "integrity.missing_end": ["in_app", "digest"],
-  "fuel.tank_variance": ["in_app", "digest"],
+  "fuel.tank_variance": ["in_app", "digest", "whatsapp", "sms"],
   "report.monthly": ["in_app"],
 };
 

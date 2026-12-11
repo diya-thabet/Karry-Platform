@@ -151,6 +151,7 @@ internal static class WorkerServices
         ScheduledJob.Of<DigestJob>("digests", DigestJob.Schedule),
         ScheduledJob.Of<MonthlyReportJob>("monthly-reports", MonthlyReportJob.Schedule),
         ScheduledJob.Of<EmailDeliveryJob>("email-deliveries", EmailDeliveryJob.Schedule),
+        ScheduledJob.Of<PhoneMessageJob>("phone-messages", PhoneMessageJob.Schedule),
         ScheduledJob.Of<PushDeliveryJob>("push-deliveries", PushDeliveryJob.Schedule),
         ScheduledJob.Of<NoticeRetentionJob>("notice-retention", NoticeRetentionJob.Schedule),
         ScheduledJob.Of<DocumentSigningJob>("document-signing", DocumentSigningJob.Schedule),
