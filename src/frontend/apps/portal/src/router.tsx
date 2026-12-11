@@ -31,6 +31,7 @@ import { FlagsPage } from "./integrity/FlagsPage";
 import { RulesPage } from "./integrity/RulesPage";
 import { PoliciesPage } from "./verification/PoliciesPage";
 import { NotificationsPage } from "./notifications/NotificationsPage";
+import { MessagesPage } from "./notifications/MessagesPage";
 import { NoticeRulesPage } from "./notifications/RulesPage";
 import { BoardPage } from "./verification/BoardPage";
 import { EntryHistoryPage } from "./verification/EntryHistory";
@@ -115,6 +116,7 @@ const companySettings = createRoute({ getParentRoute: () => company, path: "/set
 const integrityRules = createRoute({ getParentRoute: () => company, path: "/settings/integrity", component: RulesPage });
 const reviewPolicies = createRoute({ getParentRoute: () => company, path: "/settings/review-policies", component: PoliciesPage });
 const noticeRules = createRoute({ getParentRoute: () => company, path: "/settings/notifications", component: NoticeRulesPage });
+const phoneMessages = createRoute({ getParentRoute: () => company, path: "/settings/messages", component: MessagesPage });
 const materials = createRoute({ getParentRoute: () => company, path: "/settings/materials", component: MaterialsPage });
 const newMaterial = createRoute({ getParentRoute: () => company, path: "/settings/materials/new", component: () => <MaterialPage /> });
 const material = createRoute({
@@ -235,7 +237,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset,
+        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset,
       ]),
       operatorArea.addChildren([companies, operatorCompany]),
     ]),

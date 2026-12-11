@@ -87,6 +87,7 @@ public sealed class IsolationHost : IAsyncLifetime
         // Signatures (P2.3): a stored signature envelope of A, whose verification B must not read.
         AEnvelope = await SeedEnvelopeAsync();
         AReport = await SeedMonthlyReportAsync();
+        await SeedPhoneMessageAsync();
         // Shift entries (P2.4): a closed entry of A on its machine, whose list and versions B must not read.
         AEntry = await SeedShiftEntryAsync();
         // Pre-start checklists (P2.6): A's excavator checklist, whose item text B must never read.
@@ -288,6 +289,12 @@ public sealed class IsolationHost : IAsyncLifetime
             """
             INSERT INTO documents.monthly_reports (envelope_id, tenant_id, month, pdf, made_at)
             VALUES ($1, $2, DATE '2026-01-01', 'A6c706861', now())
+            """, A.Id);
+
+    private Task<Guid> SeedPhoneMessageAsync() => InsertAsync(
+            """
+            INSERT INTO notifications.message_deliveries (id, tenant_id, recipient_id, channel, key, text, status, attempts, next_attempt_at, created_at)
+            VALUES ($1, $2, gen_random_uuid(), 'sms', 'alpha-message', 'Alpha message text', 'Sent', 1, now(), now())
             """, A.Id);
 
     private Task<Guid> SeedEnvelopeAsync() => InsertAsync(

@@ -86,6 +86,9 @@ internal sealed class NotificationStore(NotificationsDbContext db) : INotificati
 
     public void Add(MessageDelivery delivery) => db.MessageDeliveries.Add(delivery);
 
+    public async Task<IReadOnlyList<MessageDelivery>> RecentMessagesAsync(int take, CancellationToken cancellationToken) =>
+        await db.MessageDeliveries.AsNoTracking().OrderByDescending(d => d.CreatedAt).Take(take).ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public Task<int> MessagesSentSinceAsync(DateTimeOffset from, CancellationToken cancellationToken) =>
         db.MessageDeliveries.CountAsync(d => d.Status == DeliveryStatus.Sent && d.SentAt >= from, cancellationToken);
 

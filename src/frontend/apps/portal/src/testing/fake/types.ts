@@ -157,6 +157,8 @@ export interface FakeApiOptions {
   notices?: Notice[];
   /** Notice types the company switched off (default: none). */
   noticeRulesOff?: string[];
+  /** The company's latest phone messages. */
+  phoneMessages?: { id: string; recipientId: string; channel: string; text: string; status: string; error: string | null; createdAt: string }[];
   /** The archive of monthly reports. */
   monthlyReports?: { id: string; month: string; madeAt: string }[];
   /** The VAPID key while Web Push is on for the company (default: off, 404). */

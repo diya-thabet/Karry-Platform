@@ -3012,6 +3012,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListPhoneMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/rules": {
         parameters: {
             query?: never;
@@ -5063,6 +5079,22 @@ export interface components {
             module: string;
             scope: string;
             privileged: boolean;
+        };
+        /**
+         * @description One message: to whom, by which channel, its words and where it stands (`pending`, `sent` or
+         *     `failed`), with the code of the last failure.
+         */
+        PhoneMessageResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            recipientId: string;
+            channel: string;
+            text: string;
+            status: string;
+            error?: null | string;
+            /** Format: date-time */
+            createdAt: string;
         };
         PlanListResponse: {
             items: components["schemas"]["PlanResponse"][];
@@ -16847,6 +16879,26 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListPhoneMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneMessageResponse"][];
                 };
             };
         };

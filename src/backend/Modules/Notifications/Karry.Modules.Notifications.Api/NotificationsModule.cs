@@ -72,6 +72,8 @@ public sealed class NotificationsModule : IModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("SetMyNotificationPreference");
 
+        MessageEndpoints.Map(endpoints);
+
         endpoints.MapGet("/rules", ListRulesAsync)
             .RequirePermission(NotificationsPermissions.RulesManage)
             .WithName("ListNotificationRules");

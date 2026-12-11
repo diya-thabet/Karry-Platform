@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Karry.Modules.Notifications.Application;
 using Karry.Modules.Notifications.Contracts;
 using Karry.Modules.Notifications.Domain;
@@ -77,6 +78,24 @@ public sealed partial class NotificationsTests
         (await StatusAsync($"SELECT status || ' ' || attempts || ' ' || last_error FROM notifications.message_deliveries WHERE tenant_id = '{tenant}'"))
             .Should().Be("Failed 6 provider_failed");
         (await StatusAsync($"SELECT count(*)::text FROM notifications.email_deliveries WHERE tenant_id = '{tenant}' AND kind = 'fallback'")).Should().Be("1");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-NOT-01")]
+    public async Task An_administrator_sees_each_message_and_what_became_of_it_never_another_companys()
+    {
+        var (tenant, other, site, manager) = (await ProvisionAsync(), await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        host.People.Holders[("site-manager", site)] = [manager];
+        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(1), Ct);
+
+        using var mine = await SendAsync(HttpMethod.Get, tenant, "admin", "/api/v1/notifications/messages");
+        using var theirs = await SendAsync(HttpMethod.Get, other, "admin", "/api/v1/notifications/messages");
+
+        var message = (await mine.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct)).EnumerateArray().Single();
+        (message.GetProperty("recipientId").GetGuid(), message.GetProperty("channel").GetString(), message.GetProperty("status").GetString(), message.GetProperty("error").GetString())
+            .Should().Be((manager, "whatsapp", "failed", "no_number"));
+        (await theirs.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct)).GetArrayLength().Should().Be(0);
     }
 
     private async Task<string> StatusAsync(string sql)
