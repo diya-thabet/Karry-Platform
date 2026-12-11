@@ -71,7 +71,10 @@ internal sealed class TenantDataReader(IServiceScopeFactory scopes) : ITenantDat
         var parts = table.Name.Split('.');
         var order = string.Join(", ", Enumerable.Range(1, Math.Min(columns.Length, 2)));
         await using var command = Command(
-            transaction, $"SELECT {select} FROM \"{parts[0]}\".\"{parts[1]}\" WHERE \"{table.TenantColumn}\" = '{tenant.Value:D}' ORDER BY {order}");
+            transaction, $"SELECT {select} FROM \"{parts[0]}\".\"{parts[1]}\" WHERE \"{table.TenantColumn}\" = @company ORDER BY {order}");
+        var company = command.CreateParameter();
+        (company.ParameterName, company.Value) = ("company", tenant.Value);
+        command.Parameters.Add(company);
 
         var file = new ExportCsv(table.Name);
         file.Header(columns);
@@ -86,12 +89,12 @@ internal sealed class TenantDataReader(IServiceScopeFactory scopes) : ITenantDat
         return file;
     }
 
-#pragma warning disable CA2100 // Table and column names come from the manifest in code; the company ID is a Guid.
+#pragma warning disable CA2100 // Table and column names come from the manifest in code; values are parameters.
     private static DbCommand Command(DbTransaction transaction, string sql)
     {
         var command = transaction.Connection!.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = sql;
+        command.CommandText = sql; // nosemgrep: csharp.lang.security.sqli.csharp-sqli.csharp-sqli
         return command;
     }
 #pragma warning restore CA2100
