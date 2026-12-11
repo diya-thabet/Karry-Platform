@@ -2,7 +2,11 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Documents.Application;
+using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using static Karry.Host.IntegrationTests.FuelPayloads;
 
 namespace Karry.Host.IntegrationTests;
@@ -64,7 +68,40 @@ public sealed class FuelGoldenMonthTests(SyncHost host) : IClassFixture<SyncHost
         await MachinesShowTheOraclesConsumptionAsync(month);
         await TotalsAddUpToTheMonthsRefuelsAsync(month);
         await TheDashboardCountsWhatTheTablesHoldAsync(month);
+        await TheMonthlyReportIsMadeFromTheseRecordsAsync(month);
         await AFailedMeterMakesItsIntervalsEstimatesAsync(month);
+    }
+
+    /// <summary>
+    /// The report of the month the server received those records in (US-P3-INT-02, P3.13's demo step 5): made by the
+    /// run through every module's own figures, kept in the archive and downloadable.
+    /// </summary>
+    private async Task TheMonthlyReportIsMadeFromTheseRecordsAsync(Month month)
+    {
+        var today = DateOnly.FromDateTime(host.Clock.GetUtcNow().UtcDateTime);
+        var received = new DateOnly(today.Year, today.Month, 1);
+        var morningAfter = new DateTimeOffset(received.AddMonths(1).ToDateTime(new TimeOnly(9, 0)), TimeSpan.Zero);
+
+        var run = await host.Services.GetRequiredService<IssueDueReports>().RunAtAsync(morningAfter, Ct);
+
+        run.Failed.Should().Be(0);
+        var listed = await ReadAsync(await host.SendAsync(HttpMethod.Get, "/api/v1/documents/monthly-reports", month.Admin), HttpStatusCode.OK);
+        var report = listed.EnumerateArray().Single();
+        report.GetProperty("month").GetDateTime().Should().Be(received.ToDateTime(TimeOnly.MinValue));
+        using var pdf = await host.SendAsync(HttpMethod.Get, $"/api/v1/documents/monthly-reports/{report.GetProperty("id").GetGuid()}", month.Admin);
+        (await pdf.Content.ReadAsByteArrayAsync(Ct)).Should().StartWith("%PDF"u8.ToArray());
+        var figures = await FiguresAsync(month.Company, received);
+        figures["integrity.flags_opened"].Should().NotBe("0");
+        figures["trust.signed_records"].Should().NotBe("0");
+        figures.Keys.Should().Contain(["fuel.machines_without_baseline", "weighbridge.ticket_reversals", "verification.entries_waiting"]);
+    }
+
+    private async Task<Dictionary<string, string>> FiguresAsync(Company company, DateOnly month)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(company.Id));
+        var content = await scope.ServiceProvider.GetRequiredService<MonthlyReportContents>().OfAsync(month, Ct);
+        return content.Lines.Where(l => l.Subject is null).ToDictionary(l => l.Code, l => l.Value, StringComparer.Ordinal);
     }
 
     private async Task<Month> MonthAsync()
