@@ -402,6 +402,13 @@
           "Karry.SharedKernel": "[1.0.0, )"
         }
       },
+      "karry.modules.documents.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )",
+          "NodaTime": "[3.3.5, )"
+        }
+      },
       "karry.modules.fieldops.contracts": {
         "type": "Project",
         "dependencies": {
@@ -569,6 +576,7 @@
         "type": "Project",
         "dependencies": {
           "AWSSDK.S3": "[4.0.104.4, )",
+          "Karry.Modules.Documents.Contracts": "[1.0.0, )",
           "Karry.Modules.Trust.Application": "[1.0.0, )"
         }
       },

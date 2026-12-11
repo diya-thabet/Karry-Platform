@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Karry.BuildingBlocks.Ledger;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
+using Karry.Modules.Documents.Contracts;
 using Karry.Modules.Trust.Application;
 using Karry.Modules.Trust.Domain;
 using Microsoft.Extensions.Configuration;
@@ -14,6 +15,7 @@ public static class TrustInfrastructure
 {
     public static IServiceCollection AddTrustInfrastructure(this IServiceCollection services, string connectionString)
     {
+        services.AddScoped<IReportFigures, TrustFigures>();
         services.AddModuleDbContext<TrustDbContext>(connectionString);
         services.AddSingleton<ILedgerWriter, PostgresLedgerWriter>();
         services.AddScoped<ILedgerReader, EfLedgerReader>();

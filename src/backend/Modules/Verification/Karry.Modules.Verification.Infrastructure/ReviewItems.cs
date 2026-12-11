@@ -3,6 +3,7 @@ using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
 using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Documents.Contracts;
 using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Integrity.Contracts;
 using Karry.Modules.Verification.Application;
@@ -259,6 +260,7 @@ public static class VerificationInfrastructure
     /// <summary>Review items (ADR-0037): their storage, the contract other modules submit through, and the queue's reading.</summary>
     public static IServiceCollection AddVerificationInfrastructure(this IServiceCollection services, string connectionString)
     {
+        services.AddScoped<IReportFigures, VerificationFigures>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<VerificationDbContext>(connectionString);
         // Its events reach other modules (notices, ADR-0039): dispatched by the Workers.
