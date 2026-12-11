@@ -4,7 +4,8 @@ using Karry.SharedKernel.Results;
 namespace Karry.Modules.Tenancy.Application;
 
 /// <summary>A tenant to provision; <c>Admin</c> (optional) is invited by e-mail as first Tenant Admin (US-P1-TEN-01 AC1).</summary>
-public sealed record ProvisionTenant(string Slug, string Name, FirstAdmin? Admin = null);
+/// <summary><paramref name="DemoUntil"/>: set only by the demo generator (ADR-0054): when the company expires and may be erased.</summary>
+public sealed record ProvisionTenant(string Slug, string Name, FirstAdmin? Admin = null, DateTimeOffset? DemoUntil = null);
 
 public sealed record FirstAdmin(string FirstName, string LastName, string Email);
 
@@ -25,6 +26,11 @@ public sealed class ProvisionTenantHandler(ITenantRepository tenants, TimeProvid
         if (!tenant.IsSuccess)
         {
             return tenant.Error;
+        }
+
+        if (command.DemoUntil is { } demoUntil)
+        {
+            tenant.Value.MarkDemo(demoUntil);
         }
 
         var existing = await tenants.FindBySlugAsync(tenant.Value.Slug, cancellationToken).ConfigureAwait(false);

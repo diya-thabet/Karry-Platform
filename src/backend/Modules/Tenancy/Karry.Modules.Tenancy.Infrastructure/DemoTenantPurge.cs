@@ -12,6 +12,7 @@ namespace Karry.Modules.Tenancy.Infrastructure;
 public sealed class DemoTenantPurge(string ownerConnectionString, TimeProvider clock)
 {
     private const string ForeignKeyViolation = "23503";
+    private const int LockWaitSeconds = 5;
 
     /// <summary>The demo companies whose date has passed.</summary>
     public async Task<IReadOnlyList<Guid>> ExpiredAsync(CancellationToken cancellationToken)
@@ -39,12 +40,20 @@ public sealed class DemoTenantPurge(string ownerConnectionString, TimeProvider c
             return false;
         }
 
+        // Switching a trigger off locks its table against every company's writes until the commit, so the wait for
+        // that lock is short (the caller tries again later) and only tables that have such a trigger are touched.
+        await using (var wait = new NpgsqlCommand($"SET LOCAL lock_timeout = '{LockWaitSeconds}s'", connection))
+        {
+            await wait.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         // The append-only triggers also refuse the owner: they are off only inside this transaction, so a failure puts
         // them back with everything else.
         var tables = await TenantTablesAsync(connection, cancellationToken).ConfigureAwait(false);
-        await SetTriggersAsync(connection, tables, "DISABLE", cancellationToken).ConfigureAwait(false);
+        var guarded = await GuardedTablesAsync(connection, tables, cancellationToken).ConfigureAwait(false);
+        await SetTriggersAsync(connection, guarded, "DISABLE", cancellationToken).ConfigureAwait(false);
         await DeleteRowsAsync(transaction, tenant, tables, cancellationToken).ConfigureAwait(false);
-        await SetTriggersAsync(connection, tables, "ENABLE", cancellationToken).ConfigureAwait(false);
+        await SetTriggersAsync(connection, guarded, "ENABLE", cancellationToken).ConfigureAwait(false);
         await using (var catalogue = new NpgsqlCommand("DELETE FROM tenancy.tenants WHERE id = @company", connection))
         {
             catalogue.Parameters.AddWithValue("company", tenant);
@@ -96,6 +105,20 @@ public sealed class DemoTenantPurge(string ownerConnectionString, TimeProvider c
         }
 
         return tables;
+    }
+
+    /// <summary>Those of the tables that have a trigger of ours (the append-only ones); the quoted names, as given.</summary>
+    private static async Task<List<string>> GuardedTablesAsync(NpgsqlConnection connection, List<string> tables, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand("SELECT DISTINCT format('%I.%I', n.nspname, c.relname) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE NOT t.tgisinternal", connection);
+        var guarded = new HashSet<string>(StringComparer.Ordinal);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            guarded.Add(reader.GetString(0));
+        }
+
+        return [.. tables.Where(guarded.Contains)];
     }
 
     private static async Task SetTriggersAsync(NpgsqlConnection connection, List<string> tables, string state, CancellationToken cancellationToken)

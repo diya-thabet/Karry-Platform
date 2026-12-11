@@ -1,6 +1,7 @@
 using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Notifications.Contracts;
 using Karry.Modules.Notifications.Domain;
+using Karry.Modules.Tenancy.Contracts;
 using Karry.SharedKernel.Results;
 using Karry.SharedKernel.Tenancy;
 
@@ -67,7 +68,12 @@ public interface INotificationStore
 }
 
 /// <summary>What carries a notice beyond the notification centre: the push services and, for some, an e-mail.</summary>
-public sealed record NoticeSenders(PushFanOut Push, NoticeMail Mail, PhoneAlerts Phone);
+public sealed record NoticeSenders(PushFanOut Push, NoticeMail Mail, PhoneAlerts Phone, ITenantDirectory Tenants)
+{
+    /// <summary>False for a demo company: its notifications stay in the app, and no push, phone message or e-mail leaves for it (ADR-0054).</summary>
+    public async Task<bool> MayMessageAsync(TenantId tenant, CancellationToken cancellationToken) =>
+        await Tenants.FindAsync(tenant, cancellationToken).ConfigureAwait(false) is not { Demo: true };
+}
 
 /// <summary>
 /// Who receives a notice and what they get (ADR-0039 §1, §2): the rule of its type gives the audience, resolved now
@@ -102,9 +108,14 @@ public sealed class NoticeDelivery(INotificationStore store, INoticeAudiences au
 
         // Web Push (ADR-0039 §5), in the same transaction: only for the people reached now, so a redelivered event alerts nobody twice.
         var alert = new PushAlert(tenant, rule, notice);
-        await senders.Push.QueueAsync(alert, reached, cancellationToken).ConfigureAwait(false);
-        await senders.Phone.QueueAsync(alert, reached, cancellationToken).ConfigureAwait(false);
-        if (rule.Mailed)
+        var outgoing = await senders.MayMessageAsync(tenant, cancellationToken).ConfigureAwait(false);
+        if (outgoing)
+        {
+            await senders.Push.QueueAsync(alert, reached, cancellationToken).ConfigureAwait(false);
+            await senders.Phone.QueueAsync(alert, reached, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (outgoing && rule.Mailed)
         {
             await senders.Mail.QueueAsync(new MailedNotice(tenant, notice.SourceEventId, parameters, reached), cancellationToken).ConfigureAwait(false);
         }

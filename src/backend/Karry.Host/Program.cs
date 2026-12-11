@@ -6,11 +6,20 @@ using Karry.BuildingBlocks.Observability;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Host;
+using Karry.Host.Demo;
 using Karry.Host.Health;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// `Karry.Host demo-company` runs on a clock it moves to the past, so the clock goes first (ADR-0054).
+var makingDemoCompany = args is ["demo-company", ..];
+if (makingDemoCompany)
+{
+    builder.Services.AddDemoClock();
+}
+
 builder.AddKarryObservability("karry-api");
 
 var connectionString = builder.Configuration.GetConnectionString("Karry");
@@ -31,6 +40,10 @@ builder.Services.AddKarryRateLimits(builder.Configuration, builder.Environment);
 builder.Services.AddKarryReverseProxy(builder.Configuration);
 builder.Services.AddOpenApi("v1", options => options.AddSensitiveFieldMarks().AddPortableLineEnds());
 builder.Services.AddModules(builder.Configuration, ModuleCatalog.All);
+if (makingDemoCompany)
+{
+    builder.Services.AddDemoGenerator();
+}
 
 var app = builder.Build();
 
@@ -82,6 +95,14 @@ if (args is ["purge-demos", ..])
     }
 
     await DemoPurge.RunAsync(app.Services, owner, CancellationToken.None).ConfigureAwait(false);
+    return 0;
+}
+
+// `Karry.Host demo-company`: a company of invented data with four months of history, erased after 30 days (ADR-0054).
+if (makingDemoCompany)
+{
+    var made = await app.Services.GetRequiredService<DemoCompanyGenerator>().RunAsync(CancellationToken.None).ConfigureAwait(false);
+    Console.WriteLine($"{made.Slug}: {made.Records} records in {made.Took.TotalSeconds:0.0} s");
     return 0;
 }
 

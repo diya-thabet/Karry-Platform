@@ -15,6 +15,11 @@
   <ItemGroup>
     <!-- The purge of demo companies is tested over the isolation suite's two seeded companies. -->
     <InternalsVisibleTo Include="Karry.TenantIsolationTests" />
+    <InternalsVisibleTo Include="Karry.Host.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The history a generated demo company replays (tools/demo/build_demo_history.py). -->
+    <EmbeddedResource Include="Demo/demo-fuel.json" LogicalName="demo-fuel.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Karry.BuildingBlocks/Karry.BuildingBlocks.csproj" />

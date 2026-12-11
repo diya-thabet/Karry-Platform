@@ -34,7 +34,7 @@ Live status of Phase 3. The order, the content of each sub-phase and the way of 
 | P3.12 | Integrity cases, integrity & fuel dashboards | 🟡 | [Slice plan](p3.12-plan.md) (6 slices). |
 | P3.13 | Monthly savings & integrity report | 🟡 | [Slice plan](p3.13-plan.md) (7 slices built). Open: demo step 5 on the demo tenant (needs P3.15's generator), a real-browser try, native review of the texts. |
 | P3.14 | SMS & WhatsApp channels, quotas, fallback | 🟡 | [Slice plan](p3.14-plan.md) (5 slices; 4 built, quiet hours deferred). Providers and the message quota: owner (stand-in until then) |
-| P3.15 | Tenant export, support tooling, demo tenant, ROI | 🟡 | [Slice plan](p3.15-plan.md) (5 slices; 3 built: export, export page, help and feedback). Support response times per plan: owner |
+| P3.15 | Tenant export, support tooling, demo tenant, ROI | 🟡 | [Slice plan](p3.15-plan.md) (5 slices; 5 parts built: export, export page, help and feedback, demo purge, demo company with the fuel history; open: shifts and tickets in the history, a 2-minute run, the ROI calculator). Support response times per plan: owner |
 | P3.16 | Hardening, production, pilot & exit gate M2 (**a** local/CI, **b** production/pilot) | ⬜ | P3.16b needs the carry-overs |
 
 ## 2. Carry-overs

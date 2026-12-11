@@ -51,7 +51,7 @@ public sealed class DailyDigests(
     public async Task<int> QueueDueAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var company = tenant.Current ?? throw new InvalidOperationException("Digests are made in a tenant.");
-        if (await tenants.FindAsync(company, cancellationToken).ConfigureAwait(false) is not { } summary)
+        if (await tenants.FindAsync(company, cancellationToken).ConfigureAwait(false) is not { Demo: false } summary)
         {
             return 0;
         }

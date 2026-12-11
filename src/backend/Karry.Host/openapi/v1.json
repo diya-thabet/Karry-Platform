@@ -22340,6 +22340,13 @@
                 "$ref": "#/components/schemas/FirstAdmin"
               }
             ]
+          },
+          "demoUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         },
         "description": "A tenant to provision; `Admin` (optional) is invited by e-mail as first Tenant Admin (US-P1-TEN-01 AC1)."

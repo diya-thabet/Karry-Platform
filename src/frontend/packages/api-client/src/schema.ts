@@ -5344,6 +5344,8 @@ export interface components {
             slug: string;
             name: string;
             admin?: null | components["schemas"]["FirstAdmin"];
+            /** Format: date-time */
+            demoUntil?: null | string;
         };
         /** @description The provisioned tenant; `AdminInvitation` is the outcome of the first administrator invitation when one was requested. */
         ProvisionedTenantResponse: {

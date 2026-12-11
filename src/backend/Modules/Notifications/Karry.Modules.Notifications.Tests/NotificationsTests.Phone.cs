@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Notifications.Application;
 using Karry.Modules.Notifications.Contracts;
 using Karry.Modules.Notifications.Domain;
@@ -111,5 +112,32 @@ public sealed partial class NotificationsTests
         host.People.UserOf[$"{person}-{tenant}"] = user;
         using var off = await PutAsync(TestTokens.ForTenant(tenant, $"{person}-{tenant}"), $"/api/v1/notifications/preferences/fuel.tank_variance/{channel}", enabled: false);
         off.StatusCode.Should().Be(System.Net.HttpStatusCode.OK, await off.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    [Trait("TestCase", "TC-P3-GRW-001")]
+    public async Task A_demo_company_hears_in_the_app_only_and_nothing_leaves_for_a_phone_an_inbox_or_a_browser()
+    {
+        var (tenant, site, executive) = (await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        host.People.Holders[("executive", null)] = [executive];
+        host.People.UserOf[$"exec-{tenant}"] = executive;
+        (host.People.Numbers[executive], host.People.Contacts[executive]) = ("+21622000001", new NoticeContact($"demo-{tenant:N}@karry.test", "Demo"));
+        await MarkDemoAsync(tenant);
+
+        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.FraudSuspected, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(1), Ct);
+
+        (await TypesAsync(tenant, "exec")).Should().Contain(NoticeTypes.FraudSuspected, "the demo's notification centre still shows it");
+        var sent = new[] { "message_deliveries", "email_deliveries", "push_pings" };
+        (await StatusAsync("SELECT " + string.Join(" + ", sent.Select(table => $"(SELECT count(*) FROM notifications.{table} WHERE tenant_id = '{tenant}')")) + " || ''")).Should().Be("0");
+        host.Phones.Received.Should().NotContain(m => m.Number == "+21622000001");
+    }
+
+    private async Task MarkDemoAsync(Guid tenant)
+    {
+        await using var admin = new Npgsql.NpgsqlConnection(host.Database.Owner);
+        await admin.OpenAsync(Ct);
+        await using var command = new Npgsql.NpgsqlCommand($"UPDATE tenancy.tenants SET demo_expires_at = now() + interval '30 days' WHERE id = '{tenant}'", admin);
+        await command.ExecuteNonQueryAsync(Ct);
     }
 }
