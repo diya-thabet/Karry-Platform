@@ -47,6 +47,11 @@ public interface INotificationStore
 
     void Add(EmailDelivery delivery);
 
+    /// <summary>Phone messages waiting whose next attempt is due at <paramref name="now"/>, oldest first.</summary>
+    Task<IReadOnlyList<MessageDelivery>> DueMessagesAsync(DateTimeOffset now, int take, CancellationToken cancellationToken);
+
+    void Add(MessageDelivery delivery);
+
     /// <summary>Deletes the notifications, e-mail deliveries and pushes created before <paramref name="cutoff"/>; returns how many rows went.</summary>
     Task<int> DeleteBeforeAsync(DateTimeOffset cutoff, CancellationToken cancellationToken);
 
@@ -54,7 +59,7 @@ public interface INotificationStore
 }
 
 /// <summary>What carries a notice beyond the notification centre: the push services and, for some, an e-mail.</summary>
-public sealed record NoticeSenders(PushFanOut Push, NoticeMail Mail);
+public sealed record NoticeSenders(PushFanOut Push, NoticeMail Mail, PhoneAlerts Phone);
 
 /// <summary>
 /// Who receives a notice and what they get (ADR-0039 §1, §2): the rule of its type gives the audience, resolved now
@@ -88,7 +93,9 @@ public sealed class NoticeDelivery(INotificationStore store, INoticeAudiences au
         }
 
         // Web Push (ADR-0039 §5), in the same transaction: only for the people reached now, so a redelivered event alerts nobody twice.
-        await senders.Push.QueueAsync(new PushAlert(tenant, rule, notice), reached, cancellationToken).ConfigureAwait(false);
+        var alert = new PushAlert(tenant, rule, notice);
+        await senders.Push.QueueAsync(alert, reached, cancellationToken).ConfigureAwait(false);
+        await senders.Phone.QueueAsync(alert, reached, cancellationToken).ConfigureAwait(false);
         if (rule.Mailed)
         {
             await senders.Mail.QueueAsync(new MailedNotice(tenant, notice.SourceEventId, parameters, reached), cancellationToken).ConfigureAwait(false);

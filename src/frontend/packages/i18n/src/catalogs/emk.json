@@ -2684,5 +2684,7 @@
   "portal.reports.file": "Rapɔri",
   "portal.reports.download": "K'a lajigin",
   "portal.reports.downloadOf": "{month} rapɔri lajigin",
-  "permissions.documents.monthly-reports.read": "Ka sosiyete kalo rapɔriw kalan"
+  "permissions.documents.monthly-reports.read": "Ka sosiyete kalo rapɔriw kalan",
+  "portal.notices.channel.whatsapp": "WhatsApp",
+  "portal.notices.channel.sms": "SMS (ni WhatsApp datugulen don)"
 }

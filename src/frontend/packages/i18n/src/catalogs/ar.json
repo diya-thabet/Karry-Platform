@@ -2684,5 +2684,7 @@
   "portal.reports.file": "التقرير",
   "portal.reports.download": "تنزيل",
   "portal.reports.downloadOf": "تنزيل تقرير {month}",
-  "permissions.documents.monthly-reports.read": "قراءة التقارير الشهرية للشركة"
+  "permissions.documents.monthly-reports.read": "قراءة التقارير الشهرية للشركة",
+  "portal.notices.channel.whatsapp": "واتساب",
+  "portal.notices.channel.sms": "رسالة نصية (إذا كان واتساب معطلاً)"
 }

@@ -27,6 +27,8 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
 
     public DbSet<EmailDelivery> EmailDeliveries => Set<EmailDelivery>();
 
+    public DbSet<MessageDelivery> MessageDeliveries => Set<MessageDelivery>();
+
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
 
     public DbSet<PushPing> PushPings => Set<PushPing>();
@@ -71,22 +73,8 @@ public sealed class NotificationsDbContext(DbContextOptions<NotificationsDbConte
             preference.Property(p => p.Channel).HasMaxLength(20);
         });
 
-        // An e-mail and its attempts (ADR-0039 §4): the person, never the address; the due ones are read every minute.
-        modelBuilder.Entity<EmailDelivery>(delivery =>
-        {
-            delivery.ToTable("email_deliveries");
-            delivery.HasKey(d => d.Id);
-            delivery.Property(d => d.Id).HasConversion(id => id.Value, value => new EmailDeliveryId(value)).ValueGeneratedNever();
-            delivery.Property(d => d.Kind).HasMaxLength(20);
-            delivery.Property(d => d.Key).HasMaxLength(200);
-            delivery.Property(d => d.Subject).HasMaxLength(200);
-            delivery.Property(d => d.Text).HasMaxLength(20_000);
-            delivery.Property(d => d.Status).HasConversion<string>().HasMaxLength(10);
-            delivery.Property(d => d.LastError).HasMaxLength(40);
-            delivery.HasIndex(d => new { d.TenantId, d.Key }).IsUnique();
-            delivery.HasIndex(d => new { d.TenantId, d.Status, d.NextAttemptAt });
-            delivery.HasIndex(d => new { d.TenantId, d.CreatedAt });
-        });
+        // The messages sent outside the app and their attempts (ADR-0039 §4, ADR-0049).
+        modelBuilder.ApplyConfiguration(new EmailDeliveryMapping()).ApplyConfiguration(new MessageDeliveryMapping());
 
         // A browser's or tablet's push subscription (ADR-0039 §5): an endpoint is one subscription.
         modelBuilder.Entity<PushSubscription>(subscription =>

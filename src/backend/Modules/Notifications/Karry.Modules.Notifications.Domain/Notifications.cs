@@ -88,8 +88,13 @@ public static class NoticeChannels
 
     public const string Push = "push";
 
+    /// <summary>A message to the person's phone, for critical alerts (ADR-0049).</summary>
+    public const string WhatsApp = "whatsapp";
+
+    public const string Sms = "sms";
+
     /// <summary>The channels a person may turn off for themselves; the in-app centre is never off.</summary>
-    public static IReadOnlyList<string> Optional { get; } = [Digest, Push];
+    public static IReadOnlyList<string> Optional { get; } = [Digest, Push, WhatsApp, Sms];
 }
 
 /// <summary>
@@ -131,12 +136,12 @@ public static partial class NoticeRules
         },
         ["asset.unsafe"] = new(Person: false, NoticeRole: false, ["site-manager", "maintenance-planner"], [])
         {
-            Channels = [NoticeChannels.InApp, NoticeChannels.Push],
+            Channels = [NoticeChannels.InApp, NoticeChannels.Push, NoticeChannels.WhatsApp, NoticeChannels.Sms],
             Parameters = ["assetId", "items"],
         },
         ["integrity.fraud_suspected"] = new(Person: false, NoticeRole: false, [], ["executive", "tenant-admin"])
         {
-            Channels = [NoticeChannels.InApp, NoticeChannels.Digest],
+            Channels = [NoticeChannels.InApp, NoticeChannels.Digest, NoticeChannels.WhatsApp, NoticeChannels.Sms],
             Parameters = ["flagId", "subjectType", "subjectId"],
         },
         ["integrity.missing_end"] = new(Person: false, NoticeRole: false, ["site-manager"], [])
@@ -146,7 +151,7 @@ public static partial class NoticeRules
         },
         ["fuel.tank_variance"] = new(Person: false, NoticeRole: false, ["site-manager"], [])
         {
-            Channels = [NoticeChannels.InApp, NoticeChannels.Digest],
+            Channels = [NoticeChannels.InApp, NoticeChannels.Digest, NoticeChannels.WhatsApp, NoticeChannels.Sms],
             Parameters = ["flagId", "subjectType", "subjectId"],
         },
         ["report.monthly"] = new(Person: false, NoticeRole: false, [], ["executive", "tenant-admin"])

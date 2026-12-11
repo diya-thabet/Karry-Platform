@@ -27,6 +27,12 @@ internal sealed class NoticeAudiences(IdentityDbContext db) : INoticeAudiences
         return user is null ? null : new NoticeContact(user.Email!, $"{user.FirstName} {user.LastName}".Trim());
     }
 
+    public Task<string?> PhoneOfAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var id = new UserId(userId);
+        return db.Users.AsNoTracking().Where(u => u.Id == id && u.Status == UserStatus.Active).Select(u => u.Phone).SingleOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<Guid?> UserIdOfAsync(string subject, CancellationToken cancellationToken) =>
         (await db.Users.AsNoTracking().Where(u => u.Subject == subject).Select(u => (UserId?)u.Id).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false))?.Value;
 }

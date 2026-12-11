@@ -28,6 +28,9 @@ public sealed class NotificationsHost : IAsyncLifetime
     /// <summary>Who holds a role on a site (null: across the company), as Identity would answer.</summary>
     public People People { get; } = new();
 
+    /// <summary>The SMS and WhatsApp providers: they keep what they were given.</summary>
+    public PhoneInbox Phones { get; } = new();
+
     /// <summary>The mail server the e-mails go to (ADR-0039 §4).</summary>
     public Mailbox Mailbox { get; } = new();
 
@@ -57,6 +60,8 @@ public sealed class NotificationsHost : IAsyncLifetime
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new NotificationsModule(), new Trust.Api.TrustModule()]);
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin);
         builder.Services.AddSingleton<INoticeAudiences>(People);
+        builder.Services.AddSingleton<ISmsSender>(Phones);
+        builder.Services.AddSingleton<IWhatsAppSender>(Phones);
         builder.Services.AddSingleton<IEmailSender>(Mailbox);
         builder.Services.AddSingleton(Organization);
         builder.Services.AddScoped<ISiteDirectory>(sp => new CompanySites(Organization, sp.GetRequiredService<ITenantContext>()));
@@ -107,6 +112,11 @@ public sealed class People : INoticeAudiences
 
     public Task<NoticeContact?> ContactOfAsync(Guid userId, CancellationToken cancellationToken) =>
         Task.FromResult(Contacts.TryGetValue(userId, out var contact) ? contact : null);
+
+    /// <summary>People's phone numbers, by user.</summary>
+    public ConcurrentDictionary<Guid, string> Numbers { get; } = new();
+
+    public Task<string?> PhoneOfAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Numbers.GetValueOrDefault(userId));
 }
 
 /// <summary>

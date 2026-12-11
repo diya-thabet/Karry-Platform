@@ -2684,5 +2684,7 @@
   "portal.reports.file": "Report",
   "portal.reports.download": "Download",
   "portal.reports.downloadOf": "Download the report of {month}",
-  "permissions.documents.monthly-reports.read": "Read the company's monthly reports"
+  "permissions.documents.monthly-reports.read": "Read the company's monthly reports",
+  "portal.notices.channel.whatsapp": "WhatsApp",
+  "portal.notices.channel.sms": "SMS (if WhatsApp is off)"
 }

@@ -498,7 +498,9 @@ P3.13 (ADR-0053, `p3.13-plan.md`, 7 slices): slices 1 (`Fuel.Domain/FuelSavings.
   figures are recomputed each hour of the morning. Slice 6 built: `/reports` and `GET /api/v1/documents/monthly-reports[/{id}]`, permission
   `documents.monthly-reports.read` (tenant admin, executive). Slice 7: `FuelGoldenMonthTests` now makes the report from
   signed uploads. The demo company still has no refuel history (P3.12 step 4, P3.13 step 5): do it with US-P3-GRW-01
-  (P3.15). Next: P3.14, SMS and WhatsApp (fake providers until the owner chooses). For the owner: the fixed three-month baseline per machine and a typed fuel price.
+  (P3.15). P3.14 in progress: [slice plan](../04-phases/phase-03-weighbridge-fuel-pilot/p3.14-plan.md); slice 1 built
+  (`PhoneAlerts`, `DeliverPhoneMessages`, `PhoneStandIn`; `Notifications__Messaging__Fake=true` for demos). Next:
+  slice 2, the quota and the e-mail fallback. For the owner: the fixed three-month baseline per machine and a typed fuel price.
   Hotspot refactor (2026-12-10): Weighbridge stores and DI are one file each (shared `SaveConflicts` helper in
   BuildingBlocks, usable by the other modules' stores); `ShiftEntryHandlersTests` and `TenantIsolationSuite` are partial
   files by job. New isolation seeding goes in `IsolationHost.cs` (add the value to `SecretsOfA`), new route values in
