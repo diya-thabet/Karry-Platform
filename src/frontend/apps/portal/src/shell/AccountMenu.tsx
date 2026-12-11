@@ -1,7 +1,9 @@
-import { ChevronDown, Contrast, Globe, LogOut, Moon, Palette, Sun } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ChevronDown, Contrast, Globe, LifeBuoy, LogOut, Moon, Palette, Sun } from "lucide-react";
 import { useAuth } from "@karry/auth";
 import { isLanguage, supportedLanguages, useTranslation } from "@karry/i18n";
 import { chooseLanguage, Menu, themeNames, useTheme, type ThemeName } from "@karry/ui";
+import { isOperator } from "../operator/api";
 
 const themeIcons: Record<ThemeName, typeof Sun> = { light: Sun, dark: Moon, outdoor: Contrast };
 
@@ -18,6 +20,7 @@ export function AccountMenu() {
   const { t, i18n } = useTranslation();
   const { user, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
+  const navigate = useNavigate();
   const name = user?.name ?? "";
   return (
     <Menu
@@ -58,6 +61,8 @@ export function AccountMenu() {
             },
           ],
         },
+        // Karry staff have no company to write from.
+        ...(isOperator(user) ? [] : [{ items: [{ key: "help", label: t("portal.help.title"), icon: <LifeBuoy aria-hidden className="size-4 text-text-muted" />, onSelect: () => void navigate({ to: "/help" }) }] }]),
         { items: [{ key: "sign-out", label: t("common.account.signOut"), icon: <LogOut aria-hidden className="size-4 text-text-muted" />, onSelect: () => void signOut() }] },
       ]}
     />

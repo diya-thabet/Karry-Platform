@@ -3,6 +3,7 @@ import { ApiError } from "@karry/api-client";
 import { useAuth } from "@karry/auth";
 import { useTranslation } from "@karry/i18n";
 import { Button, Dialog, ErrorState } from "@karry/ui";
+import { rememberReference } from "./lastReference";
 import { ReportContext } from "./reportError";
 
 /** Problems the person can act on get their own words; any other shows the generic text and the support reference. */
@@ -28,6 +29,9 @@ const explained = new Set([
   "billing.plan_unknown",
   "billing.period_invalid",
   "fuel.price_month_invalid",
+  "tenancy.export_in_progress",
+  "tenancy.export_unavailable",
+  "tenancy.feedback_too_many",
   "fuel.price_invalid",
   "fuel.price_currency_invalid",
   "request.rate_limited",
@@ -216,6 +220,7 @@ export function ErrorDialogProvider({ children }: { children: ReactNode }) {
   const [reload, setReload] = useState<(() => void) | undefined>();
   const code = explainedCode(error);
   const report = useCallback((reported: unknown, then?: () => void) => {
+    rememberReference(reported instanceof ApiError ? reported.correlationId : undefined);
     setError(reported);
     setReload(() => then);
   }, []);

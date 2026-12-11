@@ -110,6 +110,49 @@
         }
       }
     },
+    "/api/v1/tenancy/feedback": {
+      "post": {
+        "tags": [
+          "FeedbackEndpoints"
+        ],
+        "operationId": "SendFeedback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tenancy/tenants": {
       "post": {
         "tags": [
@@ -18554,6 +18597,46 @@
         },
         "description": "The verification of one envelope (US-P2-SIG-04): `verified` when every check passes, `pending` while only\nthe countersignature is missing, `invalid` when any check fails."
       },
+      "FeedbackRequest": {
+        "required": [
+          "message",
+          "page",
+          "reference",
+          "appVersion",
+          "device"
+        ],
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "page": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "device": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A message to support: the words, the screen, the support reference of the last error, the app's version, and the\ndevice only when the person ticks the box."
+      },
       "FirstAdmin": {
         "required": [
           "firstName",
@@ -25934,6 +26017,9 @@
   "tags": [
     {
       "name": "ExportEndpoints"
+    },
+    {
+      "name": "FeedbackEndpoints"
     },
     {
       "name": "TenancyModule"

@@ -2730,5 +2730,16 @@
   "portal.dataExport.until": "Disponible jusqu'au",
   "portal.dataExport.file": "Fichier",
   "portal.dataExport.download": "Télécharger",
-  "portal.dataExport.downloadOf": "Télécharger la copie demandée le {date}"
+  "portal.dataExport.downloadOf": "Télécharger la copie demandée le {date}",
+  "portal.help.title": "Aide et remarques",
+  "portal.help.description": "Écrivez au support Karry : un problème, une question ou une idée.",
+  "portal.help.message": "Votre message",
+  "portal.help.reference": "Référence de l'erreur",
+  "portal.help.referenceHint": "Remplie avec la dernière erreur, s'il y en a eu une.",
+  "portal.help.shareDevice": "Joindre des informations sur cet appareil (navigateur et taille d'écran)",
+  "portal.help.send": "Envoyer au support",
+  "portal.help.sent": "Envoyé. Le support répondra à votre adresse e-mail.",
+  "errors.tenancy.export_in_progress": "Une copie est déjà en préparation.",
+  "errors.tenancy.export_unavailable": "Le stockage de fichiers n'est pas configuré sur ce serveur.",
+  "errors.tenancy.feedback_too_many": "Vous avez envoyé beaucoup de messages en une heure. Réessayez plus tard."
 }

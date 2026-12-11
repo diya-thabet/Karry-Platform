@@ -20,6 +20,9 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options)
     /// <summary>Each company's exports (tenant-owned, RLS), unlike the catalog above.</summary>
     public DbSet<TenantExport> Exports => Set<TenantExport>();
 
+    /// <summary>Messages to support (tenant-owned, RLS).</summary>
+    public DbSet<Feedback> Feedback => Set<Feedback>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -56,6 +59,23 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options)
             export.HasIndex(e => new { e.TenantId, e.RequestedAt });
             export.Ignore(e => e.DomainEvents);
             export.Ignore(e => e.AggregateKey);
+        });
+
+        modelBuilder.Entity<Feedback>(feedback =>
+        {
+            feedback.ToTable("feedback");
+            feedback.HasKey(f => f.Id);
+            feedback.Property(f => f.Id).HasConversion(id => id.Value, value => new FeedbackId(value)).ValueGeneratedNever();
+            feedback.Property(f => f.Message).HasMaxLength(Domain.Feedback.MessageMaxLength);
+            feedback.Property(f => f.SentBy).HasMaxLength(255);
+            feedback.Property(f => f.ReplyTo).HasMaxLength(254);
+            feedback.Property(f => f.Page).HasMaxLength(200);
+            feedback.Property(f => f.Reference).HasMaxLength(100);
+            feedback.Property(f => f.AppVersion).HasMaxLength(40);
+            feedback.Property(f => f.Device).HasMaxLength(300);
+            feedback.HasIndex(f => new { f.TenantId, f.SentAt });
+            feedback.Ignore(f => f.DomainEvents);
+            feedback.Ignore(f => f.AggregateKey);
         });
 
         modelBuilder.Entity<TenantLogo>(logo =>

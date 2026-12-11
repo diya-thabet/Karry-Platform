@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Api;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.BuildingBlocks.Messaging;
 using Karry.BuildingBlocks.Modules;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Tenancy;
@@ -14,6 +15,7 @@ using Karry.Testing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Karry.Modules.Tenancy.Tests;
@@ -32,6 +34,10 @@ public sealed class TenancyHost : IAsyncLifetime
     private PostgresServer? server;
     private WebApplication? app;
 
+    public const string SupportInbox = "support@karry.test";
+
+    public RecordingMail Mail { get; } = new();
+
     public KarryDatabase Database { get; private set; } = null!;
 
     public HttpClient Client { get; private set; } = null!;
@@ -49,8 +55,10 @@ public sealed class TenancyHost : IAsyncLifetime
         {
             ["ConnectionStrings:Karry"] = Database.App,
             ["Tenancy:BaseDomain"] = BaseDomain,
+            ["Support:Inbox"] = SupportInbox,
         });
         builder.Services.AddKarryApiConventions();
+        builder.Services.AddSingleton<IEmailSender>(Mail);
         builder.Services.AddKarryTenancy(builder.Configuration);
         builder.Services.TrustTestIssuer();
         builder.Services.AddIdempotency(Database.App);

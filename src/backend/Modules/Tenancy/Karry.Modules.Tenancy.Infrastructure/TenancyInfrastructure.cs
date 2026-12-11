@@ -19,6 +19,8 @@ public static class TenancyInfrastructure
         services.AddScoped<ITenantDataReader, TenantDataReader>();
         services.AddScoped<IDomainEventSubscriber<Domain.TenantExportRequested>, TenantExportRunner>();
         services.AddSingleton<DeleteExpiredExports>();
+        services.AddScoped<IFeedbackStore, FeedbackStore>();
+        services.AddScoped<IDomainEventSubscriber<Domain.FeedbackSent>, FeedbackDelivery>();
         services.AddScoped<Contracts.ITenantDirectory, TenantDirectory>();
         services.AddScoped<IDomainEventSubscriber<Domain.TenantProvisioned>, TenantProvisionedFanOut>();
         services.AddMemoryCache();

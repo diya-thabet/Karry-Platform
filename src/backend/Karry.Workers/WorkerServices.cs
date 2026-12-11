@@ -14,6 +14,7 @@ using Karry.Modules.Notifications.Infrastructure;
 using Karry.Modules.Organization.Infrastructure;
 using Karry.Modules.Sales.Infrastructure;
 using Karry.Modules.Sync.Infrastructure;
+using Karry.Modules.Tenancy.Application;
 using Karry.Modules.Tenancy.Infrastructure;
 using Karry.Modules.Trust.Application;
 using Karry.Modules.Trust.Infrastructure;
@@ -40,6 +41,7 @@ internal static class WorkerServices
         }
 
         services.AddTenancyInfrastructure(connectionString);
+        services.Configure<SupportOptions>(configuration.GetSection(SupportOptions.Section));
         services.AddObjectStore(configuration);
         services.AddTrustInfrastructure(connectionString);
         services.AddTrustAnchoring(configuration);

@@ -79,8 +79,8 @@ describe("portal shell (US-P1-OFF-05/06, TC-P1-PLT-015)", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /^Connecté/ }), { key: "Enter" });
     const menu = await screen.findByRole("menu");
 
-    // Three rows, not thirteen: each setting shows its current value; sign-out is last.
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["LangueFrançais", "ThèmeClair", "Se déconnecter"]);
+    // Four rows, not thirteen: each setting shows its current value, then help; sign-out is last.
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["LangueFrançais", "ThèmeClair", "Aide et remarques", "Se déconnecter"]);
     expect(within(menu).queryByRole("menuitemradio")).not.toBeInTheDocument();
 
     fireEvent.keyDown(within(menu).getByRole("menuitem", { name: /^Thème/ }), { key: "ArrowRight" });

@@ -2730,5 +2730,16 @@
   "portal.dataExport.until": "Available until",
   "portal.dataExport.file": "File",
   "portal.dataExport.download": "Download",
-  "portal.dataExport.downloadOf": "Download the copy asked on {date}"
+  "portal.dataExport.downloadOf": "Download the copy asked on {date}",
+  "portal.help.title": "Help and feedback",
+  "portal.help.description": "Write to Karry's support: a problem, a question or an idea.",
+  "portal.help.message": "Your message",
+  "portal.help.reference": "Error reference",
+  "portal.help.referenceHint": "Filled in from the last error, if there was one.",
+  "portal.help.shareDevice": "Include information about this device (browser and screen size)",
+  "portal.help.send": "Send to support",
+  "portal.help.sent": "Sent. Support will answer at your e-mail address.",
+  "errors.tenancy.export_in_progress": "A copy is already being prepared.",
+  "errors.tenancy.export_unavailable": "File storage is not set up on this server.",
+  "errors.tenancy.feedback_too_many": "You have sent many messages in the last hour. Try again later."
 }
