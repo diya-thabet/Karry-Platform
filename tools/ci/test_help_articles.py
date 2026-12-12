@@ -26,6 +26,13 @@ def is_on_a_screen(label: str, messages: list[str]) -> bool:
     return False
 
 
+def unknown_labels(language: str) -> list[str]:
+    """The labels the language's articles name that no screen shows, each with its article."""
+    messages = list(json.loads((CATALOGS / f"{language}.json").read_text(encoding="utf-8")).values())
+    named = [(name, label) for name, text in articles(language).items() for label in re.findall(r"\*\*(.+?)\*\*", text)]
+    return [f"{language}/{name}: {label}" for name, label in named if label not in HEADINGS[language] and not is_on_a_screen(label, messages)]
+
+
 class HelpArticleTests(unittest.TestCase):
     def test_every_article_exists_in_french_and_in_english(self):
         french = set(articles("fr"))
@@ -34,13 +41,7 @@ class HelpArticleTests(unittest.TestCase):
         self.assertEqual(french, set(articles("en")))
 
     def test_every_label_an_article_names_is_in_the_app(self):
-        for language in ("fr", "en"):
-            messages = list(json.loads((CATALOGS / f"{language}.json").read_text(encoding="utf-8")).values())
-            for name, text in articles(language).items():
-                for label in re.findall(r"\*\*(.+?)\*\*", text):
-                    if label not in HEADINGS[language]:
-                        with self.subTest(f"{language}/{name}: {label}"):
-                            self.assertTrue(is_on_a_screen(label, messages), "no such label on any screen")
+        self.assertEqual([], unknown_labels("fr") + unknown_labels("en"))
 
     def test_a_label_the_app_does_not_have_is_caught(self):
         self.assertTrue(is_on_a_screen("Net 24 000 kg", ["Net {value} kg"]))
