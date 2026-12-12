@@ -126,7 +126,8 @@ public sealed class WeighbridgePeakTests : IAsyncLifetime
         var provider = scope.ServiceProvider;
         var product = (await provider.GetRequiredService<ProductOperations>().ListAsync(includeArchived: true, CancellationToken.None))[0].Id.Value;
         var siteIds = (await provider.GetRequiredService<ISiteDirectory>().ListAsync(CancellationToken.None)).ToDictionary(s => s.Code, s => s.Id);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // "Today" is the company's day (Tunis, a fixed hour ahead of UTC, no summer time): between 23:00 and 24:00 UTC the UTC date is yesterday there.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(1));
         var prices = provider.GetRequiredService<PriceListOperations>();
         foreach (var (code, site) in siteIds.Where(s => s.Key != "WB-01"))
         {
