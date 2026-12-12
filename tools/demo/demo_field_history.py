@@ -5,8 +5,9 @@ Small on purpose, so the company is still made in minutes:
 - shifts only around each seeded machine anomaly (the refuels and shift photos the integrity dashboard drills into),
   plus three early days of one machine without one at each site. Readings come from the machine's own refuels, so the
   meter rules have nothing to say about them;
-- tickets only for the first site, on two early days and the last ten, with the anomalies the ticket rules must find
-  and that a tablet can actually send (a manual weight without its photo is refused, so that one is left out).
+- tickets only for the first site, on two early days and the last ten. Three seeded anomalies are flagged: a tare
+  deviation, an overload and a too-quick turnaround (RULE-WB-01 to 03). The generator's others are not: a manual weight
+  without its photo is refused, the tickets name no customer, and the site's shifts cover the whole day.
 
 Times: the sites are in Africa/Tunis (UTC+1, no summer time), the history is in UTC.
 """
