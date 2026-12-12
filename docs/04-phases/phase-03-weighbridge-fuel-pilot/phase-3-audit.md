@@ -143,6 +143,9 @@ a day whether or not anyone is working.
 6. The export is downloaded through the application, not through a link into file storage.
 7. Waiting for your acceptance (from both models' work): architecture decisions 0042 to 0045, 0047 to 0049 and 0051 to
    0054 still say "proposed".
+8. (#455) A case goes only to someone who may **handle** cases at its site (`integrity.cases.manage`), not merely read
+   its alerts: a maintenance planner reads alerts but cannot be given a case, and an executive can be given one but
+   cannot resolve it.
 
 ## 7. What Sonnet built, step by step
 
