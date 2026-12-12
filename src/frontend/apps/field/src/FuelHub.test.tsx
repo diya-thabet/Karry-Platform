@@ -297,6 +297,31 @@ describe("a refuel signed by two people on the tablet (US-P3-FUEL-03, ADR-0052)"
     expect(screen.getByText(/diffèrent de 120 L, ce qui n’est pas les litres saisis/)).toBeInTheDocument();
   }, 30_000);
 
+  it("shows the machine's last refuel, its last meter reading from the shifts and its tank before anything is typed", async () => {
+    const { db, device } = await tablet();
+    const machine = "0192f0c1-0000-7000-8000-000000000a01";
+    const meter = "0192f0c1-0000-7000-8000-000000000b01";
+    await db.lastRefuels.put({ id: machine, at: "2026-12-08T09:30:00Z", litres: "150.5", meterId: meter, meterReading: "1200" });
+    await db.meterStates.put({ id: meter, lastEnd: { entryId: "e1", value: "1210.5", at: "2026-12-08T16:00:00Z" }, open: null });
+    const { i18n } = await open(db, device);
+
+    await chooseRefuel(i18n);
+
+    expect(await screen.findByText(/Dernier ravitaillement : 150,5 L, le 08\/12\/26/)).toBeInTheDocument();
+    expect(screen.getByText(/Dernier relevé du compteur : 1\s210,5 h/)).toBeInTheDocument();
+    expect(screen.getByText("Réservoir de la machine : 400 L")).toBeInTheDocument();
+  }, 30_000);
+
+  it("says so when the tablet knows no earlier refuel and no reading", async () => {
+    const { db, device } = await tablet();
+    const { i18n } = await open(db, device);
+
+    await chooseRefuel(i18n);
+
+    expect(await screen.findByText("Aucun ravitaillement antérieur de cette machine sur cette tablette.")).toBeInTheDocument();
+    expect(screen.getByText("Aucun relevé de ce compteur sur cette tablette.")).toBeInTheDocument();
+  }, 30_000);
+
   it("offers no meter field for a machine without a meter", async () => {
     const { db, device } = await tablet();
     await db.meters.clear();

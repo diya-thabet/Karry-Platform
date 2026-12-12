@@ -16,7 +16,7 @@ const allCollections = (overrides: Partial<ChangeSet["changes"]> = {}): ChangeSe
   shiftPatterns: { upserts: [], removes: [] }, assets: { upserts: [], removes: [] }, meters: { upserts: [], removes: [] },
   materials: { upserts: [], removes: [] }, users: { upserts: [], removes: [] }, meterStates: { upserts: [], removes: [] }, nonWorkingDays: { upserts: [], removes: [] },
   checklistTemplates: { upserts: [], removes: [], replace: true }, safetyHolds: { upserts: [], removes: [], replace: true }, reviewOutcomes: { upserts: [], removes: [], replace: true }, notices: { upserts: [], removes: [], replace: true },
-  fuelStorages: { upserts: [], removes: [], replace: true }, fuelCalibrations: { upserts: [], removes: [] },
+  fuelStorages: { upserts: [], removes: [], replace: true }, fuelCalibrations: { upserts: [], removes: [] }, lastRefuels: { upserts: [], removes: [] },
   ...overrides,
 });
 
@@ -123,7 +123,7 @@ describe("checklists and holds (P2.6)", () => {
   });
 });
 
-describe("schema upgrade (P2.5 to P3.6: schemas v3 to v16)", () => {
+describe("schema upgrade (P2.5 to P3.9: schemas v3 to v17)", () => {
   it("opens a v2 database with its outbox and blobs intact and the new tables empty", async () => {
     const name = `upgrade-${String(++n)}`;
     const v2 = new Dexie(name);
@@ -145,10 +145,10 @@ describe("schema upgrade (P2.5 to P3.6: schemas v3 to v16)", () => {
     expect(await upgraded.reviewOutcomes.count()).toBe(0);
     expect(await upgraded.notices.count()).toBe(0);
     expect(await upgraded.noticeReads.count()).toBe(0);
-    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices, upgraded.openTrucks, upgraded.fieldAccess, upgraded.numbering, upgraded.deskTickets, upgraded.reversals, upgraded.orders, upgraded.fuelStorages, upgraded.fuelCalibrations]) {
+    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices, upgraded.openTrucks, upgraded.fieldAccess, upgraded.numbering, upgraded.deskTickets, upgraded.reversals, upgraded.orders, upgraded.fuelStorages, upgraded.fuelCalibrations, upgraded.lastRefuels]) {
       expect(await table.count()).toBe(0);
     }
-    expect(upgraded.verno).toBe(16);
+    expect(upgraded.verno).toBe(17);
     await upgraded.delete();
   });
 });

@@ -26,7 +26,7 @@ public sealed class FuelSyncTests(FuelHost host) : IClassFixture<FuelHost>
         await StorageAsync(admin, there, "T-02");
         (await admin.PostAsync($"/api/v1/fuel/storages/{tank}/calibrations", new { effectiveFrom = "2026-01-02", csv = "0;0\n100;1000.5" })).EnsureSuccessStatusCode();
 
-        var snapshot = await PullAsync(tenant, here, null);
+        var snapshot = await PullAsync(host, tenant, here, null);
 
         snapshot["fuelStorages"].Upserts.Select(u => u.GetProperty("code").GetString()).Should().Equal("T-01");
         var row = snapshot["fuelStorages"].Upserts.Single();
@@ -37,22 +37,22 @@ public sealed class FuelSyncTests(FuelHost host) : IClassFixture<FuelHost>
         var since = DateTimeOffset.UtcNow;
         await Task.Delay(100, Ct);
         (await admin.PostAsync($"/api/v1/fuel/storages/{tank}/calibrations", new { effectiveFrom = DateTime.UtcNow.ToString("yyyy-MM-dd"), csv = "0;0\n100;990" })).EnsureSuccessStatusCode();
-        var added = await PullAsync(tenant, here, since);
+        var added = await PullAsync(host, tenant, here, since);
         added["fuelCalibrations"].Upserts.Should().ContainSingle().Which.GetProperty("number").GetInt32().Should().Be(2);
 
         await admin.PostAsync($"/api/v1/fuel/storages/{tank}/archive");
-        var gone = await PullAsync(tenant, here, since);
+        var gone = await PullAsync(host, tenant, here, since);
         gone["fuelStorages"].Removes.Should().Equal(tank);
         gone["fuelCalibrations"].Upserts.Should().BeEmpty();
         gone["fuelCalibrations"].Removes.Should().HaveCount(2);
-        (await PullAsync(tenant, here, null))["fuelStorages"].Upserts.Should().BeEmpty();
+        (await PullAsync(host, tenant, here, null))["fuelStorages"].Upserts.Should().BeEmpty();
     }
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    private sealed record Pulled(IReadOnlyList<JsonElement> Upserts, IReadOnlyList<Guid> Removes);
+    internal sealed record Pulled(IReadOnlyList<JsonElement> Upserts, IReadOnlyList<Guid> Removes);
 
-    private async Task<Dictionary<string, Pulled>> PullAsync(Guid tenant, Guid site, DateTimeOffset? since)
+    internal static async Task<Dictionary<string, Pulled>> PullAsync(FuelHost host, Guid tenant, Guid site, DateTimeOffset? since)
     {
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));

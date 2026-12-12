@@ -42,6 +42,7 @@ public static class FuelInfrastructure
         services.AddScoped<DeliveryListing>();
         services.AddSyncCommandHandler<RecordDelivery>(RecordDelivery.Name);
         services.AddScoped<ISyncSource, FuelSync>();
+        services.AddScoped<ISyncSource, LastRefuelsSync>();
         services.AddScoped<DipListing>();
         services.AddScoped<FuelEvidence>();
         services.AddScoped<FuelRuleJudging>();
