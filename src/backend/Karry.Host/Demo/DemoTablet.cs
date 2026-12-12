@@ -24,6 +24,9 @@ internal sealed record DemoRecord(JsonObject Record, string Type, string IdMembe
     /// <summary>Who received the fuel and signs it a second time (ADR-0052), for a refuel.</summary>
     public DemoSigner? Receiver { get; init; }
 
+    /// <summary>The record's version: 2 for the end of a shift, which continues its start.</summary>
+    public int Version { get; init; } = 1;
+
     /// <summary>The photos the record names (<c>sha256:</c> references); each is a made-up blob.</summary>
     public IReadOnlyList<string> Photos { get; init; } = [];
 }
@@ -135,7 +138,7 @@ internal sealed class DemoTablet : IDisposable
             ["envelopeId"] = Guid.CreateVersion7(record.At).ToString("D"),
             ["recordType"] = record.Type,
             ["recordId"] = record.Record[record.IdMember]!.GetValue<string>(),
-            ["recordVersion"] = 1,
+            ["recordVersion"] = record.Version,
             ["payloadHash"] = SignatureEnvelopes.PayloadHash(document.RootElement),
             ["signer"] = new JsonObject { ["userId"] = signer.UserId.ToString("D"), ["role"] = signer.Role, ["deviceId"] = DeviceId.ToString("D") },
             ["context"] = new JsonObject { ["deviceTime"] = Time(record.At), ["appVersion"] = "1.0.0" },
