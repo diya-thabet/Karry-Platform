@@ -2,20 +2,31 @@ using System.Text.Json.Nodes;
 
 namespace Karry.Host.Demo;
 
-/// <summary>Who signs and on which tablet.</summary>
-internal sealed record DemoRecordContext(DemoTablet Tablet, DemoSigner Attendant, DemoSigner Receiver);
+/// <summary>Who signs at a site, and on which tablet.</summary>
+internal sealed record DemoRecordContext(DemoTablet Tablet, DemoSigner Attendant, DemoSigner Receiver)
+{
+    /// <summary>Who issues the tickets, at the site that has the weighbridge.</summary>
+    public DemoSigner? Weighmaster { get; init; }
+}
 
 /// <summary>The server's IDs of what the history calls by other IDs.</summary>
-internal sealed record DemoIds(IReadOnlyDictionary<string, Guid> Storages, IReadOnlyDictionary<string, (Guid Asset, Guid Meter)> Machines);
+internal sealed record DemoIds(IReadOnlyDictionary<string, Guid> Storages, IReadOnlyDictionary<string, (Guid Asset, Guid Meter)> Machines)
+{
+    /// <summary>The weighbridge's trucks, product and number block.</summary>
+    public required DemoDesk Desk { get; init; }
+}
 
-/// <summary>A row of the history as the record a tablet signs (the field app's own shapes: dip, delivery, refuel).</summary>
+/// <summary>A row of the history as the record a tablet signs (the field app's own shapes).</summary>
 internal static class DemoRecords
 {
     public static DemoRecord Of(DemoRecordContext who, HistoryEvent e, DemoIds ids, Dictionary<string, decimal> totalizers) => e.Kind switch
     {
         "dips" => Dip(who, e, ids),
         "deliveries" => Delivery(who, e, ids),
-        _ => Dispense(who, e, ids, totalizers),
+        "dispenses" => Dispense(who, e, ids, totalizers),
+        "shiftStarts" => DemoShiftRecords.Start(who, e, ids),
+        "shiftEnds" => DemoShiftRecords.End(who, e, ids),
+        _ => DemoTicketRecords.Ticket(who, e, ids.Desk),
     };
 
     private static DemoRecord Dip(DemoRecordContext who, HistoryEvent e, DemoIds ids)
@@ -76,7 +87,7 @@ internal static class DemoRecords
         return new DemoRecord(record, "fuel.dispense", "dispenseId", who.Attendant) { At = e.At, Photos = photos, Receiver = who.Receiver };
     }
 
-    private static int Millimetres(System.Text.Json.JsonElement row, string name) => (int)(DemoHistory.Number(row, name) * 10m);
+    internal static int Millimetres(System.Text.Json.JsonElement row, string name) => (int)(DemoHistory.Number(row, name) * 10m);
 
-    private static string Instant(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string Instant(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
 }

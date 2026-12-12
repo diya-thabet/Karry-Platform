@@ -9,16 +9,22 @@ internal sealed record HistoryStorage(string Id, string Site, string Kind, decim
 /// <summary>A machine of the history, with the first hour-meter value it was seen at.</summary>
 internal sealed record HistoryMachine(string Id, string Site, string Code, string Type, decimal TankLitres, decimal FirstMeter);
 
-/// <summary>One thing that happened, when, at which site: a dip, a delivery or a refuel, with its row of the history.</summary>
+/// <summary>A truck the weighbridge's tickets name.</summary>
+internal sealed record HistoryTruck(string Id, string Plate, decimal TareKg, decimal MaxPayloadKg, string Axles);
+
+/// <summary>
+/// One thing that happened, when, at which site, with its row of the history: a dip, a delivery, a refuel, the start or
+/// the end of a shift, or a weighbridge ticket.
+/// </summary>
 internal sealed record HistoryEvent(DateTimeOffset At, string Site, string Kind, JsonElement Row);
 
 /// <summary>
 /// The history a generated demo company replays (ADR-0054): <c>demo-fuel.json</c>, made by <c>tools/demo/build_demo_history.py</c>
-/// from the Phase 3 fuel generator. Its dates are moved so that the last day is yesterday.
+/// from the Phase 3 fuel and weighbridge generators. Its dates are moved so that the last day is yesterday.
 /// </summary>
 internal sealed class DemoHistory
 {
-    private static readonly string[] Lists = ["dips", "deliveries", "dispenses"];
+    private static readonly string[] Lists = ["dips", "deliveries", "dispenses", "shiftStarts", "shiftEnds", "tickets"];
 
     private DemoHistory(IReadOnlyList<HistoryStorage> storages, IReadOnlyList<HistoryMachine> machines, IReadOnlyList<HistoryEvent> events, DateOnly first)
     {
@@ -28,6 +34,8 @@ internal sealed class DemoHistory
     public IReadOnlyList<HistoryStorage> Storages { get; }
 
     public IReadOnlyList<HistoryMachine> Machines { get; }
+
+    public IReadOnlyList<HistoryTruck> Trucks { get; private init; } = [];
 
     /// <summary>Every event, oldest first.</summary>
     public IReadOnlyList<HistoryEvent> Events { get; }
@@ -56,7 +64,9 @@ internal sealed class DemoHistory
             .ToDictionary(g => g.Key, g => g.Min(e => Number(e.Row, "meter")), StringComparer.Ordinal);
         var machines = root.GetProperty("assets").EnumerateArray().Select(a => new HistoryMachine(
             Text(a, "id"), Text(a, "site_id"), Text(a, "code"), Text(a, "type"), Number(a, "tank_capacity_litres"), firstMeter.GetValueOrDefault(Text(a, "id")))).ToList();
-        return new DemoHistory(storages, machines, events, start.AddDays(shift));
+        var trucks = root.GetProperty("trucks").EnumerateArray().Select(t => new HistoryTruck(
+            Text(t, "id"), Text(t, "plate"), t.GetProperty("tare_kg").GetDecimal(), t.GetProperty("max_payload_kg").GetDecimal(), Text(t, "axles"))).ToList();
+        return new DemoHistory(storages, machines, events, start.AddDays(shift)) { Trucks = trucks };
     }
 
     public static string Text(JsonElement row, string name) => row.GetProperty(name).GetString()!;
@@ -68,5 +78,5 @@ internal sealed class DemoHistory
         string.Join('\n', row.GetProperty("calibration").EnumerateArray().Select(p => $"{p[0].GetString()};{p[1].GetString()}")), Number(row, "opening_dip_cm"));
 
     private static HistoryEvent Event(string list, JsonElement row, Dictionary<string, string> siteOf, int shift) =>
-        new(row.GetProperty("at").GetDateTimeOffset().AddDays(shift), siteOf[Text(row, "storage_id")], list, row);
+        new(row.GetProperty("at").GetDateTimeOffset().AddDays(shift), row.TryGetProperty("site_id", out var site) ? site.GetString()! : siteOf[Text(row, "storage_id")], list, row);
 }

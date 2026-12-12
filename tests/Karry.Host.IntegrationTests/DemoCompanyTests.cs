@@ -52,8 +52,14 @@ public sealed class DemoCompanyTests : IAsyncLifetime
         (await CountAsync($"SELECT count(*) FROM sync.inbox WHERE tenant_id = '{tenant}'")).Should().Be(made.Records);
         (await CountAsync($"SELECT count(*) FROM sync.unhandled_commands WHERE tenant_id = '{tenant}'")).Should().Be(0);
         var stored = await CountAsync(
-            $"SELECT (SELECT count(*) FROM fuel.dispenses) + (SELECT count(*) FROM fuel.deliveries) + (SELECT count(*) FROM fuel.dips)");
+            "SELECT (SELECT count(*) FROM fuel.dispenses) + (SELECT count(*) FROM fuel.deliveries) + (SELECT count(*) FROM fuel.dips)"
+            + " + (SELECT count(*) FROM fieldops.shift_entries) + (SELECT count(*) FROM weighbridge.scale_tickets)");
         stored.Should().Be(made.Records);
+        // A shift is two commands and two versions; the first days have shifts of one machine per site and the desk's tickets.
+        (await CountAsync("SELECT count(*) FROM fieldops.shift_entries WHERE status <> 'open'")).Should().BeGreaterThan(0);
+        (await CountAsync("SELECT count(*) FROM weighbridge.scale_tickets")).Should().BeGreaterThan(10);
+        // The shifts' readings come from the refuels, so the meter rules find nothing wrong with them.
+        (await CountAsync("SELECT count(*) FROM integrity.flags WHERE rule IN ('RULE-FO-01', 'RULE-FO-02', 'RULE-FUEL-03')")).Should().Be(0);
         (await CountAsync("SELECT count(*) FROM assets.assets")).Should().Be(40);
         (await CountAsync("SELECT count(*) FROM integrity.flags")).Should().BeGreaterThan(0);
         (await CountAsync($"SELECT count(*) FROM tenancy.tenants WHERE id = '{tenant}' AND demo_expires_at > now() + interval '29 days'")).Should().Be(1);

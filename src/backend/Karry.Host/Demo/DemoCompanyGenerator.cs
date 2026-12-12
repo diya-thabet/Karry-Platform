@@ -4,6 +4,7 @@ using Karry.Modules.Assets.Application;
 using Karry.Modules.Fuel.Application;
 using Karry.Modules.Fuel.Domain;
 using Karry.Modules.Identity.Application;
+using Karry.Modules.Materials.Application;
 using Karry.Modules.Organization.Application;
 using Karry.Modules.Organization.Contracts;
 using Karry.Modules.Tenancy.Application;
@@ -16,7 +17,7 @@ internal sealed record DemoCompanyResult(string Slug, TenantId Id, int Records, 
 
 /// <summary>
 /// A demo company made of nothing but invented data (US-P3-GRW-01, ADR-0054): two sites, 40 machines, four months of
-/// deliveries, refuels and dips with the anomalies the rules must find. It goes through the same operations and the same
+/// deliveries, refuels and dips, shifts around the anomalies and a weighbridge's tickets, with what the rules must find. It goes through the same operations and the same
 /// upload as a real company, on a clock moved to when each record happened, so the books, flags and ledger are the real ones.
 /// </summary>
 internal sealed class DemoCompanyGenerator(IServiceProvider services, DemoClock clock)
@@ -31,15 +32,13 @@ internal sealed class DemoCompanyGenerator(IServiceProvider services, DemoClock 
     private readonly Dictionary<string, Guid> sites = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Guid> storages = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (Guid Asset, Guid Meter)> machines = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, SiteCrew> crews = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DemoRecordContext> crews = new(StringComparer.Ordinal);
+    private DemoDesk desk = null!;
     /// <summary>Replays only the first days of the history (a test of the generator; the command replays all of it).</summary>
     public int Days { get; set; } = int.MaxValue;
 
     private TenantId tenant;
     private DemoHistory history = null!;
-
-    /// <summary>The people who sign at one site, and its tablet.</summary>
-    private sealed record SiteCrew(DemoSigner Attendant, DemoSigner Receiver, DemoTablet Tablet);
 
     public async Task<DemoCompanyResult> RunAsync(CancellationToken cancellationToken)
     {
@@ -76,9 +75,9 @@ internal sealed class DemoCompanyGenerator(IServiceProvider services, DemoClock 
                 new DemoSite(new SiteInput(SiteCodes[0], "Carrière du Haut Atlas", "quarry", new AddressInput("Route de la carrière", "Zaghouan", "Zaghouan", "1100", "TN"),
                     new LocationInput(36.402, 10.143), null, "Africa/Tunis", null), DemoSeed.TwoTwelves, DemoSeed.Tunisia),
                 new DemoSite(new SiteInput(SiteCodes[1], "Laverie de l’Oued", "sand-washing", new AddressInput("Zone industrielle", "Zaghouan", "Zaghouan", "1100", "TN"),
-                    new LocationInput(36.41, 10.15), null, "Africa/Tunis", null), DemoSeed.ThreeEights, DemoSeed.Tunisia),
+                    new LocationInput(36.41, 10.15), null, "Africa/Tunis", null), DemoSeed.TwoTwelves, DemoSeed.Tunisia),
             ],
-            [], [], null, ExtraAssets: history.Machines.Count);
+            [new MaterialInput("0/31.5", "Grave 0/31.5", "product", new DensityInput(null, 1.70m, 2.25m, 0.03m), null)], [], null, ExtraAssets: history.Machines.Count);
         var id = await DemoSeed.SeedCompanyAsync(services, new ProvisionTenant(slug, name, null, now.AddDays(30)), data, cancellationToken).ConfigureAwait(false);
         await using var scope = services.CreateAsyncScope();
         DemoCaller.ActAsTenantAdmin(scope.ServiceProvider, id);
@@ -148,13 +147,19 @@ internal sealed class DemoCompanyGenerator(IServiceProvider services, DemoClock 
     {
         await using var scope = services.CreateAsyncScope();
         var people = history.Sites.SelectMany((site, i) => Crew.Skip(i * 2).Take(2).Select((person, j) =>
-            new DemoPerson(person.First, person.Last, $"D{i + 1}{j + 1}", "operator"))).ToList();
+            new DemoPerson(person.First, person.Last, $"D{i + 1}{j + 1}", "operator"))).Append(new DemoPerson("Samir", "Ben Ali", "W1", "weighmaster")).ToList();
         var ids = await scope.ServiceProvider.GetRequiredService<DemoFieldUsersSeeder>().SeedAsync(tenant, people, cancellationToken).ConfigureAwait(false);
         foreach (var (site, i) in history.Sites.Select((s, i) => (s, i)))
         {
             var tablet = await DemoTablet.EnrollAsync(services, new DemoPlace(tenant, slug, sites[SiteCodes[i]]), cancellationToken).ConfigureAwait(false);
-            crews[site] = new SiteCrew(new DemoSigner(ids[$"D{i + 1}1"], "operator"), new DemoSigner(ids[$"D{i + 1}2"], "operator"), tablet);
+            crews[site] = new DemoRecordContext(tablet, new DemoSigner(ids[$"D{i + 1}1"], "operator"), new DemoSigner(ids[$"D{i + 1}2"], "operator"))
+            {
+                Weighmaster = i == 0 ? new DemoSigner(ids["W1"], "weighmaster") : null,
+            };
         }
+
+        var first = history.Sites[0];
+        desk = await DemoDesk.OpenAsync(services, new DemoDeskSetup(new DemoPlace(tenant, slug, sites[SiteCodes[0]]), crews[first].Tablet, history), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Each day, every site's tablet uploads what happened at its site (the sites at once); the modules' events are handled before the next day.</summary>
@@ -176,7 +181,7 @@ internal sealed class DemoCompanyGenerator(IServiceProvider services, DemoClock 
         return replayed;
     }
 
-    private async Task UploadAsync(SiteCrew crew, IReadOnlyList<Karry.Modules.Sync.Application.UploadedCommand> commands, DateTimeOffset at, CancellationToken cancellationToken)
+    private async Task UploadAsync(DemoRecordContext crew, IReadOnlyList<Karry.Modules.Sync.Application.UploadedCommand> commands, DateTimeOffset at, CancellationToken cancellationToken)
     {
         foreach (var batch in commands.Chunk(100))
         {
@@ -189,10 +194,17 @@ internal sealed class DemoCompanyGenerator(IServiceProvider services, DemoClock 
         }
     }
 
-    private Karry.Modules.Sync.Application.UploadedCommand Command(SiteCrew crew, HistoryEvent e, Dictionary<string, decimal> totalizers)
+    private Karry.Modules.Sync.Application.UploadedCommand Command(DemoRecordContext crew, HistoryEvent e, Dictionary<string, decimal> totalizers)
     {
-        var record = DemoRecords.Of(new DemoRecordContext(crew.Tablet, crew.Attendant, crew.Receiver), e, new DemoIds(storages, machines), totalizers);
-        return crew.Tablet.Command(record.Type + ".record.v1", crew.Tablet.Sign(record), e.At);
+        var record = DemoRecords.Of(crew, e, new DemoIds(storages, machines) { Desk = desk }, totalizers);
+        var type = e.Kind switch
+        {
+            "shiftStarts" => "fieldops.shift_entry.start.v1",
+            "shiftEnds" => "fieldops.shift_entry.end.v1",
+            "tickets" => "weighbridge.ticket.issue.v1",
+            _ => record.Type + ".record.v1",
+        };
+        return crew.Tablet.Command(type, crew.Tablet.Sign(record), e.At);
     }
 
     private static T Done<T>(Karry.SharedKernel.Results.Result<T> result, string what) =>

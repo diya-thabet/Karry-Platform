@@ -4,6 +4,7 @@
 One fuel history made by `generate_fuel.py` (the same generator and oracle P3.10 was checked against): two sites with a tank
 and a bowser each, 40 machines, 120 days of deliveries, refuels and dips, with the anomalies seeded in `seeded`. 120 days, not
 90: the savings baseline is a machine's first three calendar months of use, and the compared month comes after them.
+`demo_field_history.py` then adds the shifts and the weighbridge tickets.
 The answers (`golden`) are left out: the file is data to replay, not a test vector. Deterministic: same seed, same bytes.
 
 Usage: build_demo_history.py [--out src/backend/Karry.Host/Demo/demo-fuel.json]
@@ -17,6 +18,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import demo_field_history  # noqa: E402
 import generate_fuel  # noqa: E402
 
 SEED = 7
@@ -30,7 +32,7 @@ DEFAULT_OUT = Path(__file__).parents[2] / "src" / "backend" / "Karry.Host" / "De
 def build() -> dict:
     history = generate_fuel.generate(seed=SEED, sites=SITES, machines=MACHINES_PER_SITE, days=DAYS, start=START)
     history.pop("golden")
-    return history
+    return demo_field_history.add(history, SEED)
 
 
 def main(argv: list[str] | None = None) -> int:
