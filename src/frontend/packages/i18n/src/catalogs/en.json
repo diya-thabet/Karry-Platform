@@ -2613,6 +2613,7 @@
   "errors.integrity.case_not_corrected": "A flag still holds: correct the record and it closes by itself.",
   "errors.integrity.sod_own_record": "You signed one of the records of this case: another person resolves it.",
   "errors.integrity.case_flag_taken": "This flag is closed or already in a case.",
+  "errors.integrity.case_assignee_not_allowed": "This person may not handle cases at this site.",
   "portal.fuel.dashboard.title": "Fuel dashboard",
   "portal.fuel.dashboard.description": "One site’s fuel: what went in, which machines used more than usual, and what the tanks cannot account for.",
   "portal.fuel.dashboard.period": "Period",

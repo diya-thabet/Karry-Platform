@@ -106,7 +106,7 @@ already been red during the Opus period.
 | Sub-phase | Gap |
 |---|---|
 | P3.11 | Baselines per activity not built (a refuel names no activity). Anomalies link to refuels, not shift entries |
-| P3.12 | A case cannot group several flags from the screen, be assigned to someone else, or show evidence photos. A case can be assigned to a user who cannot read its site's flags |
+| P3.12 | A case cannot group several flags from the screen, be assigned to someone else, or show evidence photos. A case could be assigned to a user who cannot read its site's flags (fixed in #455) |
 | P3.12 | Charts are hand-drawn SVG, not the ECharts library the architecture decision chose |
 | P3.14 | Quiet hours not built (TC-P3-NOT-002). No real SMS or WhatsApp provider |
 | P3.15 | The demo company takes about 7 minutes against a goal of 2. Shifts and tickets in it are a small sample |
@@ -143,6 +143,9 @@ a day whether or not anyone is working.
 6. The export is downloaded through the application, not through a link into file storage.
 7. Waiting for your acceptance (from both models' work): architecture decisions 0042 to 0045, 0047 to 0049 and 0051 to
    0054 still say "proposed".
+8. (#455) A case goes only to someone who may **handle** cases at its site (`integrity.cases.manage`), not merely read
+   its alerts: a maintenance planner reads alerts but cannot be given a case, and an executive can be given one but
+   cannot resolve it.
 
 ## 7. What Sonnet built, step by step
 
@@ -227,9 +230,9 @@ demo script and the draft exit review. Tests: `WeighbridgePeakTests`.
 In this order, none of it needs you:
 
 1. ✅ Done in #451 ([§4.1](#41-the-refuel-screen-does-less-than-promised-p39); the portal's part of W-8 stays open): show the last refuel and last meter reading on the refuel screen, including shift entries.
-2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). Still to do: the monthly report, which needs a way to make a report on demand (it is made only on the 1st, for a past month).
+2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). Still to do: the monthly report, which is not practical yet: an hourly job makes last month's report only between 07:00 and noon company time, and only when that month has records, so a browser test would need a way to trigger it.
 3. ✅ Mutation checks for the weighbridge and fuel rules, 16 of 16 caught (#454).
-4. Close the P3.12 case gaps, starting with who a case can be assigned to.
+4. P3.12 case gaps: ✅ who a case can be assigned to (#455). Still to do: grouping flags and assigning from the screen, photos on a case.
 5. Write the first help articles (refuel, tank measurement, weighing).
 
 From you: confirm §6, run the [demo rehearsal](../../05-quality/demo-rehearsal.md), and provide the hosting provider,

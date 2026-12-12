@@ -1,7 +1,6 @@
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Tenancy;
-using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Integrity.Domain;
 using Karry.SharedKernel.Results;
 
@@ -63,8 +62,8 @@ public enum CaseAct
 /// <summary>A case to change, as the form that changes it saw it.</summary>
 public sealed record CaseEdit(IntegrityCaseId Id, uint? ExpectedVersion);
 
-/// <summary>What every step on a case needs: the store, who is asking, who exists and the time.</summary>
-public sealed class CaseDesk(ICaseStore store, ICallerAccess caller, IUserNames users, TimeProvider clock)
+/// <summary>What every step on a case needs: the store, who is asking, who may be given it and the time.</summary>
+public sealed class CaseDesk(ICaseStore store, ICallerAccess caller, CaseAssignees assignees, TimeProvider clock)
 {
     public ICaseStore Store => store;
 
@@ -87,8 +86,7 @@ public sealed class CaseDesk(ICaseStore store, ICallerAccess caller, IUserNames 
         return siteId is { } site ? scope.CoversSite(site) : scope.TenantWide;
     }
 
-    public async Task<bool> IsUserAsync(string subject, CancellationToken cancellationToken) =>
-        (await users.BySubjectAsync([subject], cancellationToken).ConfigureAwait(false)).ContainsKey(subject);
+    public CaseAssignees Assignees => assignees;
 
     /// <summary>The file of a case the caller may handle; outside their sites (or company) it does not exist.</summary>
     public async Task<Result<CaseFile>> FileAsync(IntegrityCaseId id, CaseAct act, CancellationToken cancellationToken)
@@ -266,13 +264,13 @@ public sealed class CaseOperations(CaseDesk desk, FlagParticipation participatio
         return file.IsSuccess && !RecordVersions.Matches(file.Value.Case.Version, edit.ExpectedVersion) ? RecordVersions.Conflict : file;
     }
 
-    /// <summary>Assigns to a user of the company, or to nobody.</summary>
+    /// <summary>Assigns to someone who may handle the case, or to nobody.</summary>
     private async Task<Error?> AssignToAsync(IntegrityCase handled, string? assignee, CancellationToken cancellationToken)
     {
         var subject = string.IsNullOrWhiteSpace(assignee) ? null : assignee.Trim();
-        if (subject is not null && !await desk.IsUserAsync(subject, cancellationToken).ConfigureAwait(false))
+        if (subject is not null && await desk.Assignees.RefusalAsync(subject, handled.SiteId, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            return CaseErrors.UnknownAssignee;
+            return refused;
         }
 
         return subject == handled.Assignee ? null : handled.Assign(desk.Step, subject);

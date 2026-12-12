@@ -81,6 +81,8 @@ public static class CaseErrors
 
     public static readonly Error UnknownAssignee = Error.Validation("integrity.case_assignee_unknown", "No such user.");
 
+    public static readonly Error AssigneeNotAllowed = Error.Validation("integrity.case_assignee_not_allowed", "This person may not handle cases at this site.");
+
     public static readonly Error OwnRecord = Error.Forbidden("integrity.sod_own_record", "You signed one of the records of this case: another person resolves it.");
 }
 
