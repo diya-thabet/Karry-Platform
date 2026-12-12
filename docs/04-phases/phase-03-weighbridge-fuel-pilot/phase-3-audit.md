@@ -111,7 +111,7 @@ already been red during the Opus period.
 | P3.14 | Quiet hours not built (TC-P3-NOT-002). No real SMS or WhatsApp provider |
 | P3.15 | The demo company takes about 7 minutes against a goal of 2. Shifts and tickets in it are a small sample |
 | P3.16a | The demo rehearsal script has never been run |
-| All of Phase 3 | No user help articles, although the Definition of Done asks for them (none exist for Opus's part either) |
+| All of Phase 3 | No user help articles, although the Definition of Done asks for them (none exist for Opus's part either) (first five, fuel and weighing, in #456) |
 
 ## 5. The numbers
 
@@ -233,7 +233,7 @@ In this order, none of it needs you:
 2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). Still to do: the monthly report, which is not practical yet: an hourly job makes last month's report only between 07:00 and noon company time, and only when that month has records, so a browser test would need a way to trigger it.
 3. ✅ Mutation checks for the weighbridge and fuel rules, 16 of 16 caught (#454).
 4. P3.12 case gaps: ✅ who a case can be assigned to (#455). Still to do: grouping flags and assigning from the screen, photos on a case.
-5. Write the first help articles (refuel, tank measurement, weighing).
+5. ✅ First help articles, fuel and weighing, French and English ([08-user-help](../../08-user-help/README.md), #456). Still to do: screenshots, and the office screens.
 
 From you: confirm §6, run the [demo rehearsal](../../05-quality/demo-rehearsal.md), and provide the hosting provider,
 pilot site and tablets.
