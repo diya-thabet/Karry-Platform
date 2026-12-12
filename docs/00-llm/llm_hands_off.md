@@ -361,7 +361,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Audit** of everything Sonnet built in Phase 3: [phase-3-audit.md](../04-phases/phase-03-weighbridge-fuel-pilot/phase-3-audit.md). Partly done: P3.5, P3.9, P3.12 to P3.16.
 - **Refuel screen (US-P3-FUEL-03 AC1):** last refuel, last meter value, tank size. New sync collection `lastRefuels` (Fuel, per machine, the tablet's site only), Dexie v17, `refuelHistory.ts`.
 - **Browser tests (#452):** refuel, delivery and other use; P3.9 is done. The receiver of a refuel must have unlocked that tablet once online.
-- **Still open:** a browser test for the monthly report (integrity case done, #453; the report is only made on the 1st for a past month); mutation checks for weighbridge and fuel rules; P3.12 case gaps; help articles.
+- **Still open:** a browser test for the monthly report (integrity case done, #453; the report is only made on the 1st for a past month); mutation checks done (#454: `python3 tools/ci/rule_mutations.py`, run it after changing a rule); P3.12 case gaps; help articles.
 
 ### 2026-12-02 (night) — P3.5 slice 1: device role (agent)
 

@@ -84,6 +84,10 @@ export, help and message log still do not.
 P3.7 and P3.10 ask for a "mutation check per rule" (break the rule on purpose and see a test fail). Only two are
 recorded, in the descriptions of #368 and #370; none for the fuel rules. The nightly mutation job covers only the signature and unit code, not Weighbridge, Fuel or Integrity.
 
+**Done in #454:** `tools/ci/rule_mutations.py` breaks each of the 16 weighbridge and fuel rules and requires a test of
+the named class to fail. Result on 2026-12-12: 16 of 16 caught. It runs by hand (Docker, about half an hour), not
+nightly; the tooling job checks that every rule of the catalog has a mutation that still fits the code.
+
 ### 4.4 Defects shipped and fixed afterwards
 
 | Introduced | Defect | Fixed |
@@ -224,7 +228,7 @@ In this order, none of it needs you:
 
 1. ✅ Done in #451 ([§4.1](#41-the-refuel-screen-does-less-than-promised-p39); the portal's part of W-8 stays open): show the last refuel and last meter reading on the refuel screen, including shift entries.
 2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). Still to do: the monthly report, which needs a way to make a report on demand (it is made only on the 1st, for a past month).
-3. Do the mutation checks for the weighbridge and fuel rules and record them.
+3. ✅ Mutation checks for the weighbridge and fuel rules, 16 of 16 caught (#454).
 4. Close the P3.12 case gaps, starting with who a case can be assigned to.
 5. Write the first help articles (refuel, tank measurement, weighing).
 
