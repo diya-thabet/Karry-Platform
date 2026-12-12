@@ -40,7 +40,10 @@ export function refuelsOf(assetId: string, pulled: LastRefuelRow | undefined, co
   return [...(pulled ? [pulled] : []), ...ours].sort(latestFirst);
 }
 
-/** The latest value seen on a meter: at the end or the start of a shift, or at a refuel (RULE-FUEL-03 compares with these). */
+/**
+ * The latest value seen on a meter, at the end or the start of a shift or at a refuel: what the attendant compares the
+ * meter in front of them with. It is not the reference of RULE-FUEL-03, which the server takes from shift entries only.
+ */
 export function lastReading(meterId: string, state: MeterState, refuels: readonly KnownRefuel[]): MeterSeen | null {
   const seen: MeterSeen[] = refuels.flatMap((r) => (r.meterId === meterId && r.meterReading !== null ? [{ value: r.meterReading, at: r.at }] : []));
   if (state.lastEnd) {

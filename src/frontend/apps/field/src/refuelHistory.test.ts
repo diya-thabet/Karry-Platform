@@ -20,6 +20,13 @@ describe("what the tablet knows of a machine's earlier refuels (US-P3-FUEL-03 AC
     expect(refuels.map((r) => [r.litres, r.meterReading])).toEqual([["120.25", "104"], ["80", "100.5"]]);
   });
 
+  it("keeps an own refuel made without a meter reading, with no value to compare with", () => {
+    const refuels = refuelsOf(machine, undefined, [command(1, ours("2026-12-09T07:00:00.000Z", { meterId: undefined, meterReading: undefined }))]);
+
+    expect(refuels).toEqual([{ at: "2026-12-09T07:00:00.000Z", litres: "120.25", meterId: null, meterReading: null }]);
+    expect(lastReading(meter, nothing, refuels)).toBeNull();
+  });
+
   it("leaves out a refused command and another machine's refuel", () => {
     const refuels = refuelsOf(machine, undefined, [command(1, ours("2026-12-09T07:00:00.000Z"), "rejected"), command(2, ours("2026-12-09T07:05:00.000Z", { assetId: "other" }))]);
 
