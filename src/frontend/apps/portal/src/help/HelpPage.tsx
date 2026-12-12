@@ -6,7 +6,8 @@ import { useApi } from "../app/api";
 import { lastReference } from "../app/lastReference";
 
 const MessageMax = 4000;
-const AppVersion = (import.meta.env.VITE_APP_VERSION as string | undefined) ?? "dev";
+/** The build's release, the same name the error reports and the field app use; read when the message is sent. */
+const appVersion = () => (import.meta.env.VITE_RELEASE as string | undefined) ?? "dev";
 
 /** The browser and the screen: sent only when the person ticks the box. */
 function device(): string {
@@ -39,7 +40,7 @@ function MessageForm() {
   const send = useMutation({
     mutationFn: async () => {
       await api.POST("/api/v1/tenancy/feedback", {
-        body: { message, page: "/help", reference: reference || null, appVersion: AppVersion, device: shareDevice ? device() : null },
+        body: { message, page: "/help", reference: reference || null, appVersion: appVersion(), device: shareDevice ? device() : null },
       });
     },
     onSuccess: () => { setMessage(""); },

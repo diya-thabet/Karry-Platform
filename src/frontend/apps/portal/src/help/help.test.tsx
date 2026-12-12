@@ -1,5 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { vi } from "vitest";
 import { signedInAuth } from "@karry/auth/testing";
 import { createI18n } from "@karry/i18n";
 import { App } from "../App";
@@ -34,6 +35,16 @@ describe("help and feedback (US-P3-OPS-02, TC-P3-OPS-004)", () => {
 
     expect(sent(api)).toMatchObject({ message: "The page stays empty.", reference: "trace-last-1", device: null });
     expect(await seriousViolations()).toEqual([]);
+  });
+
+  it("says which release the person is on", async () => {
+    vi.stubEnv("VITE_RELEASE", "2026.12.1");
+    const api = fakeApi({ permissions: [] });
+
+    await write(api);
+
+    expect(sent(api)).toMatchObject({ appVersion: "2026.12.1" });
+    vi.unstubAllEnvs();
   });
 
   it("sends the device once the person agrees", async () => {
