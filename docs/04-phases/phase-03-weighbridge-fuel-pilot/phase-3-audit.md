@@ -219,7 +219,7 @@ demo script and the draft exit review. Tests: `WeighbridgePeakTests`.
 
 In this order, none of it needs you:
 
-1. Show the last refuel and last meter reading on the refuel screen, including shift entries (closes W-8 and §4.1).
+1. ✅ Done in #451 ([§4.1](#41-the-refuel-screen-does-less-than-promised-p39); the portal's part of W-8 stays open): show the last refuel and last meter reading on the refuel screen, including shift entries.
 2. Add browser tests for the refuel, delivery and other-use journeys, then the integrity case and the monthly report.
 3. Do the mutation checks for the weighbridge and fuel rules and record them.
 4. Close the P3.12 case gaps, starting with who a case can be assigned to.
