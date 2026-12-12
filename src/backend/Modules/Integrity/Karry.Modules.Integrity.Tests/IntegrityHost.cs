@@ -92,11 +92,11 @@ public sealed class IntegrityHost : IAsyncLifetime
     }
 }
 
-/// <summary>The company's office users are the administrators of the tests.</summary>
+/// <summary>The company's office users: the administrators of the tests and those the host gives a role.</summary>
 internal sealed class KnownUsers : IUserNames
 {
     public Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyDictionary<string, string>>(subjects.Where(s => s.StartsWith("admin-", StringComparison.Ordinal)).ToDictionary(s => s, s => s));
+        Task.FromResult<IReadOnlyDictionary<string, string>>(subjects.Where(s => s.StartsWith("admin-", StringComparison.Ordinal) || IntegrityHost.Roles.ContainsKey(s)).ToDictionary(s => s, s => s));
 
     public Task<IReadOnlyDictionary<Guid, string>> ByIdAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>());

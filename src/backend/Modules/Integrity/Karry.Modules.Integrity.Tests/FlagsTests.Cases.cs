@@ -108,6 +108,30 @@ public sealed partial class FlagsTests
 
     [Fact]
     [Trait("Story", "US-P3-INT-01")]
+    public async Task A_case_is_given_only_to_someone_who_may_handle_cases_at_its_site()
+    {
+        var tenant = await ProvisionAsync();
+        var (mine, theirs) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        host.SiteOf[IntegrityHost.SiteManager] = mine;
+        await FindAsync(tenant, new FlagSubject("fuel_dispense", Guid.CreateVersion7()), mine);
+        await FindAsync(tenant, new FlagSubject("fuel_dispense", Guid.CreateVersion7()), theirs);
+        var flags = await ListAsync(tenant, "");
+        Guid[] On(Guid site) => [.. flags.Where(f => f.GetProperty("siteId").GetGuid() == site).Select(Id)];
+        var near = await CaseAsync(new(tenant, HttpMethod.Post, Cases, new { title = "Near", flagIds = On(mine) }));
+        CaseCall Give(JsonElement file, string assignee) => new(tenant, HttpMethod.Put, $"{Cases}/{Id(file.GetProperty("case"))}/assignee", new { assignee }) { Of = file };
+
+        var otherSite = await RefusedAsync(new(tenant, HttpMethod.Post, Cases, new { title = "Far", flagIds = On(theirs), assignee = IntegrityHost.SiteManager }));
+        var noRole = await RefusedAsync(Give(near, IntegrityHost.Operator));
+        var given = await CaseAsync(Give(near, IntegrityHost.SiteManager));
+
+        otherSite.Should().Be((HttpStatusCode.BadRequest, "integrity.case_assignee_not_allowed"));
+        noRole.Should().Be((HttpStatusCode.BadRequest, "integrity.case_assignee_not_allowed"));
+        given.GetProperty("case").GetProperty("assignee").GetString().Should().Be(IntegrityHost.SiteManager);
+        (await ListAsync(tenant, "")).Should().HaveCount(2, "the refused case took no flag");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-INT-01")]
     public async Task A_resolved_flag_about_a_truck_is_raised_again_when_the_rule_finds_it_again()
     {
         var tenant = await ProvisionAsync();

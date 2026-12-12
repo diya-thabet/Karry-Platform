@@ -2613,6 +2613,7 @@
   "errors.integrity.case_not_corrected": "Tamashiyɛn do tora: sɛbɛ latilɛn, a b’a yɛrɛ datugu.",
   "errors.integrity.sod_own_record": "I ye sɛbɛ do bolonɔ bila: mɔɔ gbɛdɛ le a ɲɛnabɔ.",
   "errors.integrity.case_flag_taken": "Tamashiyɛn datugunɛn walima a bɛ ko do la kaban.",
+  "errors.integrity.case_assignee_not_allowed": "Nin mɔɔ tɛ se ka nin yɔrɔ kow ɲɛnabɔ.",
   "portal.fuel.dashboard.title": "Tulon walanda",
   "portal.fuel.dashboard.description": "Yɔrɔ kelen tulon: min bɔra, masinɛ minnu ye caya donnen kɛ, ani tulonbon tɛ min ɲɛfɔ.",
   "portal.fuel.dashboard.period": "Waati",

@@ -232,6 +232,7 @@ public static class IntegrityInfrastructure
         services.AddScoped<FlagSettlements>();
         services.AddScoped<FlagParticipation>();
         services.AddScoped<ICaseStore, CaseStore>();
+        services.AddScoped<CaseAssignees>();
         services.AddScoped<CaseDesk>();
         services.AddScoped<CaseOperations>();
         services.AddScoped<IFlagCounter, FlagCounter>();

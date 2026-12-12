@@ -2613,6 +2613,7 @@
   "errors.integrity.case_not_corrected": "Un signalement reste valable : corrigez l’enregistrement et il se ferme seul.",
   "errors.integrity.sod_own_record": "Vous avez signé un enregistrement de ce dossier : une autre personne le résout.",
   "errors.integrity.case_flag_taken": "Ce signalement est fermé ou déjà dans un dossier.",
+  "errors.integrity.case_assignee_not_allowed": "Cette personne ne peut pas traiter les dossiers de ce site.",
   "portal.fuel.dashboard.title": "Tableau carburant",
   "portal.fuel.dashboard.description": "Le carburant d’un site : ce qui est sorti, les engins qui ont consommé plus que d’habitude et ce que les cuves n’expliquent pas.",
   "portal.fuel.dashboard.period": "Période",

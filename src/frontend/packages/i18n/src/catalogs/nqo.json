@@ -2613,6 +2613,7 @@
   "errors.integrity.case_not_corrected": "ߕߊߡߊߛߤߌߦߍ߲ ߘߏ ߕߏߙߊ: ߛߍߓߍ ߟߊߕߌߟߍ߲߸ ߊ ߓߊ ߦߍߙߍ ߘߊߕߎߜ߭ߎ.",
   "errors.integrity.sod_own_record": "ߌ ߦߋ ߛߍߓߍ ߘߏ ߓߏߟߏߣߐ ߓߌߟߊ: ߡߐ߯ ߜߍߘߍ ߟߋ ߊ ߢߍߣߊߓߐ.",
   "errors.integrity.case_flag_taken": "ߕߊߡߊߛߤߌߦߍ߲ ߘߊߕߎߜ߭ߎߣߍ߲ ߥߊߟߌߡߊ ߊ ߓߍ ߞߏ ߘߏ ߟߊ ߞߊߓߊ߲.",
+  "errors.integrity.case_assignee_not_allowed": "ߣߌ߲ ߡߐ߯ ߕߍ ߛߋ ߞߊ ߣߌ߲ ߦߐߙߐ ߞߏߥ ߢߍߣߊߓߐ.",
   "portal.fuel.dashboard.title": "ߕߎߟߏ߲ ߥߊߟߊ߲ߘߊ",
   "portal.fuel.dashboard.description": "ߦߐߙߐ ߞߋߟߋ߲ ߕߎߟߏ߲: min ߓߐߙߊ߸ ߡߊߛߌߣߍ ߡߌ߲ߣߎ ߦߋ ߗߊߦߊ ߘߏ߲ߣߋ߲ ߞߍ߸ ߊߣߌ ߕߎߟߏ߲ߓߏ߲ ߕߍ min ߢߍߝߐ.",
   "portal.fuel.dashboard.period": "ߥߊ߯ߕߌ",
