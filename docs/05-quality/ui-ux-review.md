@@ -221,7 +221,7 @@ on the local demo, with real entries (photos and signatures) sent from a tablet.
 | W-5 | People: the role field was empty for a site manager (the role list needs `identity.roles.read`; the promised fallback was missing). | **Fixed:** the default roles are the choices then, and a role the person has is always one. |
 | W-6 | Tablet: the machine finder showed nothing until something was typed. | **Fixed:** the site's machines are listed at once. |
 | W-7 | Tablet: a start left unsigned (the tablet locked) was offered only inside the history. | **Fixed:** offered on the home screen too. |
-| W-8 | A machine's "last reading" ignores shift entries (it stays at the last manual reading), and the tablet says "no previous value". | Open: a server change (meter state fed by entries). |
+| W-8 | A machine's "last reading" ignores shift entries (it stays at the last manual reading), and the tablet says "no previous value". | Partly fixed (2026-12-12): the tablet's refuel screen counts shift and refuel readings. Open: the portal's machine page shows the Assets meter's last manual reading, and a meter with no shift entry still shows "no previous value" at a shift start. |
 | W-9 | The site map has no base layer (a pin on an empty background). | Open: needs a tile source (offline-capable) chosen. |
 | W-10 | Audit log and filters show technical codes (`verification.review_item_created.v1`, entity IDs). | Open: readable event names and pickers. |
 | W-11 | Read-only pages (site, company) are forms of disabled fields; the machine page opens on its edit form. | Open: summary views. |

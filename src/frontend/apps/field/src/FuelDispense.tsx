@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "@karry/i18n";
-import type { FuelStorageRow, MeterRow, StoredAsset } from "@karry/offline";
+import type { FuelStorageRow, KarryOfflineDb, MeterRow, StoredAsset } from "@karry/offline";
 import { Button, TextField } from "@karry/ui";
 import type { Photo } from "./camera";
 import { dispenseFormOf, emptyDispenseFields, exceedsTank, readingsGap, signDispense, type DispenseFields, type DispensePhotos } from "./refuelRules";
@@ -8,6 +8,7 @@ import { FuelHeader, PhotoButton, PhotoStep, StorageCard } from "./FuelParts";
 import { dispenseRecord } from "./fuelRecords";
 import { preloadParts } from "./lazyParts";
 import { MachineFinder } from "./MachineFinder";
+import { MachineHistory } from "./MachineHistory";
 import { findMachine } from "./machines";
 import { ReceiverStep } from "./ReceiverStep";
 import { entryMeter } from "./startRules";
@@ -79,6 +80,7 @@ function Warnings({ machine, fields }: { machine: StoredAsset; fields: DispenseF
 }
 
 interface FormStepProps extends FieldsProps {
+  db: KarryOfflineDb;
   machine: StoredAsset;
   photos: DispensePhotos;
   ready: boolean;
@@ -86,10 +88,11 @@ interface FormStepProps extends FieldsProps {
   onReview: () => void;
 }
 
-function FormStep({ machine, photos, ready, onPhoto, onReview, ...fieldProps }: FormStepProps) {
+function FormStep({ db, machine, photos, ready, onPhoto, onReview, ...fieldProps }: FormStepProps) {
   const { t } = useTranslation();
   return (
     <>
+      <MachineHistory db={db} machine={machine} />
       <DispenseFieldsView {...fieldProps} />
       <Warnings machine={machine} fields={fieldProps.fields} />
       <PhotoButtons photos={photos} hasMeter={fieldProps.unit !== null} onPhoto={onPhoto} />
@@ -152,7 +155,7 @@ function Steps({ screen, draft, set }: { screen: Screen; draft: Draft; set: (nex
 
   if (draft.step === "form") {
     return (
-      <FormStep machine={machine} fields={fields} refused={refused} unit={meter?.unit ?? null} photos={photos} ready={refused === null && photos.before !== null && photos.after !== null}
+      <FormStep db={environment.db} machine={machine} fields={fields} refused={refused} unit={meter?.unit ?? null} photos={photos} ready={refused === null && photos.before !== null && photos.after !== null}
         onType={(name, value) => { set({ fields: { ...fields, [name]: value } }); }} onPhoto={(capture) => { set({ capture }); }} onReview={() => { set({ step: "review" }); }} />
     );
   }

@@ -135,6 +135,51 @@ public sealed class DispenseCommandTests(FuelHost host) : IClassFixture<FuelHost
         (await yard.Tablet.SendAsync(RecordDispense.Name, other)).Should().Be(new HandlerOutcome.Rejected("fuel.envelope_mismatch", false));
     }
 
+    [Fact]
+    public async Task A_tablet_gets_each_machines_latest_refuel_on_its_site_whatever_order_they_arrived_in()
+    {
+        var yard = await FuelYard.CreateAsync(host);
+        var receiver = Guid.CreateVersion7();
+        var loader = host.Assets.Add(yard.Tablet.Site, 400m);
+        var truck = host.Assets.Add(yard.Tablet.Site, 400m);
+        async Task Refuel(Guid machine, decimal litres, int minutesAgo, bool metered = true)
+        {
+            var dispense = Dispense(yard.StorageId, machine);
+            dispense["litres"] = litres;
+            dispense["at"] = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+            if (!metered)
+            {
+                dispense.Remove("meterId");
+                dispense.Remove("meterReading");
+                dispense.Remove("meterPhoto");
+            }
+
+            await yard.Tablet.SendAsync(RecordDispense.Name, yard.Tablet.CoSigned(dispense, DispenseRecord.Type, "dispenseId", receiver));
+        }
+
+        async Task<FuelSyncTests.Pulled> Pull(Guid tenant, Guid site, DateTimeOffset? since) =>
+            (await FuelSyncTests.PullAsync(host, tenant, site, since))["lastRefuels"];
+
+        await Refuel(loader, 120m, 10);
+        await Refuel(loader, 80m, 60);
+        await Refuel(truck, 55.5m, 30, metered: false);
+
+        var rows = (await Pull(yard.Tenant, yard.Tablet.Site, null)).Upserts.ToDictionary(r => r.GetProperty("id").GetGuid());
+
+        rows.Should().HaveCount(2);
+        (rows[loader].GetProperty("litres").GetString(), rows[loader].GetProperty("meterReading").GetString()).Should().Be(("120", "1234.5"), "the latest by the time of the refuel, not of its arrival");
+        (rows[truck].GetProperty("litres").GetString(), rows[truck].GetProperty("meterReading").ValueKind).Should().Be(("55.5", System.Text.Json.JsonValueKind.Null));
+        (await Pull(yard.Tenant, Guid.NewGuid(), null)).Upserts.Should().BeEmpty("another site's tablet");
+        (await Pull(Guid.NewGuid(), yard.Tablet.Site, null)).Upserts.Should().BeEmpty("another company's tablet");
+
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        var since = DateTimeOffset.UtcNow;
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        (await Pull(yard.Tenant, yard.Tablet.Site, since)).Upserts.Should().BeEmpty();
+        await Refuel(truck, 70m, 1);
+        (await Pull(yard.Tenant, yard.Tablet.Site, since)).Upserts.Should().ContainSingle().Which.GetProperty("litres").GetString().Should().Be("70");
+    }
+
     private static JsonObject Dispense(Guid storage, Guid machine) => new()
     {
         ["dispenseId"] = Guid.CreateVersion7().ToString(),

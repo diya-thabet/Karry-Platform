@@ -11,7 +11,7 @@
 | Default branch | `main` |
 | Current phase | **Phase 1 in progress** (sub-phases P1.0–P1.14 and P1.16 ✅; P1.15 field app built, waiting on the owner's real-tablet run; frontend in fr, en, ar, emk, nqo since 2026-10-29 (drafts for native review); next: P1.17 when hosting is decided, P1.18). **Phase 2 in progress** (D56): P2.0–P2.4 ✅, next P2.5 (field capture flows on the tablet) ([tracker](../04-phases/phase-02-field-operations/tracker.md), [sub-phases](../04-phases/phase-02-field-operations/sub-phases.md)). Phase 0 human work packages continue with the owner. Live status: [Phase 1 tracker](../04-phases/phase-01-platform-foundation/tracker.md), [Phase 0 tracker](../04-phases/phase-00-discovery/tracker.md) |
 | Last updated | 2026-12-12 |
-| Last updated by | Claude (Opus 5.5) acting as software architect |
+| Last updated by | Claude (Sonnet 5.5) acting as software architect |
 
 ---
 
@@ -179,6 +179,11 @@ Do **not** implement these as written in the codex. Use the corrected version.
 | 2026-11-20 | The integrity flag list's OpenAPI described the feature flags' `FlagResponse` (two modules had a `FlagResponse`; ASP.NET names schemas by the type alone and keeps one), so the generated client typed the list wrong; FieldOps' `ShiftResponse` and `LocationResponse` were hidden the same way behind Organization's. Found only when a screen first used the list | Name every API record with its module's noun; `TypeRules.ApiSchemaNamesAreUnique` now fails on a duplicate. **Read the generated `schema.ts` type of an endpoint before building a screen on it.** |
 
 > Add every new mistake here, including small ones. The next agent benefits most from this section.
+- **Marking a sub-phase done without checking its promises (2026-12-12, [Phase 3 audit](../04-phases/phase-03-weighbridge-fuel-pilot/phase-3-audit.md)).**
+  P3.9 was marked done while the refuel screen showed neither the last refuel nor the last meter reading (W-8) and no
+  browser test ran the refuel. It is now 🟡. Before marking any sub-phase done, compare its "what gets built", "tests"
+  and "done when" line by line with the code. Every tracker row names its pull requests, what a user can now do, the
+  tests, and what is **not** done.
 
 ---
 
@@ -350,6 +355,12 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 ---
 
 ## 10. Session Log (newest first)
+
+### 2026-12-12 — Phase 3 audit, then the refuel screen (agent)
+
+- **Audit** of everything Sonnet built in Phase 3: [phase-3-audit.md](../04-phases/phase-03-weighbridge-fuel-pilot/phase-3-audit.md). Partly done: P3.5, P3.9, P3.12 to P3.16.
+- **Refuel screen (US-P3-FUEL-03 AC1):** last refuel, last meter value, tank size. New sync collection `lastRefuels` (Fuel, per machine, the tablet's site only), Dexie v17, `refuelHistory.ts`.
+- **Still open:** browser tests for refuel, delivery and other use; mutation checks for weighbridge and fuel rules; P3.12 case gaps; help articles.
 
 ### 2026-12-02 (night) — P3.5 slice 1: device role (agent)
 

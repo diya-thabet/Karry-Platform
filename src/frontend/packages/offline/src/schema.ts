@@ -50,6 +50,9 @@ export interface FuelCalibrationRow { id: string; storageId: string; number: num
 export interface MeterRow { id: string; assetId: string; kind: string; unit: string; status: string }
 export interface MaterialRow { id: string; code: string; name: string; kind: string }
 export interface FieldUserRow { id: string; employeeId: string; name: string; pin: PinVerifier | null }
+/** A machine's latest refuel on the site (P3.9, Fuel `lastRefuels`), `id` the machine's; amounts are decimal texts. */
+export interface LastRefuelRow { id: string; at: string; litres: string; meterId: string | null; meterReading: string | null }
+
 /**
  * Where a meter stands (P2.5, FieldOps `meterStates`): the end of its last ended segment, the reference a start is
  * checked against, and its last segment while that one still runs. Values as the records write them ("12482.5").
@@ -225,7 +228,7 @@ export interface OpenTruckRecord {
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
 export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess", "reversals", "orders"] as const;
 
-export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices", "fuelStorages", "fuelCalibrations"] as const;
+export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices", "fuelStorages", "fuelCalibrations", "lastRefuels"] as const;
 export type Collection = (typeof collections)[number] | (typeof deskCollections)[number];
 
 export interface SyncStateRecord {
@@ -319,6 +322,7 @@ export type KarryOfflineDb = Dexie & {
   notices: EntityTable<NoticeRow, "id">;
   fuelStorages: EntityTable<FuelStorageRow, "id">;
   fuelCalibrations: EntityTable<FuelCalibrationRow, "id">;
+  lastRefuels: EntityTable<LastRefuelRow, "id">;
   trucks: EntityTable<TruckRow, "id">;
   customers: EntityTable<CustomerRow, "id">;
   products: EntityTable<ProductRow, "id">;
@@ -337,8 +341,18 @@ export type KarryOfflineDb = Dexie & {
   blobs: EntityTable<BlobRecord, "sha256">;
 };
 
+/** The schema versions of P3.9, after v15. */
+function fuelVersions(db: Dexie) {
+  // v16 (P3.9): the site's active tanks and bowsers and their calibration tables, filled by the next pull (a snapshot: the new collections make the tablet's sync state incomplete).
+  db.version(16).stores({
+    fuelStorages: "id, siteId",
+    fuelCalibrations: "id, storageId",
+  });
+  db.version(17).stores({ lastRefuels: "id" });
+}
+
 /**
- * Opens the tablet's database, schema v16 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 to v13 the weighbridge desk's data, open trucks, field access, numbering and print copies of P3.5; v14 the reversals and v15 the sales orders of P3.6; v16 the fuel storages and their calibration tables of P3.9). Indexes serve the offline screens: machines by code, label
+ * Opens the tablet's database, schema v17 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 to v13 the weighbridge desk's data, open trucks, field access, numbering and print copies of P3.5; v14 the reversals and v15 the sales orders of P3.6; v16 the fuel storages and their calibration tables of P3.9; v17 the machines' last refuels). Indexes serve the offline screens: machines by code, label
  * code, site and words (multi-entry); users by employee ID; meters by machine; the outbox by sequence.
  */
 export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
@@ -419,10 +433,6 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
     orders: "id, customerId",
     deskTickets: "id, signedAt, orderId",
   });
-  // v16 (P3.9): the site's active tanks and bowsers and their calibration tables, filled by the next pull (a snapshot: the new collections make the tablet's sync state incomplete).
-  db.version(16).stores({
-    fuelStorages: "id, siteId",
-    fuelCalibrations: "id, storageId",
-  });
+  fuelVersions(db);
   return db;
 }
