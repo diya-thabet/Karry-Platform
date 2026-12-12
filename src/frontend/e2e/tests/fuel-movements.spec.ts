@@ -1,6 +1,7 @@
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./guard";
-import { enrolledTablet, enrollmentCode, pin, portal, unlock } from "./fieldTablet";
+import { pin, portal } from "./fieldTablet";
+import { allSent, attendantTablet, fuelPhoto, openTank, signDelivery } from "./fuelTablet";
 
 /** A litres figure that changes with each run, with a tenth other than zero, so a run finds its own row on a shared database. */
 function litresNow(): string {
@@ -10,36 +11,9 @@ function litresNow(): string {
 
 const tenth = (typed: string, more: number) => (Number(typed.replace(",", ".")) + more).toFixed(1).replace(".", ",");
 
-/**
- * A tablet whose attendant is the demo's fuel attendant, after the demo operator unlocked it once with the network (so
- * the tablet can check their PIN later with none, as the receiver of a refuel).
- */
-async function attendantTablet(browser: Browser, page: Page) {
-  const context = await browser.newContext({ locale: "fr-FR", permissions: ["camera"] });
-  const tablet = await enrolledTablet(context, await enrollmentCode(page));
-  await tablet.getByRole("button", { name: "Verrouiller" }).click();
-  await unlock(tablet, "DEMO-FUEL-ATTENDANT");
-  await expect(tablet.getByRole("region", { name: "Synchronisation" }).getByText("À jour", { exact: true })).toBeVisible();
-  return { context, tablet };
-}
-
-/** The demo tank's actions, on the tablet. */
-async function openTank(tablet: Page, action: string) {
-  await tablet.getByRole("button", { name: "Carburant" }).click();
-  await tablet.getByRole("button", { name: /CUV-01/ }).click();
-  await tablet.getByRole("button", { name: action }).click();
-}
-
-async function photo(tablet: Page, take: string, taken: string) {
-  await tablet.getByRole("button", { name: take }).click();
-  await tablet.getByRole("button", { name: "Prendre la photo" }).click();
-  await tablet.getByRole("button", { name: "Garder cette photo" }).click();
-  await expect(tablet.getByText(taken)).toBeVisible();
-}
-
 async function totalizerPhotos(tablet: Page) {
-  await photo(tablet, "Photographier le totalisateur avant", "Photo du totalisateur avant prise");
-  await photo(tablet, "Photographier le totalisateur après", "Photo du totalisateur après prise");
+  await fuelPhoto(tablet, "Photographier le totalisateur avant", "Photo du totalisateur avant prise");
+  await fuelPhoto(tablet, "Photographier le totalisateur après", "Photo du totalisateur après prise");
 }
 
 async function chooseLoader(tablet: Page) {
@@ -51,7 +25,7 @@ async function chooseLoader(tablet: Page) {
 /** Back online, everything the tablet signed goes up; then the demo tank's page in the portal. */
 async function syncAndOpenTank(tablet: Page, page: Page) {
   await tablet.context().setOffline(false);
-  await expect(tablet.getByRole("region", { name: "Envoi des saisies" }).getByText("Tout est envoyé")).toBeVisible({ timeout: 60_000 });
+  await allSent(tablet);
   await page.goto(`${portal("demo-carriere-b")}/settings/fuel-storages`);
   await page.getByRole("link", { name: /CUV-01/ }).first().click();
 }
@@ -98,18 +72,7 @@ test.describe("fuel signed offline on the tablet, then synced (P3.9, US-P3-FUEL-
     await context.setOffline(true);
     const supplier = `Fournisseur ${String(Date.now())}`;
 
-    await openTank(tablet, "Recevoir une livraison");
-    await tablet.getByLabel("Fournisseur", { exact: true }).fill(supplier);
-    await tablet.getByLabel("Numéro du bon de livraison").fill("BL-E2E");
-    await tablet.getByLabel("Litres commandés").fill("1000");
-    await tablet.getByLabel(/Litres livrés/).fill("1000");
-    await photo(tablet, "Photographier le bon de livraison", "Photo du bon prise");
-    await tablet.getByLabel(/Jauge avant la livraison/).fill("10,0");
-    await tablet.getByLabel(/Jauge après la livraison/).fill("20,0");
-    await expect(tablet.getByText(/Les jauges disent/)).toBeVisible();
-    await tablet.getByRole("button", { name: "Vérifier et signer" }).click();
-    await tablet.getByRole("button", { name: "Signer la livraison" }).click();
-    await expect(tablet.getByText(/Livraison signée et gardée sur la tablette/)).toBeVisible();
+    await signDelivery(tablet, { supplier, litres: "1000", dipBefore: "10,0", dipAfter: "20,0" });
 
     await syncAndOpenTank(tablet, page);
     await expect(page.getByRole("table", { name: "Livraisons", exact: true }).getByRole("row").filter({ hasText: supplier })).toContainText("BL-E2E");
