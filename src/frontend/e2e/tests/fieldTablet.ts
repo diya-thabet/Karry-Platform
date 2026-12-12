@@ -57,8 +57,8 @@ export async function enrollmentCode(page: Page, use: "Tablette de terrain" | "P
   return code;
 }
 
-export async function unlock(tablet: Page) {
-  await tablet.getByLabel(/Matricule/).fill("DEMO-OPERATOR");
+export async function unlock(tablet: Page, employeeId = "DEMO-OPERATOR") {
+  await tablet.getByLabel(/Matricule/).fill(employeeId);
   await tablet.getByLabel(/Code PIN/).fill(pin);
   await tablet.getByRole("button", { name: "Déverrouiller", exact: true }).click();
 }

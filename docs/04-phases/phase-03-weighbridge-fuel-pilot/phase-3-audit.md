@@ -76,6 +76,9 @@ two for fuel (a tank dip, the fuel dashboard) besides the weighbridge reversal. 
 delivery, other fuel use, integrity cases, monthly report, data export, help or message log. These are covered by
 component and server tests only. So P3.9's "done when" (the demo refuel runs end to end) is not proven.
 
+**Partly fixed in #452:** the refuel, delivery and other use now run in the browser. The integrity case, monthly report,
+export, help and message log still do not.
+
 ### 4.3 Mutation checks were planned and not recorded
 
 P3.7 and P3.10 ask for a "mutation check per rule" (break the rule on purpose and see a test fail). Only two are
@@ -220,7 +223,7 @@ demo script and the draft exit review. Tests: `WeighbridgePeakTests`.
 In this order, none of it needs you:
 
 1. ✅ Done in #451 ([§4.1](#41-the-refuel-screen-does-less-than-promised-p39); the portal's part of W-8 stays open): show the last refuel and last meter reading on the refuel screen, including shift entries.
-2. Add browser tests for the refuel, delivery and other-use journeys, then the integrity case and the monthly report.
+2. Browser tests: ✅ refuel, delivery and other use (#452). Still to do: the integrity case and the monthly report.
 3. Do the mutation checks for the weighbridge and fuel rules and record them.
 4. Close the P3.12 case gaps, starting with who a case can be assigned to.
 5. Write the first help articles (refuel, tank measurement, weighing).
