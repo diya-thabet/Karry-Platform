@@ -259,6 +259,7 @@ Do **not** implement these as written in the codex. Use the corrected version.
 - **GitHub Actions billing:** on 2026-10-24 every job on #51 was refused with "recent account payments have failed or your spending limit needs to be increased" (private repository). No test ran; the merge guard correctly refuses until CI runs again. The owner made the repository **public** the same day (free Actions minutes); refused runs are restarted with `gh run rerun <id>`. Being public, nothing secret may ever be committed (dev/test credentials only).
 - **Tests never compare fixed dates with the current time:** a fixture dated "yesterday" turns into a CI failure the next day (field sync test, 2026-10-29). Derive such times from `Date.now()` / the injected clock; check suspicious suites by running them with `Date` shifted 30 days ahead.
 - **New domain events need two attributes:** `[EventType("module.event.v1")]` and `[AuditSubject("entity", nameof(SomeId))]` (the ID property a `Guid` or `string`; the actor is a `string Actor` property if the event has one; the site a `Guid SiteId` property, or name another with `Site = nameof(ToSiteId)`; without one the entry takes its entity's latest site). `TypeRuleTests` fails otherwise, and `ModuleDbContext` refuses to ledger an event without a subject.
+- **The tooling job watches the rule code (#454):** `tools/ci/test_rule_mutations.py` fails when the line that decides a weighbridge or fuel rule changes, or when `RuleCatalog.cs` gains a `RULE-WB-*` or `RULE-FUEL-*` (RULE-WB-08 in Phase 6). Update the mutation in `tools/ci/rule_mutations.py` and run it for that rule (`--rule`).
 
 ---
 
@@ -361,7 +362,7 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Audit** of everything Sonnet built in Phase 3: [phase-3-audit.md](../04-phases/phase-03-weighbridge-fuel-pilot/phase-3-audit.md). Partly done: P3.5, P3.9, P3.12 to P3.16.
 - **Refuel screen (US-P3-FUEL-03 AC1):** last refuel, last meter value, tank size. New sync collection `lastRefuels` (Fuel, per machine, the tablet's site only), Dexie v17, `refuelHistory.ts`.
 - **Browser tests (#452):** refuel, delivery and other use; P3.9 is done. The receiver of a refuel must have unlocked that tablet once online.
-- **Still open:** a browser test for the monthly report (integrity case done, #453; the report is only made on the 1st for a past month); mutation checks for weighbridge and fuel rules; P3.12 case gaps; help articles.
+- **Still open:** a browser test for the monthly report (integrity case done, #453; the report is only made on the 1st for a past month); mutation checks done (#454: `python3 tools/ci/rule_mutations.py`, run it after changing a rule); P3.12 case gaps; help articles.
 
 ### 2026-12-02 (night) — P3.5 slice 1: device role (agent)
 
