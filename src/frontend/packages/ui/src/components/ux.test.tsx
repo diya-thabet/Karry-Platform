@@ -194,7 +194,7 @@ describe("a long list in a drop-down", () => {
   it("is no taller than the room on the screen, so that its far end can be reached", async () => {
     const i18n = await createI18n({ language: "en", pseudo: false });
     const options = Array.from({ length: 150 }, (_, index) => ({ value: String(index), label: `Choice ${String(index)}` }));
-    render(<I18nProvider i18n={i18n}><SelectField label="Pick" options={options} /></I18nProvider>);
+    render(<I18nProvider i18n={i18n}><SelectField label="Pick" options={options} value={undefined} onValueChange={() => undefined} /></I18nProvider>);
 
     fireEvent.click(screen.getByRole("combobox", { name: "Pick" }));
 
