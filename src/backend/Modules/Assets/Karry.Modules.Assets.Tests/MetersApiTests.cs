@@ -232,6 +232,30 @@ public sealed class MetersApiTests(AssetsHost host) : IClassFixture<AssetsHost>
     }
 
     [Fact]
+    public async Task Many_machines_and_their_meter_events_are_read_at_once_only_in_their_company()
+    {
+        var tenant = await ProvisionAsync();
+        var other = await ProvisionAsync();
+        var site = await SiteAsync(tenant);
+        var first = await RegisterAsync(tenant, site, "PEL-01", "excavator");
+        var second = await RegisterAsync(tenant, site, "PEL-02", "excavator");
+        var (one, two) = (await MeterAsync(tenant, first), await MeterAsync(tenant, second));
+        var at = DateTimeOffset.UtcNow.AddHours(-2);
+        (await RecordEvent(tenant, first, one, new { kind = "failed", occurredAt = at, reason = "Counter stuck", photos = Photos(1) })).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await RecordEvent(tenant, second, two, new { kind = "failed", occurredAt = at.AddMinutes(-5), reason = "Counter stuck", photos = Photos(1) })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        await using var mine = Scope(tenant);
+        await using var theirs = Scope(other);
+        var machines = await mine.ServiceProvider.GetRequiredService<IAssetDirectory>().FindManyAsync([first, second, Guid.CreateVersion7()], Ct);
+        var events = await mine.ServiceProvider.GetRequiredService<IMeterEvents>().OfMetersAsync([one, two], Ct);
+
+        machines.Select(m => (m.AssetId, m.Code, m.Sites.Single().SiteId)).Should().BeEquivalentTo([(first, "PEL-01", site), (second, "PEL-02", site)]);
+        events.Select(e => e.MeterId).Should().Equal(two, one);
+        (await theirs.ServiceProvider.GetRequiredService<IAssetDirectory>().FindManyAsync([first, second], Ct)).Should().BeEmpty();
+        (await theirs.ServiceProvider.GetRequiredService<IMeterEvents>().OfMetersAsync([one, two], Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
     [Trait("Story", "US-P2-AST-01")]
     [Trait("TestCase", "TC-P2-FO-009")]
     public async Task A_replacement_keeps_usage_continuous_by_an_offset_and_is_ledgered_with_its_reason_and_photos()

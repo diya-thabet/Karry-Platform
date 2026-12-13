@@ -55,14 +55,9 @@ public sealed class ConsumptionReading(IDispenseStore refuels, IAssetDirectory a
     public async Task<ConsumptionAssessment> AssessAsync(IReadOnlyList<RecordedRefuel> stored, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(stored);
-        var machines = new Dictionary<Guid, AssetSummary>();
-        foreach (var id in stored.Select(r => r.AssetId).Distinct())
-        {
-            if (await assets.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } machine)
-            {
-                machines[id] = machine;
-            }
-        }
+        // All at once: one refuel's judgement reads the whole company's, so a query per machine made each upload slow.
+        var found = await assets.FindManyAsync([.. stored.Select(r => r.AssetId).Distinct()], cancellationToken).ConfigureAwait(false);
+        var machines = found.ToDictionary(machine => machine.AssetId);
 
         var settings = await integrity.SettingsAsync(IntegrityRules.FuelConsumption, cancellationToken).ConfigureAwait(false);
         var limits = new AnomalyLimits
@@ -89,13 +84,8 @@ public sealed class ConsumptionReading(IDispenseStore refuels, IAssetDirectory a
     /// <summary>When each meter the refuels were read on did not count.</summary>
     private async Task<IReadOnlyList<MeterOutage>> OutagesAsync(IReadOnlyList<RecordedRefuel> stored, CancellationToken cancellationToken)
     {
-        var outages = new List<MeterOutage>();
-        foreach (var meter in stored.Select(r => r.MeterId).OfType<Guid>().Distinct())
-        {
-            var history = await events.OfMeterAsync(meter, cancellationToken).ConfigureAwait(false);
-            outages.AddRange(MeterOutage.Of(meter, history.Select(e => (e.Kind, e.OccurredAt))));
-        }
-
-        return outages;
+        IReadOnlyList<Guid> meters = [.. stored.Select(r => r.MeterId).OfType<Guid>().Distinct()];
+        var history = (await events.OfMetersAsync(meters, cancellationToken).ConfigureAwait(false)).ToLookup(e => e.MeterId);
+        return [.. meters.SelectMany(meter => MeterOutage.Of(meter, history[meter].Select(e => (e.Kind, e.OccurredAt))))];
     }
 }

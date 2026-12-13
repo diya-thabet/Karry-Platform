@@ -39,7 +39,7 @@ Phase 1 and 2 carry-overs and three owner inputs.
 | Field offline | 72 h offline test and the shift change burst (nightly, Phase 2) |
 | Public pages and API scan | ZAP baseline: the only anonymous page is the verification page; the contract scan covers every endpoint |
 | Dependencies | The nightly audit (npm, NuGet, Trivy) is clean since the December advisories were patched (#445) |
-| Demo | `Karry.Host demo-company` makes a company with 120 days of fuel records, shifts around the machine anomalies and some weighbridge tickets through the real upload (about 7 minutes; the 2-minute goal is not met) |
+| Demo | `Karry.Host demo-company` makes a company with 120 days of fuel records, shifts around the machine anomalies and some weighbridge tickets through the real upload (about 7 minutes at first, 4 to 5 since #463; the 2-minute goal is not met) |
 
 ## 3. Not proven, and why
 

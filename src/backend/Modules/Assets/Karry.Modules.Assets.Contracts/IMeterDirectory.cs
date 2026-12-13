@@ -35,6 +35,24 @@ public sealed record AssetSummary(Guid AssetId, string Code, string Type, IReadO
 public interface IAssetDirectory
 {
     Task<AssetSummary?> FindAsync(Guid assetId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The known machines among these, for a caller that needs many at once: the registry answers with one query (the
+    /// default asks one by one, which is enough for a stand-in).
+    /// </summary>
+    async Task<IReadOnlyList<AssetSummary>> FindManyAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken)
+    {
+        var found = new List<AssetSummary>();
+        foreach (var id in assetIds ?? throw new ArgumentNullException(nameof(assetIds)))
+        {
+            if (await FindAsync(id, cancellationToken).ConfigureAwait(false) is { } machine)
+            {
+                found.Add(machine);
+            }
+        }
+
+        return found;
+    }
 }
 
 /// <summary>
@@ -48,6 +66,18 @@ public interface IMeterEvents
 {
     /// <summary>The meter's events, oldest first (by when they happened).</summary>
     Task<IReadOnlyList<MeterEventSummary>> OfMeterAsync(Guid meterId, CancellationToken cancellationToken);
+
+    /// <summary>The events of several meters, each meter's oldest first: one query (the default asks meter by meter).</summary>
+    async Task<IReadOnlyList<MeterEventSummary>> OfMetersAsync(IReadOnlyCollection<Guid> meterIds, CancellationToken cancellationToken)
+    {
+        var events = new List<MeterEventSummary>();
+        foreach (var id in meterIds ?? throw new ArgumentNullException(nameof(meterIds)))
+        {
+            events.AddRange(await OfMeterAsync(id, cancellationToken).ConfigureAwait(false));
+        }
+
+        return events;
+    }
 }
 
 /// <summary>

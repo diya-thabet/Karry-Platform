@@ -109,7 +109,7 @@ already been red during the Opus period.
 | P3.12 | A case does not show evidence photos (needs your decision: who may see a photo through a case). Fixed since: grouping flags (#458), giving a case to someone else (#457), an assignee who could not read the site's flags (#455) |
 | P3.12 | Charts are hand-drawn SVG, not the ECharts library the architecture decision chose |
 | P3.14 | Quiet hours not built (TC-P3-NOT-002). No real SMS or WhatsApp provider |
-| P3.15 | The demo company takes about 7 minutes against a goal of 2. Shifts and tickets in it are a small sample |
+| P3.15 | The demo company took about 7 minutes against a goal of 2; about 4 to 5 since #463, still over. Shifts and tickets in it are a small sample |
 | P3.16a | The demo rehearsal script has never been run |
 | All of Phase 3 | No user help articles, although the Definition of Done asks for them (none exist for Opus's part either) (first five, fuel and weighing, in #456) |
 

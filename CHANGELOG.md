@@ -18,4 +18,5 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Changed
 
+- Sending a refuel from a tablet is faster for a company with many machines, and so is making the demo company (#463).
 - A case can only be given to someone allowed to handle cases at its site (#455).
