@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Mutation check per integrity rule (P3.7, P3.10): break one rule on purpose and see a test fail.
 
-Each mutation is one small change to the line that decides a weighbridge or fuel rule, with the test class that must
+Each mutation is one small change to the line that decides a field, weighbridge or fuel rule, with the test class that must
 catch it. The classes first run unchanged and must pass: otherwise a failure later would prove nothing. Then, for each
 mutation, its class runs and the rule is covered when a test of it really fails. A build error, or only tests that
 failed at 0 ms (the test host did not start), is inconclusive, never a success; such a run is tried again, up to three
 times, while a pass or a real failure is taken as it comes. The file is put back whatever happens.
 
-Needs Docker. About half an hour for all rules.
+Needs Docker. Long: each rule runs its whole test class, and every class runs once unchanged first.
 
 Usage: python3 tools/ci/rule_mutations.py [--rule RULE-WB-01 ...]
 """
@@ -24,6 +24,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODULES = "src/backend/Modules"
 WEIGHBRIDGE = f"{MODULES}/Weighbridge/Karry.Modules.Weighbridge"
 FUEL = f"{MODULES}/Fuel/Karry.Modules.Fuel"
+FIELD_OPS = f"{MODULES}/FieldOps/Karry.Modules.FieldOps"
+HOST_TESTS = "tests/Karry.Host.IntegrationTests"
 
 
 class Mutation(NamedTuple):
@@ -32,10 +34,13 @@ class Mutation(NamedTuple):
     old: str
     new: str
     caught_by: str
+    suite: str = ""
 
     @property
     def project(self) -> str:
-        return f"{WEIGHBRIDGE}.Tests" if "/Weighbridge/" in self.path else f"{FUEL}.Tests"
+        """The test project to run: the changed module's own, unless another suite is named."""
+        module = self.path.split("/")[3]
+        return self.suite or f"{MODULES}/{module}/Karry.Modules.{module}.Tests"
 
     @property
     def test_class(self) -> str:
@@ -50,9 +55,28 @@ def _patterns(rule: str, old: str, new: str) -> Mutation:
     return Mutation(rule, f"{FUEL}.Application/RefuelPatterns.cs", old, new, "RefuelPatternsTests")
 
 
+def _field(rule: str, old: str, new: str) -> Mutation:
+    return Mutation(rule, f"{FIELD_OPS}.Application/IntegrityFindings.cs", old, new, "ShiftEntryHandlersTests")
+
+
 DETECTION = f"{WEIGHBRIDGE}.Domain/TicketDetection.cs"
 
 MUTATIONS = (
+    Mutation("RULE-FO-01", f"{FIELD_OPS}.Domain/Continuity.cs", "expected != after.StartValue ?", "expected > after.StartValue ?", "ContinuityTests"),
+    Mutation("RULE-FO-02", f"{FIELD_OPS}.Domain/ShiftEntries.cs", "return delta < 0 ||", "return delta < -100 ||", "ShiftEntryHandlersTests"),
+    Mutation("RULE-FO-03", f"{FIELD_OPS}.Domain/ClockSkew.cs", "offset.Duration() > tolerance)", "offset.Duration() > tolerance * 1000)", "ClockSkewTests"),
+    _field("RULE-FO-04", "if (outside > margin)", "if (outside > margin * 1000)"),
+    _field("RULE-FO-05", "captured ? [] : [new Finding", "!captured ? [] : [new Finding"),
+    _field("RULE-FO-06", "var reused = others.Count > 0 || sameAsStart;", "var reused = others.Count > 100 || sameAsStart;"),
+    Mutation("RULE-FO-07", f"{MODULES}/Sync/Karry.Modules.Sync.Application/SyncUploads.cs", "foreach (var command in kept)\n",
+             "foreach (var command in kept.Skip(1000))\n", "SyncBatchesTests", HOST_TESTS),
+    Mutation("RULE-FO-08", f"{FIELD_OPS}.Application/MissingEnds.cs", "now - grace, Batch,", "now - LookBack, Batch,", "ShiftEntryHandlersTests"),
+    Mutation("RULE-FO-09", f"{MODULES}/Identity/Karry.Modules.Identity.Infrastructure/FieldSigners.cs", "r.SiteId == siteId", "r.SiteId != siteId",
+             "Api.FieldSignersTests"),
+    Mutation("RULE-FO-10", f"{FIELD_OPS}.Application/IntegrityFindings.cs", "Required: true } template", "Required: false } template",
+             "ChecklistSubmissionHandlersTests"),
+    Mutation("RULE-FO-11", f"{MODULES}/Integrity/Karry.Modules.Integrity.Application/Settlements.cs", "now - IntegrityFlag.SettleWithin,",
+             "now - IntegrityFlag.SettleWithin - IntegrityFlag.SettleWithin,", "FlagsTests"),
     Mutation("RULE-WB-01", DETECTION, "percent > tolerancePercent ?", "percent < tolerancePercent ?", "TicketDetectionTests"),
     Mutation("RULE-WB-02", DETECTION, "netKg > maxPayloadKg;", "netKg > maxPayloadKg + 100_000m;", "TicketDetectionTests"),
     Mutation("RULE-WB-03", DETECTION, ".TotalMinutes < minMinutes);", ".TotalMinutes < 0m);", "TicketIssuingTests"),

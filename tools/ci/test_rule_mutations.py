@@ -9,8 +9,8 @@ CATALOG = ROOT / "src/backend/Modules/Integrity/Karry.Modules.Integrity.Domain/R
 
 
 class MutationListTests(unittest.TestCase):
-    def test_every_weighbridge_and_fuel_rule_of_the_catalog_has_a_mutation(self):
-        catalog = set(re.findall(r'"(RULE-(?:WB|FUEL)-\d\d)"', CATALOG.read_text(encoding="utf-8")))
+    def test_every_field_weighbridge_and_fuel_rule_of_the_catalog_has_a_mutation(self):
+        catalog = set(re.findall(r'"(RULE-(?:FO|WB|FUEL)-\d\d)"', CATALOG.read_text(encoding="utf-8")))
 
         self.assertEqual(catalog, {m.rule for m in MUTATIONS})
 
@@ -74,9 +74,10 @@ class MutationClassTests(unittest.TestCase):
     def test_every_mutation_names_a_test_class_that_exists(self):
         for mutation in MUTATIONS:
             with self.subTest(mutation.rule):
-                source = ROOT / mutation.project / f"{mutation.caught_by}.cs"
+                # A class in a folder is named with its folder, as its namespace is ("Api.FieldSignersTests").
+                source = ROOT / mutation.project / f"{mutation.caught_by.replace('.', '/')}.cs"
 
-                self.assertIn(f"class {mutation.caught_by}", source.read_text(encoding="utf-8-sig"))
+                self.assertIn(f"class {mutation.caught_by.rsplit('.', 1)[-1]}", source.read_text(encoding="utf-8-sig"))
 
 
 if __name__ == "__main__":
