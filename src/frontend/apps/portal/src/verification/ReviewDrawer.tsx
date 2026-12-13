@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ApiError } from "@karry/api-client";
-import { useTranslation } from "@karry/i18n";
+import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, Dialog, SelectField, Sheet, StatusChip, TextAreaField, TextField, useToast } from "@karry/ui";
 import { useAccess, useApi, useWithStepUp } from "../app/api";
 import { useSiteNames } from "../assets/api";
 import { handlesVersionConflict } from "../app/conflicts";
 import { EntryEvidence } from "./EntryEvidence";
-import { correctedFields, explanationOk, ItemsReviewPermission, rejectionReasons, SecondApprovePermission } from "./decisions";
+import { correctedFields, explanationOk, ItemsReviewPermission, rejectionReasons, SecondApprovePermission, typedFigure } from "./decisions";
 import { EntriesReadPermission, queueKey, useMachineCodes, type QueueRow, type ShiftEntry } from "./queue";
 import { ShiftReportButton } from "./ShiftReportButton";
 
@@ -145,10 +145,10 @@ function RejectDialog({ open, onClose, itemId, version, decision, done }: Dialog
 }
 
 function CorrectDialog({ open, onClose, itemId, version, entry, decision, done }: DialogProps & { entry: ShiftEntry }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useApi();
   const withStepUp = useWithStepUp();
-  const text = (value: number | string | null) => (value === null ? "" : String(value));
+  const text = (value: number | string | null) => typedFigure(value, intlLocale(i18n.language));
   const [typed, setTyped] = useState({
     startValue: text(entry.startValue), endValue: text(entry.endValue), fuelStartPercent: text(entry.fuelStartPercent), fuelEndPercent: text(entry.fuelEndPercent),
   });

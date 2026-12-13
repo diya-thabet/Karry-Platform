@@ -65,7 +65,7 @@ export function MaterialsPage() {
             ),
           },
           { key: "kind", header: t("portal.materials.kind"), cell: (material) => t(`portal.materials.kind.${material.kind}`) },
-          ...materialStates.map((state) => ({ key: state, header: t(`portal.materials.density.${state}`), cell: (material: Material) => density(material, state), numeric: true })),
+          ...materialStates.map((state) => ({ key: state, header: `${t(`portal.materials.density.${state}`)} (t/m³)`, cell: (material: Material) => density(material, state), numeric: true })),
           { key: "status", header: t("portal.materials.status"), cell: (material) => <MaterialStatus material={material} /> },
         ]}
       />
@@ -443,7 +443,7 @@ function Densities({ material, today }: { material: Material; today: string }) {
               </span>
             ),
           },
-          ...materialStates.map((state) => ({ key: state, header: t(`portal.materials.density.${state}`), cell: (version: DensityVersion) => optional(version[state]) })),
+          ...materialStates.map((state) => ({ key: state, header: `${t(`portal.materials.density.${state}`)} (t/m³)`, cell: (version: DensityVersion) => optional(version[state]) })),
           { key: "moisture", header: t("portal.materials.moisture"), cell: (version) => percent(version.moisture) },
           { key: "swell", header: t("portal.materials.swell"), cell: (version) => percent(version.swell) },
           ...(editable ? [{

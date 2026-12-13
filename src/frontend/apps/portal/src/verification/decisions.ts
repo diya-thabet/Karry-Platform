@@ -50,3 +50,16 @@ export function correctedFields(entry: ShiftEntry, typed: Record<"startValue" | 
 
   return changed;
 }
+
+/**
+ * A recorded figure as the reader would type it, to start a correction from: with a decimal comma where the language
+ * writes one. Digits stay Latin in every language, as the correction's fields read them.
+ */
+export function typedFigure(value: number | string | null, locale: string): string {
+  if (value === null) {
+    return "";
+  }
+
+  const comma = new Intl.NumberFormat(locale).formatToParts(1.5).some((part) => part.type === "decimal" && part.value === ",");
+  return comma ? String(value).replace(".", ",") : String(value);
+}
