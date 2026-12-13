@@ -13,12 +13,12 @@ const earlier = shiftEntry({ id: id(0xe100), startedAt: "2026-11-22T22:00:00Z", 
 const entry = shiftEntry();
 const item = reviewItem();
 
-async function openReview(api: ReturnType<typeof fakeApi>) {
-  const i18n = await createI18n({ language: "en", pseudo: false });
+async function openReview(api: ReturnType<typeof fakeApi>, language: "en" | "fr" = "en") {
+  const i18n = await createI18n({ language, pseudo: false });
   const auth = await signedInAuth({ stepUp: true });
   render(<App i18n={i18n} auth={auth} api={api.client} history={createMemoryHistory({ initialEntries: ["/review"] })} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Review the entry of PEL-01" }));
-  return screen.findByRole("dialog", { name: "Review an entry" });
+  fireEvent.click(await screen.findByRole("button", { name: i18n.t("portal.review.openEntry", { machine: "PEL-01" }) }));
+  return screen.findByRole("dialog", { name: i18n.t("portal.review.detail.title") });
 }
 
 function setup(overrides: { permissions?: string[]; items?: ReturnType<typeof reviewItem>[]; correctionWaits?: boolean } = {}) {
@@ -58,6 +58,16 @@ describe("deciding on an entry (US-P2-VER-02 … 04, ADR-0038 §4)", () => {
 
     expect(await screen.findByText("Entry rejected: the operator sees why at the next sync")).toBeInTheDocument();
     expect(api.decisions).toEqual([{ action: "reject", ifMatch: '"1"', body: { reasonCode: "wrong_reading", comment: "The end photo shows 1 248, not 1 250." } }]);
+  });
+
+  it("fills the correction with the decimal comma a French reader types, and sends nothing for it untouched (W-12)", async () => {
+    const panel = await openReview(setup(), "fr");
+
+    fireEvent.click(await within(panel).findByRole("button", { name: "Corriger" }));
+    const dialog = await screen.findByRole("dialog", { name: "Corriger" });
+
+    expect(within(dialog).getByRole("textbox", { name: "Début (h)" })).toHaveValue("1242,5");
+    expect(within(dialog).getByRole("button", { name: "Corriger" })).toBeDisabled();
   });
 
   it("sends only the values changed with the reason, and says when the correction waits for another person", async () => {
