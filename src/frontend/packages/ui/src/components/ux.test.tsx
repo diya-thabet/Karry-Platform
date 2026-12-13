@@ -7,6 +7,7 @@ import { Checkbox } from "./Checkbox";
 import { DataTable } from "./DataTable";
 import { StatCard } from "./Layout";
 import { Menu } from "./Menu";
+import { SelectField } from "./SelectField";
 import { PageSkeleton } from "./Skeleton";
 import { EmptyState } from "./States";
 import { ToastProvider, useToast } from "./Toast";
@@ -185,5 +186,18 @@ describe("remembered choices (UX-24)", () => {
 
     expect(() => { rememberChoice("karry.test", "red"); }).not.toThrow();
     expect(rememberedChoice("karry.test", isColour)).toBeNull();
+  });
+});
+
+describe("a long list in a drop-down", () => {
+  // jsdom lays nothing out: the browser tests click the far end of such a list. This holds the two classes that let it scroll.
+  it("is no taller than the room on the screen, so that its far end can be reached", async () => {
+    const i18n = await createI18n({ language: "en", pseudo: false });
+    const options = Array.from({ length: 150 }, (_, index) => ({ value: String(index), label: `Choice ${String(index)}` }));
+    render(<I18nProvider i18n={i18n}><SelectField label="Pick" options={options} /></I18nProvider>);
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Pick" }));
+
+    expect(screen.getByRole("listbox")).toHaveClass("max-h-[var(--radix-select-content-available-height)]");
   });
 });
