@@ -741,6 +741,7 @@
   "portal.company.logoRemoved": "Logo removed.",
   "portal.company.legalName": "Legal name",
   "portal.company.colour": "Brand colour",
+  "portal.company.colourPick": "Pick the brand colour",
   "portal.company.colourHint": "Written #RRGGBB, dark enough for white text. Leave empty for Karry's colour.",
   "portal.company.language": "Default language",
   "portal.company.currency": "Functional currency",

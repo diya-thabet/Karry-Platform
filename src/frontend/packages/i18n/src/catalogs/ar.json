@@ -741,6 +741,7 @@
   "portal.company.logoRemoved": "تمت إزالة الشعار.",
   "portal.company.legalName": "الاسم القانوني",
   "portal.company.colour": "لون العلامة",
+  "portal.company.colourPick": "اختيار لون العلامة",
   "portal.company.colourHint": "يُكتب بالصيغة #RRGGBB، وداكن بما يكفي للنص الأبيض. اتركه فارغًا لاستخدام لون Karry.",
   "portal.company.language": "اللغة الافتراضية",
   "portal.company.currency": "العملة الوظيفية",

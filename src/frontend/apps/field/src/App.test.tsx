@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { generateDeviceKey, importPinKey, publicJwk } from "@karry/crypto";
 import { createI18n, pseudoClose, pseudoOpen } from "@karry/i18n";
@@ -64,6 +64,19 @@ describe("enrollment screen (US-P1-OFF-02 AC1)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Enregistrer cette tablette" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Code d’enregistrement/)).toHaveValue("K7QM-2XRA-9D4T-WB3N");
     expect(screen.queryByLabelText(/Entreprise/)).not.toBeInTheDocument();
+  });
+
+  it("lets the language be chosen before the tablet is enrolled, and on the unlock screen (W-12)", async () => {
+    await renderField(environment());
+
+    fireEvent.click(await screen.findByRole("combobox", { name: "Langue" }));
+    fireEvent.click(await screen.findByRole("option", { name: "English" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Enrol this tablet" })).toBeInTheDocument();
+    cleanup();
+    await renderField(await enrolled());
+    expect(await screen.findByRole("combobox", { name: "Langue" })).toBeInTheDocument();
+    localStorage.clear();
   });
 
   it("enrols with the typed code and name, then asks who uses the tablet", async () => {
