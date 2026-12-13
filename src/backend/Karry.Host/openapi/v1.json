@@ -12838,6 +12838,57 @@
         }
       }
     },
+    "/api/v1/integrity/cases/{caseId}/assignees": {
+      "get": {
+        "tags": [
+          "CaseEndpoints"
+        ],
+        "operationId": "ListIntegrityCaseAssignees",
+        "parameters": [
+          {
+            "name": "caseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseAssigneesResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrity/cases/{caseId}/assignee": {
       "put": {
         "tags": [
@@ -16115,6 +16166,36 @@
             ]
           }
         }
+      },
+      "CaseAssigneesResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaseCandidate"
+            }
+          }
+        }
+      },
+      "CaseCandidate": {
+        "required": [
+          "subject",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "Someone a case may be given to."
       },
       "CaseCommentResponse": {
         "required": [

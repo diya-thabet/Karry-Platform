@@ -4,8 +4,17 @@ using Microsoft.EntityFrameworkCore;
 namespace Karry.Modules.Identity.Infrastructure;
 
 /// <summary>Row-level security keeps the lookup inside the current company.</summary>
-internal sealed class UserNames(IdentityDbContext db) : IUserNames
+internal sealed class UserNames(IdentityDbContext db) : IUserNames, IUserRoster
 {
+    public async Task<IReadOnlyDictionary<string, string>> EveryoneAsync(CancellationToken cancellationToken)
+    {
+        var people = await db.Users.AsNoTracking()
+            .Where(u => u.Subject != null)
+            .Select(u => new { Subject = u.Subject!, u.FirstName, u.LastName })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return people.ToDictionary(p => p.Subject, p => $"{p.FirstName} {p.LastName}", StringComparer.Ordinal);
+    }
+
     public async Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(subjects);

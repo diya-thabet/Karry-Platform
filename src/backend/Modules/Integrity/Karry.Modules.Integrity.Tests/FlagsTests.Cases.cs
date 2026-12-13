@@ -132,6 +132,27 @@ public sealed partial class FlagsTests
 
     [Fact]
     [Trait("Story", "US-P3-INT-01")]
+    public async Task A_case_offers_the_people_it_may_be_given_to_and_nobody_else()
+    {
+        var tenant = await ProvisionAsync();
+        var (mine, theirs) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        host.SiteOf[IntegrityHost.SiteManager] = mine;
+        await FindAsync(tenant, new FlagSubject("fuel_dispense", Guid.CreateVersion7()), mine);
+        await FindAsync(tenant, new FlagSubject("fuel_dispense", Guid.CreateVersion7()), theirs);
+        var flags = await ListAsync(tenant, "");
+        async Task<string> CaseOnAsync(Guid site) => $"{Cases}/{Id((await CaseAsync(new(tenant, HttpMethod.Post, Cases, new { title = "Case", flagIds = flags.Where(f => f.GetProperty("siteId").GetGuid() == site).Select(Id).ToArray() }))).GetProperty("case"))}/assignees";
+        var (near, far) = (await CaseOnAsync(mine), await CaseOnAsync(theirs));
+        async Task<IEnumerable<string?>> OfferedAsync(string path) =>
+            (await CaseAsync(new(tenant, HttpMethod.Get, path))).GetProperty("items").EnumerateArray().Select(p => p.GetProperty("subject").GetString());
+
+        (await OfferedAsync(near)).Should().Equal("admin-1", "admin-2", IntegrityHost.SiteManager);
+        (await OfferedAsync(far)).Should().Equal("admin-1", "admin-2");
+        (await RefusedAsync(new(tenant, HttpMethod.Get, far) { Subject = IntegrityHost.SiteManager })).Status.Should().Be(HttpStatusCode.NotFound);
+        (await RefusedAsync(new(tenant, HttpMethod.Get, near) { Subject = IntegrityHost.Operator })).Status.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    [Trait("Story", "US-P3-INT-01")]
     public async Task A_resolved_flag_about_a_truck_is_raised_again_when_the_rule_finds_it_again()
     {
         var tenant = await ProvisionAsync();

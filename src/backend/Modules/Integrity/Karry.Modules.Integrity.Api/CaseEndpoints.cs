@@ -73,6 +73,8 @@ public sealed record CaseFileResponse(CaseResponse Case, IReadOnlyList<Integrity
 
 public sealed record CaseListResponse(IReadOnlyList<CaseResponse> Items);
 
+public sealed record CaseAssigneesResponse(IReadOnlyList<CaseCandidate> Items);
+
 /// <summary>What a change to an existing case comes with.</summary>
 public sealed class CaseChange
 {
@@ -93,6 +95,8 @@ internal static class CaseEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest).WithName("ListIntegrityCases");
         endpoints.MapGet("/cases/{caseId:guid}", ReadAsync).RequirePermission(IntegrityPermissions.FlagsRead)
             .ProducesProblem(StatusCodes.Status404NotFound).WithName("ReadIntegrityCase");
+        endpoints.MapGet("/cases/{caseId:guid}/assignees", AssigneesAsync).RequirePermission(IntegrityPermissions.CasesManage)
+            .ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status404NotFound).WithName("ListIntegrityCaseAssignees");
         Refusals(endpoints.MapPost("/cases", OpenAsync).RequirePermission(IntegrityPermissions.CasesManage)).WithName("OpenIntegrityCase");
         Refusals(endpoints.MapPut("/cases/{caseId:guid}/assignee", AssignAsync).RequirePermission(IntegrityPermissions.CasesManage))
             .WithName("AssignIntegrityCase");
@@ -119,6 +123,13 @@ internal static class CaseEndpoints
     private static async Task<Results<Ok<CaseFileResponse>, ProblemHttpResult>> ReadAsync(
         Guid caseId, [FromServices] CaseOperations cases, CancellationToken cancellationToken) =>
         Answer(await cases.ReadAsync(new IntegrityCaseId(caseId), cancellationToken).ConfigureAwait(false));
+
+    private static async Task<Results<Ok<CaseAssigneesResponse>, ProblemHttpResult>> AssigneesAsync(
+        Guid caseId, [FromServices] CaseCandidates candidates, CancellationToken cancellationToken)
+    {
+        var offered = await candidates.OfAsync(new IntegrityCaseId(caseId), cancellationToken).ConfigureAwait(false);
+        return offered.IsSuccess ? TypedResults.Ok(new CaseAssigneesResponse(offered.Value)) : offered.Error.ToProblem();
+    }
 
     private static async Task<Results<Ok<CaseFileResponse>, ProblemHttpResult>> OpenAsync(
         NewCaseInput request, [FromServices] CaseOperations cases, CancellationToken cancellationToken) =>

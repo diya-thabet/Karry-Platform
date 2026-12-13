@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { useAuth } from "@karry/auth";
 import { useTranslation } from "@karry/i18n";
 import { Button, ErrorState, PageHeader, PageSkeleton, SelectField, TextAreaField } from "@karry/ui";
 import { useAccess, useApi, useWithStepUp } from "../app/api";
 import { Trail } from "../shell/Trail";
+import { Assignee } from "./Assignee";
 import { flagExplanation, FlagsSettlePermission, type IntegrityFlag } from "./api";
 import { caseResolutions, CasesManagePermission, useCaseChange, useCaseFile, type CaseFile } from "./casesApi";
 import { CaseState } from "./CasesPage";
@@ -58,26 +58,6 @@ function Flags({ flags }: { flags: IntegrityFlag[] }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Takes the case, or gives it back: the person signed in is the only one the portal can name here. */
-function Assignee({ file }: { file: CaseFile }) {
-  const { t } = useTranslation();
-  const api = useApi();
-  const { user } = useAuth();
-  const mine = file.case.assignee === user?.subject;
-  const assign = useCaseChange<string | null>(file.case.id, async (assignee) => (await api.PUT("/api/v1/integrity/cases/{caseId}/assignee", {
-    params: { path: { caseId: file.case.id } }, headers: { "If-Match": file.case.version }, body: { assignee },
-  })).data, t("portal.integrity.case.saved"));
-
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span>{t(mine ? "portal.integrity.case.mine" : file.case.assignee ? "portal.integrity.case.assigned" : "portal.integrity.case.unassigned")}</span>
-      <Button variant="secondary" loading={assign.isPending} onClick={() => { assign.mutate(mine ? null : (user?.subject ?? null)); }}>
-        {t(mine ? "portal.integrity.case.release" : "portal.integrity.case.take")}
-      </Button>
-    </div>
   );
 }
 
