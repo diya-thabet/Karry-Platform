@@ -76,8 +76,8 @@ two for fuel (a tank dip, the fuel dashboard) besides the weighbridge reversal. 
 delivery, other fuel use, integrity cases, monthly report, data export, help or message log. These are covered by
 component and server tests only. So P3.9's "done when" (the demo refuel runs end to end) is not proven.
 
-**Partly fixed in #452:** the refuel, delivery and other use now run in the browser, and the integrity case since #453. The monthly report,
-export, help and message log still do not.
+**Partly fixed in #452:** the refuel, delivery and other use now run in the browser, and the integrity case since #453. The export, help and
+message log followed in #467; only the monthly report has none.
 
 ### 4.3 Mutation checks were planned and not recorded
 
@@ -236,7 +236,7 @@ demo script and the draft exit review. Tests: `WeighbridgePeakTests`.
 In this order, none of it needs you:
 
 1. ✅ Done in #451 ([§4.1](#41-the-refuel-screen-does-less-than-promised-p39); the portal's part of W-8 followed in #461): show the last refuel and last meter reading on the refuel screen, including shift entries.
-2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). Still to do: the monthly report, which is not practical yet: an hourly job makes last month's report only between 07:00 and noon company time, and only when that month has records, so a browser test would need a way to trigger it.
+2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). ✅ export, help and message log (#467). Still to do: the monthly report, which is not practical yet: an hourly job makes last month's report only between 07:00 and noon company time, and only when that month has records, so a browser test would need a way to trigger it.
 3. ✅ Mutation checks for the weighbridge and fuel rules, 16 of 16 caught (#454).
 4. P3.12 case gaps: ✅ who a case can be assigned to (#455). ✅ giving a case to a colleague from the screen (#457). ✅ grouping flags from the screen (#458). Still to do: photos on a case.
 5. ✅ First help articles, fuel and weighing, French and English ([08-user-help](../../08-user-help/README.md), #456). Then the office tasks: alerts and cases, ticket reversals, other fuel use (#459). Still to do: screenshots.
