@@ -1,4 +1,4 @@
-import { useTranslation } from "@karry/i18n";
+import { intlLocale, useTranslation } from "@karry/i18n";
 import { SelectField } from "@karry/ui";
 import { recordName, recordTypes } from "./records";
 
@@ -8,7 +8,7 @@ const any = "any";
 export function RecordTypeField({ value, onChange }: { value: string; onChange: (type: string) => void }) {
   const { t, i18n } = useTranslation();
   const named = recordTypes.map((type) => ({ value: type, label: recordName(t, type) }));
-  named.sort((a, b) => a.label.localeCompare(b.label, i18n.language));
+  named.sort((a, b) => a.label.localeCompare(b.label, intlLocale(i18n.language)));
 
   return (
     <SelectField
