@@ -66,6 +66,15 @@ test.describe("sign-in (US-P1-IAM-01, US-P1-IAM-02)", () => {
     await expect(page.getByRole("button", { name: "Signed in as Demo Commercial" })).toBeVisible();
   });
 
+  test("a first visit through the website's `?lang=en` link reads English from the sign-in page to the portal", async ({ page }) => {
+    await page.goto(`${portal("demo-carriere-b")}/?lang=en`);
+
+    await expect(page.getByRole("heading", { name: "Sign in to Karry" })).toBeVisible();
+    await signIn(page, "commercial@demo-carriere-b.karry.test");
+
+    await expect(page.getByRole("button", { name: "Signed in as Demo Commercial" })).toBeVisible();
+  });
+
   test("TC-P1-IAM-002: a privileged user must set up two-step sign-in and never reaches the portal before", async ({ page }) => {
     await page.goto(portal("demo-carriere-a"));
 

@@ -10,6 +10,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 - Several alerts of one site can be put into one case from the alerts screen (#458).
 - A case can be given to a colleague, picked from the people allowed to handle cases at its site (#457).
 - Help articles in French and English for fuel, weighing, alerts, ticket reversals and other fuel use (#456, #459).
+- A link to the portal ending in `?lang=fr`, `en` or `ar` opens it, sign-in page included, in that language for a
+  first-time visitor (#460).
 - The refuel screen on the tablet shows the machine's last refuel, its last meter reading and its tank size (#451).
 
 ### Changed

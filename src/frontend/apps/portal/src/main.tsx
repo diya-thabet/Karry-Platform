@@ -4,7 +4,7 @@ import { createApiClient } from "@karry/api-client";
 import { createAuth } from "@karry/auth";
 import { createI18n, resolveLanguage } from "@karry/i18n";
 import { initErrorTracking } from "@karry/observability";
-import { savedLanguage } from "@karry/ui";
+import { rememberAddressLanguage, savedLanguage } from "@karry/ui";
 import { App } from "./App";
 import { isVerifyPath, verifyAddress } from "./verify/verify";
 import "./index.css";
@@ -16,7 +16,9 @@ initErrorTracking({
   app: "portal",
 });
 
-// Company default language arrives with tenant settings (P1.11); until then: user choice, browser, French.
+// Company default language arrives with tenant settings (P1.11); until then: user choice (or, on a first visit, the
+// website's `?lang=`), browser, French. The sign-in page follows (`ui_locales`).
+rememberAddressLanguage(window.location.search);
 const language = resolveLanguage({ user: savedLanguage(), browser: navigator.languages });
 const i18n = await createI18n({ language, pseudo: import.meta.env.VITE_PSEUDO_LOCALE === "1" });
 

@@ -17,7 +17,7 @@ export { EmptyState, ErrorState, UpgradeCard } from "./components/States";
 export { DataTable, type Column } from "./components/DataTable";
 export { ListDetailPage } from "./components/ListDetailPage";
 export { ToastProvider, useToast } from "./components/Toast";
-export { chooseLanguage, LanguageSwitcher, savedLanguage, ThemeSwitcher } from "./components/Switchers";
+export { chooseLanguage, LanguageSwitcher, rememberAddressLanguage, savedLanguage, ThemeSwitcher } from "./components/Switchers";
 export { rememberChoice, rememberedChoice } from "./remembered";
 export { Card, PageHeader, StatCard } from "./components/Layout";
 export { Menu, type MenuAction, type MenuChoice, type MenuEntry, type MenuOption } from "./components/Menu";
