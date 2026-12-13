@@ -15,7 +15,7 @@ The sales demo has five steps. This page says, for each, where it is in the prod
 the generated demo company has that data today. **It has not been run in a real browser yet**: that run needs a person
 at the screen (the owner), and the result is written in the last column.
 
-Make the company: `Karry.Host demo-company` (about 7 minutes; it prints the slug), then sign in as its administrator.
+Make the company: `Karry.Host demo-company` (about 5 minutes; it prints the slug), then sign in as its administrator.
 
 | # | Step | Where | Data it needs | In the generated company today | Rehearsed |
 |---|---|---|---|---|---|

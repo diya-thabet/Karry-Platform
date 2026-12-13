@@ -32,6 +32,15 @@ internal sealed class MeterEvents(AssetsDbContext db) : IMeterEvents
         [.. (await db.MeterEvents.AsNoTracking().Where(e => e.MeterId == new MeterId(meterId)).OrderBy(e => e.OccurredAt).ThenBy(e => e.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false)).Select(Summary)];
 
+    public async Task<IReadOnlyList<MeterEventSummary>> OfMetersAsync(IReadOnlyCollection<Guid> meterIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(meterIds);
+        var wanted = meterIds.Select(id => new MeterId(id)).ToList();
+        var events = await db.MeterEvents.AsNoTracking().Where(e => wanted.Contains(e.MeterId)).OrderBy(e => e.OccurredAt).ThenBy(e => e.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. events.Select(Summary)];
+    }
+
     public static MeterEventSummary Summary(MeterEvent e) => new(e.Id, e.MeterId.Value, MeterRules.EventKindCode(e.Kind), e.OccurredAt, e.ValueBefore, e.ValueAfter);
 }
 
@@ -63,8 +72,17 @@ internal sealed class AssetDirectory(AssetsDbContext db) : IAssetDirectory
     public async Task<AssetSummary?> FindAsync(Guid assetId, CancellationToken cancellationToken)
     {
         var asset = await db.Assets.AsNoTracking().SingleOrDefaultAsync(a => a.Id == new AssetId(assetId), cancellationToken).ConfigureAwait(false);
-        return asset is null
-            ? null
-            : new AssetSummary(assetId, asset.Code, asset.Type, [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))]) { FuelTankLitres = asset.FuelTankLitres };
+        return asset is null ? null : Summary(asset);
     }
+
+    public async Task<IReadOnlyList<AssetSummary>> FindManyAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(assetIds);
+        var wanted = assetIds.Select(id => new AssetId(id)).ToList();
+        var found = await db.Assets.AsNoTracking().Where(a => wanted.Contains(a.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. found.Select(Summary)];
+    }
+
+    private static AssetSummary Summary(Asset asset) =>
+        new(asset.Id.Value, asset.Code, asset.Type, [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))]) { FuelTankLitres = asset.FuelTankLitres };
 }
