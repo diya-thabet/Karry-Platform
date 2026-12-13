@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { intlLocale, languageDirection, useTranslation } from "@karry/i18n";
+import { type Language, intlLocale, languageDirection, useTranslation } from "@karry/i18n";
 import { Button, Checkbox, DataTable, EmptyState, PageHeader, PageSkeleton, SelectField, StatusChip, TextField, useToast } from "@karry/ui";
 import { useAccess, useApi, useCurrentTenant, useWithStepUp } from "../app/api";
 import { useAssetTypes } from "../assets/api";
@@ -284,7 +284,7 @@ function ItemEditor({ draft, number, count, languages, problem, onChange, onMove
 
 /** The versions published so far, newest first (US-P2-FO-03 AC2): each stays as it was; a submission names its version. */
 function Versions({ versions }: { versions: Checklist[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const dateTime = useDateTime();
   return (
     <section className="flex flex-col gap-3">
@@ -298,7 +298,7 @@ function Versions({ versions }: { versions: Checklist[] }) {
           { key: "version", header: t("portal.checklists.version"), cell: (checklist) => String(checklist.version), numeric: true },
           { key: "published", header: t("portal.checklists.publishedAt"), cell: (checklist) => dateTime(checklist.publishedAt) },
           { key: "required", header: t("portal.checklists.required"), cell: (checklist) => <Required checklist={checklist} /> },
-          { key: "items", header: t("portal.checklists.items"), cell: (checklist) => checklist.items.map((item) => item.code).join(", ") },
+          { key: "items", header: t("portal.checklists.items"), cell: (checklist) => checklist.items.map((item) => textOf(item, i18n.language as Language)).join(" · ") },
         ]}
       />
     </section>

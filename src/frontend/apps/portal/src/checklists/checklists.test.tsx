@@ -100,8 +100,9 @@ describe("checklist builder (US-P2-FO-03)", () => {
       },
     }]);
     const versions = screen.getByRole("table", { name: "Versions" });
-    expect(within(versions).getByText("lights, brakes, horn")).toBeInTheDocument();
-    expect(within(versions).getByText("brakes, lights")).toBeInTheDocument();
+    // W-12: each version lists what its points say, in the reader's language where there is one, never their codes.
+    expect(within(versions).getByText("Lights · Brakes · Horn")).toBeInTheDocument();
+    expect(within(versions).getByText("Brakes · Lights")).toBeInTheDocument();
   });
 
   it("refuses an item whose text gives the code of another before asking the API", async () => {
@@ -109,11 +110,11 @@ describe("checklist builder (US-P2-FO-03)", () => {
     await renderAt("/settings/checklists/excavator", api);
 
     fireEvent.click(await screen.findByRole("button", { name: "Add an item" }));
-    // The code is made from the text ("Brakes" → brakes), which item 2 already has.
+    // The code is made from the text ("Brakes" → brakes), which item 2 already has; the person only sees the wording (W-12).
     fireEvent.change(within(screen.getByRole("listitem", { name: "Item 3" })).getByRole("textbox", { name: "Text in Français" }), { target: { value: "Brakes" } });
     fireEvent.click(screen.getByRole("button", { name: "Publish version 2" }));
 
-    expect(await screen.findByText("Another item has this code.")).toBeInTheDocument();
+    expect(await screen.findByText("Another point has the same wording.")).toBeInTheDocument();
     expect(api.writes()).toEqual([]);
   });
 });
