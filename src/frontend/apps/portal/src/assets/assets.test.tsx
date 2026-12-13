@@ -238,7 +238,10 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reissue the label" }));
     expect(api.writes().filter((w) => w.path.endsWith("/label"))).toEqual([]);
     fireEvent.click(await screen.findByRole("button", { name: "Reissue" }));
-    expect(await screen.findByText("KRY1:NEWLABELTOKENAAAAAAAAAAA")).toBeInTheDocument();
+    // W-12: what the label encodes is there for support, folded away from everyday reading.
+    const code = await screen.findByText("KRY1:NEWLABELTOKENAAAAAAAAAAA");
+    expect(code.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByText("Show the code in the label")).toBeInTheDocument();
 
     expect(api.writes().map((w) => [w.method, w.path, w.body])).toEqual([
       ["PUT", `/api/v1/assets/${pel.id}/photo`, null],

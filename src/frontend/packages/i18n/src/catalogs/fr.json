@@ -1149,6 +1149,7 @@
   "portal.assets.photoRemoved": "Photo supprimée.",
   "portal.assets.label": "Étiquette QR",
   "portal.assets.labelHint": "L'étiquette ne fonctionne que dans votre entreprise. Réémettez-la si elle est perdue : l'ancienne cesse de fonctionner.",
+  "portal.assets.labelCode": "Voir le code de l’étiquette",
   "portal.assets.printLabel": "Imprimer l'étiquette",
   "portal.assets.printLabels": "Imprimer des étiquettes",
   "portal.assets.printHint": "{count, plural, one {# étiquette} other {# étiquettes}} sur des planches A4 de 3 × 8 étiquettes (70 × 37 mm).",

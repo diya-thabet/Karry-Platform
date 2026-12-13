@@ -190,8 +190,11 @@ export function LabelPanel({ asset }: { asset: Asset }) {
   return (
     <section aria-labelledby="asset-label" className="flex flex-col gap-3 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)]">
       <h2 id="asset-label" className="text-base font-semibold">{t("portal.assets.label")}</h2>
-      <p className="break-all font-mono" translate="no">{asset.label}</p>
       <p className="text-sm text-text-muted">{t("portal.assets.labelHint")}</p>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-primary underline-offset-4 hover:underline">{t("portal.assets.labelCode")}</summary>
+        <p className="mt-2 break-all font-mono" translate="no">{asset.label}</p>
+      </details>
       {can(AssetsManagePermission) && (
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => { setPrinting(true); }}>{t("portal.assets.printLabel")}</Button>
