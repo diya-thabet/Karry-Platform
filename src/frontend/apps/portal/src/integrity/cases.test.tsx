@@ -17,8 +17,8 @@ const flag: IntegrityFlag = {
   details: { asset: "CAM-2", meterKind: "km", rate: "0.8", expected: "0.5", percent: "60", source: "asset", samples: "9", estimated: "no" },
 };
 
-async function renderAt(path: string, permissions: string[], language: "fr" | "en" | "ar" | "emk" | "nqo" = "en") {
-  const api = fakeApi({ permissions, sites: [nord], integrityFlags: [flag] });
+async function renderAt(path: string, permissions: string[], language: "fr" | "en" | "ar" | "emk" | "nqo" = "en", flags: IntegrityFlag[] = [flag]) {
+  const api = fakeApi({ permissions, sites: [nord], integrityFlags: flags });
   const i18n = await createI18n({ language, pseudo: false });
   const auth = await signedInAuth({ stepUp: true });
   render(<App i18n={i18n} auth={auth} api={api.client} history={createMemoryHistory({ initialEntries: [path] })} />);
@@ -58,6 +58,33 @@ describe("integrity cases (US-P3-INT-01 AC3)", () => {
 
     expect(await screen.findByText("Handled by Awa Camara")).toBeInTheDocument();
     expect(api.writes().at(-1)?.body).toEqual({ assignee: "colleague-1" });
+  });
+
+  const second: IntegrityFlag = { ...flag, id: "0192f0c1-0000-7000-8000-00000000f002", details: { ...flag.details, asset: "CAM-3" } };
+
+  async function pickBoth(flags: IntegrityFlag[]) {
+    const rendered = await renderAt("/assets/integrity", handler, "en", flags);
+    for (const box of await screen.findAllByRole("checkbox", { name: "Group" })) {
+      fireEvent.click(box);
+    }
+
+    return rendered;
+  }
+
+  it("opens one case about several flags of a site", async () => {
+    const { api } = await pickBoth([flag, second]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Open one case (2)" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Fuel use far above normal" })).toBeInTheDocument();
+    expect(api.writes()[0]?.body).toEqual({ title: "Fuel use far above normal", flagIds: [flag.id, second.id], assignee: null });
+  });
+
+  it("does not group flags of two sites", async () => {
+    await pickBoth([flag, { ...second, siteId: "0192f0c1-0000-7000-8000-00000000aaaa" }]);
+
+    expect(screen.getByText("A case holds the flags of one site only.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open one case (2)" })).toBeDisabled();
   });
 
   it("offers no way to open, take or resolve a case to a reader", async () => {

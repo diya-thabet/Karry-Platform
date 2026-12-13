@@ -8,6 +8,7 @@ import { useSiteNames } from "../assets/api";
 import { Trail } from "../shell/Trail";
 import { FlagCase } from "./FlagCase";
 import { FlagLinks } from "./FlagLinks";
+import { useGrouping } from "./useGrouping";
 import { Settlement } from "./Settlement";
 import { closeReason, FlagsReadPermission, flagExplanation, flagsKey, RulesManagePermission, severityStatus, type IntegrityFlag } from "./api";
 
@@ -58,6 +59,7 @@ export function FlagsPage() {
   const [rule, setRule] = useState(asked ?? "");
   const flags = useFlags(status, siteId, rule);
   const rows = flags.data?.pages.flatMap((page) => page.items) ?? [];
+  const grouping = useGrouping(rows);
   const at = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const subject = (flag: IntegrityFlag) => (subjects as readonly string[]).includes(flag.subject.type)
     ? t(`portal.integrity.flags.subject.${flag.subject.type}`)
@@ -97,6 +99,7 @@ export function FlagsPage() {
         <SelectField label={t("portal.integrity.flags.rule")} value={rule || any} onValueChange={(value) => { setRule(value === any ? "" : value); }}
           options={[{ value: any, label: t("portal.integrity.flags.anyRule") }, ...rules.map((code) => ({ value: code, label: t(`portal.integrity.rule.${code}.title`) }))]} />
       </div>
+      {grouping.bar}
       {flags.isError ? (
         <ErrorState onRetry={() => void flags.refetch()} />
       ) : (
@@ -150,7 +153,7 @@ export function FlagsPage() {
                 : (
                     <span className="flex flex-col items-start gap-2">
                       <StatusChip status="warning">{t("portal.integrity.flags.open")}</StatusChip>
-                      <span className="flex flex-col items-start gap-2"><Settlement flag={flag} /><FlagCase flag={flag} /></span>
+                      <span className="flex flex-col items-start gap-2"><Settlement flag={flag} /><FlagCase flag={flag} />{grouping.box(flag)}</span>
                     </span>
                   )),
             },
