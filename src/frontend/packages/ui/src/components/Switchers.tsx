@@ -12,6 +12,17 @@ export function savedLanguage(): Language | null {
 }
 
 /**
+ * A language named on the address (the website's link to the portal, `?lang=fr`) becomes this device's language when
+ * the person never chose one. Remembering it keeps it through the sign-in redirect; a choice already made wins.
+ */
+export function rememberAddressLanguage(search: string): void {
+  const asked = new URLSearchParams(search).get("lang");
+  if (savedLanguage() === null && isLanguage(asked)) {
+    rememberChoice(languageKey, asked);
+  }
+}
+
+/**
  * The person's language choice: applied at once (its catalog loads on first use; the page's `lang` and `dir` follow)
  * and remembered on this device.
  */
