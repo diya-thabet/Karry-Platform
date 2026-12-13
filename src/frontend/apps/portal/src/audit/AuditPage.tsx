@@ -10,8 +10,9 @@ import {
   useLatestVerification, type AuditEntry, type AuditFilters,
 } from "./api";
 import { SignatureVerification } from "./SignatureVerification";
-import { RecordTypeField } from "./RecordTypeField";
-import { recordName } from "./records";
+import { NamedFilterField } from "./NamedFilterField";
+import { eventName, eventTypes } from "./events";
+import { recordName, recordTypes } from "./records";
 
 /** "Any" in a select: the select needs a value of its own. */
 const any = "any";
@@ -171,8 +172,10 @@ function AuditLog() {
             onValueChange={(value) => { set("siteId", value === any ? "" : value); }}
             options={[{ value: any, label: t("portal.audit.anySite") }, ...sites.map((site) => ({ value: site.id, label: site.name }))]}
           />
-          <TextField label={t("portal.audit.eventType")} description={t("portal.audit.eventTypeHint")} value={draft.eventType} onChange={(e) => { set("eventType", e.target.value); }} />
-          <RecordTypeField value={draft.entityType} onChange={(type) => { set("entityType", type); }} />
+          <NamedFilterField label={t("portal.audit.eventType")} anyLabel={t("portal.audit.anyEvent")} codes={eventTypes} name={(type) => eventName(t, type)}
+            value={draft.eventType} onChange={(type) => { set("eventType", type); }} />
+          <NamedFilterField label={t("portal.audit.entityType")} anyLabel={t("portal.audit.anyRecord")} codes={recordTypes} name={(type) => recordName(t, type)}
+            value={draft.entityType} onChange={(type) => { set("entityType", type); }} />
           <TextField label={t("portal.audit.entityId")} value={draft.entityId} onChange={(e) => { set("entityId", e.target.value); }} />
           <div className="grid grid-cols-2 gap-2">
             <TextField label={t("portal.audit.from")} type="date" value={draft.fromDay} onChange={(e) => { set("fromDay", e.target.value); }} />
@@ -200,7 +203,7 @@ function AuditLog() {
         columns={[
           { key: "at", header: t("portal.audit.when"), cell: (entry) => <time dateTime={entry.occurredAt} className="whitespace-nowrap">{at(entry.occurredAt)}</time> },
           { key: "who", header: t("portal.audit.person"), cell: (entry) => <Identifier value={person(entry)} /> },
-          { key: "what", header: t("portal.audit.eventType"), cell: (entry) => <code translate="no" className="text-xs">{entry.eventType}</code> },
+          { key: "what", header: t("portal.audit.eventType"), cell: (entry) => <span title={entry.eventType}>{eventName(t, entry.eventType)}</span> },
           {
             key: "on",
             header: t("portal.audit.subject"),
@@ -244,7 +247,7 @@ function EntryDialog({ entry, person, at, onClose }: { entry: AuditEntry | null;
     >
       {entry && (
         <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto text-sm">
-          <p><code translate="no">{entry.eventType}</code></p>
+          <p><span className="font-medium">{eventName(t, entry.eventType)}</span> <code translate="no" className="text-xs text-text-muted">{entry.eventType}</code></p>
           {envelope && <SignatureVerification envelopeId={envelope} />}
           {entry.changes.length > 0
             ? (

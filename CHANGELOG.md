@@ -18,7 +18,9 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Changed
 
-- The audit log names each kind of record in words, and its filter offers them in a list (#468).
+- A long drop-down list, such as countries or audit events, stays on the screen and scrolls (#472).
+- The audit log names each kind of record and each event in words, and its filters offer them in lists
+  (#468, #472).
 - The tablet's language can be chosen before it is enrolled and on its unlock screen; the company colour can be picked,
   not only typed (#465).
 - Correcting a shift entry starts from figures written with a decimal comma in French; density columns name their unit

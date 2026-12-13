@@ -12,7 +12,7 @@ const auditor = ["audit.ledger.read", "audit.ledger.verify", "organization.sites
 const nord = site();
 const changed = auditEntry();
 const quoted = auditEntry({
-  sequence: 2, eventId: "0192f0c1-0000-7000-8000-00000000a002", eventType: "sales.quote_changed.v1", occurredAt: "2026-10-28T10:00:00Z",
+  sequence: 2, eventId: "0192f0c1-0000-7000-8000-00000000a002", eventType: "sales.order_changed.v1", occurredAt: "2026-10-28T10:00:00Z",
   actor: "user-sana", actorName: "Sana Trabelsi", entityType: "sales_order", entityId: "Q-17",
   event: recordedEvent({ quoteId: "Q-17", before: { customer: "SOTUVER" }, after: { customer: "SOTUVER SA" }, maskedFields: ["unitPrice"] }),
   changes: [{ path: "customer", before: "SOTUVER", after: "SOTUVER SA" }],
@@ -52,7 +52,7 @@ describe("audit viewer (US-P1-AUD-04)", () => {
     const rows = await within(table).findAllByRole("row");
     expect(rows.slice(1).map((row) => within(row).getAllByRole("cell")[1]?.textContent)).toEqual(["seed-demo", "Sana Trabelsi", "Ali Ben Salah"]);
     const ali = within(table).getByRole("row", { name: /Ali Ben Salah/ });
-    expect(within(ali).getByText("assets.asset_changed.v1")).toBeInTheDocument();
+    expect(within(ali).getByText("Machine: details changed")).toHaveAttribute("title", "assets.asset_changed.v1");
     // UX-10: a UUID is shortened for the eye, whole in the tooltip and for screen readers
     const record = within(ali).getAllByRole("cell")[3];
     const id = changed.entityId ?? "";
@@ -101,7 +101,7 @@ describe("audit viewer (US-P1-AUD-04)", () => {
 
     await choose("Person", "Sana Trabelsi");
     await choose("Site", "Carrière Nord");
-    fireEvent.change(screen.getByLabelText(/^Event/), { target: { value: " sales.quote_changed.v1 " } });
+    await choose("Event", "Order: changed");
     await choose("Kind of record", "Order");
     fireEvent.change(screen.getByLabelText("Record ID"), { target: { value: "Q-17" } });
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-01" } });
@@ -110,7 +110,7 @@ describe("audit viewer (US-P1-AUD-04)", () => {
 
     await vi.waitFor(() => {
       expect(entryCalls(api).at(-1)?.query).toEqual({
-        actor: "user-sana", siteId: nord.id, eventType: "sales.quote_changed.v1", entityType: "sales_order", entityId: "Q-17",
+        actor: "user-sana", siteId: nord.id, eventType: "sales.order_changed.v1", entityType: "sales_order", entityId: "Q-17",
         from: dayStart("2026-10-01"), to: dayEnd("2026-10-28"), limit: "50",
       });
     });

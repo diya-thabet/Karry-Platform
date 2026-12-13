@@ -31,7 +31,7 @@ export function SelectField(props: FieldProps & {
           <Select.Icon><ChevronDown aria-hidden className="size-4 text-text-muted" /></Select.Icon>
         </Select.Trigger>
         <Select.Portal>
-          <Select.Content position="popper" sideOffset={4} className="z-50 min-w-[var(--radix-select-trigger-width)] rounded-lg border-[length:var(--karry-border-width)] border-divider bg-surface text-text shadow-lg">
+          <Select.Content position="popper" sideOffset={4} className="z-50 flex max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] flex-col rounded-lg border-[length:var(--karry-border-width)] border-divider bg-surface text-text shadow-lg">
             <Select.Viewport className="p-1">
               {props.options.map((option) => (
                 <Select.Item

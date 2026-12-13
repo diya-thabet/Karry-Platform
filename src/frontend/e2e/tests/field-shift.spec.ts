@@ -1,3 +1,4 @@
+import { filterByEvent } from "./auditFilter";
 import { type Locator, type Page } from "@playwright/test";
 import { meterNow, skipChecklist } from "./fieldTablet";
 import { expect, test } from "./guard";
@@ -107,8 +108,7 @@ test.describe("a shift entry from the tablet to the portal (P2.5, ADR-0033, ADR-
     // The portal: the received envelope of the end is in the audit trail, verified once the server has countersigned
     // it (the countersign job runs every 30 seconds in Karry.Workers).
     await page.goto(`${portal("demo-carriere-b")}/audit`);
-    await page.getByLabel("Événement").fill("trust.envelope_received.v1");
-    await page.getByRole("button", { name: "Appliquer les filtres" }).click();
+    await filterByEvent(page, "Saisie signée : reçue");
     await expect.poll(async () => {
       await page.getByRole("button", { name: /^Détails de l’entrée n° / }).first().click();
       const verified = await page.getByText("Vérifiée", { exact: true }).isVisible();

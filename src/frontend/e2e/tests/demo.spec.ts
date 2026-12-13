@@ -1,3 +1,4 @@
+import { filterByEvent } from "./auditFilter";
 import { type Locator, type Page } from "@playwright/test";
 import { chg01, enrolledTablet, enrollmentCode, meterNow, portal, shownAs, shownRange, signIn, startAndEnd } from "./fieldTablet";
 import { expect, test } from "./guard";
@@ -79,9 +80,8 @@ test.describe("the Phase 2 demo (plan §9.8, P2.12a)", () => {
 
     // The ledger diff: the correction as recorded, before and after, in the company's audit trail.
     await page.goto(`${portal("demo-carriere-b")}/audit`);
-    await page.getByLabel("Événement").fill("verification.review_item_corrected.v1");
-    await page.getByLabel("Événement").press("Enter");
-    const entry = page.getByRole("row").filter({ hasText: "verification.review_item_corrected.v1" }).first();
+    await filterByEvent(page, "Vérification : saisie corrigée");
+    const entry = page.getByRole("row").filter({ hasText: "Vérification : saisie corrigée" }).first();
     await expect(entry).toBeVisible({ timeout: 30_000 });
     await entry.getByRole("button", { name: /^Détails de l’entrée/ }).click();
     const recorded = page.getByRole("dialog", { name: /^Entrée n° / });
