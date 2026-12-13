@@ -1067,7 +1067,7 @@
   "portal.checklists.photo": "صورة عند عدم المطابقة",
   "portal.checklists.photoForced": "البند الحرج يتطلب صورة دائمًا.",
   "portal.checklists.codeInvalid": "حروف وأرقام وشرطات فقط، 40 على الأكثر.",
-  "portal.checklists.codeDuplicate": "بند آخر يحمل هذا الرمز.",
+  "portal.checklists.codeDuplicate": "بند آخر يقول الشيء نفسه.",
   "portal.checklists.textRequired": "اكتب النص بلغة واحدة على الأقل.",
   "portal.checklists.textTooLong": "{max} حرفًا على الأكثر لكل نص.",
   "portal.checklists.versions": "الإصدارات",

@@ -1067,7 +1067,7 @@
   "portal.checklists.photo": "Photo si non conforme",
   "portal.checklists.photoForced": "Un point critique demande toujours une photo.",
   "portal.checklists.codeInvalid": "Lettres, chiffres et tirets seulement, 40 au plus.",
-  "portal.checklists.codeDuplicate": "Un autre point a déjà ce code.",
+  "portal.checklists.codeDuplicate": "Un autre point dit la même chose.",
   "portal.checklists.textRequired": "Donnez le texte dans au moins une langue.",
   "portal.checklists.textTooLong": "{max} caractères au plus par texte.",
   "portal.checklists.versions": "Versions",

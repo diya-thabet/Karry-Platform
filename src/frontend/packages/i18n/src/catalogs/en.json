@@ -1067,7 +1067,7 @@
   "portal.checklists.photo": "Photo on Not OK",
   "portal.checklists.photoForced": "A critical item always asks for a photo.",
   "portal.checklists.codeInvalid": "Letters, digits and dashes only, at most 40.",
-  "portal.checklists.codeDuplicate": "Another item has this code.",
+  "portal.checklists.codeDuplicate": "Another point has the same wording.",
   "portal.checklists.textRequired": "Give the text in at least one language.",
   "portal.checklists.textTooLong": "At most {max} characters per text.",
   "portal.checklists.versions": "Versions",
