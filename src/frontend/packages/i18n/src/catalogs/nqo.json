@@ -1149,6 +1149,7 @@
   "portal.assets.photoRemoved": "ߖߊ ߓߐߙߊ.",
   "portal.assets.label": "QR ߕߊ߯ߡߊߛߦߍ߲",
   "portal.assets.labelHint": "ߕߊ߯ߡߊߛߦߍ߲ ߓߍ ߓߊ߯ߙߊ ߌ ߞߊ ߛߏߛߌߦߋߕߋ ߘߐߙߐ߲ ߞߐߣߐ. ߣߌ ߊ ߕߎߣߎߙߊ߸ ߊ ߘߊߓߐ ߞߏߞߎߙߊ: ߞߐߙߐ ߕߍ ߓߊ߯ߙߊ ߕߎߜ߭ߎ߲.",
+  "portal.assets.labelCode": "ߋߕߌߞߍߕߌ ߞߏߘߋ ߖߌߙߊ",
   "portal.assets.printLabel": "ߕߊ߯ߡߊߛߦߍ߲ ߓߐ ߔߊߔߌߦߋ ߞߊ߲",
   "portal.assets.printLabels": "ߕߊ߯ߡߊߛߦߍ߲ߟߎ ߓߐ ߔߊߔߌߦߋ ߞߊ߲",
   "portal.assets.printHint": "{count, plural, one {ߕߊ߯ߡߊߛߦߍ߲ #} other {ߕߊ߯ߡߊߛߦߍ߲ #}} A4 ߔߊߔߌߦߋߟߎ ߞߊ߲߸ ߕߊ߯ߡߊߛߦߍ߲ ߃ × ߈ (߇߀ × ߃߇ mm).",
