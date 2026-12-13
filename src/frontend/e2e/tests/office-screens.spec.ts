@@ -34,7 +34,8 @@ test.describe("the office screens of the pilot (P3.14, US-P3-OPS-02 and 04)", ()
     await secondFactor(page, tenantAdmin);
 
     await page.getByRole("button", { name: "Préparer une copie" }).click();
-    await expect(page.getByText("La copie est en préparation.")).toBeVisible();
+    // The toast says it twice: on screen and to a screen reader.
+    await expect(page.getByText("La copie est en préparation.").first()).toBeVisible();
 
     // Newest first: the first row after the header is the copy just asked for.
     const newest = page.getByRole("table", { name: "Télécharger vos données" }).getByRole("row").nth(1);
