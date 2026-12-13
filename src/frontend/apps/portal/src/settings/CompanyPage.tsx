@@ -9,6 +9,7 @@ import { handlesVersionConflict, isVersionConflict } from "../app/conflicts";
 import { currencies } from "../app/currencies";
 import { useRecordDraft } from "../app/recordDraft";
 import { Trail } from "../shell/Trail";
+import { ColourField } from "./ColourField";
 
 type Tenant = components["schemas"]["TenantResponse"];
 type Settings = components["schemas"]["UpdateTenantSettings"];
@@ -152,13 +153,7 @@ function CompanyForm({ tenant }: { tenant: Tenant }) {
       <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); save.mutate(undefined); }}>
         <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-2">
           <TextField label={t("portal.company.legalName")} value={draft.legalName ?? ""} required onChange={(e) => { set("legalName", e.target.value); }} />
-          <TextField
-            label={t("portal.company.colour")}
-            description={t("portal.company.colourHint")}
-            value={draft.primaryColour ?? ""}
-            placeholder="#1F4E79"
-            onChange={(e) => { set("primaryColour", e.target.value); }}
-          />
+          <ColourField value={draft.primaryColour ?? ""} onChange={(colour) => { set("primaryColour", colour); }} />
           <SelectField
             label={t("portal.company.language")}
             value={draft.language ?? undefined}

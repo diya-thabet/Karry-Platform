@@ -2,7 +2,7 @@ import { useState } from "react";
 import { TabletSmartphone } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import type { DeviceRecord } from "@karry/offline";
-import { Button, TextField } from "@karry/ui";
+import { LanguageSwitcher, Button, TextField } from "@karry/ui";
 import type { EnrollFailure } from "./tablet";
 
 /**
@@ -38,6 +38,8 @@ export function Enroll({ company, code: scanned, enroll }: {
         <TabletSmartphone aria-hidden className="size-12 text-primary" />
         <h1 className="text-3xl font-bold">{t("field.enroll.title")}</h1>
         <p className="text-text-muted">{t("field.enroll.intro")}</p>
+        {/* Before anything else: whoever holds a new tablet may not read the browser's language (W-12). */}
+        <LanguageSwitcher />
       </header>
       <form className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         {company === null && (

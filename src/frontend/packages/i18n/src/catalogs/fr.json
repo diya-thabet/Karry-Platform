@@ -741,6 +741,7 @@
   "portal.company.logoRemoved": "Logo retiré.",
   "portal.company.legalName": "Raison sociale",
   "portal.company.colour": "Couleur de la marque",
+  "portal.company.colourPick": "Choisir la couleur de marque",
   "portal.company.colourHint": "Au format #RRGGBB, assez foncée pour un texte blanc. Laisser vide pour la couleur de Karry.",
   "portal.company.language": "Langue par défaut",
   "portal.company.currency": "Devise fonctionnelle",

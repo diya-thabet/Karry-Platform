@@ -117,6 +117,16 @@ describe("company settings (US-P1-TEN-04)", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("lets the brand colour be picked as well as typed, both showing the same (W-12)", async () => {
+    await renderAt("/settings/company", fakeApi({ permissions: manager }));
+    const typed = await screen.findByRole("textbox", { name: /Brand colour/ });
+
+    fireEvent.change(screen.getByLabelText("Pick the brand colour"), { target: { value: "#8a1c1c" } });
+    expect(typed).toHaveValue("#8a1c1c");
+    fireEvent.change(typed, { target: { value: "#1F4E79" } });
+    expect(screen.getByLabelText("Pick the brand colour")).toHaveValue("#1f4e79");
+  });
+
   it("explains a refused colour", async () => {
     await renderAt("/settings/company", fakeApi({ permissions: manager, refuseWrites: { status: 400, code: "tenant.colour_contrast" } }));
 
