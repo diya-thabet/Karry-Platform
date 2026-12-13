@@ -296,7 +296,7 @@ public sealed class SyncChangesTests(SyncHost host) : IClassFixture<SyncHost>
         excavator.GetProperty("labelCode").GetString().Should().StartWith("KRY1:");
         excavator.GetProperty("status").GetString().Should().Be("active");
         changes.GetProperty("meters").GetProperty("upserts")[0].GetRawText().Should().Be(
-            $$"""{"id":"{{a.Meter}}","assetId":"{{a.Excavator}}","kind":"hours","unit":"h","status":"ok"}""");
+            $$$"""{"id":"{{{a.Meter}}}","assetId":"{{{a.Excavator}}}","kind":"hours","unit":"h","status":"ok","office":{"value":"10.0","at":"2026-01-01T00:00:00+00:00"}}""");
         Ids(changes, "materials").Should().Equal(a.Material);
         changes.GetProperty("materials").GetProperty("upserts")[0].GetProperty("kind").GetString().Should().Be("product");
 

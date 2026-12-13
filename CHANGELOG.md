@@ -13,6 +13,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 - A link to the portal ending in `?lang=fr`, `en` or `ar` opens it, sign-in page included, in that language for a
   first-time visitor (#460).
 - The machine page shows, beside the office's last meter reading, the latest one recorded on a shift (#461).
+- At the start of a shift, a meter no shift has read yet shows the office's last reading (#462).
 - The refuel screen on the tablet shows the machine's last refuel, its last meter reading and its tank size (#451).
 
 ### Changed

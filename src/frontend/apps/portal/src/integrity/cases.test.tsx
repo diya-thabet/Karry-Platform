@@ -64,7 +64,7 @@ describe("integrity cases (US-P3-INT-01 AC3)", () => {
 
   async function pickBoth(flags: IntegrityFlag[]) {
     const rendered = await renderAt("/assets/integrity", handler, "en", flags);
-    for (const box of await screen.findAllByRole("checkbox", { name: "Group" })) {
+    for (const box of await screen.findAllByRole("checkbox", { name: /^Group: Fuel use far above normal, / })) {
       fireEvent.click(box);
     }
 

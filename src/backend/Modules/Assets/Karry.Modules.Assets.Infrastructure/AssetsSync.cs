@@ -12,7 +12,14 @@ public sealed record AssetSyncRow(
     public decimal? FuelTankLitres { get; init; }
 }
 
-public sealed record MeterSyncRow(Guid Id, Guid AssetId, string Kind, string Unit, string Status);
+public sealed record MeterSyncRow(Guid Id, Guid AssetId, string Kind, string Unit, string Status)
+{
+    /// <summary>The meter's last reading as the office has it: shown when no shift has read the meter (W-8), never checked against.</summary>
+    public OfficeReadingRow? Office { get; init; }
+}
+
+/// <summary>A reading as records write it ("990.0") and when it was read.</summary>
+public sealed record OfficeReadingRow(string Value, DateTimeOffset At);
 
 /// <summary>
 /// The machines of the tablet's site and their meters (ADR-0028 §5). A machine moved to another site or disposed, and
@@ -52,5 +59,8 @@ internal sealed class AssetsSync(AssetsDbContext db) : ISyncSource
         a.Id.Value, a.Code, a.Name, a.Type, a.SiteId, AssetRules.StatusCode(a.Status), a.Make, a.Model, a.SerialNumber, a.Plate, AssetLabels.Text(a.LabelToken))
     { FuelTankLitres = a.FuelTankLitres };
 
-    private static MeterSyncRow Row(Meter m) => new(m.Id.Value, m.AssetId.Value, AssetRules.MeterKindCode(m.Kind), MeterRules.UnitCode(m.Kind), MeterRules.StatusCode(m.Status));
+    private static MeterSyncRow Row(Meter m) => new(m.Id.Value, m.AssetId.Value, AssetRules.MeterKindCode(m.Kind), MeterRules.UnitCode(m.Kind), MeterRules.StatusCode(m.Status))
+    {
+        Office = new OfficeReadingRow(m.LastValue.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), m.LastReadAt),
+    };
 }

@@ -16,6 +16,7 @@ import { shiftAt, type ResolvedShift } from "./shifts";
 import { signStart, type Position } from "./signShiftEntry";
 import { assessStart, entryMeter, estimatedStartValue, hasRunningSegment, unusualJumpHours } from "./startRules";
 import type { Session } from "./unlock";
+import { PreviousValue } from "./PreviousValue";
 
 /** What a form needs from the app around it: the tablet, who unlocked it, and the browser's camera and position. */
 export interface FormEnvironment {
@@ -227,9 +228,7 @@ export function StartShift({ environment, onDone, onCancel }: { environment: For
         <p>{shift
           ? t("field.start.shift", { name: shift.name, from: new Date(shift.startsAt), to: new Date(shift.endsAt) })
           : t("field.start.noShift")}</p>
-        {meter && <p>{state.lastEnd
-          ? t("field.start.previous", { value: state.lastEnd.value, unit, at: new Date(state.lastEnd.at) })
-          : t("field.start.noPrevious")}</p>}
+        {meter && <PreviousValue lastEnd={state.lastEnd} office={meter.office} unit={unit} />}
       </section>
 
       {context.hold && (

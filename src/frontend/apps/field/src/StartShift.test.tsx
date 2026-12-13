@@ -107,6 +107,17 @@ describe("starting a shift on the tablet (US-P2-FO-01, P2.5)", () => {
     await db.delete();
   });
 
+  it("shows the office's reading for a meter no shift has read yet, and does not check the start against it (W-8)", async () => {
+    const { db, device } = await tablet();
+    await db.meterStates.clear();
+    await db.meters.put({ id: meter, assetId: asset, kind: "hours", unit: "h", status: "ok", office: { value: "990.0", at: "2026-11-02T08:00:00Z" } });
+    await open(db, device);
+
+    await chooseMachine();
+
+    expect(await screen.findByText(/^Aucun poste précédent sur ce compteur. Relevé du bureau : 990\.0 h/u)).toBeInTheDocument();
+  });
+
   it("TC-P2-FO-003: a start below the previous end is blocked on the tablet with the explanation", async () => {
     const { db, device } = await tablet();
     await open(db, device);
