@@ -30,3 +30,6 @@ Rules: same file name in `fr/` and `en/`; written for field users (short sentenc
 | Receive a delivery | [fr](fr/fuel-attendant/receive-a-delivery.md) | [en](en/fuel-attendant/receive-a-delivery.md) |
 | Fuel for another use | [fr](fr/fuel-attendant/fuel-for-other-use.md) | [en](en/fuel-attendant/fuel-for-other-use.md) |
 | Weigh a truck | [fr](fr/weighmaster/weigh-a-truck.md) | [en](en/weighmaster/weigh-a-truck.md) |
+| Handle an alert in a case | [fr](fr/controller/handle-an-integrity-case.md) | [en](en/controller/handle-an-integrity-case.md) |
+| Decide on a ticket reversal | [fr](fr/controller/countersign-a-ticket-reversal.md) | [en](en/controller/countersign-a-ticket-reversal.md) |
+| Approve fuel for another use | [fr](fr/site-manager/approve-fuel-for-other-use.md) | [en](en/site-manager/approve-fuel-for-other-use.md) |
