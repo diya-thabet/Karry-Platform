@@ -4,9 +4,11 @@ import type { IntegrityFlag } from "./api";
 import { useOpenCase } from "./openCase";
 
 /** The box that puts a flag into the case about to be opened. */
-export function GroupBox({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+export function GroupBox({ flag, checked, onChange }: { flag: IntegrityFlag; checked: boolean; onChange: () => void }) {
   const { t } = useTranslation();
-  return <Checkbox label={t("portal.integrity.case.group")} checked={checked} onChange={onChange} />;
+  // Named after its flag: a list of boxes all called the same tells a screen reader user nothing.
+  const name = t("portal.integrity.case.groupNamed", { rule: t(`portal.integrity.rule.${flag.rule}.title`, { defaultValue: flag.rule }), at: new Date(flag.openedAt) });
+  return <Checkbox label={t("portal.integrity.case.group")} aria-label={name} checked={checked} onChange={onChange} />;
 }
 
 /** Opens the one case; a case holds the flags of one site only, as the server insists. */

@@ -67,7 +67,7 @@ warns when the litres exceed the tank. It shows **neither the last refuel nor th
 never recorded this, the carry-over still says "take before P3.9", and P3.9 was marked done.
 
 **Fixed on 2026-12-12**, after this audit: the screen now shows all three. A refuel made on another site is still not
-shown, and the portal's part of W-8 stays open.
+shown, and the portal's part of W-8 stayed open (closed since: #461, #462).
 
 ### 4.2 Browser tests are mostly missing
 
@@ -146,6 +146,12 @@ a day whether or not anyone is working.
 8. (#455) A case goes only to someone who may **handle** cases at its site (`integrity.cases.manage`), not merely read
    its alerts: a maintenance planner reads alerts but cannot be given a case, and an executive can be given one but
    cannot resolve it.
+9. (waiting) Should a case show its alerts' photos? It would let anyone who can read the case see a photo that only
+   those allowed to see the record can open today. Recommended: keep that rule and link to the record.
+10. (waiting) A button to make last month's report on demand, for administrators, past months only. It would help a
+    sales demo and allow a browser test. Recommended, and not built without a yes.
+11. (#460) A `?lang=` link is kept as the person's own choice on a first visit. When the company's default language
+    arrives (P1.11), that saved choice will rank above it. Recommended: keep, a person's click beats a company default.
 
 ## 7. What Sonnet built, step by step
 
@@ -229,7 +235,7 @@ demo script and the draft exit review. Tests: `WeighbridgePeakTests`.
 
 In this order, none of it needs you:
 
-1. ✅ Done in #451 ([§4.1](#41-the-refuel-screen-does-less-than-promised-p39); the portal's part of W-8 stays open): show the last refuel and last meter reading on the refuel screen, including shift entries.
+1. ✅ Done in #451 ([§4.1](#41-the-refuel-screen-does-less-than-promised-p39); the portal's part of W-8 followed in #461): show the last refuel and last meter reading on the refuel screen, including shift entries.
 2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). Still to do: the monthly report, which is not practical yet: an hourly job makes last month's report only between 07:00 and noon company time, and only when that month has records, so a browser test would need a way to trigger it.
 3. ✅ Mutation checks for the weighbridge and fuel rules, 16 of 16 caught (#454).
 4. P3.12 case gaps: ✅ who a case can be assigned to (#455). ✅ giving a case to a colleague from the screen (#457). ✅ grouping flags from the screen (#458). Still to do: photos on a case.

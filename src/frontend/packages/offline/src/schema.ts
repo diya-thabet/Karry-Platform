@@ -47,7 +47,8 @@ export interface AssetRow {
 export interface FuelStorageRow { id: string; code: string; kind: string; product: string; name: string; capacityLitres: number }
 /** A storage's calibration table (P3.9, Fuel `fuelCalibrations`): points as `[dipCm, litres]` strings, so decimals are exact. */
 export interface FuelCalibrationRow { id: string; storageId: string; number: number; effectiveFrom: string; points: [string, string][] }
-export interface MeterRow { id: string; assetId: string; kind: string; unit: string; status: string }
+/** `office`: the meter's last reading typed in the office (W-8), absent on rows pulled before it was sent. */
+export interface MeterRow { id: string; assetId: string; kind: string; unit: string; status: string; office?: { value: string; at: string } }
 export interface MaterialRow { id: string; code: string; name: string; kind: string }
 export interface FieldUserRow { id: string; employeeId: string; name: string; pin: PinVerifier | null }
 /** A machine's latest refuel on the site (P3.9, Fuel `lastRefuels`), `id` the machine's; amounts are decimal texts. */

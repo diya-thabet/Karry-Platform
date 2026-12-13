@@ -28,7 +28,7 @@ export function useGrouping(rows: IntegrityFlag[]) {
   return {
     bar: chosen.length > 1 ? <GroupBar flags={chosen} /> : null,
     box: (flag: IntegrityFlag) => can(CasesManagePermission) && groupable(flag)
-      ? <GroupBox checked={ticked.has(flag.id)} onChange={() => { toggle(flag.id); }} />
+      ? <GroupBox flag={flag} checked={ticked.has(flag.id)} onChange={() => { toggle(flag.id); }} />
       : null,
   };
 }

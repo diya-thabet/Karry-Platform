@@ -47,8 +47,8 @@ These items come from Phases 1 and 2 and **must be closed before P3.16b**.
 | Environments through IaC (staging, production) | P1.17 | ⬜ needs a hosting provider |
 | Staging deploy, rollback, restore drill | P1.18b | ⬜ needs P1.17 |
 | Shadow run, device lab, Phase 2 exit gate | P2.12b | ⬜ needs P1.17, tablets, a pilot site |
-| W-8: last reading includes shift entries | P2 UI review | ✅ tablet's refuel screen (#451); the portal's machine page shows the latest shift reading beside the office one (#461) |
-| `?lang=` on the portal address (website language) | P2.13 | ⬜ |
+| W-8: last reading includes shift entries | P2 UI review | ✅ tablet's refuel screen (#451); the portal's machine page shows the latest shift reading beside the office one (#461); a meter no shift has read shows the office reading at shift start (#462) |
+| `?lang=` on the portal address (website language) | P2.13 | ✅ read on a first visit (#460); the website's links still have to add it |
 
 ## 3. Exit gate M2 (Pilot MVP)
 
