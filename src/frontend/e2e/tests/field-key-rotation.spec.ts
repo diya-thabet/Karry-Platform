@@ -1,3 +1,4 @@
+import { filterByEvent } from "./auditFilter";
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,8 +24,7 @@ function rotateServerKey(): number {
  */
 async function verifiedEnvelopes(page: Page, count: number): Promise<number> {
   await page.goto(`${portal("demo-carriere-b")}/audit`);
-  await page.getByLabel("Événement").fill("trust.envelope_received.v1");
-  await page.getByRole("button", { name: "Appliquer les filtres" }).click();
+  await filterByEvent(page, "Saisie signée : reçue");
   let verified = 0;
   for (let index = 0; index < count; index++) {
     await page.getByRole("button", { name: /^Détails de l’entrée n° / }).nth(index).click();
