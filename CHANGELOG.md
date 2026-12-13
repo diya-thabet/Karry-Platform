@@ -1,0 +1,17 @@
+# Changelog
+
+What a person using Karry can now do or will see differently, newest first. Numbers are pull requests. Kept since
+December 2026; earlier work is in the [phase trackers](docs/04-phases).
+
+## Unreleased
+
+### Added
+
+- Several alerts of one site can be put into one case from the alerts screen (#458).
+- A case can be given to a colleague, picked from the people allowed to handle cases at its site (#457).
+- Help articles in French and English for fuel, weighing, alerts, ticket reversals and other fuel use (#456, #459).
+- The refuel screen on the tablet shows the machine's last refuel, its last meter reading and its tank size (#451).
+
+### Changed
+
+- A case can only be given to someone allowed to handle cases at its site (#455).

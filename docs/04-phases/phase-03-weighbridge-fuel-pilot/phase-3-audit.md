@@ -106,7 +106,7 @@ already been red during the Opus period.
 | Sub-phase | Gap |
 |---|---|
 | P3.11 | Baselines per activity not built (a refuel names no activity). Anomalies link to refuels, not shift entries |
-| P3.12 | A case cannot group several flags from the screen, be assigned to someone else, or show evidence photos. A case could be assigned to a user who cannot read its site's flags (fixed in #455) |
+| P3.12 | A case does not show evidence photos (needs your decision: who may see a photo through a case). Fixed since: grouping flags (#458), giving a case to someone else (#457), an assignee who could not read the site's flags (#455) |
 | P3.12 | Charts are hand-drawn SVG, not the ECharts library the architecture decision chose |
 | P3.14 | Quiet hours not built (TC-P3-NOT-002). No real SMS or WhatsApp provider |
 | P3.15 | The demo company takes about 7 minutes against a goal of 2. Shifts and tickets in it are a small sample |
@@ -233,7 +233,7 @@ In this order, none of it needs you:
 2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). Still to do: the monthly report, which is not practical yet: an hourly job makes last month's report only between 07:00 and noon company time, and only when that month has records, so a browser test would need a way to trigger it.
 3. ✅ Mutation checks for the weighbridge and fuel rules, 16 of 16 caught (#454).
 4. P3.12 case gaps: ✅ who a case can be assigned to (#455). ✅ giving a case to a colleague from the screen (#457). ✅ grouping flags from the screen (#458). Still to do: photos on a case.
-5. ✅ First help articles, fuel and weighing, French and English ([08-user-help](../../08-user-help/README.md), #456). Still to do: screenshots, and the office screens.
+5. ✅ First help articles, fuel and weighing, French and English ([08-user-help](../../08-user-help/README.md), #456). Then the office tasks: alerts and cases, ticket reversals, other fuel use (#459). Still to do: screenshots.
 
 From you: confirm §6, run the [demo rehearsal](../../05-quality/demo-rehearsal.md), and provide the hosting provider,
 pilot site and tablets.
