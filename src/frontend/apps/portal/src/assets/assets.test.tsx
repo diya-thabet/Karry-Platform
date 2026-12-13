@@ -4,7 +4,7 @@ import axe from "axe-core";
 import { signedInAuth } from "@karry/auth/testing";
 import { createI18n } from "@karry/i18n";
 import { App } from "../App";
-import { asset, fakeApi, meterOf, site } from "../testing/fakeApi";
+import { asset, fakeApi, meterOf, shiftEntry, site } from "../testing/fakeApi";
 import { localInstant, readingText } from "./api";
 
 const manager = ["assets.registry.read", "assets.registry.manage", "organization.sites.read"];
@@ -115,6 +115,23 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
 
     const results = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations).toEqual([]);
+  });
+
+  it("shows beside the office reading the latest one recorded on a shift, to who may read shifts (W-8)", async () => {
+    const meter = meterOf();
+    const of = { assetId: pel.id, meterId: meter.id };
+    const api = fakeApi({
+      permissions: [...reader, "fieldops.entries.read"], sites: [nord], assets: [pel], meters: { [pel.id]: [meter] },
+      entries: [
+        shiftEntry({ ...of, startValue: 4260, endValue: 4268.5, endedAt: "2026-11-23T13:58:00Z" }),
+        shiftEntry({ ...of, id: "0192f0c1-0000-7000-8000-00000000e102", startValue: 4251, endValue: 4259, startedAt: "2026-11-22T06:00:00Z", endedAt: "2026-11-22T14:00:00Z" }),
+      ],
+    });
+    await renderAt(`/assets/${pel.id}`, api);
+
+    const meters = await screen.findByRole("table", { name: "Meters" });
+    expect(await within(meters).findByText(/4,268\.5 h/)).toBeInTheDocument();
+    expect(within(meters).queryByText(/4,259 h/)).not.toBeInTheDocument();
   });
 
   it("records a meter reading and shows the API's refusal of a reading that goes backwards (AC1, TC-P1-AST-002)", async () => {

@@ -1127,6 +1127,7 @@
   "portal.assets.unit.hours": "س",
   "portal.assets.unit.km": "كم",
   "portal.assets.lastReading": "آخر قراءة",
+  "portal.assets.shiftReading": "آخر قراءة في النوبة",
   "portal.assets.readAt": "وقت القراءة",
   "portal.assets.installedOn": "تاريخ التركيب",
   "portal.assets.meterStatus": "حالة العداد",

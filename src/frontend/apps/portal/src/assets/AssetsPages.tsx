@@ -16,7 +16,8 @@ import { Trail } from "../shell/Trail";
 import { EntryHistory } from "../verification/EntryHistory";
 import { EntriesReadPermission } from "../verification/queue";
 import { todayIn } from "../sites/api";
-import { LabelPrintDialog, LabelPanel, MetersPanel, PhotoPanel, PlacePanel } from "./AssetPanels";
+import { LabelPanel, MetersPanel, PhotoPanel, PlacePanel } from "./AssetPanels";
+import { LabelPrintDialog } from "./LabelPrintDialog";
 import { FuelTankPanel } from "./FuelTankPanel";
 import {
   assetKey, assetsKey, AssetsManagePermission, assetStatuses, maxLabels, useAssetTypes, useSiteNames, type Asset, type AssetChangeInput, type AssetInput,
