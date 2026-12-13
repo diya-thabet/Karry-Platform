@@ -10,6 +10,8 @@ import {
   useLatestVerification, type AuditEntry, type AuditFilters,
 } from "./api";
 import { SignatureVerification } from "./SignatureVerification";
+import { RecordTypeField } from "./RecordTypeField";
+import { recordName } from "./records";
 
 /** "Any" in a select: the select needs a value of its own. */
 const any = "any";
@@ -170,7 +172,7 @@ function AuditLog() {
             options={[{ value: any, label: t("portal.audit.anySite") }, ...sites.map((site) => ({ value: site.id, label: site.name }))]}
           />
           <TextField label={t("portal.audit.eventType")} description={t("portal.audit.eventTypeHint")} value={draft.eventType} onChange={(e) => { set("eventType", e.target.value); }} />
-          <TextField label={t("portal.audit.entityType")} description={t("portal.audit.entityTypeHint")} value={draft.entityType} onChange={(e) => { set("entityType", e.target.value); }} />
+          <RecordTypeField value={draft.entityType} onChange={(type) => { set("entityType", type); }} />
           <TextField label={t("portal.audit.entityId")} value={draft.entityId} onChange={(e) => { set("entityId", e.target.value); }} />
           <div className="grid grid-cols-2 gap-2">
             <TextField label={t("portal.audit.from")} type="date" value={draft.fromDay} onChange={(e) => { set("fromDay", e.target.value); }} />
@@ -202,7 +204,7 @@ function AuditLog() {
           {
             key: "on",
             header: t("portal.audit.subject"),
-            cell: (entry) => entry.entityType ? <span translate="no" className="whitespace-nowrap">{entry.entityType} · <Identifier value={entry.entityId ?? ""} /></span> : "—",
+            cell: (entry) => entry.entityType ? <span className="whitespace-nowrap">{recordName(t, entry.entityType)} · <Identifier value={entry.entityId ?? ""} /></span> : "—",
           },
           { key: "site", header: t("portal.audit.site"), cell: (entry) => entry.siteId ? <span translate="no">{name(entry.siteId)}</span> : t("portal.audit.companyWide") },
           {
