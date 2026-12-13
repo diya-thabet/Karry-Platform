@@ -1127,6 +1127,7 @@
   "portal.assets.unit.hours": "h",
   "portal.assets.unit.km": "km",
   "portal.assets.lastReading": "Dernier relevé",
+  "portal.assets.shiftReading": "Dernier relevé de poste",
   "portal.assets.readAt": "Relevé le",
   "portal.assets.installedOn": "Installé le",
   "portal.assets.meterStatus": "État du compteur",

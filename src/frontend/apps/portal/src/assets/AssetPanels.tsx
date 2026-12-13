@@ -1,26 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ChangeEvent } from "react";
 import type { components } from "@karry/api-client";
-import { intlLocale, useTranslation } from "@karry/i18n";
-import { Button, buttonVariants, DataTable, Dialog, EmptyState, SelectField, StatusChip, TextField, useToast } from "@karry/ui";
+import { useTranslation } from "@karry/i18n";
+import { Button, buttonVariants, DataTable, Dialog, EmptyState, SelectField, TextField, useToast } from "@karry/ui";
 import { useAccess, useApi } from "../app/api";
 import {
-  assetKey, assetsKey, AssetsManagePermission, assetStatuses, blobUrl, labelsPerSheet, meterKinds, metersKey, readingsKey, readingText,
+  assetKey, assetsKey, AssetsManagePermission, assetStatuses, blobUrl, meterKinds, metersKey, readingsKey, readingText,
   useSiteNames, type Asset, type Meter, type Reading,
 } from "./api";
+import { useFormat } from "./format";
 import { MeterEvents } from "./MeterEvents";
+import { LabelPrintDialog } from "./LabelPrintDialog";
+import { useMeterColumns } from "./meterColumns";
 
 const photoTypes = "image/jpeg,image/png,image/webp";
-
-/** Dates and times as the person reads them. */
-function useFormat() {
-  const { i18n } = useTranslation();
-  return {
-    number: (value: number | string) => new Intl.NumberFormat(intlLocale(i18n.language), { maximumFractionDigits: 1 }).format(Number(value)),
-    date: (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`)),
-    dateTime: (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)),
-  };
-}
 
 /** Saves an asset the API answered, so the page and the list show it at once. */
 function useSaved() {
@@ -223,70 +216,11 @@ export function LabelPanel({ asset }: { asset: Asset }) {
   );
 }
 
-/**
- * Prints labels as the API's A4 PDF (3 × 8). A sheet already partly used is reused by skipping its first labels; the
- * PDF opens as a download, since the browser's own viewer prints it at its true size.
- */
-export function LabelPrintDialog({ open, onOpenChange, assets }: { open: boolean; onOpenChange: (open: boolean) => void; assets: Asset[] }) {
-  const { t } = useTranslation();
-  const api = useApi();
-  const [skip, setSkip] = useState("0");
-  const [file, setFile] = useState<string | null>(null);
-  const skipValue = /^\d{1,2}$/.test(skip.trim()) && Number(skip) < labelsPerSheet ? Number(skip) : null;
-
-  const print = useMutation({
-    mutationFn: async () => (await api.POST("/api/v1/assets/labels/sheet", {
-      body: { assetIds: assets.map((asset) => asset.id), skip: skipValue ?? 0 },
-      parseAs: "blob",
-    })).data,
-    onSuccess: (pdf) => {
-      setFile(pdf ? blobUrl(pdf) ?? null : null);
-    },
-  });
-
-  const close = (next: boolean) => {
-    if (!next) {
-      if (file) URL.revokeObjectURL(file);
-      setFile(null);
-      print.reset();
-    }
-
-    onOpenChange(next);
-  };
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={close}
-      title={t("portal.assets.printLabels")}
-      description={t("portal.assets.printHint", { count: assets.length })}
-      closeLabel={t("common.close")}
-      footer={print.isSuccess
-        ? file && <Button asChild><a href={file} download="karry-labels.pdf">{t("portal.assets.downloadLabels")}</a></Button>
-        : <Button disabled={skipValue === null || assets.length === 0} loading={print.isPending} onClick={() => { print.mutate(); }}>{t("portal.assets.makeLabels")}</Button>}
-    >
-      {print.isSuccess
-        ? <p role="status">{t("portal.assets.labelsReady")}</p>
-        : (
-          <TextField
-            label={t("portal.assets.skip")}
-            description={t("portal.assets.skipHint")}
-            inputMode="numeric"
-            value={skip}
-            error={skipValue === null ? t("portal.assets.skipInvalid") : undefined}
-            onChange={(e) => { setSkip(e.target.value); }}
-          />
-        )}
-    </Dialog>
-  );
-}
-
 /** Hour and km meters (US-P1-AST-03): the last reading, a new reading, and the history nobody can change. */
 export function MetersPanel({ asset }: { asset: Asset }) {
   const { t } = useTranslation();
   const api = useApi();
   const { can } = useAccess();
-  const format = useFormat();
   const meters = useQuery({
     queryKey: metersKey(asset.id),
     queryFn: async () => (await api.GET("/api/v1/assets/{assetId}/meters", { params: { path: { assetId: asset.id } } })).data?.items ?? [],
@@ -294,6 +228,7 @@ export function MetersPanel({ asset }: { asset: Asset }) {
   const [selected, setSelected] = useState<string | undefined>(undefined);
   const meter = meters.data?.find((m) => m.id === selected) ?? meters.data?.[0];
   const editable = can(AssetsManagePermission) && asset.status !== "disposed";
+  const columns = useMeterColumns(asset.id);
 
   return (
     <section aria-labelledby="asset-meters" className="flex max-w-4xl flex-col gap-4 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)]">
@@ -306,17 +241,7 @@ export function MetersPanel({ asset }: { asset: Asset }) {
         onSelect={(m) => { setSelected(m.id); }}
         loading={meters.isPending}
         empty={<EmptyState title={t("portal.assets.noMeters")} />}
-        columns={[
-          { key: "kind", header: t("portal.assets.meterKind"), cell: (m) => t(`portal.assets.meterKind.${m.kind}`) },
-          { key: "last", header: t("portal.assets.lastReading"), cell: (m) => `${format.number(m.lastValue)} ${t(`portal.assets.unit.${m.kind}`)}` },
-          { key: "at", header: t("portal.assets.readAt"), cell: (m) => format.dateTime(m.lastReadAt) },
-          { key: "installed", header: t("portal.assets.installedOn"), cell: (m) => format.date(m.installedOn) },
-          {
-            key: "status",
-            header: t("portal.assets.meterStatus"),
-            cell: (m) => <StatusChip status={m.status === "ok" ? "ok" : "error"}>{t(`portal.assets.meterStatus.${m.status}`)}</StatusChip>,
-          },
-        ]}
+        columns={columns}
       />
       {editable && <AddMeter asset={asset} />}
       {meter && <MeterDetail key={meter.id} asset={asset} meter={meter} editable={editable} />}

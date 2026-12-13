@@ -12,6 +12,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 - Help articles in French and English for fuel, weighing, alerts, ticket reversals and other fuel use (#456, #459).
 - A link to the portal ending in `?lang=fr`, `en` or `ar` opens it, sign-in page included, in that language for a
   first-time visitor (#460).
+- The machine page shows, beside the office's last meter reading, the latest one recorded on a shift (#461).
 - The refuel screen on the tablet shows the machine's last refuel, its last meter reading and its tank size (#451).
 
 ### Changed

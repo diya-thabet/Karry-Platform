@@ -1127,6 +1127,7 @@
   "portal.assets.unit.hours": "h",
   "portal.assets.unit.km": "km",
   "portal.assets.lastReading": "Kalanni laban",
+  "portal.assets.shiftReading": "Baara waati jate laban",
   "portal.assets.readAt": "A kalanna",
   "portal.assets.installedOn": "A bilara",
   "portal.assets.meterStatus": "Jatebaga cogo",
