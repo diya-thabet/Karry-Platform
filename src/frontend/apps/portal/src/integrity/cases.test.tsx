@@ -46,6 +46,20 @@ describe("integrity cases (US-P3-INT-01 AC3)", () => {
     ]);
   });
 
+  it("gives a case to a colleague who may handle it, and names them", async () => {
+    const { api } = await renderAt("/assets/integrity", handler);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open a case" }));
+    const give = await screen.findByRole("button", { name: "Give the case" });
+    expect(give).toBeDisabled();
+    fireEvent.click(await screen.findByRole("combobox", { name: "Give to" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Awa Camara" }));
+    fireEvent.click(give);
+
+    expect(await screen.findByText("Handled by Awa Camara")).toBeInTheDocument();
+    expect(api.writes().at(-1)?.body).toEqual({ assignee: "colleague-1" });
+  });
+
   it("offers no way to open, take or resolve a case to a reader", async () => {
     await renderAt("/assets/integrity", reader);
 

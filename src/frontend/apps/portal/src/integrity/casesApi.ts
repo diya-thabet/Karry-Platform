@@ -35,6 +35,15 @@ export function useCaseFile(caseId: string) {
   });
 }
 
+/** Who the case may be given to, by name: only for someone who handles cases. */
+export function useCaseAssignees(caseId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...caseKey(caseId), "assignees"],
+    queryFn: async () => (await api.GET("/api/v1/integrity/cases/{caseId}/assignees", { params: { path: { caseId } } })).data?.items ?? [],
+  });
+}
+
 /**
  * One change to a case: shows the file the API answered, refreshes the lists, and on a newer version (409) reads the case
  * again so the next try is made on what is there now.

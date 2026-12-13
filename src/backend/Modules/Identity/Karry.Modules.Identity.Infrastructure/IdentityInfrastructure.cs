@@ -60,6 +60,7 @@ public static class IdentityInfrastructure
         services.AddScoped<RoleDirectory>();
         services.AddScoped<UserAdministration>();
         services.AddScoped<IUserNames, UserNames>();
+        services.AddScoped<IUserRoster, UserNames>();
         services.AddScoped<IDashboardCounts, UnsyncedDeviceCount>();
         services.AddScoped<IFieldSigners, FieldSigners>();
         services.AddScoped<IReviewers, Reviewers>();

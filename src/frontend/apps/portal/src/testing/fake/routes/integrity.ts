@@ -97,6 +97,7 @@ function caseRoutes(s: FakeState): Route[] {
       const file = found(id);
       return file ? json(200, file) : problem(404, "integrity.case_not_found");
     }),
+    on("GET", /^\/api\/v1\/integrity\/cases\/([^/]+)\/assignees$/, () => json(200, { items: [{ subject: "colleague-1", name: "Awa Camara" }] })),
     on("POST", /^\/api\/v1\/integrity\/cases$/, ({ body }) => {
       const input = body as { title: string; flagIds: string[] };
       const id = `0192f0c1-0000-7000-8000-0000000ca5${String(files.length).padStart(2, "0")}`;

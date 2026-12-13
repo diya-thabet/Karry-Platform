@@ -2740,6 +2740,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrity/cases/{caseId}/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListIntegrityCaseAssignees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrity/cases/{caseId}/assignee": {
         parameters: {
             query?: never;
@@ -3609,6 +3625,14 @@ export interface components {
         };
         CancelOrderInput: {
             reason: null | string;
+        };
+        CaseAssigneesResponse: {
+            items: components["schemas"]["CaseCandidate"][];
+        };
+        /** @description Someone a case may be given to. */
+        CaseCandidate: {
+            subject: string;
+            name: string;
         };
         CaseCommentResponse: {
             /** Format: uuid */
@@ -16100,6 +16124,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaseFileResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListIntegrityCaseAssignees: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseAssigneesResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */

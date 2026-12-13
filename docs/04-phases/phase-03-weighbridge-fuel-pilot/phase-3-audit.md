@@ -232,7 +232,7 @@ In this order, none of it needs you:
 1. ✅ Done in #451 ([§4.1](#41-the-refuel-screen-does-less-than-promised-p39); the portal's part of W-8 stays open): show the last refuel and last meter reading on the refuel screen, including shift entries.
 2. Browser tests: ✅ refuel, delivery and other use (#452). ✅ the integrity case (#453). Still to do: the monthly report, which is not practical yet: an hourly job makes last month's report only between 07:00 and noon company time, and only when that month has records, so a browser test would need a way to trigger it.
 3. ✅ Mutation checks for the weighbridge and fuel rules, 16 of 16 caught (#454).
-4. P3.12 case gaps: ✅ who a case can be assigned to (#455). Still to do: grouping flags and assigning from the screen, photos on a case.
+4. P3.12 case gaps: ✅ who a case can be assigned to (#455). ✅ giving a case to a colleague from the screen (#457). Still to do: grouping flags from the screen, photos on a case.
 5. ✅ First help articles, fuel and weighing, French and English ([08-user-help](../../08-user-help/README.md), #456). Still to do: screenshots, and the office screens.
 
 From you: confirm §6, run the [demo rehearsal](../../05-quality/demo-rehearsal.md), and provide the hosting provider,

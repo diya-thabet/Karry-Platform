@@ -65,6 +65,7 @@ public sealed class IntegrityHost : IAsyncLifetime
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, Roles, SiteOf);
         builder.Services.AddSingleton<IReviewers>(new Linked(FieldAccountOf));
         builder.Services.AddSingleton<IUserNames, KnownUsers>();
+        builder.Services.AddSingleton<IUserRoster, KnownUsers>();
         builder.Services.AddSingleton<IFlagParticipants>(new Signers(SignedBy));
         builder.Services.AddSingleton<Notifications.Contracts.INotices>(Notices);
         app = builder.Build();
@@ -93,8 +94,11 @@ public sealed class IntegrityHost : IAsyncLifetime
 }
 
 /// <summary>The company's office users: the administrators of the tests and those the host gives a role.</summary>
-internal sealed class KnownUsers : IUserNames
+internal sealed class KnownUsers : IUserNames, IUserRoster
 {
+    public Task<IReadOnlyDictionary<string, string>> EveryoneAsync(CancellationToken cancellationToken) =>
+        BySubjectAsync(["admin-1", "admin-2", IntegrityHost.SiteManager, IntegrityHost.Operator], cancellationToken);
+
     public Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(subjects.Where(s => s.StartsWith("admin-", StringComparison.Ordinal) || IntegrityHost.Roles.ContainsKey(s)).ToDictionary(s => s, s => s));
 

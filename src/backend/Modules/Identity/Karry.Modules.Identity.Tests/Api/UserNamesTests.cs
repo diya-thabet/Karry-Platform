@@ -52,6 +52,24 @@ public sealed class UserNamesTests(IdentityHost host) : IClassFixture<IdentityHo
     }
 
     [Fact]
+    public async Task The_roster_is_everyone_of_the_current_company_who_can_sign_in()
+    {
+        var members = new TenantMembers(host);
+        var tenant = await members.TenantAsync();
+        var (mine, theirs) = ($"roster-{Guid.NewGuid():N}", $"roster-{Guid.NewGuid():N}");
+        await members.InsertAsync(tenant, "Office", [("operator", null)], mine, employeeId: null);
+        await members.FieldUserAsync(tenant, ("operator", null));
+        await members.InsertAsync(await members.TenantAsync(), "Office", [("operator", null)], theirs, employeeId: null);
+
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
+        var everyone = await scope.ServiceProvider.GetRequiredService<IUserRoster>().EveryoneAsync(Ct);
+
+        everyone.Should().BeEquivalentTo(new Dictionary<string, string> { [mine] = "Seeded Member" },
+            "a field account has no sign-in of its own, and another company's people stay hidden");
+    }
+
+    [Fact]
     public async Task No_subjects_ask_nothing()
     {
         await using var scope = host.Services.CreateAsyncScope();

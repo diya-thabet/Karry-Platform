@@ -9,7 +9,7 @@ test.describe("an integrity case, from the alert to its conclusion (P3.12, US-P3
   test.use({ permissions: ["camera"] });
   test.slow();
 
-  test("TC-P3-INT-001: a delivery note that the dips contradict raises an alert; the controller opens a case, takes it, writes in it and resolves it", async ({ browser, page }) => {
+  test("TC-P3-INT-001: a delivery note that the dips contradict raises an alert; the controller opens a case, takes it, gives it to a colleague and takes it back, writes in it and resolves it", async ({ browser, page }) => {
     // 10 cm to 15 cm is 500 L in the demo tank; the note claims far more, a figure that changes with each run.
     const claimed = String(700 + (Date.now() % 200));
     const { context, tablet } = await attendantTablet(browser, page);
@@ -27,6 +27,16 @@ test.describe("an integrity case, from the alert to its conclusion (P3.12, US-P3
     await alert.getByRole("button", { name: "Ouvrir un dossier" }).click();
     await expect(office.getByRole("heading", { name: "Livraison différente des jauges" })).toBeVisible();
 
+    await office.getByRole("button", { name: "Je m’en charge" }).click();
+    await expect(office.getByText("Vous vous en occupez")).toBeVisible();
+
+    // Given to a colleague the real roles allow (the list is the server's), then taken back.
+    await office.getByRole("combobox", { name: "Confier à" }).click();
+    const colleague = office.getByRole("option").first();
+    const name = (await colleague.textContent()) ?? "";
+    await colleague.click();
+    await office.getByRole("button", { name: "Confier le dossier" }).click();
+    await expect(office.getByText(`Pris en charge par ${name}`)).toBeVisible();
     await office.getByRole("button", { name: "Je m’en charge" }).click();
     await expect(office.getByText("Vous vous en occupez")).toBeVisible();
 

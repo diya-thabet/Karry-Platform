@@ -20,10 +20,15 @@ public sealed class CaseAssignees(IUserNames users, IAccessResolver access, Auth
             return CaseErrors.UnknownAssignee;
         }
 
+        return await MayHandleAsync(subject, siteId, cancellationToken).ConfigureAwait(false) ? null : CaseErrors.AssigneeNotAllowed;
+    }
+
+    /// <summary>Whether a person of the company may handle cases where a case is.</summary>
+    public async Task<bool> MayHandleAsync(string subject, Guid? siteId, CancellationToken cancellationToken)
+    {
         var company = tenant.Current ?? throw new InvalidOperationException("Cases are assigned in a tenant.");
         var held = CallerAccess.From(catalog, await access.AssignmentsAsync(company, subject, cancellationToken).ConfigureAwait(false));
         var scope = held.ScopeOf(IntegrityPermissions.CasesManage);
-        var covered = siteId is { } site ? scope.CoversSite(site) : scope.TenantWide;
-        return covered ? null : CaseErrors.AssigneeNotAllowed;
+        return siteId is { } site ? scope.CoversSite(site) : scope.TenantWide;
     }
 }
