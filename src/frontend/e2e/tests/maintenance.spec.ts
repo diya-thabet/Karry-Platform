@@ -26,6 +26,6 @@ test.describe("the catalogue of wear parts (P4.1, US-P4-MNT-01)", () => {
     await signIn(page, tenantAdmin);
     await secondFactor(page, tenantAdmin);
 
-    await expect(page.getByRole("cell", { name: "Mâchoires de concasseur" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Mâchoires de concasseur", exact: true })).toBeVisible();
   });
 });
