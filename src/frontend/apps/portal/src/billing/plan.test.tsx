@@ -26,7 +26,7 @@ describe("Plan & usage (US-P1-BIL-04 AC2, AC3)", () => {
     expect(within(row).getByText("3")).toBeInTheDocument();
     expect(within(row).getByText("15")).toBeInTheDocument();
     expect(within(row).getByText("Within the plan")).toBeInTheDocument();
-    expect(screen.getByText("Maintenance")).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByText("Maintenance")).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     const result = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
     expect(result.violations).toEqual([]);

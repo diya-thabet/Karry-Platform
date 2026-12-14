@@ -8,6 +8,9 @@ import { HomePage } from "./home/HomePage";
 import { ImportsPage } from "./imports/ImportsPage";
 import { ReportsPage } from "./reports/ReportsPage";
 import { ComingSoon } from "./shell/Placeholders";
+import { LibraryPage } from "./maintenance/LibraryPage";
+import { PartPage } from "./maintenance/PartPage";
+import { PartsPage } from "./maintenance/PartsPage";
 import { MaterialPage, MaterialsPage } from "./materials/MaterialsPages";
 import { CustomerPage, CustomersPage, PriceListsPage, ProductPage, ProductsPage } from "./sales/SalesPages";
 import { HaulersPage, TruckPage, TrucksPage } from "./weighbridge/TrucksPages";
@@ -90,7 +93,7 @@ const operatorCompany = createRoute({
   },
 });
 const routes = sections
-  .filter((section) => !["/", "/settings", "/sites", "/assets", "/audit", "/review", "/reports", "/weighbridge", "/sales/orders"].includes(section.path))
+  .filter((section) => !["/", "/settings", "/sites", "/assets", "/audit", "/review", "/reports", "/weighbridge", "/sales/orders", "/maintenance/parts"].includes(section.path))
   .map((section) => createRoute({ getParentRoute: () => company, path: section.path, component: () => <ComingSoon titleKey={section.key} /> }));
 
 const home = createRoute({ getParentRoute: () => company, path: "/", component: HomePage });
@@ -123,6 +126,17 @@ const noticeRules = createRoute({ getParentRoute: () => company, path: "/setting
 const dataExport = createRoute({ getParentRoute: () => company, path: "/settings/export", component: ExportPage });
 const help = createRoute({ getParentRoute: () => company, path: "/help", component: HelpPage });
 const phoneMessages = createRoute({ getParentRoute: () => company, path: "/settings/messages", component: MessagesPage });
+const maintenance = createRoute({ getParentRoute: () => company, path: "/maintenance/parts", component: PartsPage });
+const library = createRoute({ getParentRoute: () => company, path: "/maintenance/parts/library", component: LibraryPage });
+const newPart = createRoute({ getParentRoute: () => company, path: "/maintenance/parts/new", component: () => <PartPage /> });
+const knownPart = createRoute({
+  getParentRoute: () => company,
+  path: "/maintenance/parts/$partId",
+  component: function KnownPartRoute() {
+    const { partId } = knownPart.useParams();
+    return <PartPage key={partId} partId={partId} />;
+  },
+});
 const materials = createRoute({ getParentRoute: () => company, path: "/settings/materials", component: MaterialsPage });
 const newMaterial = createRoute({ getParentRoute: () => company, path: "/settings/materials/new", component: () => <MaterialPage /> });
 const material = createRoute({
@@ -243,7 +257,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset,
+        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, library, newPart, knownPart,
       ]),
       operatorArea.addChildren([companies, operatorRoi, operatorCompany]),
     ]),

@@ -1,3 +1,4 @@
+import type { components } from "@karry/api-client";
 import type { Asset, AuditEntry, Checklist, ConversionInput, Customer, DensityInput, DensityVersion, Device, Hauler, Hold, IntegrityFlag, IntegrityRule, Material, Meter, Notice, OperatorTenant, PriceList, Product, ReviewItem, Role, SalesOrder, ScaleTicket, ShiftEntry, TicketReversal, Site, SiteInput, Subscription, SupportSession, Truck, User } from "./types";
 
 const fields = { "probe.quote.unit-price": "masked" };
@@ -333,5 +334,24 @@ export function supportSession(overrides: Partial<SupportSession> = {}): Support
   return {
     id: "0192f0c1-0000-7000-8000-00000000d001", tenantId: "0192f0c1-0000-7000-8000-0000000000a1", mode: "consent", operatorName: "Anna Support",
     reason: null, startedAt: "2026-10-29T10:00:00Z", endsAt: "2026-10-29T11:00:00Z", endedAt: null, active: true, ...overrides,
+  };
+}
+
+/** A part of the catalogue: an oil filter, with `sheet` over its fields. */
+export function part(sheet: Partial<components["schemas"]["ComponentInput"]> = {}, overrides: Partial<components["schemas"]["ComponentTypeResponse"]> = {}): components["schemas"]["ComponentTypeResponse"] {
+  return {
+    id: "0192f0c1-0000-7000-8000-000000007001", status: "active", changedAt: "2026-12-14T08:00:00Z", archivedAt: null, version: '"1"',
+    sheet: {
+      name: "Oil filter", category: "filter", assetTypes: ["excavator"], lives: [{ unit: "hours", amount: 250 }], criticality: "B",
+      leadTimeDays: 7, partNumbers: [{ number: "1R-0750", original: true }], abrasionSensitive: false, unconfirmed: false, ...sheet,
+    } as components["schemas"]["ComponentSheet"],
+    ...overrides,
+  };
+}
+
+export function libraryPart(overrides: Partial<components["schemas"]["LibraryPart"]> = {}): components["schemas"]["LibraryPart"] {
+  return {
+    key: "jaw-plates", category: "wear-part", assetTypes: ["crusher-jaw"], lives: [{ unit: "hours", amount: 1200 }], criticality: "A",
+    leadTimeDays: 45, abrasionSensitive: true, ...overrides,
   };
 }

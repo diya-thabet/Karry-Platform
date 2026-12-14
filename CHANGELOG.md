@@ -7,8 +7,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
-- A catalogue of wear parts for maintenance, with a starter library and an Excel import (plans with maintenance; the
-  screens to browse it follow) (#476, #477).
+- A catalogue of wear parts for maintenance, with a starter library and an Excel import, under
+  "Maintenance" in the sidebar (plans with maintenance) (#476, #477, #478).
 - Several alerts of one site can be put into one case from the alerts screen (#458).
 - A case can be given to a colleague, picked from the people allowed to handle cases at its site (#457).
 - Help articles in French and English for fuel, weighing, alerts, ticket reversals and other fuel use (#456, #459).
