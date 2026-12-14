@@ -1,0 +1,50 @@
+---
+title: "Phase 4 Tracker"
+area: phases
+tags: [phase-4, tracker, status, sub-phases, exit-gate, carry-overs]
+source: "Phase 4 execution plan (sub-phases.md)"
+status: active
+last_updated: 2026-12-14
+---
+
+# Phase 4 Tracker
+
+> [Docs index](../../README.md) › [04-phases](../README.md) › [Phase 4 plan](plan.md) · [Sub-phases](sub-phases.md)
+
+Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content are in the [sub-phase plan](sub-phases.md).
+
+## 1. Sub-phases
+
+| # | Sub-phase | Status | Notes |
+|---|---|---|---|
+| P4.0 | Entry, carry-overs, ADR-0055 | 🟡 | |
+| P4.1 | Component catalogue | ⬜ | |
+| P4.2 | Installed base and achieved life | ⬜ | |
+| P4.3 | Remaining life engine | ⬜ | |
+| P4.4 | Procurement alerts | ⬜ | |
+| P4.5 | Preventive plans | ⬜ | |
+| P4.6 | Work orders | ⬜ | |
+| P4.7 | Mechanic flow and breakdown request | ⬜ | |
+| P4.8 | Downtime and KPIs | ⬜ | |
+| P4.9 | Grouped stops | ⬜ | |
+| P4.10 | Wear charts | ⬜ | |
+| P4.11 | Starter preview | ⬜ | |
+| P4.12 | Hardening | ⬜ | |
+
+## 2. Carried from Phase 3
+
+The list is in [sub-phases §0](sub-phases.md#carried-from-phase-3-and-before-into-phase-4) (C-1 to C-13).
+
+## 3. Exit gate
+
+From the [plan §11.9](plan.md#119-exit-gate); all three wait for a pilot (C-13).
+
+- [ ] The pilot's top 20 wear parts are tracked, and the planner accepts their remaining life.
+- [ ] At least one correct procurement alert at the pilot.
+- [ ] The mechanic app is used for 80 % of the pilot's work orders over two weeks.
+
+## 4. Decisions log
+
+| # | Date | Decision |
+|---|---|---|
+| 1 | 2026-12-14 | Phase 4 build starts before the M2 gate, on the owner's delegation ([sub-phases §0](sub-phases.md#0-can-phase-4-start-entry-decision)) |
