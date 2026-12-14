@@ -26,7 +26,25 @@ async function choose(label: string | RegExp, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
+/** The machine page opens on its summary (W-11): a change starts from here. */
+async function openForm() {
+  fireEvent.click(await screen.findByRole("button", { name: "Edit the details" }));
+}
+
 describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
+  it("opens a machine on its summary, and shows the form only when asked, until closed (W-11)", async () => {
+    await renderAt(`/assets/${pel.id}`, fakeApi({ permissions: manager, sites: [nord], assets: [pel] }));
+
+    const summary = await screen.findByRole("region", { name: "Machine details" });
+    expect(within(summary).getByText("Pelle Cat 336")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /^Name/ })).not.toBeInTheDocument();
+
+    await openForm();
+    expect(screen.getByRole("textbox", { name: /^Name/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Stop editing" }));
+    expect(screen.queryByRole("textbox", { name: /^Name/ })).not.toBeInTheDocument();
+  });
+
   it("lists the fleet with sites and statuses, searches, and shows disposed machines only on request", async () => {
     const api = fakeApi({ permissions: reader, sites: [nord, sud], assets: [pel, truck, old] });
     await renderAt("/assets", api);
@@ -101,7 +119,9 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "PEL-01 · Pelle Cat 336" })).toBeInTheDocument();
     expect(screen.getByText("You can see the machines but not change them.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /^Name/ })).toBeDisabled();
+    expect(within(screen.getByRole("region", { name: "Machine details" })).getByText("Pelle Cat 336")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /^Name/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit the details" })).not.toBeInTheDocument();
     expect(screen.getByText(pel.label)).toBeInTheDocument();
     const history = screen.getByRole("table", { name: "Sites the machine has been on" });
     await within(history).findByText("Carrière Nord");
@@ -252,6 +272,7 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
   it("never saves over a change made by someone else meanwhile, and keeps the person's entries (H-C1)", async () => {
     const api = fakeApi({ permissions: manager, sites: [nord], assets: [pel] });
     await renderAt(`/assets/${pel.id}`, api);
+    await openForm();
     const model = await screen.findByRole("textbox", { name: "Model" });
     api.elsewhere.assets(pel.id, { model: "336 GC" });
 
@@ -272,6 +293,7 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
   it("shows the other version when the person chooses it", async () => {
     const api = fakeApi({ permissions: manager, sites: [nord], assets: [pel] });
     await renderAt(`/assets/${pel.id}`, api);
+    await openForm();
     const model = await screen.findByRole("textbox", { name: "Model" });
     api.elsewhere.assets(pel.id, { model: "336 GC" });
     fireEvent.change(model, { target: { value: "336 NEXT" } });
@@ -287,6 +309,7 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
     // Moving or setting the status saves the machine and refreshes it; before, the form was remounted and the typing lost.
     const api = fakeApi({ permissions: manager, sites: [nord, sud], assets: [pel] });
     await renderAt(`/assets/${pel.id}`, api);
+    await openForm();
     const model = await screen.findByRole("textbox", { name: "Model" });
     fireEvent.change(model, { target: { value: "336 NEXT" } });
 
@@ -305,6 +328,7 @@ describe("machines (US-P1-AST-01, US-P1-AST-02, US-P1-AST-03)", () => {
   it("keeps what the person typed when a refresh brings someone else's change, and refuses to save over it", async () => {
     const api = fakeApi({ permissions: manager, sites: [nord, sud], assets: [pel] });
     await renderAt(`/assets/${pel.id}`, api);
+    await openForm();
     const model = await screen.findByRole("textbox", { name: "Model" });
     fireEvent.change(model, { target: { value: "336 NEXT" } });
     api.elsewhere.assets(pel.id, { model: "336 GC" });

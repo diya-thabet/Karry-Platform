@@ -129,7 +129,8 @@ describe("sites (US-P1-ORG-01)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Archive the site" }));
 
     expect(await screen.findByText("This site is archived: it keeps its history and has no shifts. Restore it to change it.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /^Name/ })).toBeDisabled();
+    expect(within(screen.getByRole("region", { name: "Site details" })).getByText("Carrière Nord")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /^Name/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New version: 2 × 12 h" })).not.toBeInTheDocument();
     expect(api.writes()).toEqual([{ method: "POST", path: `/api/v1/organization/sites/${siteId}/archive`, body: null }]);
   });
@@ -138,7 +139,10 @@ describe("sites (US-P1-ORG-01)", () => {
     await renderAt(`/sites/${siteId}`, fakeApi({ permissions: reader, sites: [site()] }));
 
     expect(await screen.findByText("Only a company administrator can create or change sites.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /^Name/ })).toBeDisabled();
+    const summary = screen.getByRole("region", { name: "Site details" });
+    expect(within(summary).getByText("Carrière Nord")).toBeInTheDocument();
+    expect(within(summary).getByText("Tunisia")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /^Name/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save the site" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add the day" })).not.toBeInTheDocument();
   });

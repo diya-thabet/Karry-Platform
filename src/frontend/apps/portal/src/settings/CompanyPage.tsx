@@ -10,6 +10,7 @@ import { currencies } from "../app/currencies";
 import { useRecordDraft } from "../app/recordDraft";
 import { Trail } from "../shell/Trail";
 import { ColourField } from "./ColourField";
+import { CompanySummary } from "./CompanySummary";
 
 type Tenant = components["schemas"]["TenantResponse"];
 type Settings = components["schemas"]["UpdateTenantSettings"];
@@ -150,57 +151,53 @@ function CompanyForm({ tenant }: { tenant: Tenant }) {
         <p className="text-sm text-text-muted">{t("portal.company.logoHint")}</p>
       </section>
 
-      <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); save.mutate(undefined); }}>
-        <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-2">
-          <TextField label={t("portal.company.legalName")} value={draft.legalName ?? ""} required onChange={(e) => { set("legalName", e.target.value); }} />
-          <ColourField value={draft.primaryColour ?? ""} onChange={(colour) => { set("primaryColour", colour); }} />
-          <SelectField
-            label={t("portal.company.language")}
-            value={draft.language ?? undefined}
-            onValueChange={(value) => { set("language", value); }}
-            options={supportedLanguages.map((language) => ({ value: language, label: t(`common.language.${language}`) }))}
-            disabled={!editable}
-          />
-          <SelectField
-            label={t("portal.company.currency")}
-            value={draft.currency ?? undefined}
-            onValueChange={(value) => { set("currency", value); }}
-            options={currencies.map((code) => ({ value: code, label: code }))}
-            disabled={!editable}
-          />
-          <SelectField
-            label={t("portal.company.units")}
-            value={draft.unitSystem ?? undefined}
-            onValueChange={(value) => { set("unitSystem", value); }}
-            options={[{ value: "metric", label: t("portal.company.metric") }, { value: "imperial", label: t("portal.company.imperial") }]}
-            disabled={!editable}
-          />
-          <TextField
-            label={t("portal.company.timeZone")}
-            description={t("portal.company.timeZoneHint")}
-            value={draft.timeZone ?? ""}
-            list="company-time-zones"
-            required
-            onChange={(e) => { set("timeZone", e.target.value); }}
-          />
-          <datalist id="company-time-zones">
-            {zoneOptions.map((zone) => <option key={zone} value={zone} />)}
-          </datalist>
-          <SelectField
-            label={t("portal.company.fiscalYear")}
-            value={String(draft.fiscalYearStartMonth)}
-            onValueChange={(value) => { set("fiscalYearStartMonth", Number(value)); }}
-            options={months.map((month) => ({ value: String(month), label: monthName(month) }))}
-            disabled={!editable}
-          />
-        </fieldset>
-        {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
-        {editable && (
+      {!editable ? <CompanySummary tenant={tenant} /> : (
+        <form className="flex flex-col gap-4" onSubmit={(event) => { event.preventDefault(); save.mutate(undefined); }}>
+          <fieldset className="grid gap-4 md:grid-cols-2">
+            <TextField label={t("portal.company.legalName")} value={draft.legalName ?? ""} required onChange={(e) => { set("legalName", e.target.value); }} />
+            <ColourField value={draft.primaryColour ?? ""} onChange={(colour) => { set("primaryColour", colour); }} />
+            <SelectField
+              label={t("portal.company.language")}
+              value={draft.language ?? undefined}
+              onValueChange={(value) => { set("language", value); }}
+              options={supportedLanguages.map((language) => ({ value: language, label: t(`common.language.${language}`) }))}
+            />
+            <SelectField
+              label={t("portal.company.currency")}
+              value={draft.currency ?? undefined}
+              onValueChange={(value) => { set("currency", value); }}
+              options={currencies.map((code) => ({ value: code, label: code }))}
+            />
+            <SelectField
+              label={t("portal.company.units")}
+              value={draft.unitSystem ?? undefined}
+              onValueChange={(value) => { set("unitSystem", value); }}
+              options={[{ value: "metric", label: t("portal.company.metric") }, { value: "imperial", label: t("portal.company.imperial") }]}
+            />
+            <TextField
+              label={t("portal.company.timeZone")}
+              description={t("portal.company.timeZoneHint")}
+              value={draft.timeZone ?? ""}
+              list="company-time-zones"
+              required
+              onChange={(e) => { set("timeZone", e.target.value); }}
+            />
+            <datalist id="company-time-zones">
+              {zoneOptions.map((zone) => <option key={zone} value={zone} />)}
+            </datalist>
+            <SelectField
+              label={t("portal.company.fiscalYear")}
+              value={String(draft.fiscalYearStartMonth)}
+              onValueChange={(value) => { set("fiscalYearStartMonth", Number(value)); }}
+              options={months.map((month) => ({ value: String(month), label: monthName(month) }))}
+            />
+          </fieldset>
+          {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
           <div>
             <Button type="submit" loading={save.isPending}>{t("portal.company.save")}</Button>
           </div>
-        )}
-      </form>
+        </form>
+      )}
     </div>
   );
 }

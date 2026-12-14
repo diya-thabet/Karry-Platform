@@ -43,8 +43,10 @@ describe("company settings (US-P1-TEN-04)", () => {
     await renderAt("/settings/company", fakeApi({ permissions: [], tenant: { currency: "TND" } }));
 
     expect(await screen.findByText("Only a company administrator can change these settings.")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /Legal name/ })).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "Functional currency" })).toHaveTextContent("TND");
+    const summary = screen.getByRole("region", { name: "Company settings" });
+    expect(within(summary).getByText("TND")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Functional currency" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save the settings" })).not.toBeInTheDocument();
     expect(screen.queryByText("Choose a logo")).not.toBeInTheDocument();
   });
