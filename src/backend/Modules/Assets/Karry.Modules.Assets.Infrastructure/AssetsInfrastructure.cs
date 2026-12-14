@@ -30,6 +30,7 @@ public static class AssetsInfrastructure
         services.AddScoped<MeterOperations>();
         services.AddScoped<IMeterDirectory, MeterDirectory>();
         services.AddScoped<IAssetDirectory, AssetDirectory>();
+        services.AddSingleton<Contracts.IAssetTypeBook, AssetTypeBook>();
         services.AddScoped<IMeterEvents, MeterEvents>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.MeterEventRecorded>, MeterEventFanOut>();
         services.AddScoped<DemoAssetsSeeder>();

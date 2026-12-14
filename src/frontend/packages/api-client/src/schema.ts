@@ -1076,6 +1076,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/component-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListComponentTypes"];
+        put?: never;
+        post: operations["CreateComponentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/component-types/{componentTypeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetComponentType"];
+        put: operations["ChangeComponentType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/component-types/{componentTypeId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ArchiveComponentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/component-types/{componentTypeId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RestoreComponentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/materials": {
         parameters: {
             query?: never;
@@ -3775,6 +3839,51 @@ export interface components {
         CommentInput: {
             text: string;
         };
+        /** @description A catalogue entry as given (US-P4-MNT-01 AC1). */
+        ComponentInput: {
+            name?: null | string;
+            category?: null | string;
+            assetTypes?: null | string[];
+            lives?: null | components["schemas"]["LifeInput"][];
+            criticality?: null | string;
+            supplier?: null | string;
+            /** Format: int32 */
+            leadTimeDays?: null | number | string;
+            partNumbers?: null | components["schemas"]["PartNumberInput"][];
+            abrasionSensitive?: boolean;
+        };
+        /** @description A catalogue entry that passed the rules; what a component type holds. */
+        ComponentSheet: {
+            name: string;
+            category: string;
+            /** @description Machine type codes of the asset registry, sorted. */
+            assetTypes: string[];
+            /** @description One per unit, in the order of IReadOnlyList&lt;string&gt; ComponentRules.Units. */
+            lives: components["schemas"]["RatedLife"][];
+            criticality: string;
+            supplier?: null | string;
+            /** Format: int32 */
+            leadTimeDays?: null | number | string;
+            partNumbers?: components["schemas"]["PartNumber"][];
+            abrasionSensitive?: boolean;
+            /** @description Its lives and lead time are a draft from the library that nobody has checked yet. */
+            unconfirmed?: boolean;
+        };
+        ComponentTypeListResponse: {
+            items: components["schemas"]["ComponentTypeResponse"][];
+        };
+        /** @description A part of the catalogue: its sheet, and its state. */
+        ComponentTypeResponse: {
+            /** Format: uuid */
+            id: string;
+            sheet: components["schemas"]["ComponentSheet"];
+            status: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: date-time */
+            archivedAt?: null | string;
+            version: string;
+        };
         /** @description One interval of a machine, as read: what it burnt, and what it was compared with. */
         ConsumptionLine: {
             /** Format: uuid */
@@ -4726,6 +4835,12 @@ export interface components {
             /** Format: date-time */
             verifiedAt: string;
         };
+        /** @description A rated life as given: a unit and an amount. */
+        LifeInput: {
+            unit: null | string;
+            /** Format: double */
+            amount: null | number | string;
+        };
         LinkFieldAccount: {
             /** Format: uuid */
             fieldUserId: null | string;
@@ -5160,6 +5275,15 @@ export interface components {
             signerId: string;
             decision?: null | components["schemas"]["OtherUseDecisionResponse"];
         };
+        PartNumber: {
+            number: string;
+            original: boolean;
+        };
+        /** @description A part number as given: the maker's own (original) or another's. */
+        PartNumberInput: {
+            number: null | string;
+            original: boolean;
+        };
         /** @description A weighing: `Kg` (whole kg), when, `Source` (manual or stored_tare), the indicator photo reference. */
         PassResponse: {
             /** Format: double */
@@ -5430,6 +5554,12 @@ export interface components {
             value: number | string;
             unit: string;
             state: null | string;
+        };
+        /** @description How long a part lasts in one unit: engine hours, kilometres, days, or tonnes processed. */
+        RatedLife: {
+            unit: string;
+            /** Format: double */
+            amount: number | string;
         };
         /** @description What a meter shows; `ReadAt` defaults to now. */
         ReadingInput: {
@@ -10460,6 +10590,236 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListComponentTypes: {
+        parameters: {
+            query?: {
+                includeArchived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentTypeListResponse"];
+                };
+            };
+        };
+    };
+    CreateComponentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComponentInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentTypeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetComponentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                componentTypeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentTypeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChangeComponentType: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                componentTypeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComponentInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentTypeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ArchiveComponentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                componentTypeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentTypeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RestoreComponentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                componentTypeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentTypeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

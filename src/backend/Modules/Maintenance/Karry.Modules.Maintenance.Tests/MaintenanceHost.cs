@@ -1,0 +1,85 @@
+using Karry.BuildingBlocks.Api;
+using Karry.BuildingBlocks.Entitlements;
+using Karry.BuildingBlocks.Idempotency;
+using Karry.BuildingBlocks.Modules;
+using Karry.BuildingBlocks.Persistence;
+using Karry.BuildingBlocks.Storage;
+using Karry.BuildingBlocks.Tenancy;
+using Karry.Modules.Assets.Api;
+using Karry.Modules.Maintenance.Api;
+using Karry.Modules.Tenancy.Api;
+using Karry.SharedKernel.Authorization;
+using Karry.SharedKernel.Entitlements;
+using Karry.SharedKernel.Tenancy;
+using Karry.Testing;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Karry.Modules.Maintenance.Tests;
+
+/// <summary>
+/// Tenancy, Assets, Maintenance and Trust behind the real pipeline, on PostgreSQL and the real roles. Every company has
+/// the maintenance feature unless it is in <see cref="WithoutMaintenance"/>.
+/// </summary>
+public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
+{
+    public const string Mechanic = "mechanic-1";
+
+    private PostgresServer? server;
+    private WebApplication? app;
+
+    public KarryDatabase Database { get; private set; } = null!;
+
+    public HttpClient Client { get; private set; } = null!;
+
+    public HashSet<Guid> WithoutMaintenance { get; } = [];
+
+    public async ValueTask InitializeAsync()
+    {
+        server = await PostgresServer.StartAsync();
+        Database = await server.NewKarryDatabaseAsync();
+
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Karry"] = Database.App });
+        builder.Services.AddKarryApiConventions();
+        builder.Services.AddKarryTenancy(builder.Configuration);
+        builder.Services.TrustTestIssuer();
+        builder.Services.AddIdempotency(Database.App);
+        builder.Services.AddSingleton<IObjectStore>(new InMemoryObjectStore());
+        builder.Services.AddSingleton<IEntitlementResolver>(this);
+        builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new AssetsModule(), new MaintenanceModule(), new Trust.Api.TrustModule()]);
+        builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, new Dictionary<string, string> { [Mechanic] = DefaultRoles.Mechanic });
+        app = builder.Build();
+        app.UseKarryApiConventions();
+        app.UseKarryTenancy();
+        app.UseIdempotency();
+        app.MapModules();
+
+        await MigrationRunner.MigrateAsync(app.Services, Database.Owner, CancellationToken.None);
+        await app.StartAsync();
+        Client = app.GetTestClient();
+    }
+
+    public ValueTask<TenantEntitlements> ResolveAsync(TenantId tenant, CancellationToken cancellationToken)
+    {
+        HashSet<string> features = WithoutMaintenance.Contains(tenant.Value) ? [] : [Features.Maintenance];
+        return ValueTask.FromResult(new TenantEntitlements("test", 1, "active", null, features, new Dictionary<string, int>(), 1, 0));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Client?.Dispose();
+        if (app is not null)
+        {
+            await app.DisposeAsync();
+        }
+
+        if (server is not null)
+        {
+            await server.DisposeAsync();
+        }
+    }
+}

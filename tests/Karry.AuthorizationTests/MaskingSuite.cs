@@ -45,6 +45,8 @@ public sealed partial class MaskingSuite : IDisposable
         ["MoneyResponse.amount"] = "A generic amount with its currency: the property holding it carries the marker (CustomerResponse.CreditLimit, masked as a whole).",
         ["MoneyInput.amount"] = "A generic amount with its currency: the property holding it carries the marker (CustomerInput.CreditLimit, sales.customers.credit-limit).",
         ["PriceQuoteResponse.priceListId"] = "The identifier of the price list version that gave the price, not a price (the unit price is sales.prices.unit-price).",
+        ["LifeInput.amount"] = "How long a part lasts in hours, kilometres, days or tonnes, not a price or any money.",
+        ["RatedLife.amount"] = "The same rated life, as the catalogue answers it.",
         ["ConsumptionLine.rate"] = "A machine's fuel burnt per hour or per kilometre, not a price or any money.",
         ["IntervalPoint.rate"] = "The same burn rate, as a point of the fuel dashboard.",
         ["TypeRate.rate"] = "The burn rate of a machine type, not a price or any money.",

@@ -66,6 +66,7 @@ public sealed partial class TenantIsolationSuite
     {
         ["siteId"] = host.ASite.ToString(),
         ["materialId"] = host.AMaterial.ToString(),
+        ["componentTypeId"] = host.AComponentType.ToString(),
         ["customerId"] = host.ACustomer.ToString(),
         ["productId"] = host.AProduct.ToString(),
         ["priceListId"] = host.APriceList.ToString(),

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- HTTP endpoints and the IModule entry point that wires the Maintenance module into the host. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Karry.Modules.Maintenance.Application/Karry.Modules.Maintenance.Application.csproj" />
+    <ProjectReference Include="../Karry.Modules.Maintenance.Infrastructure/Karry.Modules.Maintenance.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

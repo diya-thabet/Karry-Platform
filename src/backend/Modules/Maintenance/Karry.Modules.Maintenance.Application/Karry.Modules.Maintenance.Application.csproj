@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Commands, queries, handlers and ports (interfaces) of Maintenance. -->
+  <ItemGroup>
+    <ProjectReference Include="../Karry.Modules.Maintenance.Domain/Karry.Modules.Maintenance.Domain.csproj" />
+    <!-- The machine types a part applies to. -->
+    <ProjectReference Include="../../Assets/Karry.Modules.Assets.Contracts/Karry.Modules.Assets.Contracts.csproj" />
+    <ProjectReference Include="../../../Karry.BuildingBlocks/Karry.BuildingBlocks.csproj" />
+  </ItemGroup>
+</Project>

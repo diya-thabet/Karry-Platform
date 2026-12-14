@@ -95,6 +95,16 @@
     <Project Path="src/backend/Modules/Trust/Karry.Modules.Trust.Domain/Karry.Modules.Trust.Domain.csproj" />
     <Project Path="src/backend/Modules/Trust/Karry.Modules.Trust.Infrastructure/Karry.Modules.Trust.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/backend/" />
+  <Folder Name="/src/backend/Modules/" />
+  <Folder Name="/src/backend/Modules/Assets/" />
+  <Folder Name="/src/backend/Modules/Maintenance/">
+    <Project Path="src/backend/Modules/Maintenance/Karry.Modules.Maintenance.Api/Karry.Modules.Maintenance.Api.csproj" />
+    <Project Path="src/backend/Modules/Maintenance/Karry.Modules.Maintenance.Application/Karry.Modules.Maintenance.Application.csproj" />
+    <Project Path="src/backend/Modules/Maintenance/Karry.Modules.Maintenance.Domain/Karry.Modules.Maintenance.Domain.csproj" />
+    <Project Path="src/backend/Modules/Maintenance/Karry.Modules.Maintenance.Infrastructure/Karry.Modules.Maintenance.Infrastructure.csproj" />
+    <Project Path="src/backend/Modules/Maintenance/Karry.Modules.Maintenance.Tests/Karry.Modules.Maintenance.Tests.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="src/backend/Modules/Assets/Karry.Modules.Assets.Tests/Karry.Modules.Assets.Tests.csproj" />
     <Project Path="src/backend/Modules/Billing/Karry.Modules.Billing.Tests/Karry.Modules.Billing.Tests.csproj" />
