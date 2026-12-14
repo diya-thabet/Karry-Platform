@@ -65,6 +65,12 @@ public sealed class ComponentType : AggregateRoot<ComponentTypeId>, ITenantOwned
 
     public ComponentSheet Sheet { get; private set; } = null!;
 
+    /// <summary>
+    /// The library part this one was taken from, whatever the company calls it; null when the company described it
+    /// itself. One part per key.
+    /// </summary>
+    public string? LibraryKey { get; private set; }
+
     /// <summary>The name without its capitals: unique in the company.</summary>
     public string NameKey { get; private set; } = null!;
 
@@ -85,12 +91,12 @@ public sealed class ComponentType : AggregateRoot<ComponentTypeId>, ITenantOwned
         return name.ToUpperInvariant();
     }
 
-    public static ComponentType Create(TimeProvider clock, TenantId tenant, ComponentSheet sheet, string? actor)
+    public static ComponentType Create(TimeProvider clock, TenantId tenant, ComponentSheet sheet, string? actor, string? libraryKey = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(sheet);
         var at = clock.GetUtcNow();
-        var part = new ComponentType(EntityId.New<ComponentTypeId>(clock), tenant, sheet, at);
+        var part = new ComponentType(EntityId.New<ComponentTypeId>(clock), tenant, sheet, at) { LibraryKey = libraryKey };
         part.Raise(new ComponentTypeCreated(part.Id.Value, sheet, actor) { OccurredAt = at });
         return part;
     }

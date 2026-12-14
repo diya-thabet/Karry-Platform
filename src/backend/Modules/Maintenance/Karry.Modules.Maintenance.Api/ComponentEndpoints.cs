@@ -145,6 +145,9 @@ public sealed record ComponentTypeResponse
 
     public required ComponentSheet Sheet { get; init; }
 
+    /// <summary>The library part it was taken from, if any.</summary>
+    public string? LibraryKey { get; init; }
+
     public required string Status { get; init; }
 
     public required DateTimeOffset ChangedAt { get; init; }
@@ -160,6 +163,7 @@ public sealed record ComponentTypeResponse
         {
             Id = part.Id.Value,
             Sheet = part.Sheet,
+            LibraryKey = part.LibraryKey,
             Status = part.Status == ComponentStatus.Active ? "active" : "archived",
             ChangedAt = part.ChangedAt,
             ArchivedAt = part.ArchivedAt,

@@ -40,7 +40,7 @@ export function maintenanceRoutes(s: FakeState): Route[] {
     const { name } = body as { name: string };
     const proposed = s.library.find((entry) => entry.key === key) ?? libraryPart();
     const taken = part({ name, category: proposed.category, assetTypes: proposed.assetTypes, lives: proposed.lives }, { id: nextId() });
-    return parts.add({ ...taken, sheet: { ...taken.sheet, unconfirmed: true } });
+    return parts.add({ ...taken, libraryKey: key ?? null, sheet: { ...taken.sheet, unconfirmed: true } });
   });
 
   return [list, create, one, archive, library, take];

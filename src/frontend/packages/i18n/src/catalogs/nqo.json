@@ -1443,6 +1443,7 @@
   "errors.maintenance.component_name_taken": "ߡߌߣߍ߲ ߥߍߙߍ ߕߐߜ߭ߐ ߦߋ ߣߌ߲ ߦߋ ߞߊ ߓߊ߲.",
   "errors.maintenance.component_archived": "ߡߌߣߍ߲ ߡߊߙߊߟߋ߲ ߕߍ ߦߍߟߍߡߊ: ߊ ߟߊߛߋߜ߭ߌ߲ ߝߐߟߐ.",
   "errors.maintenance.library_part_not_found": "ߣߌ߲ ߡߌߣߍ߲ ߕߍ ߟߌߛߌ ߟߊߓߍ߲ߣߋ߲ ߞߐߣߐ.",
+  "errors.maintenance.library_part_taken": "ߣߌ߲ ߡߌߣߍ߲ ߓߐߟߋ߲ ߟߌߛߌ ߞߐߣߐ ߓߍ ߌ ߞߊ ߟߌߛߌ ߟߊ ߞߊ ߓߊ߲.",
   "errors.maintenance.name_invalid": "ߕߐߜ߭ߐ ߦߋ ߛߍߓߍ߲ߘߋ߲ ߂ ߞߊ ߛߋ ߈߀ ߡߊ.",
   "errors.maintenance.category_invalid": "ߡߌߣߍ߲ ߛߎߜ߭ߎߦߊ ߛߎߜ߭ߊ߲ߘߌ ߟߌߛߌ ߞߐߣߐ.",
   "errors.maintenance.asset_types_invalid": "ߡߊ߲ߛߌ߲ ߛߎߜ߭ߎߦߊ ߞߋߟߋ߲ ߛߎߜ߭ߊ߲ߘߌ ߊ ߘߐߜ߭ߐߦߊߟߋ߲ ߣߊ.",

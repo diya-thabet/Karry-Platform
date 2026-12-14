@@ -101,6 +101,7 @@ const explained = new Set([
   "maintenance.component_name_taken",
   "maintenance.component_archived",
   "maintenance.library_part_not_found",
+  "maintenance.library_part_taken",
   "maintenance.name_invalid",
   "maintenance.category_invalid",
   "maintenance.asset_types_invalid",

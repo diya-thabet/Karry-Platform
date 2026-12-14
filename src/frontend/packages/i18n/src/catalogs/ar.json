@@ -1443,6 +1443,7 @@
   "errors.maintenance.component_name_taken": "قطعة أخرى في الدليل تحمل هذا الاسم.",
   "errors.maintenance.component_archived": "القطعة المؤرشفة لا تُعدَّل: استعدها أولاً.",
   "errors.maintenance.library_part_not_found": "لا توجد هذه القطعة في المكتبة.",
+  "errors.maintenance.library_part_taken": "هذه القطعة من المكتبة موجودة في دليلك.",
   "errors.maintenance.name_invalid": "الاسم من 2 إلى 80 حرفًا.",
   "errors.maintenance.category_invalid": "اختر نوع القطعة من القائمة.",
   "errors.maintenance.asset_types_invalid": "اختر نوع آلية واحدًا على الأقل من القائمة.",

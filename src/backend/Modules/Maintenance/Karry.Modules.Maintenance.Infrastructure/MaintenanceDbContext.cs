@@ -27,6 +27,8 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
             part.Property(p => p.Id).HasConversion(id => id.Value, value => new ComponentTypeId(value)).ValueGeneratedNever();
             part.Property(p => p.NameKey).HasMaxLength(ComponentRules.NameMaxLength);
             part.HasIndex(p => new { p.TenantId, p.NameKey }).IsUnique();
+            part.Property(p => p.LibraryKey).HasMaxLength(60);
+            part.HasIndex(p => new { p.TenantId, p.LibraryKey }).IsUnique().HasFilter("library_key IS NOT NULL");
             part.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
             part.Property(p => p.Version).IsRecordVersion();
             part.Property(p => p.Sheet).HasColumnType("jsonb").HasConversion(SheetJson.Converter, SheetJson.Comparer);
