@@ -13,6 +13,7 @@ import { Trail } from "../shell/Trail";
 import { countries, siteKey, sitesKey, SitesManagePermission, siteTypes, timeZones, useSites, type Site, type SiteInput } from "./api";
 import { MapPicker, type Ring } from "./MapPicker";
 import { ShiftsSection } from "./ShiftsSection";
+import { SiteSummary } from "./SiteSummary";
 
 /** No currency override: the site uses the company's currency. */
 const companyCurrency = "company";
@@ -248,96 +249,99 @@ function SiteForm({ site, defaultTimeZone }: { site: Site | null; defaultTimeZon
         {!can(SitesManagePermission) && <p className="text-text-muted">{t("portal.sites.readOnly")}</p>}
       </PageHeader>
 
-      <form className="flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6" noValidate onSubmit={(event) => { event.preventDefault(); submit(); }}>
-        <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-2">
-          <TextField
-            label={t("portal.sites.code")}
-            description={site ? t("portal.sites.codeFixed") : t("portal.sites.codeHint")}
-            value={draft.code}
-            required
-            disabled={site !== null || !editable}
-            onChange={(e) => { set("code", e.target.value.toUpperCase()); }}
-          />
-          <TextField label={t("portal.sites.name")} value={draft.name} required onChange={(e) => { set("name", e.target.value); }} />
-          <SelectField
-            label={t("portal.sites.type")}
-            value={draft.type}
-            onValueChange={(value) => { set("type", value); }}
-            options={siteTypes.map((type) => ({ value: type, label: t(`portal.sites.type.${type}`) }))}
-            disabled={!editable}
-          />
-          <SelectField
-            label={t("portal.sites.currency")}
-            value={draft.currency}
-            onValueChange={(value) => { set("currency", value); }}
-            options={[{ value: companyCurrency, label: t("portal.sites.companyCurrency") }, ...currencies.map((code) => ({ value: code, label: code }))]}
-            disabled={!editable}
-          />
-        </fieldset>
-
-        <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-2">
-          <legend className="mb-2 text-lg font-semibold">{t("portal.sites.address")}</legend>
-          <TextField label={t("portal.sites.addressLine")} value={draft.line} required onChange={(e) => { set("line", e.target.value); }} />
-          <TextField label={t("portal.sites.city")} value={draft.city} required onChange={(e) => { set("city", e.target.value); }} />
-          <TextField label={t("portal.sites.region")} value={draft.region} onChange={(e) => { set("region", e.target.value); }} />
-          <TextField label={t("portal.sites.postalCode")} value={draft.postalCode} onChange={(e) => { set("postalCode", e.target.value); }} />
-          <SelectField
-            label={t("portal.sites.country")}
-            value={draft.country}
-            onValueChange={(value) => { set("country", value); }}
-            options={countries(intlLocale(i18n.language))}
-            disabled={!editable}
-          />
-          <TextField
-            label={t("portal.sites.timeZone")}
-            description={t("portal.sites.timeZoneHint")}
-            value={draft.timeZone}
-            list="site-time-zones"
-            required
-            onChange={(e) => { set("timeZone", e.target.value); }}
-          />
-          <datalist id="site-time-zones">
-            {zoneOptions.map((zone) => <option key={zone} value={zone} />)}
-          </datalist>
-        </fieldset>
-
-        <fieldset disabled={!editable} className="flex flex-col gap-4">
-          <legend className="mb-2 text-lg font-semibold">{t("portal.sites.location")}</legend>
-          <div className="grid gap-4 md:grid-cols-2">
+      {/* Someone who cannot change the site reads it; nobody is shown a form of greyed-out fields (W-11). */}
+      {site && !editable ? <SiteSummary site={site} /> : (
+        <form className="flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6" noValidate onSubmit={(event) => { event.preventDefault(); submit(); }}>
+          <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-2">
             <TextField
-              label={t("portal.sites.latitude")}
-              inputMode="decimal"
-              value={draft.latitude}
+              label={t("portal.sites.code")}
+              description={site ? t("portal.sites.codeFixed") : t("portal.sites.codeHint")}
+              value={draft.code}
               required
-              error={checked && latitude === null ? t("portal.sites.latitudeInvalid") : undefined}
-              onChange={(e) => { set("latitude", e.target.value); }}
+              disabled={site !== null || !editable}
+              onChange={(e) => { set("code", e.target.value.toUpperCase()); }}
+            />
+            <TextField label={t("portal.sites.name")} value={draft.name} required onChange={(e) => { set("name", e.target.value); }} />
+            <SelectField
+              label={t("portal.sites.type")}
+              value={draft.type}
+              onValueChange={(value) => { set("type", value); }}
+              options={siteTypes.map((type) => ({ value: type, label: t(`portal.sites.type.${type}`) }))}
+              disabled={!editable}
+            />
+            <SelectField
+              label={t("portal.sites.currency")}
+              value={draft.currency}
+              onValueChange={(value) => { set("currency", value); }}
+              options={[{ value: companyCurrency, label: t("portal.sites.companyCurrency") }, ...currencies.map((code) => ({ value: code, label: code }))]}
+              disabled={!editable}
+            />
+          </fieldset>
+
+          <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-2">
+            <legend className="mb-2 text-lg font-semibold">{t("portal.sites.address")}</legend>
+            <TextField label={t("portal.sites.addressLine")} value={draft.line} required onChange={(e) => { set("line", e.target.value); }} />
+            <TextField label={t("portal.sites.city")} value={draft.city} required onChange={(e) => { set("city", e.target.value); }} />
+            <TextField label={t("portal.sites.region")} value={draft.region} onChange={(e) => { set("region", e.target.value); }} />
+            <TextField label={t("portal.sites.postalCode")} value={draft.postalCode} onChange={(e) => { set("postalCode", e.target.value); }} />
+            <SelectField
+              label={t("portal.sites.country")}
+              value={draft.country}
+              onValueChange={(value) => { set("country", value); }}
+              options={countries(intlLocale(i18n.language))}
+              disabled={!editable}
             />
             <TextField
-              label={t("portal.sites.longitude")}
-              inputMode="decimal"
-              value={draft.longitude}
+              label={t("portal.sites.timeZone")}
+              description={t("portal.sites.timeZoneHint")}
+              value={draft.timeZone}
+              list="site-time-zones"
               required
-              error={checked && longitude === null ? t("portal.sites.longitudeInvalid") : undefined}
-              onChange={(e) => { set("longitude", e.target.value); }}
+              onChange={(e) => { set("timeZone", e.target.value); }}
             />
-          </div>
-          <MapPicker
-            location={latitude !== null && longitude !== null ? { latitude, longitude } : null}
-            boundary={draft.boundary}
-            editable={editable}
-            onLocation={(lat, lon) => { setDraft((current) => ({ ...current, latitude: String(lat), longitude: String(lon) })); }}
-            onBoundary={(ring) => { set("boundary", ring); }}
-          />
-          {checked && boundaryIncomplete && <p role="alert" className="font-semibold text-danger">{t("portal.sites.boundaryIncomplete")}</p>}
-        </fieldset>
+            <datalist id="site-time-zones">
+              {zoneOptions.map((zone) => <option key={zone} value={zone} />)}
+            </datalist>
+          </fieldset>
 
-        {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
-        {editable && (
-          <div>
-            <Button type="submit" loading={save.isPending}>{site ? t("portal.sites.save") : t("portal.sites.create")}</Button>
-          </div>
-        )}
-      </form>
+          <fieldset disabled={!editable} className="flex flex-col gap-4">
+            <legend className="mb-2 text-lg font-semibold">{t("portal.sites.location")}</legend>
+            <div className="grid gap-4 md:grid-cols-2">
+              <TextField
+                label={t("portal.sites.latitude")}
+                inputMode="decimal"
+                value={draft.latitude}
+                required
+                error={checked && latitude === null ? t("portal.sites.latitudeInvalid") : undefined}
+                onChange={(e) => { set("latitude", e.target.value); }}
+              />
+              <TextField
+                label={t("portal.sites.longitude")}
+                inputMode="decimal"
+                value={draft.longitude}
+                required
+                error={checked && longitude === null ? t("portal.sites.longitudeInvalid") : undefined}
+                onChange={(e) => { set("longitude", e.target.value); }}
+              />
+            </div>
+            <MapPicker
+              location={latitude !== null && longitude !== null ? { latitude, longitude } : null}
+              boundary={draft.boundary}
+              editable={editable}
+              onLocation={(lat, lon) => { setDraft((current) => ({ ...current, latitude: String(lat), longitude: String(lon) })); }}
+              onBoundary={(ring) => { set("boundary", ring); }}
+            />
+            {checked && boundaryIncomplete && <p role="alert" className="font-semibold text-danger">{t("portal.sites.boundaryIncomplete")}</p>}
+          </fieldset>
+
+          {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
+          {editable && (
+            <div>
+              <Button type="submit" loading={save.isPending}>{site ? t("portal.sites.save") : t("portal.sites.create")}</Button>
+            </div>
+          )}
+        </form>
+      )}
 
       {site && can(SitesManagePermission) && (
         <div>

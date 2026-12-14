@@ -18,6 +18,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Changed
 
+- Site and company pages read as a summary for people who cannot change them; a machine opens on its summary, with
+  "Edit the details" (#475).
 - The tablet's home screen shows only what can be done: the two "Soon" buttons are gone (#474).
 - The fuel level at the start and end of a shift is set with large buttons instead of a thin slider (#473).
 - A long drop-down list, such as countries or audit events, stays on the screen and scrolls (#472).
