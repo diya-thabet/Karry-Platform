@@ -186,6 +186,66 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                             t.HasCheckConstraint("ck_component_types_archived", "(status = 'Archived') = (archived_at IS NOT NULL)");
                         });
                 });
+
+            modelBuilder.Entity("Karry.Modules.Maintenance.Domain.Installation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<string>("Cost")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("cost");
+
+                    b.Property<string>("Part")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("part");
+
+                    b.Property<string>("PositionKey")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("position_key");
+
+                    b.Property<string>("Removal")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("removal");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_installations");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_installations_tenant_id");
+
+                    b.HasIndex("TenantId", "AssetId", "PositionKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_installations_tenant_id_asset_id_position_key")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("installations", "maintenance", t =>
+                        {
+                            t.HasCheckConstraint("ck_installations_removed", "(removal IS NULL) = (removed_at IS NULL)");
+                        });
+                });
 #pragma warning restore 612, 618
         }
     }

@@ -1172,6 +1172,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/assets/{assetId}/components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFittedParts"];
+        put?: never;
+        post: operations["FitPart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/components/{installationId}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RemovePart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/materials": {
         parameters: {
             query?: never;
@@ -3456,6 +3488,13 @@ export interface components {
         AccessResponse: {
             permissions: string[];
         };
+        /** @description How long a part lasted in one unit; an estimate when the meter failed meanwhile (US-P4-MNT-03). */
+        AchievedLife: {
+            unit: string;
+            /** Format: double */
+            amount: number | string;
+            estimated: boolean;
+        };
         AddressInput: {
             line: null | string;
             city: null | string;
@@ -4471,6 +4510,45 @@ export interface components {
             lastName: string;
             email: string;
         };
+        /** @description What is recorded when a part is put on a machine (US-P4-MNT-02 AC1). */
+        FittedPart: {
+            /** Format: uuid */
+            assetId: string;
+            /** Format: uuid */
+            componentTypeId: string;
+            /** @description The catalogue's name for the part, as it was then. */
+            partName: string;
+            /** @description Where on the machine, e.g. "left jaw plate". */
+            position: string;
+            serialNumber?: null | string;
+            /** Format: date-time */
+            installedAt: string;
+            readings: components["schemas"]["MeterReading"][];
+            /** @description The lives this fitting is rated at: its own, or the catalogue's at the time. */
+            ratedLives: components["schemas"]["RatedLife"][];
+            /** @description The date or readings were not measured (a part already on the machine when the company started). */
+            estimated?: boolean;
+        };
+        FittedPartListResponse: {
+            items: components["schemas"]["FittedPartResponse"][];
+        };
+        /** @description A part on a machine. `CostAmount` and `CostCurrency` are the sensitive field `maintenance.installations.cost`, masked by site. */
+        FittedPartResponse: {
+            /** Format: uuid */
+            id: string;
+            part: components["schemas"]["FittedPart"];
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.installations.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            costAmount?: null | number | string;
+            /** @description Sensitive field `maintenance.installations.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked). */
+            costCurrency?: null | string;
+            removal?: null | components["schemas"]["Removal"];
+            /** Format: uuid */
+            siteId?: null | string;
+            maskedFields?: null | string[];
+        };
         FlagCatalogResponse: {
             items: components["schemas"]["FlagResponse"][];
         };
@@ -4689,6 +4767,26 @@ export interface components {
             row: number | string;
             key: string;
             action: string;
+        };
+        /** @description A part put on a machine, as given (US-P4-MNT-02 AC1). Without a time it is now; without lives, the catalogue's. */
+        InstallInput: {
+            /** Format: uuid */
+            componentTypeId?: null | string;
+            position?: null | string;
+            serialNumber?: null | string;
+            /** Format: date-time */
+            installedAt?: null | string;
+            readings?: null | components["schemas"]["MeterReadingInput"][];
+            ratedLives?: null | components["schemas"]["LifeInput"][];
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.installations.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            costAmount?: null | number | string;
+            /** @description Sensitive field `maintenance.installations.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked). */
+            costCurrency?: null | string;
+            estimated?: boolean;
+            maskedFields?: null | string[];
         };
         /** @description A page of flags, newest first; `nextCursor` when more follow. */
         IntegrityFlagListResponse: {
@@ -5001,6 +5099,21 @@ export interface components {
         };
         MeterListResponse: {
             items: components["schemas"]["MeterResponse"][];
+        };
+        /** @description What a meter showed (`hours` or `km`), with at most one decimal. */
+        MeterReading: {
+            /** Format: uuid */
+            meterId: string;
+            kind: string;
+            /** Format: double */
+            value: number | string;
+        };
+        /** @description A meter reading as given. */
+        MeterReadingInput: {
+            /** Format: uuid */
+            meterId: null | string;
+            /** Format: double */
+            value: null | number | string;
         };
         /**
          * @description A meter: `Kind` hours or km, counted in `Unit` (h, km); `LastValue` and `LastReadAt` are its
@@ -5701,6 +5814,29 @@ export interface components {
         /** @description A release as the portal sends it: why the machine may run again. */
         ReleaseHold: {
             reason: null | string;
+        };
+        /** @description A removal with what the part lasted (US-P4-MNT-03). */
+        Removal: {
+            facts: components["schemas"]["RemovalFacts"];
+            achieved: components["schemas"]["AchievedLife"][];
+        };
+        /** @description A removal as asked (US-P4-MNT-02 AC2). */
+        RemovalFacts: {
+            /** Format: date-time */
+            removedAt: string;
+            reason: string;
+            /** Format: double */
+            wearMm?: null | number | string;
+            readings: components["schemas"]["MeterReading"][];
+        };
+        /** @description A part taken off, as given (US-P4-MNT-02 AC2). */
+        RemoveInput: {
+            /** Format: date-time */
+            removedAt?: null | string;
+            reason?: null | string;
+            /** Format: double */
+            wearMm?: null | number | string;
+            readings?: null | components["schemas"]["MeterReadingInput"][];
         };
         /** @description How many numbers the desk wants (1 to 500; default 50). */
         ReserveBlockRequest: {
@@ -10926,6 +11062,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComponentTypeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListFittedParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FittedPartListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    FitPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FittedPartResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemovePart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FittedPartResponse"];
                 };
             };
             /** @description Bad Request */

@@ -27,6 +27,8 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
 {
     public const string Mechanic = "mechanic-1";
 
+    public const string SiteManager = "site-manager-1";
+
     private PostgresServer? server;
     private WebApplication? app;
 
@@ -37,6 +39,12 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
     public IServiceProvider Services => app!.Services;
 
     public HashSet<Guid> WithoutMaintenance { get; } = [];
+
+    /// <summary>The machines the parts are fitted on.</summary>
+    public FakeRegistry Registry { get; } = new();
+
+    /// <summary>The site a subject's role is on; company-wide when absent.</summary>
+    public Dictionary<string, Guid> SiteOf { get; } = [];
 
     public async ValueTask InitializeAsync()
     {
@@ -53,7 +61,10 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddSingleton<IObjectStore>(new InMemoryObjectStore());
         builder.Services.AddSingleton<IEntitlementResolver>(this);
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new AssetsModule(), new MaintenanceModule(), new Trust.Api.TrustModule()]);
-        builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, new Dictionary<string, string> { [Mechanic] = DefaultRoles.Mechanic });
+        builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, new Dictionary<string, string> { [Mechanic] = DefaultRoles.Mechanic, [SiteManager] = DefaultRoles.SiteManager }, SiteOf);
+        builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IAssetDirectory>(Registry);
+        builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterDirectory>(Registry);
+        builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterEvents>(Registry);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();

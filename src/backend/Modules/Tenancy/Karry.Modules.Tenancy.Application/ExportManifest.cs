@@ -19,6 +19,7 @@ public static class ExportManifest
 {
     private const string UnitPrice = "sales.prices.unit-price";
     private const string CreditLimit = "sales.customers.credit-limit";
+    private const string PartCost = "maintenance.installations.cost";
 
     /// <summary>Tables that hold nothing of the company's own to take away, each with the reason.</summary>
     public static IReadOnlyDictionary<string, string> LeftOutTables { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -43,10 +44,11 @@ public static class ExportManifest
     public static IReadOnlyDictionary<string, string[]> Restricted { get; } = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["sales.customers.credit_limit"] = [CreditLimit],
+        ["maintenance.installations.cost"] = [PartCost],
         ["sales.price_lists.lines"] = [UnitPrice],
         ["weighbridge.scale_tickets.amount"] = [UnitPrice],
         ["weighbridge.scale_tickets.sale"] = [UnitPrice],
-        ["audit.ledger_entries.payload"] = [UnitPrice, CreditLimit],
+        ["audit.ledger_entries.payload"] = [UnitPrice, CreditLimit, PartCost],
         ["sync.unhandled_commands.body"] = [UnitPrice, CreditLimit],
         ["sync.waiting_commands.body"] = [UnitPrice, CreditLimit],
     };
@@ -102,6 +104,7 @@ public static class ExportManifest
         new("integrity.case_comments", "id case_id at by text"),
         new("integrity.rule_settings", "id rule enabled thresholds changed_at changed_by"),
         new("maintenance.component_types", "id name_key sheet library_key status created_at changed_at archived_at"),
+        new("maintenance.installations", "id asset_id position_key part cost removal removed_at"),
         new("materials.materials", "id code name kind density_versions status created_at changed_at archived_at"),
         new("notifications.notifications", "id recipient_id type parameters link site_id source_event_id created_at read_at"),
         new("notifications.preferences", "user_id type channel enabled changed_at"),

@@ -62,6 +62,8 @@ The matrix above is the target for the whole product. In code it is the union of
 | `materials.catalog.manage` | tenant | yes | Tenant Admin | Create, change, archive materials and set density versions (they change invoiced volumes) |
 | `maintenance.catalog.read` | tenant | no | Tenant Admin, Executive, Site Manager, Maintenance Planner, Mechanic, Storekeeper | The catalogue of parts maintenance follows (US-P4-MNT-01; plans with maintenance) |
 | `maintenance.catalog.manage` | tenant | no | Tenant Admin, Maintenance Planner | Add, change, archive and restore catalogue parts (ADR-0055) |
+| `maintenance.installations.read` | site | no | Tenant Admin, Executive, Finance, Site Manager, Maintenance Planner, Mechanic, Storekeeper | The parts fitted on the machines of the caller's sites (US-P4-MNT-02) |
+| `maintenance.installations.manage` | site | no | Tenant Admin, Site Manager, Maintenance Planner | Fit and remove parts; what a part cost is the sensitive field `maintenance.installations.cost` |
 | `sales.customers.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Customers (US-P3-SAL-01): the weighbridge needs them to issue tickets |
 | `sales.customers.manage` | tenant | no | Tenant Admin, Commercial | Create and change customers, block them with a reason and unblock them, set their credit limit (P3.1) |
 | `sales.products.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Products, price list versions and the price on a date (US-P3-SAL-02); unit prices are the sensitive field `sales.prices.unit-price` |
@@ -104,6 +106,7 @@ Sensitive fields declared by modules (US-P1-IAM-07; levels per default role, oth
 | Field | Write | Read | Notes |
 |---|---|---|---|
 | `sales.customers.credit-limit` | Tenant Admin, Commercial | Finance, Executive | A customer's credit limit (P3.1); a change that leaves it out keeps it |
+| `maintenance.installations.cost` | Tenant Admin, Maintenance Planner | Site Manager, Executive, Finance | What a fitted part cost (P4.2), masked by the machine's site |
 | `sales.prices.unit-price` | Tenant Admin, Commercial, Finance | Executive, Weighmaster | A unit price in price lists and price previews (P3.1): the plan's `sales.prices.read`; masked for Site Manager and Controller |
 
 Rules that apply to every permission:

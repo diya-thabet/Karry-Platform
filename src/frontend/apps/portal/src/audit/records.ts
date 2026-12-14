@@ -20,6 +20,7 @@ export const recordTypes = [
   "fuel_storage",
   "hauler",
   "import",
+  "installation",
   "integrity_case",
   "integrity_flag",
   "integrity_rule_setting",

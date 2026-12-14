@@ -7,6 +7,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- The parts fitted on each machine can be recorded through the API: fitting, removal with its reason, and how long
+  each lasted (plans with maintenance; the screens follow) (#480).
 - A catalogue of wear parts for maintenance, with a starter library and an Excel import, under
   "Maintenance" in the sidebar (plans with maintenance) (#476, #477, #478).
 - Several alerts of one site can be put into one case from the alerts screen (#458).

@@ -17,6 +17,10 @@ public static class MaintenanceInfrastructure
         services.AddOutboxDispatcher<MaintenanceDbContext>(eventAssemblies: typeof(Domain.ComponentType).Assembly);
         services.AddScoped<IComponentStore, ComponentStore>();
         services.AddScoped<ComponentCatalog>();
+        services.AddScoped<IInstallationStore, InstallationStore>();
+        services.AddScoped<MachineRegistry>();
+        services.AddScoped<FittingPlanner>();
+        services.AddScoped<InstallationOperations>();
         services.AddScoped<IImportTarget, ComponentImport>();
         return services;
     }

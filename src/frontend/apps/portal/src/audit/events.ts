@@ -78,6 +78,8 @@ export const eventTypes = [
   "integrity.flag_settlement_declined.v1",
   "integrity.flag_settlement_proposed.v1",
   "integrity.rule_settings_changed.v1",
+  "maintenance.component_installed.v1",
+  "maintenance.component_removed.v1",
   "maintenance.component_type_archived.v1",
   "maintenance.component_type_changed.v1",
   "maintenance.component_type_created.v1",

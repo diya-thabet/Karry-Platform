@@ -19,6 +19,9 @@ public sealed record MeterSummary(Guid MeterId, Guid AssetId, string AssetCode, 
 public interface IMeterDirectory
 {
     Task<MeterSummary?> FindAsync(Guid meterId, CancellationToken cancellationToken);
+
+    /// <summary>The machine's meters. A stand-in that is never asked may leave it out.</summary>
+    Task<IReadOnlyList<MeterSummary>> OfAssetAsync(Guid assetId, CancellationToken cancellationToken) => throw new NotSupportedException();
 }
 
 /// <summary>A machine as other modules see it: its code, its type (a code of the type catalogue) and its site assignments, oldest first.</summary>
@@ -26,6 +29,9 @@ public sealed record AssetSummary(Guid AssetId, string Code, string Type, IReadO
 {
     /// <summary>What the machine's own fuel tank holds, in litres; null when unknown (the refuel's check, RULE-FUEL-02).</summary>
     public decimal? FuelTankLitres { get; init; }
+
+    /// <summary>Retired for good: nothing new is fitted on it.</summary>
+    public bool Disposed { get; init; }
 
     /// <summary>The site the machine was on at <paramref name="instant"/>, or null before its first assignment.</summary>
     public Guid? SiteAt(DateTimeOffset instant) => Sites.LastOrDefault(s => s.From <= instant)?.SiteId;
