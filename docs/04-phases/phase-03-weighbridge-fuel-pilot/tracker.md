@@ -66,3 +66,4 @@ These items come from Phases 1 and 2 and **must be closed before P3.16b**.
 |---|---|---|
 | 1 | 2026-11-27 | Phase 3 build may start before the Phase 2 exit gate; carry-overs gate P3.16b ([sub-phases §0](sub-phases.md#0-can-phase-3-start-entry-decision)) |
 | 2 | 2026-11-27 | `Sales` and `Weighbridge` as two modules; numbering `online_only` by default until the legal memo; PDFs through PDFsharp/MigraDoc (amendments A1–A8) |
+| 3 | 2026-12-14 | Phase 4 build may start before M2, on the owner's delegation; what is unfinished is carried ([Phase 4 sub-phases §0](../phase-04-maintenance/sub-phases.md#0-can-phase-4-start-entry-decision)) |

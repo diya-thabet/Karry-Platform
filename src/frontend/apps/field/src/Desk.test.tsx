@@ -80,14 +80,14 @@ describe("weighbridge desk shell (P3.5 slice 3, ADR-0045 §1)", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Weighbridge desk" })).toBeInTheDocument();
     expect(screen.getByText("Sami Trabelsi (PB-1)")).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: "Desk state" })).toBeInTheDocument();
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Fuel" })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/^Plate/)).toHaveFocus();
   });
 
   it.each([undefined, "field"] as const)("keeps the shift screens on a field tablet (role %s)", async (role) => {
     await unlocked(await desk(role));
 
-    expect(await screen.findByRole("navigation")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Fuel" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Weighbridge desk" })).not.toBeInTheDocument();
   });
 

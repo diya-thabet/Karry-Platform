@@ -53,7 +53,7 @@ async function renderHome(env: FieldEnvironment, options: { pseudo?: boolean } =
   fireEvent.change(screen.getByLabelText(t("field.unlock.employeeId"), { exact: false }), { target: { value: "OP-1" } });
   fireEvent.change(screen.getByLabelText(t("field.unlock.pin"), { exact: false }), { target: { value: "804613" } });
   fireEvent.click(screen.getByRole("button", { name: t("field.unlock.submit") }));
-  await screen.findByRole("navigation");
+  await screen.findByRole("button", { name: t("field.action.fuel") });
   return i18n;
 }
 
@@ -130,7 +130,7 @@ describe("shared tablet (US-P1-OFF-04)", () => {
     await renderField(env);
     expect(await screen.findByRole("heading", { level: 1, name: "Déverrouiller la tablette" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Code PIN/)).toHaveAttribute("type", "password");
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Carburant" })).not.toBeInTheDocument();
 
     unlockAs("OP-1", "804613");
 
@@ -152,7 +152,7 @@ describe("shared tablet (US-P1-OFF-04)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
     expect(screen.getByLabelText(/Code PIN/)).toHaveValue("");
     expect(screen.getByLabelText(/Matricule/)).toHaveValue("OP-1");
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Carburant" })).not.toBeInTheDocument();
   });
 
   it("locks on request, so the next person unlocks with their own PIN", async () => {
@@ -173,7 +173,7 @@ describe("shared tablet (US-P1-OFF-04)", () => {
       act(() => { vi.advanceTimersByTime(90_000); });
       fireEvent.pointerDown(window);
       act(() => { vi.advanceTimersByTime(90_000); });
-      expect(screen.getByRole("navigation")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Carburant" })).toBeInTheDocument();
 
       act(() => { vi.advanceTimersByTime(45_000); });
       expect(screen.getByRole("heading", { level: 1, name: "Déverrouiller la tablette" })).toBeInTheDocument();
@@ -289,16 +289,14 @@ describe("finding a machine (P1.15, ADR-0028 §5)", () => {
 });
 
 describe("field home (US-P1-OFF-01/05/06, TC-P1-PLT-015)", () => {
-  it("offers to start a shift, and shows the field actions of later phases as large buttons not usable yet (UX-16), in the outdoor theme and field density", async () => {
+  it("offers only what can be done, inside the page's main part, in the outdoor theme and field density (W-12)", async () => {
     await renderHome(await enrolled());
 
-    expect(await screen.findByRole("button", { name: "Commencer mon poste" })).toBeEnabled();
-    const nav = await screen.findByRole("navigation", { name: "Actions terrain" });
-    const actions = within(nav).getAllByRole("button");
-    expect(actions.map((b) => b.textContent)).toEqual(["ProductionBientôt disponible", "Signaler un problèmeBientôt disponible"]);
-    for (const action of actions) {
-      expect(action).toBeDisabled();
-    }
+    const main = await screen.findByRole("main");
+    expect(await within(main).findByRole("button", { name: "Commencer mon poste" })).toBeEnabled();
+    expect(within(main).getByRole("button", { name: "Carburant" })).toBeEnabled();
+    expect(screen.queryByText("Bientôt disponible")).not.toBeInTheDocument();
+    expect(document.querySelectorAll("button:disabled")).toHaveLength(0);
     expect(document.documentElement.dataset.theme).toBe("outdoor");
     expect(document.documentElement.dataset.density).toBe("field");
   });

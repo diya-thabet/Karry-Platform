@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CircleCheck, Download, Droplets, FilePen, HardDriveDownload, History as HistoryIcon, Lock, Mountain, Play, ScanLine, Square, TriangleAlert, type LucideIcon } from "lucide-react";
+import { CircleCheck, Download, Droplets, FilePen, HardDriveDownload, History as HistoryIcon, Lock, Play, ScanLine, Square } from "lucide-react";
 import { I18nProvider, useTranslation, type I18n } from "@karry/i18n";
 import type { DeviceRecord, KarryOfflineDb, SettingsRecord } from "@karry/offline";
 import { Button, LanguageDirection, LanguageSwitcher, ThemeProvider, ThemeSwitcher } from "@karry/ui";
@@ -27,11 +27,6 @@ import { preloadParts } from "./lazyParts";
 import { Unlock } from "./UnlockScreen";
 import type { Session, UnlockFailure } from "./unlock";
 import { useUpdateAvailable, type AppUpdates } from "./updates";
-
-const actions: { key: "field.action.production" | "field.action.issue"; icon: LucideIcon }[] = [
-  { key: "field.action.production", icon: Mountain },
-  { key: "field.action.issue", icon: TriangleAlert },
-];
 
 /** Where the app runs and what it can do there; built by main.tsx, replaced by fakes in tests. */
 export interface FieldEnvironment {
@@ -232,30 +227,16 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
       {saved && <SavedNotice saved={saved} />}
       <Notices db={environment.db} userId={session.userId} />
       <PushAlerts push={environment.push ?? null} />
-      <ShiftActions active={active} draft={draft} open={(next) => { setSaved(null); setForm(next); }} />
-      <Button block variant="secondary" onClick={() => { setFinding(true); }} className="min-h-20 text-xl">
-        <ScanLine aria-hidden className="size-8" />
-        {t("field.machines.open")}
-      </Button>
-      <Button block onClick={() => { setSaved(null); setForm("fuel"); }} className="min-h-20 text-xl">
-        <Droplets aria-hidden className="size-8" />
-        {t("field.action.fuel")}
-      </Button>
-      <main>
-        <nav aria-label={t("field.nav.label")}>
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {actions.map(({ key, icon: Icon }) => (
-              <li key={key}>
-                {/* Recorded from Phase 2: shown so people know what is coming, never a button that does nothing (UX-16). */}
-                <Button block variant="secondary" disabled className="min-h-28 flex-col text-xl">
-                  <Icon aria-hidden className="size-10" />
-                  {t(key)}
-                  <span className="text-sm font-medium text-text-muted">{t("field.action.soon")}</span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      <main className="flex flex-col gap-6">
+        <ShiftActions active={active} draft={draft} open={(next) => { setSaved(null); setForm(next); }} />
+        <Button block variant="secondary" onClick={() => { setFinding(true); }} className="min-h-20 text-xl">
+          <ScanLine aria-hidden className="size-8" />
+          {t("field.machines.open")}
+        </Button>
+        <Button block onClick={() => { setSaved(null); setForm("fuel"); }} className="min-h-20 text-xl">
+          <Droplets aria-hidden className="size-8" />
+          {t("field.action.fuel")}
+        </Button>
       </main>
       <footer className="mt-auto grid gap-4 sm:grid-cols-2">
         <LanguageSwitcher />
