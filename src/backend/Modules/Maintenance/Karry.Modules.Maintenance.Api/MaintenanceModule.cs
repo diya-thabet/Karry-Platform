@@ -30,5 +30,9 @@ public sealed class MaintenanceModule : IModule
         services.AddMaintenanceInfrastructure(connectionString);
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder endpoints) => ComponentEndpoints.Map(endpoints);
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        ComponentEndpoints.Map(endpoints);
+        LibraryEndpoints.Map(endpoints);
+    }
 }

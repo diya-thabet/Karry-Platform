@@ -34,6 +34,8 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
 
     public HttpClient Client { get; private set; } = null!;
 
+    public IServiceProvider Services => app!.Services;
+
     public HashSet<Guid> WithoutMaintenance { get; } = [];
 
     public async ValueTask InitializeAsync()

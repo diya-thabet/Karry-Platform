@@ -21,6 +21,7 @@ export const importKinds = [
   { kind: "customers", permission: "sales.customers.manage" },
   { kind: "products", permission: "sales.products.manage" },
   { kind: "trucks", permission: "weighbridge.trucks.manage" },
+  { kind: "components", permission: "maintenance.catalog.manage" },
 ] as const;
 
 /** At most this many issues and preview rows are shown (the API's page size); a file with more is fixed in parts. */

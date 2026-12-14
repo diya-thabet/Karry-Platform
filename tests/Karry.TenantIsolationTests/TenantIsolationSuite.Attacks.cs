@@ -32,7 +32,7 @@ public sealed partial class TenantIsolationSuite
     /// Parameters that name a catalogue entry shared by every tenant (an import kind), not a resource of A: B gets its own
     /// answer (200), and the body check below still proves none of A's values are in it.
     /// </summary>
-    private static readonly HashSet<string> CatalogueParameters = new(StringComparer.Ordinal) { "kind", "assetType", "rule", "recordType", "noticeType", "channel" };
+    private static readonly HashSet<string> CatalogueParameters = new(StringComparer.Ordinal) { "kind", "assetType", "rule", "recordType", "noticeType", "channel", "libraryKey" };
 
     /// <summary>A's value for a route parameter: a route-specific one first, then A's record of that name; null for a parameter the suite does not attack.</summary>
     private string? AttackValue(string parameter, string template) =>
@@ -67,6 +67,8 @@ public sealed partial class TenantIsolationSuite
         ["siteId"] = host.ASite.ToString(),
         ["materialId"] = host.AMaterial.ToString(),
         ["componentTypeId"] = host.AComponentType.ToString(),
+        // A key of the shipped library: B takes it into its own catalogue, never A's.
+        ["libraryKey"] = "jaw-plates",
         ["customerId"] = host.ACustomer.ToString(),
         ["productId"] = host.AProduct.ToString(),
         ["priceListId"] = host.APriceList.ToString(),

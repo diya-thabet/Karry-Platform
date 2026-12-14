@@ -17,6 +17,10 @@ public sealed class ComponentApiTests(MaintenanceHost host) : IClassFixture<Main
 
     private static Uri Part(Guid id, string action = "") => new($"{Parts}/{id}{action}", UriKind.Relative);
 
+    private static readonly Uri Library = new("/api/v1/maintenance/component-library", UriKind.Relative);
+
+    private static Uri FromLibrary(string key) => new($"{Library}/{key}", UriKind.Relative);
+
     /// <summary>Someone signed in to a company.</summary>
     private sealed record Caller(Guid Tenant, string Token);
 
@@ -94,6 +98,25 @@ public sealed class ComponentApiTests(MaintenanceHost host) : IClassFixture<Main
         var refused = await SendAsync(HttpMethod.Get, Parts, planner);
         refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Json(refused)).GetProperty("code").GetString().Should().Be("billing.feature_not_in_plan");
+    }
+
+    [Fact]
+    public async Task Every_library_part_can_be_taken_into_the_catalogue_as_a_draft_to_confirm()
+    {
+        var planner = await TenantAsync();
+        var library = await Items(await SendAsync(HttpMethod.Get, Library, planner));
+        library.Count.Should().BeGreaterThan(20);
+
+        foreach (var part in library)
+        {
+            var key = part.GetProperty("key").GetString()!;
+            var added = await SendAsync(HttpMethod.Post, FromLibrary(key), planner, new { name = $"Pièce {key}" });
+            added.StatusCode.Should().Be(HttpStatusCode.Created, key);
+            (await Json(added)).GetProperty("sheet").GetProperty("unconfirmed").GetBoolean().Should().BeTrue();
+        }
+
+        (await SendAsync(HttpMethod.Post, FromLibrary("jaw-plates"), planner, new { name = "Pièce jaw-plates" })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await SendAsync(HttpMethod.Post, FromLibrary("flux-capacitor"), planner, new { name = "Autre" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private async Task<Caller> TenantAsync()
