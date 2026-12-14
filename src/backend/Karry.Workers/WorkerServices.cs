@@ -9,6 +9,7 @@ using Karry.Modules.Fuel.Infrastructure;
 using Karry.Modules.Identity.Infrastructure;
 using Karry.Modules.Imports.Infrastructure;
 using Karry.Modules.Integrity.Infrastructure;
+using Karry.Modules.Maintenance.Infrastructure;
 using Karry.Modules.Materials.Infrastructure;
 using Karry.Modules.Notifications.Infrastructure;
 using Karry.Modules.Organization.Infrastructure;
@@ -56,6 +57,9 @@ internal static class WorkerServices
 
         // Organization: delivers its events (site and shift changes) and generates the shift instances (daily job).
         services.AddOrganizationInfrastructure(connectionString);
+
+        // Maintenance: delivers its events (catalogue changes).
+        services.AddMaintenanceInfrastructure(connectionString);
 
         // Materials: delivers its events (material and density changes).
         services.AddMaterialsInfrastructure(connectionString);
@@ -114,6 +118,7 @@ internal static class WorkerServices
         services.AddOutboxDispatcherService<BillingDbContext>();
         services.AddOutboxDispatcherService<FlagsDbContext>();
         services.AddOutboxDispatcherService<OrganizationDbContext>();
+        services.AddOutboxDispatcherService<MaintenanceDbContext>();
         services.AddOutboxDispatcherService<MaterialsDbContext>();
         services.AddOutboxDispatcherService<FuelDbContext>();
         services.AddOutboxDispatcherService<SalesDbContext>();

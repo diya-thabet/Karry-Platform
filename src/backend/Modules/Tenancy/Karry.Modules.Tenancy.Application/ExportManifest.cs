@@ -101,6 +101,7 @@ public static class ExportManifest
         new("integrity.cases", "id site_id title assignee opened_at opened_by resolved_at resolved_by resolution resolution_comment"),
         new("integrity.case_comments", "id case_id at by text"),
         new("integrity.rule_settings", "id rule enabled thresholds changed_at changed_by"),
+        new("maintenance.component_types", "id name_key sheet status created_at changed_at archived_at"),
         new("materials.materials", "id code name kind density_versions status created_at changed_at archived_at"),
         new("notifications.notifications", "id recipient_id type parameters link site_id source_event_id created_at read_at"),
         new("notifications.preferences", "user_id type channel enabled changed_at"),

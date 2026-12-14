@@ -60,6 +60,8 @@ The matrix above is the target for the whole product. In code it is the union of
 | `organization.shifts.manage` | site | no | Tenant Admin, Site Manager (their sites) | Shift patterns and non-working days of a site (US-P1-ORG-02) |
 | `materials.catalog.read` | tenant | no | all 12 default roles | Materials, their density versions and conversions (US-P1-AST-04, US-P1-UNI-01) |
 | `materials.catalog.manage` | tenant | yes | Tenant Admin | Create, change, archive materials and set density versions (they change invoiced volumes) |
+| `maintenance.catalog.read` | tenant | no | Tenant Admin, Executive, Site Manager, Maintenance Planner, Mechanic, Storekeeper | The catalogue of parts maintenance follows (US-P4-MNT-01; plans with maintenance) |
+| `maintenance.catalog.manage` | tenant | no | Tenant Admin, Maintenance Planner | Add, change, archive and restore catalogue parts (ADR-0055) |
 | `sales.customers.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Customers (US-P3-SAL-01): the weighbridge needs them to issue tickets |
 | `sales.customers.manage` | tenant | no | Tenant Admin, Commercial | Create and change customers, block them with a reason and unblock them, set their credit limit (P3.1) |
 | `sales.products.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Products, price list versions and the price on a date (US-P3-SAL-02); unit prices are the sensitive field `sales.prices.unit-price` |

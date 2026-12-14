@@ -7,6 +7,7 @@ export const recordTypes = [
   "audit_export",
   "checklist_template",
   "company",
+  "component_type",
   "customer",
   "daily_close",
   "device",

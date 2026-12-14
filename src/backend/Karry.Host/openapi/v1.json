@@ -5072,6 +5072,303 @@
         }
       }
     },
+    "/api/v1/maintenance/component-types": {
+      "get": {
+        "tags": [
+          "ComponentEndpoints"
+        ],
+        "operationId": "ListComponentTypes",
+        "parameters": [
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentTypeListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ComponentEndpoints"
+        ],
+        "operationId": "CreateComponentType",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComponentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentTypeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/component-types/{componentTypeId}": {
+      "get": {
+        "tags": [
+          "ComponentEndpoints"
+        ],
+        "operationId": "GetComponentType",
+        "parameters": [
+          {
+            "name": "componentTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentTypeResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ComponentEndpoints"
+        ],
+        "operationId": "ChangeComponentType",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "componentTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComponentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentTypeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/component-types/{componentTypeId}/archive": {
+      "post": {
+        "tags": [
+          "ComponentEndpoints"
+        ],
+        "operationId": "ArchiveComponentType",
+        "parameters": [
+          {
+            "name": "componentTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentTypeResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/component-types/{componentTypeId}/restore": {
+      "post": {
+        "tags": [
+          "ComponentEndpoints"
+        ],
+        "operationId": "RestoreComponentType",
+        "parameters": [
+          {
+            "name": "componentTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentTypeResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/materials": {
       "get": {
         "tags": [
@@ -16711,6 +17008,190 @@
           }
         }
       },
+      "ComponentInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "category": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "assetTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "lives": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LifeInput"
+            }
+          },
+          "criticality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "partNumbers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartNumberInput"
+            }
+          },
+          "abrasionSensitive": {
+            "type": "boolean"
+          }
+        },
+        "description": "A catalogue entry as given (US-P4-MNT-01 AC1)."
+      },
+      "ComponentSheet": {
+        "required": [
+          "name",
+          "category",
+          "assetTypes",
+          "lives",
+          "criticality"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "assetTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Machine type codes of the asset registry, sorted."
+          },
+          "lives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatedLife"
+            },
+            "description": "One per unit, in the order of IReadOnlyList&lt;string&gt; ComponentRules.Units."
+          },
+          "criticality": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "partNumbers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartNumber"
+            }
+          },
+          "abrasionSensitive": {
+            "type": "boolean"
+          },
+          "unconfirmed": {
+            "type": "boolean",
+            "description": "Its lives and lead time are a draft from the library that nobody has checked yet."
+          }
+        },
+        "description": "A catalogue entry that passed the rules; what a component type holds."
+      },
+      "ComponentTypeListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComponentTypeResponse"
+            }
+          }
+        }
+      },
+      "ComponentTypeResponse": {
+        "required": [
+          "id",
+          "sheet",
+          "status",
+          "changedAt",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/ComponentSheet"
+          },
+          "status": {
+            "type": "string"
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "description": "A part of the catalogue: its sheet, and its state."
+      },
       "ConsumptionLine": {
         "required": [
           "dispenseId",
@@ -20104,6 +20585,31 @@
           }
         }
       },
+      "LifeInput": {
+        "required": [
+          "unit",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "A rated life as given: a unit and an amount."
+      },
       "LinkFieldAccount": {
         "required": [
           "fieldUserId"
@@ -21664,6 +22170,40 @@
         },
         "description": "An other use with the reason it was signed with; `Decision` is null while it is pending."
       },
+      "PartNumber": {
+        "required": [
+          "number",
+          "original"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "original": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PartNumberInput": {
+        "required": [
+          "number",
+          "original"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "original": {
+            "type": "boolean"
+          }
+        },
+        "description": "A part number as given: the maker's own (original) or another's."
+      },
       "PassResponse": {
         "required": [
           "kg",
@@ -22682,6 +23222,27 @@
           }
         },
         "description": "A quantity on the wire: `State` is bank, loose or compacted for m³ and null otherwise."
+      },
+      "RatedLife": {
+        "required": [
+          "unit",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "How long a part lasts in one unit: engine hours, kilometres, days, or tonnes processed."
       },
       "ReadingInput": {
         "required": [
@@ -26135,6 +26696,9 @@
     },
     {
       "name": "OrganizationModule"
+    },
+    {
+      "name": "ComponentEndpoints"
     },
     {
       "name": "MaterialsModule"

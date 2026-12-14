@@ -1,0 +1,21 @@
+using Karry.BuildingBlocks.Outbox;
+using Karry.BuildingBlocks.Persistence;
+using Karry.Modules.Maintenance.Application;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Karry.Modules.Maintenance.Infrastructure;
+
+public static class MaintenanceInfrastructure
+{
+    /// <summary>Catalogue storage and operations; the outbox delivers the module's events. Needs the Assets module's <c>IAssetTypeBook</c>.</summary>
+    public static IServiceCollection AddMaintenanceInfrastructure(this IServiceCollection services, string connectionString)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddModuleDbContext<MaintenanceDbContext>(connectionString);
+        services.AddOutboxDispatcher<MaintenanceDbContext>(eventAssemblies: typeof(Domain.ComponentType).Assembly);
+        services.AddScoped<IComponentStore, ComponentStore>();
+        services.AddScoped<ComponentCatalog>();
+        return services;
+    }
+}
