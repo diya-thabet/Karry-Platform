@@ -52,7 +52,7 @@ function Library() {
   );
 }
 
-/** "Add" for a part not yet in the catalogue (archived ones count: their name is taken). */
+/** "Add" for a part not yet in the catalogue, under whatever name (archived ones count: they are restored instead). */
 function Take({ part, name }: { part: LibraryPart; name: string }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -71,7 +71,7 @@ function Take({ part, name }: { part: LibraryPart; name: string }) {
     },
   });
 
-  if (parts.data?.some((known) => known.sheet.name.toUpperCase() === name.toUpperCase())) {
+  if (parts.data?.some((known) => known.libraryKey === part.key)) {
     return <span className="text-text-muted">{t("portal.maintenance.inCatalogue")}</span>;
   }
 

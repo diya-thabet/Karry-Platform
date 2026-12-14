@@ -17262,6 +17262,13 @@
           "sheet": {
             "$ref": "#/components/schemas/ComponentSheet"
           },
+          "libraryKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The library part it was taken from, if any."
+          },
           "status": {
             "type": "string"
           },

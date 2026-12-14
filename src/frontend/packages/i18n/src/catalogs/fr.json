@@ -1443,6 +1443,7 @@
   "errors.maintenance.component_name_taken": "Une autre pièce du catalogue porte déjà ce nom.",
   "errors.maintenance.component_archived": "Une pièce archivée ne se modifie pas : restaurez-la d’abord.",
   "errors.maintenance.library_part_not_found": "La bibliothèque n’a pas cette pièce.",
+  "errors.maintenance.library_part_taken": "Cette pièce de la bibliothèque est déjà dans votre catalogue.",
   "errors.maintenance.name_invalid": "Un nom compte de 2 à 80 caractères.",
   "errors.maintenance.category_invalid": "Choisissez la nature de la pièce dans la liste.",
   "errors.maintenance.asset_types_invalid": "Choisissez au moins un type d’engin dans la liste.",

@@ -3909,6 +3909,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             sheet: components["schemas"]["ComponentSheet"];
+            /** @description The library part it was taken from, if any. */
+            libraryKey?: null | string;
             status: string;
             /** Format: date-time */
             changedAt: string;

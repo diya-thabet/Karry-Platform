@@ -1443,6 +1443,7 @@
   "errors.maintenance.component_name_taken": "Minɛn wɛrɛ tɔgɔ ye nin ye ka ban.",
   "errors.maintenance.component_archived": "Minɛn maralen tɛ yɛlɛma: a lasegin fɔlɔ.",
   "errors.maintenance.library_part_not_found": "Nin minɛn tɛ lisi labɛnnen kɔnɔ.",
+  "errors.maintenance.library_part_taken": "Nin minɛn bɔlen lisi kɔnɔ bɛ i ka lisi la ka ban.",
   "errors.maintenance.name_invalid": "Tɔgɔ ye sɛbɛnden 2 ka se 80 ma.",
   "errors.maintenance.category_invalid": "Minɛn suguya sugandi lisi kɔnɔ.",
   "errors.maintenance.asset_types_invalid": "Mansin suguya kelen sugandi a dɔgɔyalen na.",

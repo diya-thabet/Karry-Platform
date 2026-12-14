@@ -1443,6 +1443,7 @@
   "errors.maintenance.component_name_taken": "Another part of the catalogue already has this name.",
   "errors.maintenance.component_archived": "An archived part keeps its sheet; restore it first.",
   "errors.maintenance.library_part_not_found": "The library has no such part.",
+  "errors.maintenance.library_part_taken": "This library part is already in your catalogue.",
   "errors.maintenance.name_invalid": "A name is 2 to 80 characters.",
   "errors.maintenance.category_invalid": "Choose the kind of part from the list.",
   "errors.maintenance.asset_types_invalid": "Choose at least one machine type from the list.",

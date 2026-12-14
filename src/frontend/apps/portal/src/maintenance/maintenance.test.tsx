@@ -76,7 +76,7 @@ describe("wear parts (US-P4-MNT-01)", () => {
   });
 
   it("says a library part is already in the catalogue instead of offering it again", async () => {
-    await renderAt("/maintenance/parts/library", fakeApi({ permissions: planner, library: [libraryPart()], parts: [part({ name: "JAW PLATES" })] }));
+    await renderAt("/maintenance/parts/library", fakeApi({ permissions: planner, library: [libraryPart()], parts: [part({ name: "Mâchoires" }, { libraryKey: "jaw-plates" })] }));
 
     const row = (await screen.findByText("Jaw plates")).closest("tr") as HTMLElement;
     expect(await within(row).findByText("In your catalogue")).toBeInTheDocument();

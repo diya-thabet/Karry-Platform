@@ -37,6 +37,8 @@ public sealed class ComponentCatalog(IComponentStore store, IAssetTypeBook types
 
     public static readonly Error NotInLibrary = Error.NotFound("maintenance.library_part_not_found", "The library has no such part.");
 
+    public static readonly Error LibraryPartTaken = Error.Conflict("maintenance.library_part_taken", "This library part is already in the catalogue.");
+
     public static readonly Error NameTaken = Error.Conflict("maintenance.component_name_taken", "Another part of the catalogue already has this name.");
 
     public async Task<IReadOnlyList<ComponentType>> ListAsync(bool includeArchived, CancellationToken cancellationToken) =>
@@ -53,7 +55,7 @@ public sealed class ComponentCatalog(IComponentStore store, IAssetTypeBook types
             return sheet.Error;
         }
 
-        return await AddAsync(sheet.Value, cancellationToken).ConfigureAwait(false);
+        return await AddAsync(sheet.Value, libraryKey: null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A part of the library under the company's name for it, marked unconfirmed (US-P4-MNT-01 AC2).</summary>
@@ -64,16 +66,23 @@ public sealed class ComponentCatalog(IComponentStore store, IAssetTypeBook types
             return NotInLibrary;
         }
 
+        // Archived ones count: they keep their history, and are restored rather than taken again.
+        var parts = await store.ListAsync(includeArchived: true, cancellationToken).ConfigureAwait(false);
+        if (parts.Any(part => part.LibraryKey == key))
+        {
+            return LibraryPartTaken;
+        }
+
         var sheet = ComponentRules.Sheet(proposed.Named(name), types.Knows);
         return sheet.IsSuccess
-            ? await AddAsync(sheet.Value with { Unconfirmed = true }, cancellationToken).ConfigureAwait(false)
+            ? await AddAsync(sheet.Value with { Unconfirmed = true }, key, cancellationToken).ConfigureAwait(false)
             : sheet.Error;
     }
 
-    private async Task<Result<ComponentType>> AddAsync(ComponentSheet sheet, CancellationToken cancellationToken)
+    private async Task<Result<ComponentType>> AddAsync(ComponentSheet sheet, string? libraryKey, CancellationToken cancellationToken)
     {
         var company = tenant.Current ?? throw new InvalidOperationException("Maintenance needs a tenant.");
-        var part = ComponentType.Create(clock, company, sheet, caller.Subject);
+        var part = ComponentType.Create(clock, company, sheet, caller.Subject, libraryKey);
         return await store.TrySaveAsync(part, cancellationToken).ConfigureAwait(false) ? part : NameTaken;
     }
 

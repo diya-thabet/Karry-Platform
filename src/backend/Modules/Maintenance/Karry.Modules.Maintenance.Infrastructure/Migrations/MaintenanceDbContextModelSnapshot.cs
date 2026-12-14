@@ -134,6 +134,11 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("LibraryKey")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("library_key");
+
                     b.Property<string>("NameKey")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -166,6 +171,11 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_component_types_tenant_id");
+
+                    b.HasIndex("TenantId", "LibraryKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_component_types_tenant_id_library_key")
+                        .HasFilter("library_key IS NOT NULL");
 
                     b.HasIndex("TenantId", "NameKey")
                         .IsUnique()

@@ -116,6 +116,11 @@ public sealed class ComponentApiTests(MaintenanceHost host) : IClassFixture<Main
         }
 
         (await SendAsync(HttpMethod.Post, FromLibrary("jaw-plates"), planner, new { name = "Pièce jaw-plates" })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var again = await SendAsync(HttpMethod.Post, FromLibrary("jaw-plates"), planner, new { name = "فكوك الكسارة" });
+        again.StatusCode.Should().Be(HttpStatusCode.Conflict, "the same part under its name in another language");
+        (await Json(again)).GetProperty("code").GetString().Should().Be("maintenance.library_part_taken");
+        (await Items(await SendAsync(HttpMethod.Get, Parts, planner))).Should().HaveCount(library.Count)
+            .And.ContainSingle(part => part.GetProperty("libraryKey").GetString() == "jaw-plates");
         (await SendAsync(HttpMethod.Post, FromLibrary("flux-capacitor"), planner, new { name = "Autre" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
