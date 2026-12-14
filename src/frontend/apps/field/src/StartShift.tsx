@@ -17,6 +17,7 @@ import { signStart, type Position } from "./signShiftEntry";
 import { assessStart, entryMeter, estimatedStartValue, hasRunningSegment, unusualJumpHours } from "./startRules";
 import type { Session } from "./unlock";
 import { PreviousValue } from "./PreviousValue";
+import { FuelLevel } from "./FuelLevel";
 
 /** What a form needs from the app around it: the tablet, who unlocked it, and the browser's camera and position. */
 export interface FormEnvironment {
@@ -280,11 +281,7 @@ export function StartShift({ environment, onDone, onCancel }: { environment: For
             <p role="alert" className="font-medium text-danger">{t("field.start.block.belowPrevious", { value: state.lastEnd?.value ?? "", unit })}</p>
           )}
 
-          <label className="flex flex-col gap-2 font-medium">
-            {t("field.start.fuel", { percent: fuel })}
-            <input type="range" min={0} max={100} step={1} value={fuel} list="fuel-quarters" onChange={(e) => { setFuel(Number(e.target.value)); }} className="h-12" />
-            <datalist id="fuel-quarters">{[0, 25, 50, 75, 100].map((q) => <option key={q} value={q} />)}</datalist>
-          </label>
+          <FuelLevel percent={fuel} onChange={setFuel} />
 
           <label className="flex flex-col gap-2 font-medium">
             {t(assessment?.needsReason === true ? "field.start.reason" : "field.start.remarks")}

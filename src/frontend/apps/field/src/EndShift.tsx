@@ -9,6 +9,7 @@ import { assessEnd, estimatedEndValue, type ActiveShift } from "./endRules";
 import { meterText, stoppageReasons, type Stoppage, type StoppageReason } from "./shiftRules";
 import { signEnd } from "./signShiftEntry";
 import type { FormEnvironment } from "./StartShift";
+import { FuelLevel } from "./FuelLevel";
 
 interface StoppageDraft {
   reason: StoppageReason | null;
@@ -119,11 +120,7 @@ export function EndShift({ environment, active, onDone, onCancel }: {
             <p role="alert" className="font-medium text-danger">{t(`field.end.block.${assessment.block}`, { start: open.startValue, unit })}</p>
           )}
 
-          <label className="flex flex-col gap-2 font-medium">
-            {t("field.start.fuel", { percent: fuel })}
-            <input type="range" min={0} max={100} step={1} value={fuel} list="fuel-quarters" onChange={(e) => { setFuel(Number(e.target.value)); }} className="h-12" />
-            <datalist id="fuel-quarters">{[0, 25, 50, 75, 100].map((q) => <option key={q} value={q} />)}</datalist>
-          </label>
+          <FuelLevel percent={fuel} onChange={setFuel} />
 
           <section aria-label={t("field.end.stoppages")} className="flex flex-col gap-3">
             <h2 className="text-xl font-semibold">{t("field.end.stoppages")}</h2>
