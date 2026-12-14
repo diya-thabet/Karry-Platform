@@ -8,6 +8,7 @@ import { fieldopsRoutes } from "./fake/routes/fieldops";
 import { identityRoutes } from "./fake/routes/identity";
 import { importsRoutes } from "./fake/routes/imports";
 import { integrityRoutes } from "./fake/routes/integrity";
+import { maintenanceRoutes } from "./fake/routes/maintenance";
 import { materialsRoutes } from "./fake/routes/materials";
 import { notificationsRoutes } from "./fake/routes/notifications";
 import { organizationRoutes } from "./fake/routes/organization";
@@ -46,7 +47,7 @@ export function fakeApi(options: FakeApiOptions) {
   // Identity last: its routes answer any other path as unknown.
   const routes = [
     ...exportRoutes(options), ...feedbackRoutes(), ...tenancyRoutes(s, options), ...billingRoutes(s), ...organizationRoutes(s, options), ...verificationRoutes(s), ...fieldopsRoutes(s),
-    ...messageRoutes(options), ...notificationsRoutes(s, options), ...integrityRoutes(s), ...materialsRoutes(s), ...salesRoutes(s, options), ...weighbridgeRoutes(s), ...reversalRoutes(s), ...orderRoutes(s), ...fuelRoutes(s),
+    ...messageRoutes(options), ...notificationsRoutes(s, options), ...integrityRoutes(s), ...materialsRoutes(s), ...maintenanceRoutes(s), ...salesRoutes(s, options), ...weighbridgeRoutes(s), ...reversalRoutes(s), ...orderRoutes(s), ...fuelRoutes(s),
     ...importsRoutes(s, options), ...reportRoutes(options), ...auditRoutes(s, options), ...assetsRoutes(s), ...identityRoutes(s, options),
   ];
 

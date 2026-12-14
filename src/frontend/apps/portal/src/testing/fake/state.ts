@@ -40,6 +40,8 @@ function records(options: FakeApiOptions) {
     patterns: { ...options.patterns } as Record<string, ShiftPattern[]>,
     days: { ...options.days } as Record<string, NonWorkingDay[]>,
     materials: [...(options.materials ?? [])],
+    parts: [...(options.parts ?? [])],
+    library: [...(options.library ?? [])],
     customers: [...(options.customers ?? [])],
     products: [...(options.products ?? [])],
     trucks: [...(options.trucks ?? [])],

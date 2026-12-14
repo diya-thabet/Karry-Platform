@@ -139,6 +139,10 @@ export interface FakeApiOptions {
   quotes?: Record<string, PriceQuote>;
   /** Materials of `GET /materials` (default: none). */
   materials?: Material[];
+  /** Parts of the maintenance catalogue (default: none). */
+  parts?: components["schemas"]["ComponentTypeResponse"][];
+  /** The proposed parts (default: none). */
+  library?: components["schemas"]["LibraryPart"][];
   /** The company's integrity rules (default: the catalogue with its defaults, `integrityCatalog()`). */
   integrityRules?: IntegrityRule[];
   /** Published review policy versions of shift entries, oldest first (default: none, the defaults apply). */
