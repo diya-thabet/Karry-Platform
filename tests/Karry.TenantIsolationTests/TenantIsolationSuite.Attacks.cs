@@ -67,6 +67,7 @@ public sealed partial class TenantIsolationSuite
         ["siteId"] = host.ASite.ToString(),
         ["materialId"] = host.AMaterial.ToString(),
         ["componentTypeId"] = host.AComponentType.ToString(),
+        ["installationId"] = host.AInstallation.ToString(),
         // A key of the shipped library: B takes it into its own catalogue, never A's.
         ["libraryKey"] = "jaw-plates",
         ["customerId"] = host.ACustomer.ToString(),

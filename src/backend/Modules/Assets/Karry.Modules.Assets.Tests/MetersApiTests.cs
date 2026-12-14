@@ -455,6 +455,23 @@ public sealed class MetersApiTests(AssetsHost host) : IClassFixture<AssetsHost>
     private async Task<Guid> MeterAsync(Guid tenant, Guid asset) =>
         (await Items(await SendAsync(HttpMethod.Get, $"/api/v1/assets/{asset}/meters", Admin(tenant))))[0].GetProperty("id").GetGuid();
 
+    [Fact]
+    public async Task Other_modules_are_told_the_machines_meters_and_that_a_retired_machine_is_retired()
+    {
+        var tenant = await ProvisionAsync();
+        var asset = await RegisterAsync(tenant, await SiteAsync(tenant), "PEL-01", "excavator", [new { kind = "hours", initialReading = 10m, installedOn = "2024-06-01" }]);
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<Karry.BuildingBlocks.Tenancy.ITenantContext>().Set(new Karry.SharedKernel.Tenancy.TenantId(tenant));
+        var meters = scope.ServiceProvider.GetRequiredService<Contracts.IMeterDirectory>();
+        var machines = scope.ServiceProvider.GetRequiredService<Contracts.IAssetDirectory>();
+
+        (await meters.OfAssetAsync(asset, Ct)).Should().ContainSingle().Which.Should().Match<Contracts.MeterSummary>(m => m.Kind == "hours" && m.AssetId == asset);
+        (await meters.OfAssetAsync(Guid.CreateVersion7(), Ct)).Should().BeEmpty();
+        (await machines.FindAsync(asset, Ct))!.Disposed.Should().BeFalse();
+        (await SendAsync(HttpMethod.Post, $"/api/v1/assets/{asset}/status", Admin(tenant), new { status = "disposed" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await machines.FindAsync(asset, Ct))!.Disposed.Should().BeTrue();
+    }
+
     private async Task<Guid> SiteAsync(Guid tenant, string code = "nord")
     {
         var response = await SendAsync(HttpMethod.Post, "/api/v1/organization/sites", Admin(tenant), new

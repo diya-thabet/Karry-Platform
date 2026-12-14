@@ -19,10 +19,24 @@ internal sealed class MeterDirectory(AssetsDbContext db) : IMeterDirectory
             return null;
         }
 
-        return new MeterSummary(
-            meterId, found.Asset.Id.Value, found.Asset.Code, AssetRules.MeterKindCode(found.Meter.Kind), MeterRules.StatusCode(found.Meter.Status),
-            [.. found.Asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))]);
+        return Summary(found.Meter, found.Asset);
     }
+
+    public async Task<IReadOnlyList<MeterSummary>> OfAssetAsync(Guid assetId, CancellationToken cancellationToken)
+    {
+        var asset = await db.Assets.AsNoTracking().SingleOrDefaultAsync(a => a.Id == new AssetId(assetId), cancellationToken).ConfigureAwait(false);
+        if (asset is null)
+        {
+            return [];
+        }
+
+        var meters = await db.Meters.AsNoTracking().Where(m => m.AssetId == asset.Id).OrderBy(m => m.Kind).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. meters.Select(meter => Summary(meter, asset))];
+    }
+
+    private static MeterSummary Summary(Meter meter, Asset asset) => new(
+        meter.Id.Value, asset.Id.Value, asset.Code, AssetRules.MeterKindCode(meter.Kind), MeterRules.StatusCode(meter.Status),
+        [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))]);
 }
 
 /// <summary>Meter events for other modules (ADR-0036 §5), oldest first.</summary>
@@ -84,5 +98,5 @@ internal sealed class AssetDirectory(AssetsDbContext db) : IAssetDirectory
     }
 
     private static AssetSummary Summary(Asset asset) =>
-        new(asset.Id.Value, asset.Code, asset.Type, [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))]) { FuelTankLitres = asset.FuelTankLitres };
+        new(asset.Id.Value, asset.Code, asset.Type, [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))]) { FuelTankLitres = asset.FuelTankLitres, Disposed = asset.Status == AssetStatus.Disposed };
 }

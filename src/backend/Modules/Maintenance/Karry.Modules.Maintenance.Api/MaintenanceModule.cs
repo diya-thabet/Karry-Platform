@@ -17,6 +17,8 @@ public sealed class MaintenanceModule : IModule
 
     public IReadOnlyList<PermissionDefinition> Permissions => MaintenancePermissions.All;
 
+    public IReadOnlyList<SensitiveFieldDefinition> SensitiveFields => MaintenancePermissions.SensitiveFields;
+
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -34,5 +36,6 @@ public sealed class MaintenanceModule : IModule
     {
         ComponentEndpoints.Map(endpoints);
         LibraryEndpoints.Map(endpoints);
+        InstallationEndpoints.Map(endpoints);
     }
 }

@@ -116,6 +116,14 @@ public static class ComponentRules
         return broken is null ? sheet : broken;
     }
 
+    /// <summary>Rated lives on their own, checked as in a catalogue entry.</summary>
+    public static Result<IReadOnlyList<RatedLife>> Lives(IReadOnlyList<LifeInput> given)
+    {
+        ArgumentNullException.ThrowIfNull(given);
+        IReadOnlyList<RatedLife> lives = [.. given.Select(Life).OrderBy(life => IndexOfUnit(life.Unit))];
+        return LivesValid(lives) ? Result.Success<IReadOnlyList<RatedLife>>(lives) : LivesInvalid;
+    }
+
     /// <summary>The entry trimmed, ordered and without repeats, before it is checked.</summary>
     private static ComponentSheet Tidied(ComponentInput input) => new()
     {
