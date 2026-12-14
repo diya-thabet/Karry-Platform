@@ -18,6 +18,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Changed
 
+- The fuel level at the start and end of a shift is set with large buttons instead of a thin slider (#473).
 - A long drop-down list, such as countries or audit events, stays on the screen and scrolls (#472).
 - The audit log names each kind of record and each event in words, and its filters offer them in lists
   (#468, #472).
