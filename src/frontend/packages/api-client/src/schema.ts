@@ -1140,6 +1140,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/component-library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListLibraryParts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/component-library/{libraryKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AddLibraryPart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/materials": {
         parameters: {
             query?: never;
@@ -4468,6 +4500,10 @@ export interface components {
             /** Format: int32 */
             count: number | string;
         };
+        /** @description The name the company gives the part, in its own language. */
+        FromLibraryInput: {
+            name: null | string;
+        };
         /** @description The consumption figures of a fuel dashboard (US-P3-FUEL-08). */
         FuelBoard: {
             rates: components["schemas"]["TypeRate"][];
@@ -4834,6 +4870,23 @@ export interface components {
             anchorsChecked: null | number | string;
             /** Format: date-time */
             verifiedAt: string;
+        };
+        /**
+         * @description A part Karry proposes. Its figures are Karry's drafts, to be confirmed by the company: not a manufacturer's or an
+         *     industry's (carry-over C-12).
+         */
+        LibraryPart: {
+            key: string;
+            category: string;
+            assetTypes: string[];
+            lives: components["schemas"]["RatedLife"][];
+            criticality: string;
+            /** Format: int32 */
+            leadTimeDays?: number | string;
+            abrasionSensitive?: boolean;
+        };
+        LibraryResponse: {
+            items: components["schemas"]["LibraryPart"][];
         };
         /** @description A rated life as given: a unit and an amount. */
         LifeInput: {
@@ -10807,6 +10860,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComponentTypeResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListLibraryParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryResponse"];
+                };
+            };
+        };
+    };
+    AddLibraryPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                libraryKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FromLibraryInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentTypeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */

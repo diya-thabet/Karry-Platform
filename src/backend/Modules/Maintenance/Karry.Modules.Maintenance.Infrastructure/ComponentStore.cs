@@ -20,6 +20,17 @@ internal sealed class ComponentStore(MaintenanceDbContext db) : IComponentStore
             db.ComponentTypes.Add(part);
         }
 
+        return await TrySaveAllAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<ComponentType>> FindByNamesAsync(IReadOnlyCollection<string> nameKeys, CancellationToken cancellationToken) =>
+        await db.ComponentTypes.Where(p => nameKeys.Contains(p.NameKey)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public void Add(ComponentType part) => db.ComponentTypes.Add(part);
+
+    public async Task<bool> TrySaveAllAsync(CancellationToken cancellationToken)
+    {
+        // One SaveChanges is one transaction: the parts, their outbox rows and ledger entries.
         try
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

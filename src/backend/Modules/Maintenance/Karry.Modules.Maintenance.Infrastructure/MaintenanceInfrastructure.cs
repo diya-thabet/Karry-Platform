@@ -1,3 +1,4 @@
+using Karry.BuildingBlocks.Imports;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.Maintenance.Application;
@@ -16,6 +17,7 @@ public static class MaintenanceInfrastructure
         services.AddOutboxDispatcher<MaintenanceDbContext>(eventAssemblies: typeof(Domain.ComponentType).Assembly);
         services.AddScoped<IComponentStore, ComponentStore>();
         services.AddScoped<ComponentCatalog>();
+        services.AddScoped<IImportTarget, ComponentImport>();
         return services;
     }
 }

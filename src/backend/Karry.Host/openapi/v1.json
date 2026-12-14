@@ -5369,6 +5369,96 @@
         }
       }
     },
+    "/api/v1/maintenance/component-library": {
+      "get": {
+        "tags": [
+          "LibraryEndpoints"
+        ],
+        "operationId": "ListLibraryParts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/component-library/{libraryKey}": {
+      "post": {
+        "tags": [
+          "LibraryEndpoints"
+        ],
+        "operationId": "AddLibraryPart",
+        "parameters": [
+          {
+            "name": "libraryKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FromLibraryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentTypeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/materials": {
       "get": {
         "tags": [
@@ -19325,6 +19415,21 @@
         },
         "description": "The open flags of one rule and severity."
       },
+      "FromLibraryInput": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The name the company gives the part, in its own language."
+      },
       "FuelBoard": {
         "required": [
           "rates",
@@ -20582,6 +20687,65 @@
           "verifiedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "LibraryPart": {
+        "required": [
+          "key",
+          "category",
+          "assetTypes",
+          "lives",
+          "criticality"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "assetTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatedLife"
+            }
+          },
+          "criticality": {
+            "type": "string"
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "abrasionSensitive": {
+            "type": "boolean"
+          }
+        },
+        "description": "A part Karry proposes. Its figures are Karry's drafts, to be confirmed by the company: not a manufacturer's or an\nindustry's (carry-over C-12)."
+      },
+      "LibraryResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LibraryPart"
+            }
           }
         }
       },
@@ -26699,6 +26863,9 @@
     },
     {
       "name": "ComponentEndpoints"
+    },
+    {
+      "name": "LibraryEndpoints"
     },
     {
       "name": "MaterialsModule"
