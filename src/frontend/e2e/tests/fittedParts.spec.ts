@@ -19,7 +19,7 @@ test.describe("parts on a machine (P4.2, US-P4-MNT-02)", () => {
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 
     await page.getByRole("link", { name: "Engins" }).click();
-    await page.getByRole("link", { name: "PEL-01" }).click();
+    await page.getByRole("link", { name: "Pelle Komatsu PC350" }).click();
     const panel = page.getByRole("region", { name: "Pièces montées" });
     await panel.getByRole("button", { name: "Monter une pièce" }).click();
     await panel.getByRole("combobox", { name: "Pièce" }).click();
