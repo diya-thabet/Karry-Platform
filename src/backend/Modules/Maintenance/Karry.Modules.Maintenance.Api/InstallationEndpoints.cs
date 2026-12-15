@@ -63,12 +63,17 @@ internal static class InstallationEndpoints
     }
 
     private static async Task<Results<Created<FittedPartResponse>, ProblemHttpResult>> InstallAsync(
-        Guid assetId, InstallInput request, [FromServices] InstallationOperations operations, CancellationToken cancellationToken)
+        Guid assetId, InstallInput request, [AsParameters] FittingServices services, CancellationToken cancellationToken)
     {
-        var result = await operations.InstallAsync(assetId, request, cancellationToken).ConfigureAwait(false);
-        return result.IsSuccess
-            ? TypedResults.Created($"/api/v1/maintenance/assets/{assetId}/components", FittedPartResponse.From(result.Value))
-            : result.Error.ToProblem();
+        var result = await services.Operations.InstallAsync(assetId, request, cancellationToken).ConfigureAwait(false);
+        if (!result.IsSuccess)
+        {
+            return result.Error.ToProblem();
+        }
+
+        // A part fitted with little life left is told at once, not at the next night's run.
+        await services.Alerts.RunAsync(assetId, cancellationToken).ConfigureAwait(false);
+        return TypedResults.Created($"/api/v1/maintenance/assets/{assetId}/components", FittedPartResponse.From(result.Value));
     }
 
     private static async Task<Results<Ok<FittedPartResponse>, ProblemHttpResult>> RemoveAsync(
@@ -78,6 +83,9 @@ internal static class InstallationEndpoints
         return result.IsSuccess ? TypedResults.Ok(FittedPartResponse.From(result.Value)) : result.Error.ToProblem();
     }
 }
+
+/// <summary>What fitting a part needs: the operation, and the look for an alert that follows it.</summary>
+internal sealed record FittingServices([FromServices] InstallationOperations Operations, [FromServices] AlertRaiser Alerts);
 
 /// <summary><c>Priceable</c>: the caller may enter what a part cost on this machine's site.</summary>
 public sealed record FittedPartListResponse(IReadOnlyList<FittedPartResponse> Items, bool Priceable);

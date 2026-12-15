@@ -13,6 +13,11 @@ internal sealed class InstallationStore(MaintenanceDbContext db) : IInstallation
     public async Task<IReadOnlyList<Installation>> OfAssetAsync(Guid assetId, CancellationToken cancellationToken) =>
         await db.Installations.AsNoTracking().Where(i => i.AssetId == assetId).ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<Installation>> FittedAsync(Guid? assetId, CancellationToken cancellationToken) =>
+        await db.Installations.AsNoTracking()
+            .Where(i => i.RemovedAt == null && (assetId == null || i.AssetId == assetId))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public async Task<bool> TrySaveAsync(Installation installation, CancellationToken cancellationToken)
     {
         if (db.Entry(installation).State == EntityState.Detached)

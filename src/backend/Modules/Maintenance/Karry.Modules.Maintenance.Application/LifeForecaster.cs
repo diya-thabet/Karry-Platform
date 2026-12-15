@@ -6,7 +6,7 @@ using Karry.Modules.Organization.Contracts;
 namespace Karry.Modules.Maintenance.Application;
 
 /// <summary>What the field says of a machine: its verified days of work, and what its meters showed on a shift.</summary>
-public sealed class MachineWork(IVerifiedUsage usage, IShiftMeterReadings shifts, IWorkingDays calendar)
+public sealed class MachineWork(IVerifiedUsage usage, IWorkingDays calendar)
 {
     public async Task<DailyRate> RateAsync(Guid assetId, string meterKind, CancellationToken cancellationToken)
     {
@@ -14,11 +14,11 @@ public sealed class MachineWork(IVerifiedUsage usage, IShiftMeterReadings shifts
         return DailyRate.Of([.. days.Select(day => day.Amount)]);
     }
 
-    /// <summary>The newer of the office's last reading and the last one a shift wrote down.</summary>
-    public async Task<MeterReading?> CurrentAsync(MeterSummary meter, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>The newer of the office's last reading and the end of the last approved shift entry.</summary>
+    public async Task<MeterReading?> CurrentAsync(MeterSummary meter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(meter);
-        var shift = (await shifts.AroundAsync(meter.AssetId, meter.Kind, now, cancellationToken).ConfigureAwait(false)).Before;
+        var shift = await usage.LatestAsync(meter.AssetId, meter.Kind, cancellationToken).ConfigureAwait(false);
         var newest = shift is not null && !(meter.LastReadAt >= shift.At) ? shift.Value : meter.LastValue;
         return newest is { } value ? new MeterReading(meter.MeterId, meter.Kind, value) : null;
     }
@@ -32,7 +32,7 @@ public sealed class MachineWork(IVerifiedUsage usage, IShiftMeterReadings shifts
         ArgumentNullException.ThrowIfNull(meter);
         ArgumentNullException.ThrowIfNull(look);
         var failed = look.Changes.LastOrDefault(c => c.MeterId == meter.MeterId && c.Kind == "failed");
-        var last = failed?.Before ?? (await CurrentAsync(meter, look.Now, cancellationToken).ConfigureAwait(false))?.Value;
+        var last = failed?.Before ?? (await CurrentAsync(meter, cancellationToken).ConfigureAwait(false))?.Value;
         var since = DayOf(failed?.At ?? meter.LastReadAt ?? look.Now).AddDays(1);
         var days = look.SiteId is { } site ? await calendar.CountAsync(site, since, DayOf(look.Now), cancellationToken).ConfigureAwait(false) : 0;
         return new MeterFailure(meter.MeterId, last, days);
@@ -70,7 +70,7 @@ public sealed class LifeForecaster(IMeterDirectory meters, IMeterEvents events, 
         var rates = new Dictionary<string, DailyRate>();
         foreach (var meter in counting)
         {
-            if (await work.CurrentAsync(meter, look.Now, cancellationToken).ConfigureAwait(false) is { } reading)
+            if (await work.CurrentAsync(meter, cancellationToken).ConfigureAwait(false) is { } reading)
             {
                 current.Add(reading);
             }

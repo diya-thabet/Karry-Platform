@@ -84,6 +84,7 @@ public sealed class IsolationHost : IAsyncLifetime
         AMeter = await SeedMeterAsync();
         // Maintenance (P4.2): a part fitted on A's machine, to read or remove.
         AInstallation = await SeedInstallationAsync();
+        AAlert = await SeedAlertAsync();
         // Imports (P1.14): a validated import of A without errors (to read, commit or discard), with an issue and a preview row.
         AImport = await SeedImportAsync();
         // Field tablets (P1.15): an enrolled tablet of A on its site, to list or revoke.
@@ -160,6 +161,8 @@ public sealed class IsolationHost : IAsyncLifetime
     public Guid AComponentType { get; private set; }
 
     public Guid AInstallation { get; private set; }
+
+    public Guid AAlert { get; private set; }
 
     public Guid ACustomer { get; private set; }
 
@@ -591,6 +594,17 @@ public sealed class IsolationHost : IAsyncLifetime
             """, A.Id, AAsset,
             $$"""{"AssetId":"{{AAsset}}","ComponentTypeId":"{{AComponentType}}","PartName":"Alphapart","Position":"Alphaposition","SerialNumber":"ALPHA-SERIAL","InstalledAt":"2026-01-01T00:00:00+00:00","Readings":[],"RatedLives":[{"Unit":"hours","Amount":250}],"Estimated":false}""");
 
+    private async Task<Guid> SeedAlertAsync()
+    {
+        await InsertAsync("INSERT INTO maintenance.settings (id, tenant_id, buffer_days) VALUES ($2, $2, $3) RETURNING $1", A.Id, 341);
+        return await InsertAsync(
+            """
+            INSERT INTO maintenance.procurement_alerts (id, tenant_id, installation_id, site_id, status, figures, in_stock, raised_at)
+            VALUES ($1, $2, $3, $4, 'Open', $5::jsonb, false, now())
+            """, A.Id, AInstallation, ASite,
+            $$"""{"AssetId":"{{AAsset}}","AssetCode":"ALPHA","SiteId":"{{ASite}}","PartName":"Alphapart","Position":"Alphaposition","DaysLeft":4242,"Unit":"hours","Estimated":false,"LeadTimeDays":30,"BufferDays":7,"OrderBy":"2026-01-01","Supplier":"Alphasupplier","PartNumbers":["ALPHA-PN"],"Formula":"rul-1"}""");
+    }
+
     private async Task SeedShiftsAsync()
     {
         await using var connection = new NpgsqlConnection(Database.Admin);
@@ -650,7 +664,7 @@ public sealed class IsolationHost : IAsyncLifetime
         "Alphareversal", "24242", "ALPHA 4242", "ALPHA4242", "14243", AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", AMeter.ToString(),
         "4242.5", ALabelToken, AImport.ToString(), "Alphaimport.xlsx", "ALPHA-IMPORT", ADevice.ToString(), "Alphatablet", ASupportSession.ToString(),
         "Alphasupport", AEntry.ToString(), "Alphaentry", "4250.5", "Alphachecklist", AHold.ToString(), "Alphaflag", "Alphameterevent",
-        AReviewItem.ToString(), "sha256:a1a1a1a1", AFlag.ToString(), ACase.ToString(), "Alphacase", ANotification.ToString(), "/alpha-notice", AComponentType.ToString(), "Alphapart", "Alphamaker", AInstallation.ToString(), "Alphaposition", "ALPHA-SERIAL", "9191.91",
+        AReviewItem.ToString(), "sha256:a1a1a1a1", AFlag.ToString(), ACase.ToString(), "Alphacase", ANotification.ToString(), "/alpha-notice", AComponentType.ToString(), "Alphapart", "Alphamaker", AInstallation.ToString(), AAlert.ToString(), "Alphasupplier", "ALPHA-PN", "Alphaposition", "ALPHA-SERIAL", "9191.91",
     ];
 
     private sealed record UserSeed(Guid Tenant, string LastName, string Email, string? Subject);

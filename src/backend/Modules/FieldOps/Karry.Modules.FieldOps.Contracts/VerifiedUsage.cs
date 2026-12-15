@@ -11,4 +11,7 @@ public interface IVerifiedUsage
 {
     /// <summary>The latest days with verified entries of the machine's <paramref name="meterKind"/> meter, oldest first.</summary>
     Task<IReadOnlyList<DayUsage>> OfAssetAsync(Guid assetId, string meterKind, CancellationToken cancellationToken);
+
+    /// <summary>The end value of the latest approved entry of the meter kind, or null.</summary>
+    Task<MeterReadingPoint?> LatestAsync(Guid assetId, string meterKind, CancellationToken cancellationToken);
 }

@@ -21,6 +21,15 @@ public static class MaintenancePermissions
     /// <summary>What a part cost: commercial data, masked for roles that do not need it.</summary>
     public const string CostField = "maintenance.installations.cost";
 
+    /// <summary>See the procurement alerts of one's sites (US-P4-MNT-12).</summary>
+    public const string AlertsRead = "maintenance.alerts.read";
+
+    /// <summary>Acknowledge, order, receive or dismiss them.</summary>
+    public const string AlertsManage = "maintenance.alerts.manage";
+
+    /// <summary>Change the company's maintenance settings, such as the ordering buffer.</summary>
+    public const string SettingsManage = "maintenance.settings.manage";
+
     public static IReadOnlyList<SensitiveFieldDefinition> SensitiveFields { get; } =
     [
         new(CostField, new Dictionary<string, FieldAccess>
@@ -38,6 +47,10 @@ public static class MaintenancePermissions
         new(InstallationsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic, Roles.Storekeeper),
         new(InstallationsManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner),
+        new(AlertsRead, ScopeKind.Site, privileged: false,
+            Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Storekeeper),
+        new(AlertsManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Storekeeper),
+        new(SettingsManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.MaintenancePlanner),
         new(CatalogRead, ScopeKind.Tenant, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic, Roles.Storekeeper),
         new(CatalogManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.MaintenancePlanner),

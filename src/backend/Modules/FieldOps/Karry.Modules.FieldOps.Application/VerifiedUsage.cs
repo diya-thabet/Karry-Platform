@@ -13,7 +13,22 @@ public sealed class VerifiedUsage(IShiftEntryReader reader, IReviewOutcomes revi
     /// <summary>The review status of a version a person or the company's policy accepted.</summary>
     public const string Approved = "approved";
 
-    public async Task<IReadOnlyList<DayUsage>> OfAssetAsync(Guid assetId, string meterKind, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<DayUsage>> OfAssetAsync(Guid assetId, string meterKind, CancellationToken cancellationToken) =>
+        [.. (await ApprovedAsync(assetId, meterKind, cancellationToken).ConfigureAwait(false))
+            .Where(e => e.ShiftDate is not null)
+            .GroupBy(e => e.ShiftDate!.Value)
+            .OrderBy(day => day.Key)
+            .Select(day => new DayUsage(day.Key, day.Sum(e => e.EndValue!.Value - e.StartValue)))];
+
+    public async Task<MeterReadingPoint?> LatestAsync(Guid assetId, string meterKind, CancellationToken cancellationToken)
+    {
+        var latest = (await ApprovedAsync(assetId, meterKind, cancellationToken).ConfigureAwait(false))
+            .Where(e => e.EndedAt is not null)
+            .MaxBy(e => e.EndedAt);
+        return latest is null ? null : new MeterReadingPoint(latest.EndedAt!.Value, latest.EndValue!.Value);
+    }
+
+    private async Task<IReadOnlyList<ShiftEntryVersion>> ApprovedAsync(Guid assetId, string meterKind, CancellationToken cancellationToken)
     {
         var entries = await reader.SearchAsync(new EntryQuery(null, Latest) { AssetId = assetId }, cancellationToken).ConfigureAwait(false);
         var measured = entries.Where(e => e.MeterKind == meterKind && Measured(e)).ToList();
@@ -21,14 +36,10 @@ public sealed class VerifiedUsage(IShiftEntryReader reader, IReviewOutcomes revi
 
         // A correction is a new version with its own review: only the approval of the version that stands counts.
         var approved = outcomes.Where(o => o.Status == Approved).Select(o => (o.RecordId, o.RecordVersion)).ToHashSet();
-        return [.. measured
-            .Where(e => approved.Contains((e.RootId, e.Version)))
-            .GroupBy(e => e.ShiftDate!.Value)
-            .OrderBy(day => day.Key)
-            .Select(day => new DayUsage(day.Key, day.Sum(e => e.EndValue!.Value - e.StartValue)))];
+        return [.. measured.Where(e => approved.Contains((e.RootId, e.Version)))];
     }
 
     /// <summary>A shift's entry with both readings, taken from a working meter, the end not below the start.</summary>
     private static bool Measured(ShiftEntryVersion entry) =>
-        !entry.Estimated && entry.ShiftDate is not null && entry.EndValue >= entry.StartValue;
+        !entry.Estimated && entry.EndValue >= entry.StartValue;
 }

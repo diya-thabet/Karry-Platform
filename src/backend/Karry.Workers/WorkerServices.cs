@@ -157,6 +157,7 @@ internal static class WorkerServices
         ScheduledJob.Of<ReviewEscalationJob>("review-escalation", ReviewEscalationJob.Schedule),
         ScheduledJob.Of<UnsettledGapsJob>("unsettled-gaps", UnsettledGapsJob.Schedule),
         ScheduledJob.Of<MissingEndJob>("missing-ends", MissingEndJob.Schedule),
+        ScheduledJob.Of<ProcurementAlertJob>("procurement-alerts", ProcurementAlertJob.Schedule),
         ScheduledJob.Of<DigestJob>("digests", DigestJob.Schedule),
         ScheduledJob.Of<MonthlyReportJob>("monthly-reports", MonthlyReportJob.Schedule),
         ScheduledJob.Of<EmailDeliveryJob>("email-deliveries", EmailDeliveryJob.Schedule),

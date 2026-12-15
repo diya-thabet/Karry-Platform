@@ -23,6 +23,10 @@ public static class MaintenanceInfrastructure
         services.AddScoped<MachineWork>();
         services.AddScoped<LifeForecaster>();
         services.AddScoped<InstallationOperations>();
+        services.AddScoped<IAlertStore, AlertStore>();
+        services.AddScoped<AlertOperations>();
+        services.AddScoped<AlertRaiser>();
+        services.AddSingleton<RaiseProcurementAlerts>();
         services.AddScoped<IImportTarget, ComponentImport>();
         return services;
     }

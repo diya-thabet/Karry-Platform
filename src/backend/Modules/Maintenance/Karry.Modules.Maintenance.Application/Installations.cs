@@ -53,6 +53,9 @@ public interface IInstallationStore
     /// <summary>A machine's parts, removed ones included.</summary>
     Task<IReadOnlyList<Installation>> OfAssetAsync(Guid assetId, CancellationToken cancellationToken);
 
+    /// <summary>The parts still on a machine: of one machine, or of every machine.</summary>
+    Task<IReadOnlyList<Installation>> FittedAsync(Guid? assetId, CancellationToken cancellationToken);
+
     /// <summary>Saves with its events; false, with nothing saved, when the position was taken or the record changed meanwhile.</summary>
     Task<bool> TrySaveAsync(Installation installation, CancellationToken cancellationToken);
 }
@@ -65,7 +68,7 @@ public sealed record MachineParts(Guid? SiteId, bool Priceable, IReadOnlyList<In
 
 /// <summary>US-P4-MNT-02: the parts on each machine, each change in the company's ledger.</summary>
 public sealed class InstallationOperations(
-    IInstallationStore store, FittingPlanner planner, MachineRegistry registry, ICallerAccess caller, ITenantContext tenant, TimeProvider clock)
+    IInstallationStore store, FittingPlanner planner, MachineRegistry registry, ICallerAccess caller, ITenantContext tenant, TimeProvider clock, IAlertStore alerts)
 {
     public static readonly Error NotFound = Error.NotFound("maintenance.installation_not_found", "No such fitted part on your sites.");
 
@@ -134,6 +137,8 @@ public sealed class InstallationOperations(
             return removed.Error;
         }
 
+        // The order of its replacement ends with it, in the same unit of work.
+        (await alerts.OfInstallationAsync(installation.Id.Value, cancellationToken).ConfigureAwait(false))?.PartRemoved(new Doer(clock, caller.Subject));
         return await store.TrySaveAsync(installation, cancellationToken).ConfigureAwait(false) ? found : Installation.AlreadyRemoved;
     }
 
