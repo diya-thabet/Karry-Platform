@@ -3105,7 +3105,7 @@
   "portal.noticeRules.audience.maintenance.order_overdue": "ߦߐߙߐ ߢߍߡߐߜ߭ߐߥ ߦߋ߸ ߡߌߣߍ߲ ߞߏߡߊ߲ߘߌ ߘߏ߲ ߕߍߡߍߣߊ ߕߎߡߊ min.",
   "portal.noticeRules.audience.maintenance.work_to_verify": "ߦߐߙߐ ߓߊ߯ߙߊ ߟߊߓߍ߲ߓߊߜ߭ߊߥ ߣߌ ߢߍߡߐߜ߭ߐߥ ߦߋ߸ ߓߊ߯ߙߊ ߓߊߣߌ߲ ߓߍ ߟߊߖߍߟߌ ߡߊߞߐߣߐ ߕߎߡߊ min.",
   "portal.noticeRules.audience.maintenance.service_due": "ߦߐߙߐ ߓߊ߯ߙߊ ߟߊߓߍ߲ߓߊߜ߭ߊߥ ߦߋ߸ ߞߎ߲ߣߊߝߏߣߌ ߔߟߊ߲ ߓߊ߯ߙߊ ߢߍߝߐߟߊ߲ ߘߐ ߘߊ ߕߎߡߊ min߸ ߊ ߞߊ ߞߊ߲ ߞߊ ߛߐ߲.",
-  "portal.noticeRules.audience.maintenance.work_scheduled": "ߦߐߙߐ ߡߋߞߊߣߌߛߌߦߍ߲ߥ ߦߋ߸ ߓߊ߯ߙߊ ߟߊߓߍ߲ ߡߌߣߍ߲ ߞߊ߲ ߕߎߡߊ min.",
+  "portal.noticeRules.audience.maintenance.work_scheduled": "ߡߋߞߊߣߌߛߌߦߍ߲ ߡߌ߲ߥ ߞߊ ߓߊ߯ߙߊ ߟߊߓߍ߲ߣߊ߸ ߓߊ߯ߙߊ ߟߊߓߍ߲ ߡߌߣߍ߲ ߞߊ߲ ߕߎߡߊ min.",
   "portal.noticeRules.audience.maintenance.part_to_order": "ߦߐߙߐ ߓߊ߯ߙߊ ߟߊߓߍ߲ߓߊߜ߭ߊߥ ߣߌ ߡߊߜ߭ߊߛߌ߲ ߡߊߙߊߓߊߜ߭ߊߥ ߦߋ߸ ߡߌߣߍ߲ ߞߊ ߞߊ߲ ߞߊ ߞߏߡߊ߲ߘߌ ߕߎߡߊ min.",
   "portal.notice.fuel.tank_variance": "ߕߊ߲ߞߌ ߞߐߣߐ ߡߌߣߍ ߕߍ ߢߍ.",
   "portal.notice.maintenance.order_overdue": "ߡߌߣߍ߲ ߘߐ ߕߎ߲ ߞߊ ߞߊ߲ ߞߊ ߞߏߡߊ߲ߘߌ {machine} ߞߊߡߊ ߛߊ߲ߣߌ {date} ߞߊ ߛߋ.",

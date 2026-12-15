@@ -35,7 +35,7 @@ public static class NoticeTypes
     /// <summary>The date to order by has passed: the site's managers.</summary>
     public const string OrderOverdue = "maintenance.order_overdue";
 
-    /// <summary>Work was scheduled on a machine of the site: its mechanics.</summary>
+    /// <summary>Work was scheduled on a machine of the site: the mechanics it is planned for, each by name (C-23).</summary>
     public const string WorkScheduled = "maintenance.work_scheduled";
 
     /// <summary>Finished work waits for its verification: the site's planners and managers.</summary>

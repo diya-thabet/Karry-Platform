@@ -118,6 +118,9 @@ public sealed record WorkOrderChanged(Guid WorkOrderId, Guid SiteId, string Stat
     public required string Number { get; init; }
 
     public required string AssetCode { get; init; }
+
+    /// <summary>The sign-in subjects the work is planned for: the people a scheduling notice is for.</summary>
+    public IReadOnlyList<string> Planned { get; init; } = [];
 }
 
 [EventType("maintenance.workorder_reported.v1")]
@@ -372,5 +375,6 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
             OccurredAt = by.Clock.GetUtcNow(),
             Number = Number,
             AssetCode = AssetCode,
+            Planned = Plan?.Mechanics ?? [],
         });
 }

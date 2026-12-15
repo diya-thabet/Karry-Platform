@@ -77,6 +77,7 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteDirectory>(Sites);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserRoster, FakeRoster>();
         builder.Services.AddSingleton<Karry.Modules.Notifications.Contracts.INotices>(Notices);
+        builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.INoticeAudiences, FakeAudiences>();
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();

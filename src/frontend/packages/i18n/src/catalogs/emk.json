@@ -3105,7 +3105,7 @@
   "portal.noticeRules.audience.maintenance.order_overdue": "Yɔrɔ ɲɛmɔgɔw ye, minɛn komandi don tɛmɛna tuma min.",
   "portal.noticeRules.audience.maintenance.work_to_verify": "Yɔrɔ baara labɛnbagaw ni ɲɛmɔgɔw ye, baara banin bɛ lajɛli makɔnɔ tuma min.",
   "portal.noticeRules.audience.maintenance.service_due": "Yɔrɔ baara labɛnbagaw ye, kunnafoni plan baara ɲɛfɔlan dɔ da tuma min, a ka kan ka sɔn.",
-  "portal.noticeRules.audience.maintenance.work_scheduled": "Yɔrɔ mekanisiyɛnw ye, baara labɛn minɛn kan tuma min.",
+  "portal.noticeRules.audience.maintenance.work_scheduled": "Mekanisiyɛn minw ka baara labɛnna, baara labɛn minɛn kan tuma min.",
   "portal.noticeRules.audience.maintenance.part_to_order": "Yɔrɔ baara labɛnbagaw ni magasin marabagaw ye, minɛn ka kan ka komandi tuma min.",
   "portal.notice.fuel.tank_variance": "Tanki kɔnɔ minɛ tɛ ɲɛ.",
   "portal.notice.maintenance.order_overdue": "Minɛn dɔ tun ka kan ka komandi {machine} kama sanni {date} ka se.",

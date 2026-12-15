@@ -3105,7 +3105,7 @@
   "portal.noticeRules.audience.maintenance.order_overdue": "إلى مسؤولي الموقع، عندما يفوت تاريخ طلب قطعة.",
   "portal.noticeRules.audience.maintenance.work_to_verify": "إلى مخططي الصيانة ومسؤولي الموقع، عندما ينتظر عمل منتهٍ التحقق.",
   "portal.noticeRules.audience.maintenance.service_due": "إلى مخططي الصيانة في الموقع، عندما تنشئ خطة وقائية أمر عمل للموافقة.",
-  "portal.noticeRules.audience.maintenance.work_scheduled": "إلى ميكانيكيي الموقع، عند جدولة عمل على آلية.",
+  "portal.noticeRules.audience.maintenance.work_scheduled": "إلى الميكانيكيين الذين خُطط لهم العمل، عند جدولته على آلية.",
   "portal.noticeRules.audience.maintenance.part_to_order": "إلى مخططي الصيانة وأمناء المخزن في الموقع، عندما يجب طلب قطعة.",
   "portal.notice.fuel.tank_variance": "مخزون الوقود في خزان لا يتوازن.",
   "portal.notice.maintenance.order_overdue": "كان يجب طلب قطعة للآلية {machine} قبل {date}.",
