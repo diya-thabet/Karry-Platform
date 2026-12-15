@@ -86,6 +86,8 @@ function alertRoutes(s: FakeState): Route[] {
 const workOrdersPath = /^\/api\/v1\/maintenance\/work-orders$/;
 const workPeoplePath = /^\/api\/v1\/maintenance\/work-orders\/people$/;
 const workOrderPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)$/;
+const workReportPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/report$/;
+const workCostsPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/costs$/;
 const workActionPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/actions$/;
 
 /** The state each step leads to. */
@@ -131,7 +133,43 @@ function workOrderRoutes(s: FakeState): Route[] {
     return json(200, found);
   });
 
-  return [people, list, one, ask, act];
+  return [people, list, one, ask, act, ...workDoneRoutes(s)];
+}
+
+/** What was done on a work order and what it cost. */
+function workDoneRoutes(s: FakeState): Route[] {
+  const report = on("PUT", workReportPath, ({ body }, [id]) => {
+    const input = body as components["schemas"]["WorkReportInput"];
+    const found = s.workOrders.find((o) => o.id === id);
+    if (!found) {
+      return problem(404, "maintenance.workorder_not_found");
+    }
+
+    const done = (input.doneTasks ?? []).map(Number);
+    found.tasks = found.tasks.map((task, at) => ({ ...task, done: done.includes(at) }));
+    found.labour = (input.labour ?? []).map((l) => ({ mechanic: l.mechanic ?? "", hours: Number(l.hours) }));
+    found.parts = (input.parts ?? []).map((p) => ({ name: p.name ?? "", quantity: Number(p.quantity) }));
+    found.labourHours = found.labour.reduce((sum, l) => sum + Number(l.hours), 0);
+    return json(200, found);
+  });
+
+  const costs = on("PUT", workCostsPath, ({ body }, [id]) => {
+    const input = body as components["schemas"]["WorkCostsInput"];
+    const found = s.workOrders.find((o) => o.id === id);
+    if (!found) {
+      return problem(404, "maintenance.workorder_not_found");
+    }
+
+    found.costCurrency = input.currency ?? "EUR";
+    found.labourRate = input.labourRate ?? null;
+    found.partsCost = input.partsCost ?? 0;
+    found.externalCost = input.externalCost ?? 0;
+    found.labourCost = Number(input.labourRate ?? 0) * Number(found.labourHours);
+    found.totalCost = found.labourCost + Number(found.partsCost) + Number(found.externalCost);
+    return json(200, found);
+  });
+
+  return [report, costs];
 }
 
 /** The catalogue of wear parts and the library (US-P4-MNT-01). */
