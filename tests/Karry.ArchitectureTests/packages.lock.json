@@ -952,7 +952,8 @@
         "dependencies": {
           "Karry.BuildingBlocks": "[1.0.0, )",
           "Karry.Modules.Maintenance.Application": "[1.0.0, )",
-          "Karry.Modules.Maintenance.Domain": "[1.0.0, )"
+          "Karry.Modules.Maintenance.Domain": "[1.0.0, )",
+          "Karry.Modules.Notifications.Contracts": "[1.0.0, )"
         }
       },
       "karry.modules.materials.api": {

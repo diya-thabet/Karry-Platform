@@ -287,6 +287,10 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("dismiss_reason");
 
+                    b.Property<DateTimeOffset?>("EscalatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("escalated_at");
+
                     b.Property<string>("Figures")
                         .IsRequired()
                         .HasColumnType("jsonb")

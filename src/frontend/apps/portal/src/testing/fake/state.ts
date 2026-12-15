@@ -14,6 +14,8 @@ const noticeChannels: Record<string, string[]> = {
   "fuel.tank_variance": ["in_app", "digest", "whatsapp", "sms"],
   "report.monthly": ["in_app"],
   "notifications.messages_blocked": ["in_app"],
+  "maintenance.part_to_order": ["in_app", "push", "digest"],
+  "maintenance.order_overdue": ["in_app", "push", "digest"],
 };
 
 /** The company's notice rules (on unless the test switched them off) and the person's channel choices (all on at first). */

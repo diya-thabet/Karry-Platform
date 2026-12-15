@@ -18,6 +18,9 @@ public interface IAlertStore
 
     Task<IReadOnlyList<ProcurementAlert>> ListAsync(bool includeFinished, CancellationToken cancellationToken);
 
+    /// <summary>The alerts still waiting for an order and never escalated, tracked.</summary>
+    Task<IReadOnlyList<ProcurementAlert>> UnescalatedAsync(CancellationToken cancellationToken);
+
     /// <summary>Saves with its events; false, with nothing saved, when the part has its alert already or it changed meanwhile.</summary>
     Task<bool> TrySaveAsync(ProcurementAlert alert, CancellationToken cancellationToken);
 

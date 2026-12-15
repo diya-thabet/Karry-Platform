@@ -28,6 +28,8 @@ public static class MaintenanceInfrastructure
         services.AddScoped<AlertRaiser>();
         services.AddSingleton<RaiseProcurementAlerts>();
         services.AddScoped<IImportTarget, ComponentImport>();
+        services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertRaised>, AlertNotices>();
+        services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertOverdue>, AlertNotices>();
         return services;
     }
 }

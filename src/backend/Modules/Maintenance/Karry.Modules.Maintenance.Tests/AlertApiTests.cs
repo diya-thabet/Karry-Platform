@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.BuildingBlocks.Outbox;
 using Karry.Modules.Maintenance.Application;
+using Karry.Modules.Maintenance.Infrastructure;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -101,6 +103,27 @@ public sealed class AlertApiTests(MaintenanceHost host) : IClassFixture<Maintena
         (await ActAsync(manager, id, new AlertActionInput("acknowledge", null, null))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await SendAsync(HttpMethod.Put, Route("settings"), manager.Token, new MaintenanceSettingsInput(1))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    [Fact]
+    public async Task The_alert_is_told_once_and_its_passed_date_once_more()
+    {
+        var yard = await YardAsync();
+        await FitAsync(yard, daysAgo: 90);
+        var id = (await AlertsAsync(yard))[0].GetProperty("id").GetString()!;
+        var run = host.Services.GetRequiredService<RaiseProcurementAlerts>();
+
+        await run.RunAsync(Ct);
+        await run.RunAsync(Ct);
+
+        await DeliverAsync();
+
+        var told = host.Notices.Published.Where(n => n.Parameters["alertId"] == id).Select(n => n.Type).Order().ToList();
+        told.Should().Equal("maintenance.order_overdue", "maintenance.part_to_order");
+    }
+
+    /// <summary>What the worker's dispatcher does in production: hands the waiting events to their subscribers.</summary>
+    private async Task DeliverAsync() =>
+        await host.Services.GetRequiredService<OutboxDispatcher<MaintenanceDbContext>>().DispatchPendingAsync(int.MaxValue, Ct);
 
     private async Task<Yard> YardAsync(Guid? site = null)
     {

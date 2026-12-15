@@ -13,7 +13,7 @@ export const noticesKey = ["notifications", "mine"] as const;
 export const noticesPollMs = 30_000;
 
 /** The notice types the portal writes in words (ADR-0039 §2). */
-export const noticeTypes = ["review.rejected", "review.escalated", "asset.unsafe", "integrity.fraud_suspected", "integrity.missing_end", "fuel.tank_variance", "report.monthly", "notifications.messages_blocked"] as const;
+export const noticeTypes = ["review.rejected", "review.escalated", "asset.unsafe", "integrity.fraud_suspected", "integrity.missing_end", "fuel.tank_variance", "report.monthly", "notifications.messages_blocked", "maintenance.part_to_order", "maintenance.order_overdue"] as const;
 
 /** The portal's pages a notice may open; another link (a tablet's page) is not followed here. */
 const portalPages = ["/review", "/assets/holds", "/assets/integrity", "/reports", "/settings/plan"] as const;
@@ -35,6 +35,8 @@ const words: Record<(typeof noticeTypes)[number], NoticeWords> = {
   "integrity.missing_end": (t) => t("portal.notice.integrity.missing_end"),
   "fuel.tank_variance": (t) => t("portal.notice.fuel.tank_variance"),
   "report.monthly": (t, { parameters: p }) => t("portal.notice.report.monthly", { month: p.month ?? "" }),
+  "maintenance.part_to_order": (t, { parameters: p }) => t("portal.notice.maintenance.part_to_order", { machine: p.assetCode ?? "", date: p.orderBy ?? "" }),
+  "maintenance.order_overdue": (t, { parameters: p }) => t("portal.notice.maintenance.order_overdue", { machine: p.assetCode ?? "", date: p.orderBy ?? "" }),
   "notifications.messages_blocked": (t, { parameters: p }) =>
     p.reason === "over_quota" ? t("portal.notice.notifications.messages_blocked.over_quota") : t("portal.notice.notifications.messages_blocked.undelivered"),
 };

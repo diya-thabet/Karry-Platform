@@ -53,6 +53,19 @@ public sealed class AlertRaiser(
         return raised;
     }
 
+    /// <summary>Tells the managers of the alerts whose order date has passed; how many, each once.</summary>
+    public async Task<int> EscalateAsync(CancellationToken cancellationToken)
+    {
+        var waiting = await alerts.UnescalatedAsync(cancellationToken).ConfigureAwait(false);
+        var escalated = 0;
+        foreach (var alert in waiting.Where(a => a.Escalate(new Doer(clock, Actor))))
+        {
+            escalated += await alerts.TrySaveAsync(alert, cancellationToken).ConfigureAwait(false) ? 1 : 0;
+        }
+
+        return escalated;
+    }
+
     /// <summary>The remaining life of each waiting part, machine by machine; a retired machine needs no new part.</summary>
     private async Task<IReadOnlyList<Looked>> LookAsync(IReadOnlyList<Installation> waiting, CancellationToken cancellationToken)
     {
@@ -146,9 +159,15 @@ public sealed partial class RaiseProcurementAlerts(IServiceScopeFactory scopes, 
         await using var scope = scopes.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
         var plan = await scope.ServiceProvider.GetRequiredService<IEntitlementResolver>().ResolveAsync(tenant, cancellationToken).ConfigureAwait(false);
-        return plan.Features.Contains(Features.Maintenance)
-            ? await scope.ServiceProvider.GetRequiredService<AlertRaiser>().RunAsync(null, cancellationToken).ConfigureAwait(false)
-            : 0;
+        if (!plan.Features.Contains(Features.Maintenance))
+        {
+            return 0;
+        }
+
+        var raiser = scope.ServiceProvider.GetRequiredService<AlertRaiser>();
+        var raised = await raiser.RunAsync(null, cancellationToken).ConfigureAwait(false);
+        await raiser.EscalateAsync(cancellationToken).ConfigureAwait(false);
+        return raised;
     }
 
     [LoggerMessage(EventId = 7601, Level = LogLevel.Error, Message = "Raising the procurement alerts of tenant {Tenant} failed")]

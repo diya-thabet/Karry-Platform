@@ -154,6 +154,16 @@ public static partial class NoticeRules
             Channels = [NoticeChannels.InApp, NoticeChannels.Digest, NoticeChannels.WhatsApp, NoticeChannels.Sms],
             Parameters = ["flagId", "subjectType", "subjectId"],
         },
+        ["maintenance.part_to_order"] = new(Person: false, NoticeRole: false, ["maintenance-planner", "storekeeper"], [])
+        {
+            Channels = [NoticeChannels.InApp, NoticeChannels.Push, NoticeChannels.Digest],
+            Parameters = ["alertId", "assetCode", "orderBy"],
+        },
+        ["maintenance.order_overdue"] = new(Person: false, NoticeRole: false, ["site-manager"], [])
+        {
+            Channels = [NoticeChannels.InApp, NoticeChannels.Push, NoticeChannels.Digest],
+            Parameters = ["alertId", "assetCode", "orderBy"],
+        },
         ["notifications.messages_blocked"] = new(Person: false, NoticeRole: false, [], ["tenant-admin"])
         {
             Parameters = ["reason"],

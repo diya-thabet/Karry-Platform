@@ -95,6 +95,10 @@ public sealed record ProcurementAlertRaised(Guid AlertId, Guid InstallationId, G
 [AuditSubject("procurement_alert", nameof(AlertId), Site = nameof(SiteId))]
 public sealed record ProcurementAlertChanged(Guid AlertId, Guid SiteId, string Status, string? Note, bool InStock, string? Actor) : DomainEvent;
 
+[EventType("maintenance.alert_overdue.v1")]
+[AuditSubject("procurement_alert", nameof(AlertId), Site = nameof(SiteId))]
+public sealed record ProcurementAlertOverdue(Guid AlertId, Guid SiteId, AlertFigures Figures, string? Actor) : DomainEvent;
+
 /// <summary>The order of one fitted part's replacement, from the alert to its arrival. Tenant-owned (RLS), never deleted.</summary>
 public sealed class ProcurementAlert : AggregateRoot<ProcurementAlertId>, ITenantOwned
 {
@@ -153,6 +157,9 @@ public sealed class ProcurementAlert : AggregateRoot<ProcurementAlertId>, ITenan
 
     public DateTimeOffset RaisedAt { get; private set; }
 
+    /// <summary>When the passing of the order date was told, once.</summary>
+    public DateTimeOffset? EscalatedAt { get; private set; }
+
     public uint Version { get; private set; }
 
     public bool Finished => Status is AlertStatus.Closed or AlertStatus.Dismissed;
@@ -207,6 +214,32 @@ public sealed class ProcurementAlert : AggregateRoot<ProcurementAlertId>, ITenan
 
         InStock = inStock;
         Changed(by, null);
+        return true;
+    }
+
+    /// <summary>Nothing ordered yet, and nothing on the shelf.</summary>
+    private bool StillToOrder => !InStock && Status is AlertStatus.Open or AlertStatus.Acknowledged;
+
+    /// <summary>
+    /// Tells, once, that the date to order by has passed with nothing ordered and nothing in stock (MNT-12 AC5); false
+    /// when there is nothing to tell.
+    /// </summary>
+    public bool Escalate(Doer by)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        var now = by.Clock.GetUtcNow();
+        if (EscalatedAt is not null || !StillToOrder)
+        {
+            return false;
+        }
+
+        if (Figures.OrderBy >= DateOnly.FromDateTime(now.UtcDateTime))
+        {
+            return false;
+        }
+
+        EscalatedAt = now;
+        Raise(new ProcurementAlertOverdue(Id.Value, SiteId, Figures, by.Actor) { OccurredAt = now });
         return true;
     }
 
