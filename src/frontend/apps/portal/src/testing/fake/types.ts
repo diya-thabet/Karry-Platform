@@ -147,6 +147,9 @@ export interface FakeApiOptions {
   /** Work orders (default: none) and the people work is planned for. */
   workOrders?: components["schemas"]["WorkOrderResponse"][];
   people?: { subject: string; name: string }[];
+  /** Service plans and what is due on the machines (default: none), and the due-soon window. */
+  plans?: components["schemas"]["MaintenancePlanResponse"][];
+  due?: components["schemas"]["DueItemResponse"][];
   /** Procurement alerts (default: none). */
   alerts?: components["schemas"]["AlertResponse"][];
   /** The proposed parts (default: none). */

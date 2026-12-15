@@ -1,10 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Button, Checkbox, SelectField } from "@karry/ui";
-import { useApi } from "../app/api";
 import { useParts } from "./api";
 import { useFittedParts } from "./installed";
+import { useMachines } from "./machines";
 import { useRequestWork, workOrderPriorities, workOrderTypes, type RequestWorkInput, type WorkOrder } from "./workOrders";
 
 const none = "none";
@@ -26,14 +25,6 @@ function bodyOf(draft: Draft): RequestWorkInput {
     replacesInstallationId: replacing && draft.replaces !== "" ? draft.replaces : null,
     componentTypeId: replacing && draft.fits !== "" ? draft.fits : null,
   };
-}
-
-function useMachines() {
-  const api = useApi();
-  return useQuery({
-    queryKey: ["maintenance", "work-orders", "machines"],
-    queryFn: async () => (await api.GET("/api/v1/assets", { params: { query: { limit: 200 } } })).data?.items ?? [],
-  });
 }
 
 /** Asks for work on a machine (US-P4-MNT-08 AC2). */
