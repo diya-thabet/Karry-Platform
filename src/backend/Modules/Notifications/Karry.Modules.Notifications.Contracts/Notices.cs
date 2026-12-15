@@ -41,8 +41,11 @@ public static class NoticeTypes
     /// <summary>Finished work waits for its verification: the site's planners and managers.</summary>
     public const string WorkToVerify = "maintenance.work_to_verify";
 
+    /// <summary>A preventive plan made a work order: the site's planners, to approve it.</summary>
+    public const string ServiceDue = "maintenance.service_due";
+
     public static IReadOnlyList<string> All { get; } =
-        [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport, MessagesBlocked, PartToOrder, OrderOverdue, WorkScheduled, WorkToVerify];
+        [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport, MessagesBlocked, PartToOrder, OrderOverdue, WorkScheduled, WorkToVerify, ServiceDue];
 }
 
 /// <summary>

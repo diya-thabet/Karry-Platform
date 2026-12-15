@@ -49,6 +49,7 @@ None of these blocks the Phase 4 build. Each stays open until someone does it.
 | C-19 | Photos on a work order (MNT-08 AC2) | P4.7, with the mechanic's photos |
 | C-20 | The device signature of a completion and its verification (MNT-09 AC3) | P4.7 |
 | C-21 | Cost per asset per period for finance (MNT-10 AC2) | Phase 7 |
+| C-29 | A planner makes a preventive work order now, from the due list | With the portal slice or when asked |
 | C-28 | Preventive plan days counted in the site's time (today UTC dates) | When sites carry a time zone in the contracts |
 | C-25 | Parts kit of a plan task as planned parts on the work order | Phase 5 (stock) |
 | C-26 | A lead for generating preventive work orders apart from the due-soon window | When a company asks |

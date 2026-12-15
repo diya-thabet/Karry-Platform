@@ -25,12 +25,12 @@ public sealed record DueItem
 /// What is due, from the plans, the machines they are for, the rounds done and the verified use of each machine (decisions 2
 /// to 8 of the P4.6 plan). Days are counted on UTC dates, as the remaining life is (C-28).
 /// </summary>
-public sealed class DueBoard(PlanMachines machines, PlanRounds rounds, IVerifiedUsage usage, PlanWindows windows)
+public sealed class DueBoard(PlanMachines machines, PlanRounds rounds, IVerifiedUsage usage, IAlertStore settings)
 {
     public async Task<IReadOnlyList<DueItem>> OfAsync(IReadOnlyList<PreventivePlan> plans, DateOnly today, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plans);
-        var window = await windows.CurrentAsync(cancellationToken).ConfigureAwait(false);
+        var window = (await settings.SettingsAsync(cancellationToken).ConfigureAwait(false))?.Window ?? DueWindow.Default;
         var scoped = new List<(PreventivePlan Plan, IReadOnlyList<PlanMachine> Machines)>();
         foreach (var plan in plans.Where(p => !p.IsArchived))
         {

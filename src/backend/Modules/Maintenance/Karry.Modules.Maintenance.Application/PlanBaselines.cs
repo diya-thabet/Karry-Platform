@@ -6,8 +6,10 @@ namespace Karry.Modules.Maintenance.Application;
 public sealed record BaselineInput(Guid? TaskId, Guid? AssetId, DateOnly? Since);
 
 /// <summary>The date each task counts from on each machine until a round is accepted (decision 6 of the P4.6 plan).</summary>
-public sealed class PlanBaselines(IPlanStore store, PlanMachines machines, PlanAccess access)
+public sealed class PlanBaselines(IPlanStore store, PlanMachines machines, PlanDay day)
 {
+    public DateOnly Today => day.Today;
+
     public static readonly Error Invalid = Error.Validation(
         "maintenance.plan_baseline_invalid", "Name a task of the plan, a machine it applies to, and a day in the past, not older than ten years.");
 
@@ -18,7 +20,7 @@ public sealed class PlanBaselines(IPlanStore store, PlanMachines machines, PlanA
         var wanted = new List<PlanBaseline>();
         foreach (var machine in await machines.OfAsync(plan, cancellationToken).ConfigureAwait(false))
         {
-            wanted.AddRange(plan.Tasks.Select(task => new PlanBaseline(access.Company, task.Id, machine.Machine.AssetId, access.Today)));
+            wanted.AddRange(plan.Tasks.Select(task => new PlanBaseline(day.Company, task.Id, machine.Machine.AssetId, day.Today)));
         }
 
         await store.SaveBaselinesAsync(wanted, overwrite: false, cancellationToken).ConfigureAwait(false);
@@ -37,10 +39,10 @@ public sealed class PlanBaselines(IPlanStore store, PlanMachines machines, PlanA
             return Invalid;
         }
 
-        await store.SaveBaselinesAsync([new PlanBaseline(access.Company, input.TaskId!.Value, input.AssetId!.Value, input.Since!.Value)], overwrite: true, cancellationToken).ConfigureAwait(false);
+        await store.SaveBaselinesAsync([new PlanBaseline(day.Company, input.TaskId!.Value, input.AssetId!.Value, input.Since!.Value)], overwrite: true, cancellationToken).ConfigureAwait(false);
         return true;
     }
 
     /// <summary>A day that has come, not more than ten years ago.</summary>
-    private bool Recent(DateOnly? day) => day is { } since && since <= access.Today && since >= access.Today.AddYears(-10);
+    private bool Recent(DateOnly? given) => given is { } since && since <= day.Today && since >= day.Today.AddYears(-10);
 }
