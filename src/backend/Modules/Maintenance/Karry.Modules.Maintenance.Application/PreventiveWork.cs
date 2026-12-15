@@ -1,3 +1,4 @@
+using System.Globalization;
 using Karry.Modules.Maintenance.Domain;
 
 namespace Karry.Modules.Maintenance.Application;
@@ -76,9 +77,9 @@ public sealed class PreventiveWork(IPlanStore plans, DueBoard board, WorkMaker m
         }
 
         var task = item.Task;
-        var kit = task.Kit.Count == 0 ? "" : $" Kit: {string.Join(", ", task.Kit.Select(k => $"{k.Name} x{k.Quantity:0.##}"))}.";
-        var minutes = task.EstimatedMinutes is { } m ? $" About {m} min." : "";
-        var description = $"{item.Plan.Name}: {task.Name}.{kit}{minutes}";
+        var kit = task.Kit.Count == 0 ? "" : $" · {string.Join(", ", task.Kit.Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Name} x{k.Quantity:0.##}")))}";
+        var minutes = task.EstimatedMinutes is { } m ? $" · {m} min" : "";
+        var description = $"{item.Plan.Name}: {task.Name}{kit}{minutes}";
         return new WorkRequest
         {
             AssetId = item.Machine.Machine.AssetId,

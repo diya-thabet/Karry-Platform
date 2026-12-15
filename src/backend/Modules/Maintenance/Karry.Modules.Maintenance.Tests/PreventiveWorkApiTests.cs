@@ -60,7 +60,7 @@ public sealed class PreventiveWorkApiTests(MaintenanceHost host) : IClassFixture
         round.GetProperty("type").GetString().Should().Be("preventive");
         round.GetProperty("status").GetString().Should().Be("requested");
         round.GetProperty("requestedBy").GetString().Should().Be("karry");
-        round.GetProperty("description").GetString().Should().Contain("250 h service").And.Contain("Oil filter x2").And.Contain("120 min");
+        round.GetProperty("description").GetString().Should().Contain("250 h service").And.Contain("Oil filter x2").And.Contain("120 min").And.NotContain("Kit:");
         round.GetProperty("tasks").EnumerateArray().Select(t => t.GetProperty("title").GetString()).Should().Equal(Checklist);
     }
 
