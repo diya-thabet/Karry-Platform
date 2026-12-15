@@ -179,6 +179,7 @@ public sealed class DailyDigests(
         ["fuel.tank_variance"] = "Écarts de stock de carburant",
         ["maintenance.part_to_order"] = "Pièces à commander",
         ["maintenance.order_overdue"] = "Commandes de pièces en retard",
+        ["maintenance.work_to_verify"] = "Travaux à vérifier",
     };
 
     private static readonly Dictionary<string, string> English = new(StringComparer.Ordinal)
@@ -189,6 +190,7 @@ public sealed class DailyDigests(
         ["fuel.tank_variance"] = "Fuel stock variances",
         ["maintenance.part_to_order"] = "Parts to order",
         ["maintenance.order_overdue"] = "Overdue part orders",
+        ["maintenance.work_to_verify"] = "Work to verify",
     };
 }
 

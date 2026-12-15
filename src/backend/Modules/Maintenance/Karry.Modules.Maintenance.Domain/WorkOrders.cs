@@ -109,7 +109,13 @@ public sealed record WorkOrderRequested(Guid WorkOrderId, Guid SiteId, WorkReque
 
 [EventType("maintenance.workorder_changed.v1")]
 [AuditSubject("work_order", nameof(WorkOrderId), Site = nameof(SiteId))]
-public sealed record WorkOrderChanged(Guid WorkOrderId, Guid SiteId, string Status, string? Note, string? Actor) : DomainEvent;
+public sealed record WorkOrderChanged(Guid WorkOrderId, Guid SiteId, string Status, string? Note, string? Actor) : DomainEvent
+{
+    /// <summary>What a notice names: the work order's number and its machine.</summary>
+    public required string Number { get; init; }
+
+    public required string AssetCode { get; init; }
+}
 
 [EventType("maintenance.workorder_reported.v1")]
 [AuditSubject("work_order", nameof(WorkOrderId), Site = nameof(SiteId))]
@@ -340,5 +346,10 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         parts.Count <= MaxTasks && parts.All(p => Named(p.Name) && p.Quantity > 0);
 
     private void Changed(Doer by, string? note) =>
-        Raise(new WorkOrderChanged(Id.Value, SiteId, Status.ToString().ToLowerInvariant(), note, by.Actor) { OccurredAt = by.Clock.GetUtcNow() });
+        Raise(new WorkOrderChanged(Id.Value, SiteId, Status.ToString().ToLowerInvariant(), note, by.Actor)
+        {
+            OccurredAt = by.Clock.GetUtcNow(),
+            Number = Number,
+            AssetCode = AssetCode,
+        });
 }

@@ -3,7 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.BuildingBlocks.Outbox;
+using Karry.Modules.Maintenance.Infrastructure;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Karry.Modules.Maintenance.Tests;
 
@@ -167,6 +170,23 @@ public sealed class WorkOrderApiTests(MaintenanceHost host) : IClassFixture<Main
         }
 
         (await Send(yard.Admin, Call.Put($"work-orders/{id}/costs", new { currency = "TND", partsCost = -1m }))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task The_mechanics_hear_of_scheduled_work_and_the_verifiers_of_finished_work_once_each()
+    {
+        var yard = await YardAsync();
+        var id = await RequestAsync(yard, yard.Admin);
+        await Act(yard.Admin, id, "approve");
+        await Act(yard.Admin, id, "schedule", new Step(Plan: new { start = "2026-12-20T08:00:00Z", end = "2026-12-20T12:00:00Z", mechanics = Others }));
+        await Act(yard.Admin, id, "start");
+        await Act(yard.Admin, id, "complete");
+
+        await host.Services.GetRequiredService<OutboxDispatcher<MaintenanceDbContext>>().DispatchPendingAsync(int.MaxValue, Ct);
+
+        var told = host.Notices.Published.Where(n => n.Parameters.GetValueOrDefault("workOrderId") == id.ToString("D")).ToList();
+        told.Select(n => n.Type).Order().Should().Equal("maintenance.work_scheduled", "maintenance.work_to_verify");
+        told.Should().OnlyContain(n => n.Parameters["assetCode"] != "" && n.Parameters["number"].StartsWith("OT-", StringComparison.Ordinal) && n.Link == "/maintenance/work-orders");
     }
 
     private async Task<Yard> YardAsync()

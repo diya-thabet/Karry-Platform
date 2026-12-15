@@ -164,6 +164,16 @@ public static partial class NoticeRules
             Channels = [NoticeChannels.InApp, NoticeChannels.Push, NoticeChannels.Digest],
             Parameters = ["alertId", "assetCode", "orderBy"],
         },
+        ["maintenance.work_scheduled"] = new(Person: false, NoticeRole: false, ["mechanic"], [])
+        {
+            Channels = [NoticeChannels.InApp, NoticeChannels.Push],
+            Parameters = ["workOrderId", "number", "assetCode"],
+        },
+        ["maintenance.work_to_verify"] = new(Person: false, NoticeRole: false, ["maintenance-planner", "site-manager"], [])
+        {
+            Channels = [NoticeChannels.InApp, NoticeChannels.Push, NoticeChannels.Digest],
+            Parameters = ["workOrderId", "number", "assetCode"],
+        },
         ["notifications.messages_blocked"] = new(Person: false, NoticeRole: false, [], ["tenant-admin"])
         {
             Parameters = ["reason"],

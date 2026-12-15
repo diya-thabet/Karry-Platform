@@ -15,7 +15,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 - Maintenance work orders, through the API: asked for, approved, scheduled, started, reported on, completed, verified and
   closed, or cancelled, each step by the people who may take it, with a number that never repeats (#490).
   What a work order cost (labour from the hours and a rate, parts, external services) can be entered, and is seen only by
-  those who may see costs (#491).
+  those who may see costs (#491). The site's mechanics are told of scheduled work, and its planners and managers of
+  finished work to verify (#492).
 - A failed meter no longer stops the days-left figure: it is estimated from the machine's usual day and the site's
   working days since, and marked as an estimate (#484).
 - Each part still on a machine shows how many days it has left, with the calculation behind it, from the verified
