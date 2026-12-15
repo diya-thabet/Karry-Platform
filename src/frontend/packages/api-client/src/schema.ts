@@ -1332,6 +1332,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/work-orders/{workOrderId}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["CostWorkOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders/{workOrderId}/report": {
         parameters: {
             query?: never;
@@ -6962,6 +6978,27 @@ export interface components {
             last: number | string;
             reason: string;
         };
+        /** @description What the work cost, as given; all of it the sensitive field `maintenance.workorders.cost`. */
+        WorkCostsInput: {
+            /** @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked). */
+            currency?: null | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            labourRate?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            partsCost?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            externalCost?: null | number | string;
+            maskedFields?: null | string[];
+        };
         WorkLabourInput: {
             mechanic: null | string;
             /** Format: double */
@@ -6970,6 +7007,10 @@ export interface components {
         WorkOrderListResponse: {
             items: components["schemas"]["WorkOrderResponse"][];
         };
+        /**
+         * @description A work order. The cost fields are the sensitive field `maintenance.workorders.cost`, masked by site; `Priceable`
+         *     says whether the caller may enter them.
+         */
         WorkOrderResponse: {
             /** Format: uuid */
             id: string;
@@ -6993,6 +7034,37 @@ export interface components {
             requestedBy?: null | string;
             /** Format: date-time */
             requestedAt: string;
+            priceable: boolean;
+            /** Format: double */
+            labourHours: number | string;
+            /** @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked). */
+            costCurrency?: null | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            labourRate?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            labourCost?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            partsCost?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            externalCost?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            totalCost?: null | number | string;
+            maskedFields?: null | string[];
         };
         WorkPartInput: {
             name: null | string;
@@ -11934,6 +12006,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WorkStepInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CostWorkOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCostsInput"];
             };
         };
         responses: {

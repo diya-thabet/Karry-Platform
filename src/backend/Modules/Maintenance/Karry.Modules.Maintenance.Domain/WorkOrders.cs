@@ -119,7 +119,7 @@ public sealed record WorkOrderReported(Guid WorkOrderId, Guid SiteId, decimal La
 /// One piece of maintenance work on one machine, from the request to its closing (US-P4-MNT-08). Tenant-owned (RLS),
 /// never deleted: a cancelled work order stays.
 /// </summary>
-public sealed class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
+public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
 {
     public const int DescriptionMaxLength = 1000;
 

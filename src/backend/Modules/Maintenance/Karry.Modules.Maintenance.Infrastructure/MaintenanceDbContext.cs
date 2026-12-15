@@ -81,6 +81,7 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         order.Property(o => o.Reason).HasMaxLength(WorkOrder.DescriptionMaxLength);
         order.Property(o => o.RequestedBy).HasMaxLength(200);
         order.Property(o => o.Replacement).HasColumnType("jsonb").HasConversion(Json<PartToReplace>.Converter!, Json<PartToReplace>.Comparer!);
+        order.Property(o => o.Costs).HasColumnType("jsonb").HasConversion(Json<WorkCosts>.Converter!, Json<WorkCosts>.Comparer!);
         order.Property(o => o.Plan).HasColumnType("jsonb").HasConversion(Json<WorkPlan>.Converter!, Json<WorkPlan>.Comparer!);
         order.Property(o => o.Tasks).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<WorkTask>>.Converter, Json<IReadOnlyList<WorkTask>>.Comparer);
         order.Property(o => o.Labour).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<LabourLine>>.Converter, Json<IReadOnlyList<LabourLine>>.Comparer);
@@ -91,6 +92,9 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         order.Ignore(o => o.DomainEvents);
         order.Ignore(o => o.AggregateKey);
         order.Ignore(o => o.Number);
+        order.Ignore(o => o.LabourHours);
+        order.Ignore(o => o.LabourCost);
+        order.Ignore(o => o.TotalCost);
     }
 
     private static void MapMaintenanceSettings(EntityTypeBuilder<MaintenanceSettings> settings)

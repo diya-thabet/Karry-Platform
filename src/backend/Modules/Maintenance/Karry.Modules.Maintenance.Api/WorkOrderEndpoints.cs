@@ -4,6 +4,7 @@ using Karry.BuildingBlocks.Entitlements;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.Modules.Maintenance.Application;
 using Karry.Modules.Maintenance.Domain;
+using Karry.SharedKernel.Authorization;
 using Karry.SharedKernel.Entitlements;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -49,6 +50,15 @@ internal static class WorkOrderEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("ActOnWorkOrder");
 
+        endpoints.MapPut("/work-orders/{workOrderId:guid}/costs", CostAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersRead)
+            .RequiresFeature(Features.Maintenance)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("CostWorkOrder");
+
         endpoints.MapPut("/work-orders/{workOrderId:guid}/report", ReportAsync)
             .RequirePermission(MaintenancePermissions.WorkOrdersRead)
             .RequiresFeature(Features.Maintenance)
@@ -61,7 +71,7 @@ internal static class WorkOrderEndpoints
 
     /// <summary><c>status</c> and <c>assetId</c> narrow the list; the newest 500 of the caller's sites.</summary>
     private static async Task<Results<Ok<WorkOrderListResponse>, ProblemHttpResult>> ListAsync(
-        [AsParameters] WorkOrderListQuery query, [FromServices] WorkOrderOperations operations, CancellationToken cancellationToken)
+        [AsParameters] WorkOrderListQuery query, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken)
     {
         if (query.Status is { } text && !Enum.TryParse<WorkOrderStatus>(text.Replace("_", "", StringComparison.Ordinal), ignoreCase: true, out _))
         {
@@ -69,40 +79,54 @@ internal static class WorkOrderEndpoints
         }
 
         var status = query.Status is { } name ? Enum.Parse<WorkOrderStatus>(name.Replace("_", "", StringComparison.Ordinal), ignoreCase: true) : (WorkOrderStatus?)null;
-        var found = await operations.ListAsync(new WorkOrderFilter(status, query.AssetId), cancellationToken).ConfigureAwait(false);
-        return TypedResults.Ok(new WorkOrderListResponse([.. found.Select(WorkOrderResponse.From)]));
+        var found = await services.Operations.ListAsync(new WorkOrderFilter(status, query.AssetId), cancellationToken).ConfigureAwait(false);
+        return TypedResults.Ok(new WorkOrderListResponse([.. found.Select(services.Respond)]));
     }
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> GetAsync(
-        Guid workOrderId, [FromServices] WorkOrderOperations operations, CancellationToken cancellationToken) =>
-        Reply(await operations.GetAsync(new WorkOrderId(workOrderId), cancellationToken).ConfigureAwait(false));
+        Guid workOrderId, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
+        services.Reply(await services.Operations.GetAsync(new WorkOrderId(workOrderId), cancellationToken).ConfigureAwait(false));
 
     private static async Task<Results<Created<WorkOrderResponse>, ProblemHttpResult>> RequestAsync(
-        RequestWorkInput request, [FromServices] WorkOrderOperations operations, CancellationToken cancellationToken)
+        RequestWorkInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken)
     {
-        var result = await operations.RequestAsync(request, cancellationToken).ConfigureAwait(false);
+        var result = await services.Operations.RequestAsync(request, cancellationToken).ConfigureAwait(false);
         return result.IsSuccess
-            ? TypedResults.Created($"/api/v1/maintenance/work-orders/{result.Value.Id.Value}", WorkOrderResponse.From(result.Value))
+            ? TypedResults.Created($"/api/v1/maintenance/work-orders/{result.Value.Id.Value}", services.Respond(result.Value))
             : result.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> ActAsync(
-        Guid workOrderId, WorkStepInput request, [FromServices] WorkOrderOperations operations, CancellationToken cancellationToken) =>
-        Reply(await operations.ActAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false));
+        Guid workOrderId, WorkStepInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
+        services.Reply(await services.Operations.ActAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false));
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> ReportAsync(
-        Guid workOrderId, WorkReportInput request, [FromServices] WorkOrderOperations operations, CancellationToken cancellationToken) =>
-        Reply(await operations.ReportAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false));
+        Guid workOrderId, WorkReportInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
+        services.Reply(await services.Operations.ReportAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false));
 
-    private static Results<Ok<WorkOrderResponse>, ProblemHttpResult> Reply(Karry.SharedKernel.Results.Result<WorkOrder> result) =>
-        result.IsSuccess ? TypedResults.Ok(WorkOrderResponse.From(result.Value)) : result.Error.ToProblem();
+    private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> CostAsync(
+        Guid workOrderId, WorkCostsInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
+        services.Reply(await services.Operations.CostAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false));
+}
+
+/// <summary>What an endpoint needs: the operations, and the caller's right to see what a work order cost.</summary>
+internal sealed record WorkOrderServices([FromServices] WorkOrderOperations Operations, [FromServices] WorkOrderAccess Access)
+{
+    public WorkOrderResponse Respond(WorkOrder order) => WorkOrderResponse.From(order, Access.MayPrice(order));
+
+    public Results<Ok<WorkOrderResponse>, ProblemHttpResult> Reply(Karry.SharedKernel.Results.Result<WorkOrder> result) =>
+        result.IsSuccess ? TypedResults.Ok(Respond(result.Value)) : result.Error.ToProblem();
 }
 
 internal sealed record WorkOrderListQuery([FromQuery(Name = "status")] string? Status, [FromQuery(Name = "assetId")] Guid? AssetId);
 
 public sealed record WorkOrderListResponse(IReadOnlyList<WorkOrderResponse> Items);
 
-public sealed record WorkOrderResponse
+/// <summary>
+/// A work order. The cost fields are the sensitive field <c>maintenance.workorders.cost</c>, masked by site; <c>Priceable</c>
+/// says whether the caller may enter them.
+/// </summary>
+public sealed record WorkOrderResponse : ISiteScoped
 {
     public required Guid Id { get; init; }
 
@@ -119,6 +143,8 @@ public sealed record WorkOrderResponse
     public required string AssetCode { get; init; }
 
     public required Guid SiteId { get; init; }
+
+    Guid? ISiteScoped.SiteId => SiteId;
 
     public required string Description { get; init; }
 
@@ -140,7 +166,29 @@ public sealed record WorkOrderResponse
 
     public required DateTimeOffset RequestedAt { get; init; }
 
-    public static WorkOrderResponse From(WorkOrder order)
+    public required bool Priceable { get; init; }
+
+    public required decimal LabourHours { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public string? CostCurrency { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? LabourRate { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? LabourCost { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? PartsCost { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? ExternalCost { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? TotalCost { get; init; }
+
+    public static WorkOrderResponse From(WorkOrder order, bool priceable)
     {
         ArgumentNullException.ThrowIfNull(order);
         return new()
@@ -163,6 +211,14 @@ public sealed record WorkOrderResponse
             Reason = order.Reason,
             RequestedBy = order.RequestedBy,
             RequestedAt = order.RequestedAt,
+            Priceable = priceable,
+            LabourHours = order.LabourHours,
+            CostCurrency = order.Costs?.Currency,
+            LabourRate = order.Costs?.LabourRate,
+            LabourCost = order.LabourCost,
+            PartsCost = order.Costs?.PartsCost,
+            ExternalCost = order.Costs?.ExternalCost,
+            TotalCost = order.TotalCost,
         };
     }
 

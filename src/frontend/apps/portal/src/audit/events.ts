@@ -89,6 +89,7 @@ export const eventTypes = [
   "maintenance.component_type_restored.v1",
   "maintenance.settings_changed.v1",
   "maintenance.workorder_changed.v1",
+  "maintenance.workorder_costed.v1",
   "maintenance.workorder_reported.v1",
   "maintenance.workorder_requested.v1",
   "materials.density_version_removed.v1",

@@ -261,6 +261,7 @@
   "portal.audit.eventName.maintenance.workorder_requested.v1": "Baara ɲɛfɔlan: a delila",
   "portal.audit.eventName.maintenance.workorder_changed.v1": "Baara ɲɛfɔlan: sira kɛra",
   "portal.audit.eventName.maintenance.workorder_reported.v1": "Baara ɲɛfɔlan: baara fɔra",
+  "portal.audit.eventName.maintenance.workorder_costed.v1": "Baara ɲɛfɔlan: sɔrɔ jate",
   "portal.audit.eventName.materials.material_archived.v1": "Fɛn: maralen",
   "portal.audit.eventName.materials.material_changed.v1": "Fɛn: falinna",
   "portal.audit.eventName.materials.material_created.v1": "Fɛn: farala",

@@ -49,6 +49,7 @@ None of these blocks the Phase 4 build. Each stays open until someone does it.
 | C-19 | Photos on a work order (MNT-08 AC2) | P4.7, with the mechanic's photos |
 | C-20 | The device signature of a completion and its verification (MNT-09 AC3) | P4.7 |
 | C-21 | Cost per asset per period for finance (MNT-10 AC2) | Phase 7 |
+| C-22 | A company default hourly rate for work orders (MNT-10 AC1 says the company's rate; it is typed with the costs for now) | A setting, with the portal's cost form |
 | C-18 | The purchase request as a PDF (MNT-13 AC1 says PDF/Excel; Excel is done) | A PDF library decision, with the reports' print layout |
 | C-16 | Severity of the material per site, the factor δ (MNT-06, a Should); it is 1 meanwhile | Later in Phase 4 |
 | C-15 | After a meter repair, show the difference between the estimate and the real reading (MNT-05 AC2) | P4.4, with stored figures |

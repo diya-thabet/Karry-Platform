@@ -261,6 +261,7 @@
   "portal.audit.eventName.maintenance.workorder_requested.v1": "ߓߊ߯ߙߊ ߢߍߝߐߟߊ߲: ߊ ߘߋߟߌߟߊ",
   "portal.audit.eventName.maintenance.workorder_changed.v1": "ߓߊ߯ߙߊ ߢߍߝߐߟߊ߲: ߛߌߙߊ ߞߍߙߊ",
   "portal.audit.eventName.maintenance.workorder_reported.v1": "ߓߊ߯ߙߊ ߢߍߝߐߟߊ߲: ߓߊ߯ߙߊ ߝߐߙߊ",
+  "portal.audit.eventName.maintenance.workorder_costed.v1": "ߓߊ߯ߙߊ ߢߍߝߐߟߊ߲: ߛߐߙߐ ߖߊߕߋ",
   "portal.audit.eventName.materials.material_archived.v1": "ߝߍ߲: ߡߊߙߊߟߋ߲",
   "portal.audit.eventName.materials.material_changed.v1": "ߝߍ߲: ߝߊߟߌ߲ߣߊ",
   "portal.audit.eventName.materials.material_created.v1": "ߝߍ߲: ߝߊߙߊߟߊ",
