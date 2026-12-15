@@ -17,6 +17,10 @@ public sealed class WorkMechanics(IUserRoster roster, IAccessResolver access, Au
     public static readonly Error NotAllowed = Error.Validation(
         "maintenance.workorder_mechanic_not_allowed", "One of the mechanics may not do work on this site.");
 
+    /// <summary>Everyone of the company, by name: the list of the first version of the picker, kept for its callers.</summary>
+    public async Task<IReadOnlyList<WorkPerson>> EveryoneAsync(CancellationToken cancellationToken) =>
+        [.. (await ByNameAsync(cancellationToken).ConfigureAwait(false)).Select(p => new WorkPerson(p.Key, p.Value))];
+
     /// <summary>The people who may do work on the site, by name.</summary>
     public async Task<IReadOnlyList<WorkPerson>> CandidatesAsync(Guid siteId, CancellationToken cancellationToken)
     {

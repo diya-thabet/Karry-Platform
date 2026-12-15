@@ -205,6 +205,16 @@ public sealed class WorkOrderApiTests(MaintenanceHost host) : IClassFixture<Main
         (await Json(refused)).GetProperty("code").GetString().Should().Be("maintenance.workorder_mechanic_not_allowed");
     }
 
+    [Fact]
+    public async Task The_first_version_of_the_picker_stays_for_those_who_plan_work()
+    {
+        var yard = await YardAsync();
+
+        var people = await Json(await Send(yard.Admin, Call.Get("work-orders/people")));
+
+        people.GetProperty("items").EnumerateArray().Should().HaveCount(3);
+    }
+
     private async Task<Yard> YardAsync()
     {
         var slug = $"w-{Guid.NewGuid():N}"[..20];

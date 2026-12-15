@@ -31,6 +31,13 @@ internal static class WorkOrderEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetWorkOrder");
 
+        // Deprecated: the first version of the picker. Kept (removing a route breaks the contract) but only for those who plan
+        // work; use the mechanics of the work order. Removed with the next version of the contract.
+        endpoints.MapGet("/work-orders/people", PeopleAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersManage)
+            .RequiresFeature(Features.Maintenance)
+            .WithName("ListWorkPeople");
+
         endpoints.MapGet("/work-orders/{workOrderId:guid}/mechanics", MechanicsAsync)
             .RequirePermission(MaintenancePermissions.WorkOrdersRead)
             .RequiresFeature(Features.Maintenance)
@@ -89,6 +96,9 @@ internal static class WorkOrderEndpoints
         return TypedResults.Ok(new WorkOrderListResponse([.. found.Select(services.Respond)]));
     }
 
+    private static async Task<Ok<WorkPeopleResponse>> PeopleAsync([FromServices] WorkMechanics mechanics, CancellationToken cancellationToken) =>
+        TypedResults.Ok(new WorkPeopleResponse(await mechanics.EveryoneAsync(cancellationToken).ConfigureAwait(false)));
+
     /// <summary>The mechanics the work order is planned for, by name, and for a planner those it may be planned for.</summary>
     private static async Task<Results<Ok<WorkMechanicsResponse>, ProblemHttpResult>> MechanicsAsync(
         Guid workOrderId, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken)
@@ -133,6 +143,8 @@ internal sealed record WorkOrderServices([FromServices] WorkOrderOperations Oper
 }
 
 internal sealed record WorkOrderListQuery([FromQuery(Name = "status")] string? Status, [FromQuery(Name = "assetId")] Guid? AssetId);
+
+public sealed record WorkPeopleResponse(IReadOnlyList<WorkPerson> Items);
 
 public sealed record WorkMechanicsResponse(IReadOnlyList<WorkPerson> Planned, IReadOnlyList<WorkPerson> Candidates);
 

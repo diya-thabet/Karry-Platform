@@ -6068,6 +6068,26 @@
         }
       }
     },
+    "/api/v1/maintenance/work-orders/people": {
+      "get": {
+        "tags": [
+          "WorkOrderEndpoints"
+        ],
+        "operationId": "ListWorkPeople",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPeopleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders/{workOrderId}/mechanics": {
       "get": {
         "tags": [
@@ -28931,6 +28951,20 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "WorkPeopleResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPerson"
+            }
           }
         }
       },
