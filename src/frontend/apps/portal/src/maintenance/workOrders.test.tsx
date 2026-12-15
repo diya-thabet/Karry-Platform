@@ -79,6 +79,22 @@ describe("work orders (US-P4-MNT-08)", () => {
     expect(await screen.findByText("Mourad Mécano")).toBeInTheDocument();
   });
 
+  it("plans again without a mechanic who may no longer do the work, who is not carried along unseen", async () => {
+    const gone = { start: "2026-12-20T08:00:00Z", end: "2026-12-20T12:00:00Z", mechanics: ["mechanic-1", "left-the-company"] };
+    const api = fakeApi({ permissions: all, workOrders: [workOrder({ status: "scheduled", plan: gone })] });
+    await renderAt(api, detail);
+    await heading("OT-2026-0001");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByRole("checkbox", { name: "Mourad Mécano" });
+    fireEvent.change(within(dialog).getByLabelText(/^Start/), { target: { value: "2026-12-21T08:00" } });
+    fireEvent.change(within(dialog).getByLabelText(/^End/), { target: { value: "2026-12-21T12:00" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));
+
+    await waitFor(() => { expect(posted(api).at(-1)).toMatchObject({ action: "schedule", plan: { mechanics: ["mechanic-1"] } }); });
+  });
+
   it("is cancelled only with a reason", async () => {
     const api = fakeApi({ permissions: all, workOrders: [order] });
     await renderAt(api, detail);

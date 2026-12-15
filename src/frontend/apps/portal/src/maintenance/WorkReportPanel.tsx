@@ -4,7 +4,7 @@ import { Button, Checkbox } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { LabourRows, type LabourRow } from "./WorkLabourRows";
 import { PartRows, type PartRow } from "./WorkPartRows";
-import { usePeople, WorkOrdersWorkPermission, type WorkOrder } from "./workOrders";
+import { useMechanics, WorkOrdersWorkPermission, type WorkOrder } from "./workOrders";
 import { amountText, useSaveReport } from "./workReports";
 
 
@@ -44,13 +44,13 @@ const positive = (text: string) => { const value = amountText(text); return valu
 
 function ReportForm({ order }: { order: WorkOrder }) {
   const { t } = useTranslation();
-  const people = usePeople();
+  const mechanics = useMechanics(order.id);
   const save = useSaveReport(order);
   const [draft, setDraft] = useState(() => draftOf(order));
   const hours = draft.labour.map((row) => positive(row.hours));
   const quantities = draft.parts.map((row) => positive(row.quantity));
   const valid = !hours.includes(null) && !quantities.includes(null) && draft.parts.every((row) => row.name.trim() !== "");
-  const planned = (order.plan?.mechanics ?? []).map((subject) => ({ value: subject, label: (people.data ?? []).find((p) => p.subject === subject)?.name ?? subject }));
+  const planned = (order.plan?.mechanics ?? []).map((subject) => ({ value: subject, label: (mechanics.data?.planned ?? []).find((p) => p.subject === subject)?.name ?? subject }));
 
   return (
     <form noValidate aria-label={t("portal.workOrders.report")} className="flex flex-col gap-4" onSubmit={(event) => {

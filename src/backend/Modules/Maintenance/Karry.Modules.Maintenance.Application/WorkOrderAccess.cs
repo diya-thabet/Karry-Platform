@@ -94,6 +94,9 @@ public sealed class WorkOrderAccess(ICallerAccess caller, ITenantContext tenant,
         return !working || manages || (caller.Subject is { } me && order.Plan?.Mechanics.Contains(me) == true);
     }
 
+    /// <summary>Whether the caller plans work on the work order's site.</summary>
+    public bool MayManage(WorkOrder order) => caller.Current.ScopeOf(MaintenancePermissions.WorkOrdersManage).CoversSite(order.SiteId);
+
     /// <summary>The request in its company's numbering: this year's next number.</summary>
     public async Task<NewWorkOrder> NumberedAsync(IWorkOrderStore store, WorkRequest request, CancellationToken cancellationToken)
     {

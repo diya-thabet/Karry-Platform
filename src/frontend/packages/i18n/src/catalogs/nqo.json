@@ -1688,6 +1688,7 @@
   "errors.maintenance.workorder_action_invalid": "ߞߍߥߊߟߋ ߦߋ ߛߐ߲߸ ߟߊߓߍ߲߸ ߘߊߡߌߣߍ߸ ߓߊ߲߸ ߟߊߖߍ߸ ߛߋߜ߭ߌ߲߸ ߘߊߕߎߜ߭ߎ ߥߊߟߌߡߊ ߘߊߓߌߟߊ ߦߋ.",
   "errors.maintenance.workorder_reason_required": "ߊ ߝߐ ߡߎ߲ ߣߊ߸ ߛߍߓߍ߲ ߁߀߀߀ ߟߊߓߊ߲.",
   "errors.maintenance.workorder_plan_invalid": "ߘߊߡߌߣߍ ߟߊߓߍ߲ ߛߊ߲ߣߌ ߟߊߓߊ߲߸ ߞߊ ߡߋߞߊߣߌߛߌߦߍ߲ ߁ ߞߊ ߛߋ ߁߀ ߛߎߜ߭ߊ߲ߘߌ.",
+  "errors.maintenance.workorder_mechanic_not_allowed": "ߡߋߞߊߣߌߛߌߦߍ߲ ߘߐ ߕߍ ߛߋ ߞߊ ߓߊ߯ߙߊ ߞߍ ߣߌ߲ ߦߐߙߐ ߟߊ. ߊ ߛߎߜ߭ߊ߲ߘߌ ߟߌߛߍ ߞߐߣߐ.",
   "errors.maintenance.workorder_report_invalid": "ߓߊ߯ߙߊ߸ ߥߊ߯ߕߌ ߣߌ ߡߌߣߍ߲ ߡߌ߲ߣߎ ߓߍ ߢߍߝߐߟߌ ߞߐߣߐ߸ ߏߟߎ ߕߍ ߢߌ.",
   "errors.maintenance.workorder_step_refused": "ߓߊ߯ߙߊ ߢߍߝߐߟߊ߲ ߕߍ ߛߋ ߞߊ ߣߌ߲ ߞߍ ߛߌߛߊ߲ ߗߏߜ߭ߏ ߟߊ.",
   "errors.maintenance.workorder_tasks_open": "ߓߊ߯ߙߊ ߓߍ߯ ߞߊ ߞߊ߲ ߞߊ ߞߍ ߝߐߟߐ.",

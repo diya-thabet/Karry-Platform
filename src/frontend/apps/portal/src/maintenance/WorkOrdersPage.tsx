@@ -24,7 +24,7 @@ function WorkOrders() {
   const { t, i18n } = useTranslation();
   const { can } = useAccess();
   const [status, setStatus] = useState("");
-  const orders = useWorkOrders(status, "");
+  const orders = useWorkOrders({ status, assetId: "" });
   const day = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium" }).format(new Date(value));
 
   return (

@@ -137,6 +137,7 @@ const explained = new Set([
   "maintenance.workorder_action_invalid",
   "maintenance.workorder_reason_required",
   "maintenance.workorder_plan_invalid",
+  "maintenance.workorder_mechanic_not_allowed",
   "maintenance.workorder_report_invalid",
   "maintenance.workorder_step_refused",
   "maintenance.workorder_tasks_open",

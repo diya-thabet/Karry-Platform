@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Button, Checkbox, Dialog, TextField } from "@karry/ui";
-import { plannedInstant, useSteps, usePeople, useWorkAction, type WorkAction, type WorkOrder } from "./workOrders";
+import { plannedInstant, useSteps, useMechanics, useWorkAction, type WorkAction, type WorkOrder } from "./workOrders";
 
 /** The steps the caller may take on a work order; those that need a word or a plan ask for it first (US-P4-MNT-08 AC1). */
 export function WorkOrderActions({ order }: { order: WorkOrder }) {
@@ -58,14 +58,16 @@ function ReasonDialog({ order, action, close }: { order: WorkOrder; action: Work
 /** Plans the work: when it starts and ends, and which mechanics do it. */
 function PlanDialog({ order, close }: { order: WorkOrder; close: () => void }) {
   const { t } = useTranslation();
-  const people = usePeople();
+  const mechanics = useMechanics(order.id);
   const [times, setTimes] = useState({ start: "", end: "" });
-  const [chosen, setChosen] = useState<readonly string[]>(order.plan?.mechanics ?? []);
+  const [picked, setChosen] = useState<readonly string[]>(order.plan?.mechanics ?? []);
+  const offered = mechanics.data?.candidates ?? [];
+  const chosen = picked.filter((subject) => offered.some((person) => person.subject === subject));
   const act = useWorkAction(order, close);
   const start = plannedInstant(times.start);
   const end = plannedInstant(times.end);
   const ready = start !== null && end !== null && end > start && chosen.length > 0 && chosen.length <= 10;
-  const toggle = (subject: string, on: boolean) => { setChosen((current) => (on ? [...current, subject] : current.filter((other) => other !== subject))); };
+  const toggle = (subject: string, on: boolean) => { setChosen(on ? [...chosen, subject] : chosen.filter((other) => other !== subject)); };
 
   return (
     <Dialog
@@ -88,7 +90,7 @@ function PlanDialog({ order, close }: { order: WorkOrder; close: () => void }) {
         <TextField type="datetime-local" label={t("portal.workOrders.end")} value={times.end} onChange={(event) => { setTimes({ ...times, end: event.currentTarget.value }); }} />
         <fieldset className="flex flex-col gap-2">
           <legend className="font-medium">{t("portal.workOrders.mechanics")}</legend>
-          {(people.data ?? []).map((person) => (
+          {offered.map((person) => (
             <Checkbox key={person.subject} label={person.name} checked={chosen.includes(person.subject)} onChange={(event) => { toggle(person.subject, event.currentTarget.checked); }} />
           ))}
         </fieldset>

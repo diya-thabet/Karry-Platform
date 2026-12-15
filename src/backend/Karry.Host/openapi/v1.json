@@ -6027,26 +6027,6 @@
         }
       }
     },
-    "/api/v1/maintenance/work-orders/people": {
-      "get": {
-        "tags": [
-          "WorkOrderEndpoints"
-        ],
-        "operationId": "ListWorkPeople",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkPeopleResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/maintenance/work-orders/{workOrderId}": {
       "get": {
         "tags": [
@@ -6071,6 +6051,47 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkOrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/work-orders/{workOrderId}/mechanics": {
+      "get": {
+        "tags": [
+          "WorkOrderEndpoints"
+        ],
+        "operationId": "ListWorkMechanics",
+        "parameters": [
+          {
+            "name": "workOrderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMechanicsResponse"
                 }
               }
             }
@@ -28660,6 +28681,27 @@
           }
         }
       },
+      "WorkMechanicsResponse": {
+        "required": [
+          "planned",
+          "candidates"
+        ],
+        "type": "object",
+        "properties": {
+          "planned": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPerson"
+            }
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPerson"
+            }
+          }
+        }
+      },
       "WorkOrderListResponse": {
         "required": [
           "items"
@@ -28889,20 +28931,6 @@
               "string"
             ],
             "format": "double"
-          }
-        }
-      },
-      "WorkPeopleResponse": {
-        "required": [
-          "items"
-        ],
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WorkPerson"
-            }
           }
         }
       },

@@ -1688,6 +1688,7 @@
   "errors.maintenance.workorder_action_invalid": "L’action est approuver, planifier, démarrer, terminer, vérifier, reprendre, clore ou annuler.",
   "errors.maintenance.workorder_reason_required": "Dites pourquoi, en 1000 caractères au plus.",
   "errors.maintenance.workorder_plan_invalid": "Planifiez un début avant une fin, et de 1 à 10 mécaniciens.",
+  "errors.maintenance.workorder_mechanic_not_allowed": "Un des mécaniciens ne peut pas travailler sur ce site. Choisissez dans la liste.",
   "errors.maintenance.workorder_report_invalid": "Les tâches, heures et pièces du compte rendu ne sont pas valides.",
   "errors.maintenance.workorder_step_refused": "L’ordre de travail ne permet pas cela dans son état actuel.",
   "errors.maintenance.workorder_tasks_open": "Chaque tâche doit d’abord être faite.",
