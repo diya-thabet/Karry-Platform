@@ -26,6 +26,7 @@ public static class MaintenanceInfrastructure
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<AlertOperations>();
         services.AddScoped<AlertRaiser>();
+        services.AddScoped<FittingAlert>();
         services.AddScoped<PurchaseRequests>();
         services.AddSingleton<IPurchaseWorkbook, PurchaseWorkbook>();
         services.AddSingleton<RaiseProcurementAlerts>();

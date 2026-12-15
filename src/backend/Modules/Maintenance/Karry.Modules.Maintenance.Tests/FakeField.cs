@@ -17,10 +17,13 @@ public sealed class FakeField : IVerifiedUsage, IWorkingDays
     public void Worked(Guid machine, IEnumerable<decimal> perDay) =>
         days[machine] = [.. perDay.Select((amount, day) => new DayUsage(new DateOnly(2026, 4, 1).AddDays(day), amount))];
 
+    /// <summary>The shifts cannot be read: what a machine's days are asked for throws.</summary>
+    public bool Broken { get; set; }
+
     public void Showed(Guid machine, MeterReadingPoint point) => shown[machine] = point;
 
     public Task<IReadOnlyList<DayUsage>> OfAssetAsync(Guid assetId, string meterKind, CancellationToken cancellationToken) =>
-        Task.FromResult(days.GetValueOrDefault(assetId) ?? []);
+        Broken ? throw new InvalidOperationException("The shifts cannot be read.") : Task.FromResult(days.GetValueOrDefault(assetId) ?? []);
 
     public Task<MeterReadingPoint?> LatestAsync(Guid assetId, string meterKind, CancellationToken cancellationToken) =>
         Task.FromResult(shown.GetValueOrDefault(assetId));
