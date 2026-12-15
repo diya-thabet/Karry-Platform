@@ -24,6 +24,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   from the machine's verified use (#496).
   A list says what is due on each machine (ok, due soon, overdue), counted from the day the task was last done or accepted; the planner can say when a task was last done, and the company sets how soon "due soon" is (#497).
   Every night each task that is due soon or overdue gets a work order to approve, once, and the site's planners are told (#498).
+  The portal has a service plans page: what is due on each machine, the plans and their tasks (checklist, parts kit, duration), the last-done date of a task on a machine, and the due-soon window (#499).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).

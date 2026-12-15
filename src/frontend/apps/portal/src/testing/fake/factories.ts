@@ -411,3 +411,30 @@ export function workOrder(overrides: Partial<components["schemas"]["WorkOrderRes
     ...overrides,
   };
 }
+
+export function servicePlan(overrides: Partial<components["schemas"]["MaintenancePlanResponse"]> = {}): components["schemas"]["MaintenancePlanResponse"] {
+  return {
+    id: "0192f0c1-0000-7000-8000-00000000f001",
+    name: "Excavators",
+    assetType: "excavator",
+    archived: false,
+    tasks: [{ id: "0192f0c1-0000-7000-8000-00000000f101", name: "250 h service", interval: { use: 250, unit: "hours", days: null }, checklist: ["Change the oil"], kit: [{ name: "Oil filter", quantity: 2 }], estimatedMinutes: 120 }],
+    ...overrides,
+  };
+}
+
+export function dueItem(overrides: Partial<components["schemas"]["DueItemResponse"]> = {}): components["schemas"]["DueItemResponse"] {
+  return {
+    planId: "0192f0c1-0000-7000-8000-00000000f001",
+    planName: "Excavators",
+    taskId: "0192f0c1-0000-7000-8000-00000000f101",
+    taskName: "250 h service",
+    assetId: "0192f0c1-0000-7000-8000-00000000a001",
+    assetCode: "PEL-01",
+    state: "due_soon",
+    useLeft: 20,
+    unit: "hours",
+    since: "2026-11-01",
+    ...overrides,
+  };
+}

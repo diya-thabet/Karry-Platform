@@ -43,6 +43,11 @@ function PartsActions() {
           <Link to="/maintenance/work-orders">{t("portal.workOrders.title")}</Link>
         </Button>
       )}
+      {can(WorkOrdersReadPermission) && (
+        <Button asChild variant="secondary">
+          <Link to="/maintenance/plans">{t("portal.plans.title")}</Link>
+        </Button>
+      )}
       {can(AlertsReadPermission) && (
         <Button asChild variant="secondary">
           <Link to="/maintenance/alerts">{t("portal.alerts.title")}</Link>
