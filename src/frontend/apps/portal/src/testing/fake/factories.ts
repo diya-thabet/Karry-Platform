@@ -400,6 +400,8 @@ export function workOrder(overrides: Partial<components["schemas"]["WorkOrderRes
     assetCode: "PEL-01",
     siteId: "0192f0c1-0000-7000-8000-000000005001",
     description: "Hydraulic leak on the boom",
+    machineStopped: false,
+    photos: [],
     downtimeRequired: true,
     tasks: [{ title: "Replace the hose", done: false }],
     labour: [],

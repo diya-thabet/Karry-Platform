@@ -7278,6 +7278,10 @@ export interface components {
             siteId: string;
             description: string;
             downtimeRequired: boolean;
+            /** @description The machine stopped when a breakdown was reported from the tablet. */
+            machineStopped: boolean;
+            /** @description The photos reported with the request, as `sha256:` references. */
+            photos: string[];
             tasks: components["schemas"]["WorkTask"][];
             plan?: null | components["schemas"]["WorkPlan"];
             labour: components["schemas"]["LabourLine"][];

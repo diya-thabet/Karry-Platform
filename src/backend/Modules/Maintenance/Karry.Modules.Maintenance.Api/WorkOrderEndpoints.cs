@@ -178,6 +178,12 @@ public sealed record WorkOrderResponse : ISiteScoped
 
     public required bool DowntimeRequired { get; init; }
 
+    /// <summary>The machine stopped when a breakdown was reported from the tablet.</summary>
+    public required bool MachineStopped { get; init; }
+
+    /// <summary>The photos reported with the request, as <c>sha256:</c> references.</summary>
+    public required IReadOnlyList<string> Photos { get; init; }
+
     public required IReadOnlyList<WorkTask> Tasks { get; init; }
 
     public WorkPlan? Plan { get; init; }
@@ -231,6 +237,8 @@ public sealed record WorkOrderResponse : ISiteScoped
             SiteId = order.SiteId,
             Description = order.Description,
             DowntimeRequired = order.DowntimeRequired,
+            MachineStopped = order.MachineStopped,
+            Photos = order.Photos,
             Tasks = order.Tasks,
             Plan = order.Plan,
             Labour = order.Labour,

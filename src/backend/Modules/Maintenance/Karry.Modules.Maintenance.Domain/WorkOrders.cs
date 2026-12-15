@@ -79,6 +79,12 @@ public sealed record WorkRequest
 
     /// <summary>The task of a preventive plan this work order is the round of, when a plan made it (US-P4-MNT-07).</summary>
     public Guid? PlanTaskId { get; init; }
+
+    /// <summary>The machine stopped because of it: a breakdown reported from the tablet (US-P4-MNT-08 AC3).</summary>
+    public bool MachineStopped { get; init; }
+
+    /// <summary>The photos of the evidence, as <c>sha256:</c> references (a breakdown's photo).</summary>
+    public IReadOnlyList<string> Photos { get; init; } = [];
 }
 
 /// <summary>A work order's place in the company's numbering, and what is asked.</summary>
@@ -91,6 +97,9 @@ public sealed record NewWorkOrder
     public required int Sequence { get; init; }
 
     public required WorkRequest Request { get; init; }
+
+    /// <summary>The ID the work order takes when the request has one of its own: a record the tablet signed, so that sending it again finds it.</summary>
+    public Guid? Id { get; init; }
 }
 
 /// <summary>A step asked on a work order: <c>approve</c>, <c>schedule</c>, <c>start</c>, <c>complete</c>, <c>verify</c>, <c>rework</c>, <c>close</c> or <c>cancel</c>.</summary>
@@ -197,6 +206,8 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         Tasks = [.. order.Request.Tasks.Select(title => new WorkTask(title, false))];
         Status = WorkOrderStatus.Requested;
         PlanTaskId = order.Request.PlanTaskId;
+        MachineStopped = order.Request.MachineStopped;
+        Photos = order.Request.Photos;
     }
 
     // EF Core
@@ -225,6 +236,12 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
     public string Description { get; private set; } = "";
 
     public bool DowntimeRequired { get; private set; }
+
+    /// <summary>The machine stopped when this was reported (a breakdown from the tablet); P4.8 reads it for the downtime.</summary>
+    public bool MachineStopped { get; private set; }
+
+    /// <summary>The photos reported with the request, as <c>sha256:</c> references.</summary>
+    public IReadOnlyList<string> Photos { get; private set; } = [];
 
     public PartToReplace? Replacement { get; private set; }
 
@@ -269,7 +286,7 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         }
 
         var now = by.Clock.GetUtcNow();
-        var made = new WorkOrder(EntityId.New<WorkOrderId>(by.Clock), order) { RequestedBy = by.Actor, RequestedAt = now };
+        var made = new WorkOrder(order.Id is { } own ? new WorkOrderId(own) : EntityId.New<WorkOrderId>(by.Clock), order) { RequestedBy = by.Actor, RequestedAt = now };
         made.Raise(new WorkOrderRequested(made.Id.Value, made.SiteId, order.Request, made.Number, by.Actor) { OccurredAt = now });
         return made;
     }

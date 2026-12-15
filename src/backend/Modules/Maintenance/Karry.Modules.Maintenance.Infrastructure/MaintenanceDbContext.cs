@@ -89,6 +89,7 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         order.Property(o => o.Replacement).HasColumnType("jsonb").HasConversion(Json<PartToReplace>.Converter!, Json<PartToReplace>.Comparer!);
         order.Property(o => o.Costs).HasColumnType("jsonb").HasConversion(Json<WorkCosts>.Converter!, Json<WorkCosts>.Comparer!);
         order.Property(o => o.Plan).HasColumnType("jsonb").HasConversion(Json<WorkPlan>.Converter!, Json<WorkPlan>.Comparer!);
+        order.Property(o => o.Photos).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<string>>.Converter, Json<IReadOnlyList<string>>.Comparer);
         order.Property(o => o.Tasks).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<WorkTask>>.Converter, Json<IReadOnlyList<WorkTask>>.Comparer);
         order.Property(o => o.Labour).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<LabourLine>>.Converter, Json<IReadOnlyList<LabourLine>>.Comparer);
         order.Property(o => o.Parts).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<PartLine>>.Converter, Json<IReadOnlyList<PartLine>>.Comparer);
