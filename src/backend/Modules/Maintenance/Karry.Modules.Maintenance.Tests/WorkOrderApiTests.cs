@@ -186,7 +186,24 @@ public sealed class WorkOrderApiTests(MaintenanceHost host) : IClassFixture<Main
 
         var told = host.Notices.Published.Where(n => n.Parameters.GetValueOrDefault("workOrderId") == id.ToString("D")).ToList();
         told.Select(n => n.Type).Order().Should().Equal("maintenance.work_scheduled", "maintenance.work_to_verify");
+        told.Single(n => n.Type == "maintenance.work_scheduled").Person.Should().Be(FakeAudiences.UserOf("someone-else"));
+        told.Single(n => n.Type == "maintenance.work_to_verify").Person.Should().BeNull();
         told.Should().OnlyContain(n => n.Parameters["assetCode"] != "" && n.Parameters["number"].StartsWith("OT-", StringComparison.Ordinal) && n.Link == "/maintenance/work-orders");
+    }
+
+    [Fact]
+    public async Task Scheduled_work_is_told_to_each_planned_person_by_name_and_to_no_one_who_is_not_a_user()
+    {
+        var yard = await YardAsync();
+        host.SiteOf[MaintenanceHost.Mechanic] = yard.Site;
+        var id = await RequestAsync(yard, yard.Admin);
+        await Act(yard.Admin, id, "approve");
+        (await Act(yard.Admin, id, "schedule", new Step(Plan: new { start = "2026-12-20T08:00:00Z", end = "2026-12-20T12:00:00Z", mechanics = new[] { MaintenanceHost.Mechanic, "someone-else", FakeAudiences.Ghost } }))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await host.Services.GetRequiredService<OutboxDispatcher<MaintenanceDbContext>>().DispatchPendingAsync(int.MaxValue, Ct);
+
+        host.Notices.Published.Where(n => n.Type == "maintenance.work_scheduled" && n.Parameters["workOrderId"] == id.ToString("D")).Select(n => n.Person)
+            .Should().BeEquivalentTo([FakeAudiences.UserOf(MaintenanceHost.Mechanic), FakeAudiences.UserOf("someone-else")]);
     }
 
     [Fact]

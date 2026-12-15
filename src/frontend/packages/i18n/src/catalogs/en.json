@@ -3105,7 +3105,7 @@
   "portal.noticeRules.audience.maintenance.order_overdue": "To the site's managers, when the date to order a part has passed.",
   "portal.noticeRules.audience.maintenance.work_to_verify": "To the site's maintenance planners and managers, when finished work waits for verification.",
   "portal.noticeRules.audience.maintenance.service_due": "To the site's maintenance planners, when a preventive plan makes a work order to approve.",
-  "portal.noticeRules.audience.maintenance.work_scheduled": "To the site's mechanics, when work is scheduled on a machine.",
+  "portal.noticeRules.audience.maintenance.work_scheduled": "To the mechanics the work is planned for, when it is scheduled on a machine.",
   "portal.noticeRules.audience.maintenance.part_to_order": "To the site's maintenance planners and storekeepers, when a part has to be ordered.",
   "portal.notice.fuel.tank_variance": "A storage's fuel stock does not add up.",
   "portal.notice.maintenance.order_overdue": "A part for {machine} was to be ordered by {date}.",
