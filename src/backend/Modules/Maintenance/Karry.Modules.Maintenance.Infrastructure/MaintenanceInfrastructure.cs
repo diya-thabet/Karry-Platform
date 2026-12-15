@@ -45,10 +45,15 @@ public static class MaintenanceInfrastructure
         services.AddScoped<PurchaseRequests>();
         services.AddSingleton<IPurchaseWorkbook, PurchaseWorkbook>();
         services.AddSingleton<RaiseProcurementAlerts>();
+        services.AddSingleton<RaisePreventiveWork>();
+        services.AddScoped<PlanDay>();
+        services.AddScoped<WorkMaker>();
+        services.AddScoped<PreventiveWork>();
         services.AddScoped<IImportTarget, ComponentImport>();
         services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertRaised>, AlertNotices>();
         services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertOverdue>, AlertNotices>();
         services.AddScoped<IDomainEventSubscriber<Domain.WorkOrderChanged>, WorkOrderNotices>();
+        services.AddScoped<IDomainEventSubscriber<Domain.WorkOrderRequested>, ServiceDueNotices>();
         return services;
     }
 }

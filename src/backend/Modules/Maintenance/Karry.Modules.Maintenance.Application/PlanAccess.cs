@@ -1,5 +1,4 @@
 using Karry.BuildingBlocks.Authorization;
-using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Assets.Contracts;
 using Karry.Modules.Maintenance.Domain;
 using Karry.SharedKernel.Tenancy;
@@ -7,14 +6,11 @@ using Karry.SharedKernel.Tenancy;
 namespace Karry.Modules.Maintenance.Application;
 
 /// <summary>Who may see and keep which preventive plan: a plan of a type is the company's, a plan of a machine is its site's.</summary>
-public sealed class PlanAccess(ICallerAccess caller, ITenantContext tenant, TimeProvider clock)
+public sealed class PlanAccess(ICallerAccess caller, PlanDay day, TimeProvider clock)
 {
     public Doer Me => new(clock, caller.Subject);
 
-    public TenantId Company => tenant.Current ?? throw new InvalidOperationException("Plans are kept in a tenant.");
-
-    /// <summary>Today, on UTC dates.</summary>
-    public DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+    public TenantId Company => day.Company;
 
     private ScopeSet Reading => caller.Current.ScopeOf(MaintenancePermissions.WorkOrdersRead);
 

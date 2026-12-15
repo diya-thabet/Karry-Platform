@@ -9,7 +9,7 @@ public sealed class PlanDue(IPlanStore store, DueBoard board, PlanAccess access,
     public async Task<IReadOnlyList<DueItem>> ListAsync(CancellationToken cancellationToken)
     {
         var plans = await store.ListAsync(withArchived: false, cancellationToken).ConfigureAwait(false);
-        var items = await board.OfAsync(plans, access.Today, cancellationToken).ConfigureAwait(false);
+        var items = await board.OfAsync(plans, baselines.Today, cancellationToken).ConfigureAwait(false);
         return [.. items.Where(i => access.Sees(i.Machine.Machine)).OrderByDescending(i => i.Due.State).ThenBy(i => i.Due.DaysLeft ?? int.MaxValue).ThenBy(i => i.Machine.Machine.Code, StringComparer.Ordinal)];
     }
 
