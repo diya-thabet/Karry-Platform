@@ -27,6 +27,21 @@ public static class MaintenancePermissions
     /// <summary>Acknowledge, order, receive or dismiss them.</summary>
     public const string AlertsManage = "maintenance.alerts.manage";
 
+    /// <summary>See the work orders of one's sites (US-P4-MNT-08).</summary>
+    public const string WorkOrdersRead = "maintenance.workorders.read";
+
+    /// <summary>Ask for work on a machine.</summary>
+    public const string WorkOrdersRequest = "maintenance.workorders.request";
+
+    /// <summary>Approve, schedule, close or cancel a work order.</summary>
+    public const string WorkOrdersManage = "maintenance.workorders.manage";
+
+    /// <summary>Start, report on and complete a work order one is planned for.</summary>
+    public const string WorkOrdersWork = "maintenance.workorders.work";
+
+    /// <summary>Verify finished work, or send it back.</summary>
+    public const string WorkOrdersVerify = "maintenance.workorders.verify";
+
     /// <summary>Change the company's maintenance settings, such as the ordering buffer.</summary>
     public const string SettingsManage = "maintenance.settings.manage";
 
@@ -50,6 +65,12 @@ public static class MaintenancePermissions
         new(AlertsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Storekeeper),
         new(AlertsManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Storekeeper),
+        new(WorkOrdersRead, ScopeKind.Site, privileged: false,
+            Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic, Roles.Storekeeper),
+        new(WorkOrdersRequest, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic),
+        new(WorkOrdersManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner),
+        new(WorkOrdersWork, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic),
+        new(WorkOrdersVerify, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner),
         new(SettingsManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.MaintenancePlanner),
         new(CatalogRead, ScopeKind.Tenant, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic, Roles.Storekeeper),

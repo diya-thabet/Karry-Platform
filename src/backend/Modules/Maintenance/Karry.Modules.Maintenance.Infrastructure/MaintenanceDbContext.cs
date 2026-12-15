@@ -4,6 +4,7 @@ using Karry.Modules.Maintenance.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Karry.Modules.Maintenance.Infrastructure;
@@ -21,64 +22,100 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
 
     public DbSet<ProcurementAlert> Alerts => Set<ProcurementAlert>();
 
+    public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
+
     public DbSet<MaintenanceSettings> Settings => Set<MaintenanceSettings>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
-        modelBuilder.Entity<ComponentType>(part =>
-        {
-            part.ToTable("component_types", t => t.HasCheckConstraint("ck_component_types_archived", "(status = 'Archived') = (archived_at IS NOT NULL)"));
-            part.HasKey(p => p.Id);
-            part.Property(p => p.Id).HasConversion(id => id.Value, value => new ComponentTypeId(value)).ValueGeneratedNever();
-            part.Property(p => p.NameKey).HasMaxLength(ComponentRules.NameMaxLength);
-            part.HasIndex(p => new { p.TenantId, p.NameKey }).IsUnique();
-            part.Property(p => p.LibraryKey).HasMaxLength(60);
-            part.HasIndex(p => new { p.TenantId, p.LibraryKey }).IsUnique().HasFilter("library_key IS NOT NULL");
-            part.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
-            part.Property(p => p.Version).IsRecordVersion();
-            part.Property(p => p.Sheet).HasColumnType("jsonb").HasConversion(Json<ComponentSheet>.Converter, Json<ComponentSheet>.Comparer);
-            part.Ignore(p => p.DomainEvents);
-            part.Ignore(p => p.AggregateKey);
-        });
-        modelBuilder.Entity<ProcurementAlert>(alert =>
-        {
-            alert.ToTable("procurement_alerts");
-            alert.HasKey(a => a.Id);
-            alert.Property(a => a.Id).HasConversion(id => id.Value, value => new ProcurementAlertId(value)).ValueGeneratedNever();
-            alert.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
-            alert.Property(a => a.OrderReference).HasMaxLength(ProcurementAlert.NoteMaxLength);
-            alert.Property(a => a.DismissReason).HasMaxLength(ProcurementAlert.NoteMaxLength);
-            alert.Property(a => a.Figures).HasColumnType("jsonb").HasConversion(Json<AlertFigures>.Converter, Json<AlertFigures>.Comparer);
-            alert.HasIndex(a => new { a.TenantId, a.InstallationId }).IsUnique();
-            alert.Property(a => a.Version).IsRecordVersion();
-            alert.Ignore(a => a.DomainEvents);
-            alert.Ignore(a => a.AggregateKey);
-            alert.Ignore(a => a.Finished);
-        });
-        modelBuilder.Entity<MaintenanceSettings>(settings =>
-        {
-            settings.ToTable("settings");
-            settings.HasKey(x => x.Id);
-            settings.Property(x => x.Id).HasConversion(id => id.Value, value => new MaintenanceSettingsId(value)).ValueGeneratedNever();
-            settings.Property(x => x.Version).IsRecordVersion();
-            settings.Ignore(x => x.DomainEvents);
-            settings.Ignore(x => x.AggregateKey);
-        });
-        modelBuilder.Entity<Installation>(fitted =>
-        {
-            fitted.ToTable("installations", t => t.HasCheckConstraint("ck_installations_removed", "(removal IS NULL) = (removed_at IS NULL)"));
-            fitted.HasKey(i => i.Id);
-            fitted.Property(i => i.Id).HasConversion(id => id.Value, value => new InstallationId(value)).ValueGeneratedNever();
-            fitted.Property(i => i.PositionKey).HasMaxLength(Installation.PositionMaxLength);
-            fitted.HasIndex(i => new { i.TenantId, i.AssetId, i.PositionKey }).IsUnique().HasFilter("removed_at IS NULL");
-            fitted.Property(i => i.Version).IsRecordVersion();
-            fitted.Property(i => i.Part).HasColumnType("jsonb").HasConversion(Json<FittedPart>.Converter, Json<FittedPart>.Comparer);
-            fitted.Property(i => i.Cost).HasColumnType("jsonb").HasConversion(Json<PartCost>.Converter!, Json<PartCost>.Comparer!);
-            fitted.Property(i => i.Removal).HasColumnType("jsonb").HasConversion(Json<Removal>.Converter!, Json<Removal>.Comparer!);
-            fitted.Ignore(i => i.DomainEvents);
-            fitted.Ignore(i => i.AggregateKey);
-        });
+        modelBuilder.Entity<ComponentType>(MapComponentType);
+        modelBuilder.Entity<ProcurementAlert>(MapProcurementAlert);
+        modelBuilder.Entity<WorkOrder>(MapWorkOrder);
+        modelBuilder.Entity<MaintenanceSettings>(MapMaintenanceSettings);
+        modelBuilder.Entity<Installation>(MapInstallation);
+    }
+
+    private static void MapComponentType(EntityTypeBuilder<ComponentType> part)
+    {
+        part.ToTable("component_types", t => t.HasCheckConstraint("ck_component_types_archived", "(status = 'Archived') = (archived_at IS NOT NULL)"));
+        part.HasKey(p => p.Id);
+        part.Property(p => p.Id).HasConversion(id => id.Value, value => new ComponentTypeId(value)).ValueGeneratedNever();
+        part.Property(p => p.NameKey).HasMaxLength(ComponentRules.NameMaxLength);
+        part.HasIndex(p => new { p.TenantId, p.NameKey }).IsUnique();
+        part.Property(p => p.LibraryKey).HasMaxLength(60);
+        part.HasIndex(p => new { p.TenantId, p.LibraryKey }).IsUnique().HasFilter("library_key IS NOT NULL");
+        part.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
+        part.Property(p => p.Version).IsRecordVersion();
+        part.Property(p => p.Sheet).HasColumnType("jsonb").HasConversion(Json<ComponentSheet>.Converter, Json<ComponentSheet>.Comparer);
+        part.Ignore(p => p.DomainEvents);
+        part.Ignore(p => p.AggregateKey);
+    }
+
+    private static void MapProcurementAlert(EntityTypeBuilder<ProcurementAlert> alert)
+    {
+        alert.ToTable("procurement_alerts");
+        alert.HasKey(a => a.Id);
+        alert.Property(a => a.Id).HasConversion(id => id.Value, value => new ProcurementAlertId(value)).ValueGeneratedNever();
+        alert.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
+        alert.Property(a => a.OrderReference).HasMaxLength(ProcurementAlert.NoteMaxLength);
+        alert.Property(a => a.DismissReason).HasMaxLength(ProcurementAlert.NoteMaxLength);
+        alert.Property(a => a.Figures).HasColumnType("jsonb").HasConversion(Json<AlertFigures>.Converter, Json<AlertFigures>.Comparer);
+        alert.HasIndex(a => new { a.TenantId, a.InstallationId }).IsUnique();
+        alert.Property(a => a.Version).IsRecordVersion();
+        alert.Ignore(a => a.DomainEvents);
+        alert.Ignore(a => a.AggregateKey);
+        alert.Ignore(a => a.Finished);
+    }
+
+    private static void MapWorkOrder(EntityTypeBuilder<WorkOrder> order)
+    {
+        order.ToTable("work_orders");
+        order.HasKey(o => o.Id);
+        order.Property(o => o.Id).HasConversion(id => id.Value, value => new WorkOrderId(value)).ValueGeneratedNever();
+        order.Property(o => o.Type).HasConversion<string>().HasMaxLength(20);
+        order.Property(o => o.Priority).HasConversion<string>().HasMaxLength(20);
+        order.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+        order.Property(o => o.AssetCode).HasMaxLength(60);
+        order.Property(o => o.Description).HasMaxLength(WorkOrder.DescriptionMaxLength);
+        order.Property(o => o.Reason).HasMaxLength(WorkOrder.DescriptionMaxLength);
+        order.Property(o => o.RequestedBy).HasMaxLength(200);
+        order.Property(o => o.Replacement).HasColumnType("jsonb").HasConversion(Json<PartToReplace>.Converter!, Json<PartToReplace>.Comparer!);
+        order.Property(o => o.Plan).HasColumnType("jsonb").HasConversion(Json<WorkPlan>.Converter!, Json<WorkPlan>.Comparer!);
+        order.Property(o => o.Tasks).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<WorkTask>>.Converter, Json<IReadOnlyList<WorkTask>>.Comparer);
+        order.Property(o => o.Labour).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<LabourLine>>.Converter, Json<IReadOnlyList<LabourLine>>.Comparer);
+        order.Property(o => o.Parts).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<PartLine>>.Converter, Json<IReadOnlyList<PartLine>>.Comparer);
+        order.HasIndex(o => new { o.TenantId, o.Year, o.Sequence }).IsUnique();
+        order.HasIndex(o => new { o.TenantId, o.AssetId });
+        order.Property(o => o.Version).IsRecordVersion();
+        order.Ignore(o => o.DomainEvents);
+        order.Ignore(o => o.AggregateKey);
+        order.Ignore(o => o.Number);
+    }
+
+    private static void MapMaintenanceSettings(EntityTypeBuilder<MaintenanceSettings> settings)
+    {
+        settings.ToTable("settings");
+        settings.HasKey(x => x.Id);
+        settings.Property(x => x.Id).HasConversion(id => id.Value, value => new MaintenanceSettingsId(value)).ValueGeneratedNever();
+        settings.Property(x => x.Version).IsRecordVersion();
+        settings.Ignore(x => x.DomainEvents);
+        settings.Ignore(x => x.AggregateKey);
+    }
+
+    private static void MapInstallation(EntityTypeBuilder<Installation> fitted)
+    {
+        fitted.ToTable("installations", t => t.HasCheckConstraint("ck_installations_removed", "(removal IS NULL) = (removed_at IS NULL)"));
+        fitted.HasKey(i => i.Id);
+        fitted.Property(i => i.Id).HasConversion(id => id.Value, value => new InstallationId(value)).ValueGeneratedNever();
+        fitted.Property(i => i.PositionKey).HasMaxLength(Installation.PositionMaxLength);
+        fitted.HasIndex(i => new { i.TenantId, i.AssetId, i.PositionKey }).IsUnique().HasFilter("removed_at IS NULL");
+        fitted.Property(i => i.Version).IsRecordVersion();
+        fitted.Property(i => i.Part).HasColumnType("jsonb").HasConversion(Json<FittedPart>.Converter, Json<FittedPart>.Comparer);
+        fitted.Property(i => i.Cost).HasColumnType("jsonb").HasConversion(Json<PartCost>.Converter!, Json<PartCost>.Comparer!);
+        fitted.Property(i => i.Removal).HasColumnType("jsonb").HasConversion(Json<Removal>.Converter!, Json<Removal>.Comparer!);
+        fitted.Ignore(i => i.DomainEvents);
+        fitted.Ignore(i => i.AggregateKey);
     }
 
     /// <summary>A record kept as one JSON document, read and written whole; decimals stay exact in <c>jsonb</c>.</summary>

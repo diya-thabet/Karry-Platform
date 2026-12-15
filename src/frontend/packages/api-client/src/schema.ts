@@ -1284,6 +1284,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/work-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListWorkOrders"];
+        put?: never;
+        post: operations["RequestWork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/work-orders/{workOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetWorkOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/work-orders/{workOrderId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ActOnWorkOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/work-orders/{workOrderId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReportOnWorkOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/materials": {
         parameters: {
             query?: never;
@@ -5072,6 +5136,12 @@ export interface components {
             /** Format: int32 */
             skip: null | number | string;
         };
+        /** @description Hours a mechanic worked. */
+        LabourLine: {
+            mechanic: string;
+            /** Format: double */
+            hours: number | string;
+        };
         /**
          * @description The last integrity check of the company's ledger and who ran it (their name when they are one of the company's
          *     people); all null before the first one.
@@ -5609,6 +5679,12 @@ export interface components {
             signerId: string;
             decision?: null | components["schemas"]["OtherUseDecisionResponse"];
         };
+        /** @description A part used, in words until Phase 5 has a stock. */
+        PartLine: {
+            name: string;
+            /** Format: double */
+            quantity: number | string;
+        };
         PartNumber: {
             number: string;
             original: boolean;
@@ -5617,6 +5693,13 @@ export interface components {
         PartNumberInput: {
             number: null | string;
             original: boolean;
+        };
+        /** @description The part a replacement takes off, and the catalogue part it puts on; the mechanic flow acts on it (P4.7). */
+        PartToReplace: {
+            /** Format: uuid */
+            installationId: string;
+            /** Format: uuid */
+            componentTypeId: null | string;
         };
         /** @description A weighing: `Kg` (whole kg), when, `Source` (manual or stored_tare), the indicator photo reference. */
         PassResponse: {
@@ -6026,6 +6109,25 @@ export interface components {
             /** Format: double */
             wearMm?: null | number | string;
             readings?: null | components["schemas"]["MeterReadingInput"][];
+        };
+        /** @description A work order as asked (US-P4-MNT-08 AC2). */
+        RequestWorkInput: {
+            /** Format: uuid */
+            assetId?: null | string;
+            /** @description `preventive`, `corrective`, `inspection` or `replacement`. */
+            type?: null | string;
+            /** @description `low`, `normal` (the default), `high` or `urgent`. */
+            priority?: null | string;
+            description?: null | string;
+            downtimeRequired?: boolean;
+            tasks?: null | string[];
+            /**
+             * Format: uuid
+             * @description For a replacement: the fitted part to take off, and the catalogue part to put on.
+             */
+            replacesInstallationId?: null | string;
+            /** Format: uuid */
+            componentTypeId?: null | string;
         };
         /** @description How many numbers the desk wants (1 to 500; default 50). */
         ReserveBlockRequest: {
@@ -6859,6 +6961,73 @@ export interface components {
             /** Format: int64 */
             last: number | string;
             reason: string;
+        };
+        WorkLabourInput: {
+            mechanic: null | string;
+            /** Format: double */
+            hours: null | number | string;
+        };
+        WorkOrderListResponse: {
+            items: components["schemas"]["WorkOrderResponse"][];
+        };
+        WorkOrderResponse: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            status: string;
+            type: string;
+            priority: string;
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            /** Format: uuid */
+            siteId: string;
+            description: string;
+            downtimeRequired: boolean;
+            tasks: components["schemas"]["WorkTask"][];
+            plan?: null | components["schemas"]["WorkPlan"];
+            labour: components["schemas"]["LabourLine"][];
+            parts: components["schemas"]["PartLine"][];
+            replacement?: null | components["schemas"]["PartToReplace"];
+            reason?: null | string;
+            requestedBy?: null | string;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        WorkPartInput: {
+            name: null | string;
+            /** Format: double */
+            quantity: null | number | string;
+        };
+        /** @description When the work is planned, and who does it (the mechanics' subjects, as the sign-in gives them). */
+        WorkPlan: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            mechanics: string[];
+        };
+        WorkPlanInput: {
+            /** Format: date-time */
+            start: null | string;
+            /** Format: date-time */
+            end: null | string;
+            mechanics: null | string[];
+        };
+        WorkReportInput: {
+            doneTasks: null | (number | string)[];
+            labour: null | components["schemas"]["WorkLabourInput"][];
+            parts: null | components["schemas"]["WorkPartInput"][];
+        };
+        WorkStepInput: {
+            action: null | string;
+            reason: null | string;
+            plan: null | components["schemas"]["WorkPlanInput"];
+        };
+        /** @description A line of the work order's checklist. */
+        WorkTask: {
+            title: string;
+            done: boolean;
         };
     };
     responses: never;
@@ -11621,6 +11790,244 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListWorkOrders: {
+        parameters: {
+            query?: {
+                status?: string;
+                assetId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RequestWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestWorkInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ActOnWorkOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkStepInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReportOnWorkOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkReportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

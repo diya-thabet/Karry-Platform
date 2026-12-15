@@ -1,0 +1,44 @@
+using Karry.Modules.Maintenance.Application;
+using Karry.Modules.Maintenance.Domain;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Karry.Modules.Maintenance.Infrastructure;
+
+internal sealed class WorkOrderStore(MaintenanceDbContext db) : IWorkOrderStore
+{
+    public Task<WorkOrder?> FindAsync(WorkOrderId id, CancellationToken cancellationToken) =>
+        db.WorkOrders.SingleOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<WorkOrder>> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        return await db.WorkOrders.AsNoTracking()
+            .Where(o => (filter.Status == null || o.Status == filter.Status) && (filter.AssetId == null || o.AssetId == filter.AssetId))
+            .OrderByDescending(o => o.RequestedAt)
+            .Take(500)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken) =>
+        (await db.WorkOrders.Where(o => o.Year == year).MaxAsync(o => (int?)o.Sequence, cancellationToken).ConfigureAwait(false) ?? 0) + 1;
+
+    public async Task<bool> TrySaveAsync(WorkOrder order, CancellationToken cancellationToken)
+    {
+        if (db.Entry(order).State == EntityState.Detached)
+        {
+            db.WorkOrders.Add(order);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
+}

@@ -107,6 +107,7 @@ public static class ExportManifest
         new("maintenance.installations", "id asset_id position_key part cost removal removed_at"),
         new("maintenance.procurement_alerts", "id installation_id site_id status figures order_reference dismiss_reason in_stock raised_at escalated_at"),
         new("maintenance.settings", "id buffer_days"),
+        new("maintenance.work_orders", "id site_id asset_id asset_code year sequence type priority status description downtime_required replacement plan tasks labour parts reason requested_by requested_at"),
         new("materials.materials", "id code name kind density_versions status created_at changed_at archived_at"),
         new("notifications.notifications", "id recipient_id type parameters link site_id source_event_id created_at read_at"),
         new("notifications.preferences", "user_id type channel enabled changed_at"),

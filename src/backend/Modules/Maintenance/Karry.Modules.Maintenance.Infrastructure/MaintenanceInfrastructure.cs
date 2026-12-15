@@ -24,6 +24,10 @@ public static class MaintenanceInfrastructure
         services.AddScoped<LifeForecaster>();
         services.AddScoped<InstallationOperations>();
         services.AddScoped<IAlertStore, AlertStore>();
+        services.AddScoped<IWorkOrderStore, WorkOrderStore>();
+        services.AddScoped<WorkOrderAccess>();
+        services.AddScoped<WorkRequests>();
+        services.AddScoped<WorkOrderOperations>();
         services.AddScoped<AlertOperations>();
         services.AddScoped<AlertRaiser>();
         services.AddScoped<FittingAlert>();

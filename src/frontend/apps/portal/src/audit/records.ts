@@ -49,6 +49,7 @@ export const recordTypes = [
   "ticket_reversal",
   "truck",
   "user",
+  "work_order",
 ] as const;
 
 /** A kind of record in the reader's words; one the app does not know yet shows as the server names it. */
