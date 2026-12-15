@@ -276,6 +276,72 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                     b.ToTable("settings", "maintenance");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Maintenance.Domain.PreventivePlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<string>("AssetType")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("asset_type");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_archived");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Tasks")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("tasks");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_preventive_plans");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_preventive_plans_tenant_id");
+
+                    b.HasIndex("TenantId", "AssetId")
+                        .HasDatabaseName("ix_preventive_plans_tenant_id_asset_id");
+
+                    b.HasIndex("TenantId", "AssetType")
+                        .HasDatabaseName("ix_preventive_plans_tenant_id_asset_type");
+
+                    b.ToTable("preventive_plans", "maintenance", t =>
+                        {
+                            t.HasCheckConstraint("ck_preventive_plans_scope", "(asset_type IS NULL) <> (asset_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Maintenance.Domain.ProcurementAlert", b =>
                 {
                     b.Property<Guid>("Id")

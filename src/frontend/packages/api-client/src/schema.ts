@@ -1396,6 +1396,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListMaintenancePlans"];
+        put?: never;
+        post: operations["CreateMaintenancePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMaintenancePlan"];
+        put: operations["ReviseMaintenancePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/plans/{planId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ArchiveMaintenancePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/materials": {
         parameters: {
             query?: never;
@@ -5178,6 +5226,12 @@ export interface components {
         JsonElement: unknown;
         JsonNode: unknown;
         JsonObject: Record<string, never>;
+        /** @description A part of a task's kit: free text and a quantity, until the stock exists (Phase 5). */
+        KitLine: {
+            name: string;
+            /** Format: double */
+            quantity: number | string;
+        };
         /** @description Labels to print in this order on A4 sheets; `Skip` leaves the first labels of a partly used sheet empty. */
         LabelSheetInput: {
             assetIds: null | string[];
@@ -5285,6 +5339,71 @@ export interface components {
             latitude: number | string;
             /** Format: double */
             longitude: number | string;
+        };
+        /** @description A plan as it is typed: what it is for is set once, when it is made. */
+        MaintenancePlanInput: {
+            name?: null | string;
+            assetType?: null | string;
+            /** Format: uuid */
+            assetId?: null | string;
+            tasks?: null | components["schemas"]["MaintenancePlanTaskInput"][];
+        };
+        MaintenancePlanIntervalInput: {
+            /** Format: double */
+            use: null | number | string;
+            unit: null | string;
+            /** Format: int32 */
+            days: null | number | string;
+        };
+        MaintenancePlanIntervalResponse: {
+            /** Format: double */
+            use: null | number | string;
+            unit: null | string;
+            /** Format: int32 */
+            days: null | number | string;
+        };
+        MaintenancePlanListResponse: {
+            items: components["schemas"]["MaintenancePlanResponse"][];
+        };
+        /** @description A plan: for one machine type (`AssetType`) or one machine (`AssetId`, with its site). */
+        MaintenancePlanResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            assetType?: null | string;
+            /** Format: uuid */
+            assetId?: null | string;
+            /** Format: uuid */
+            siteId?: null | string;
+            archived: boolean;
+            tasks: components["schemas"]["MaintenancePlanTaskResponse"][];
+        };
+        MaintenancePlanTaskInput: {
+            /**
+             * Format: uuid
+             * @description Set for a task the plan already has; a task without one, or with one the plan does not know, is new.
+             */
+            id?: null | string;
+            name?: null | string;
+            interval?: null | components["schemas"]["MaintenancePlanIntervalInput"];
+            checklist?: null | string[];
+            kit?: null | components["schemas"]["KitLine"][];
+            /** Format: int32 */
+            estimatedMinutes?: null | number | string;
+            /** Format: uuid */
+            replaces?: null | string;
+        };
+        MaintenancePlanTaskResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            interval: components["schemas"]["MaintenancePlanIntervalResponse"];
+            checklist: string[];
+            kit: components["schemas"]["KitLine"][];
+            /** Format: int32 */
+            estimatedMinutes?: null | number | string;
+            /** Format: uuid */
+            replaces?: null | string;
         };
         MaintenanceSettingsInput: {
             /** Format: int32 */
@@ -12244,6 +12363,221 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListMaintenancePlans: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePlanListResponse"];
+                };
+            };
+        };
+    };
+    CreateMaintenancePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenancePlanInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePlanResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMaintenancePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePlanResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReviseMaintenancePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenancePlanInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePlanResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ArchiveMaintenancePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePlanResponse"];
                 };
             };
             /** @description Forbidden */

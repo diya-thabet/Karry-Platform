@@ -1,0 +1,30 @@
+using Karry.BuildingBlocks.Authorization;
+using Karry.Modules.Assets.Contracts;
+using Karry.Modules.Maintenance.Domain;
+
+namespace Karry.Modules.Maintenance.Application;
+
+/// <summary>Who may see and keep which preventive plan: a plan of a type is the company's, a plan of a machine is its site's.</summary>
+public sealed class PlanAccess(ICallerAccess caller, TimeProvider clock)
+{
+    public Doer Me => new(clock, caller.Subject);
+
+    private ScopeSet Reading => caller.Current.ScopeOf(MaintenancePermissions.WorkOrdersRead);
+
+    private ScopeSet Keeping => caller.Current.ScopeOf(MaintenancePermissions.PlansManage);
+
+    /// <summary>The site a machine is on now.</summary>
+    public Guid? SiteOf(AssetSummary machine) => machine.SiteAt(clock.GetUtcNow());
+
+    /// <summary>Whether the caller sees the plan: any reader sees the plans of types; a machine's plan, its site's readers.</summary>
+    public bool Sees(PreventivePlan plan) => !Reading.IsEmpty && (plan.SiteId is not { } site || Reading.CoversSite(site));
+
+    /// <summary>Whether the caller keeps the plan: for a type, company-wide; for a machine, on its site.</summary>
+    public bool Keeps(PreventivePlan plan) => plan.SiteId is { } site ? Keeping.CoversSite(site) : Keeping.TenantWide;
+
+    /// <summary>Whether the caller may keep a plan for this machine.</summary>
+    public bool KeepsFor(AssetSummary machine) => SiteOf(machine) is { } site && Keeping.CoversSite(site);
+
+    /// <summary>Whether the caller may keep the plans of machine types.</summary>
+    public bool KeepsTypes => Keeping.TenantWide;
+}
