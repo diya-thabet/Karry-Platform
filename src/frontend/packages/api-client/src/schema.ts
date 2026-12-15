@@ -4529,8 +4529,10 @@ export interface components {
             /** @description The date or readings were not measured (a part already on the machine when the company started). */
             estimated?: boolean;
         };
+        /** @description `Priceable`: the caller may enter what a part cost on this machine's site. */
         FittedPartListResponse: {
             items: components["schemas"]["FittedPartResponse"][];
+            priceable: boolean;
         };
         /** @description A part on a machine. `CostAmount` and `CostCurrency` are the sensitive field `maintenance.installations.cost`, masked by site. */
         FittedPartResponse: {

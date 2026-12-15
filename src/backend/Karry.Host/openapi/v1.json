@@ -19581,7 +19581,8 @@
       },
       "FittedPartListResponse": {
         "required": [
-          "items"
+          "items",
+          "priceable"
         ],
         "type": "object",
         "properties": {
@@ -19590,8 +19591,12 @@
             "items": {
               "$ref": "#/components/schemas/FittedPartResponse"
             }
+          },
+          "priceable": {
+            "type": "boolean"
           }
-        }
+        },
+        "description": "`Priceable`: the caller may enter what a part cost on this machine's site."
       },
       "FittedPartResponse": {
         "required": [

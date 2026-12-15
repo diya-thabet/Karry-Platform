@@ -60,8 +60,8 @@ public interface IInstallationStore
 /// <summary>A fitted part and the machine it is on.</summary>
 public sealed record PartOnMachine(Installation Installation, Guid? SiteId);
 
-/// <summary>The parts fitted on a machine, newest first, and the site the machine is on.</summary>
-public sealed record MachineParts(Guid? SiteId, IReadOnlyList<Installation> Installations);
+/// <summary>The parts fitted on a machine, newest first, its site, and whether the caller may enter costs there.</summary>
+public sealed record MachineParts(Guid? SiteId, bool Priceable, IReadOnlyList<Installation> Installations);
 
 /// <summary>US-P4-MNT-02: the parts on each machine, each change in the company's ledger.</summary>
 public sealed class InstallationOperations(
@@ -78,7 +78,8 @@ public sealed class InstallationOperations(
         }
 
         var parts = await store.OfAssetAsync(assetId, cancellationToken).ConfigureAwait(false);
-        return new MachineParts(registry.SiteOf(machine.Value), [.. parts.OrderByDescending(p => p.Part.InstalledAt)]);
+        var site = registry.SiteOf(machine.Value);
+        return new MachineParts(site, registry.MayPrice(site), [.. parts.OrderByDescending(p => p.Part.InstalledAt)]);
     }
 
     public async Task<Result<PartOnMachine>> InstallAsync(Guid assetId, InstallInput input, CancellationToken cancellationToken)

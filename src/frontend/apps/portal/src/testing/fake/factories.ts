@@ -355,3 +355,17 @@ export function libraryPart(overrides: Partial<components["schemas"]["LibraryPar
     leadTimeDays: 45, abrasionSensitive: true, ...overrides,
   };
 }
+
+/** A part on the excavator, on since March at 4,000 h, rated 250 h. */
+export function fittedPart(part: Partial<components["schemas"]["FittedPart"]> = {}, overrides: Partial<components["schemas"]["FittedPartResponse"]> = {}): components["schemas"]["FittedPartResponse"] {
+  return {
+    id: "0192f0c1-0000-7000-8000-000000008101",
+    part: {
+      assetId: "0192f0c1-0000-7000-8000-000000007001", componentTypeId: "0192f0c1-0000-7000-8000-000000007001", partName: "Bucket teeth", position: "Bucket",
+      installedAt: "2026-03-01T08:00:00Z", readings: [{ meterId: "0192f0c1-0000-7000-8000-000000008001", kind: "hours", value: 4000 }],
+      ratedLives: [{ unit: "hours", amount: 250 }], ...part,
+    },
+    siteId: "0192f0c1-0000-7000-8000-000000005001",
+    ...overrides,
+  };
+}

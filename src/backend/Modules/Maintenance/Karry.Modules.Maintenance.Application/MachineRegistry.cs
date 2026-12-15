@@ -1,6 +1,7 @@
 using Karry.BuildingBlocks.Authorization;
 using Karry.Modules.Assets.Contracts;
 using Karry.Modules.Maintenance.Domain;
+using Karry.SharedKernel.Authorization;
 using Karry.SharedKernel.Results;
 
 namespace Karry.Modules.Maintenance.Application;
@@ -20,6 +21,9 @@ public sealed class MachineRegistry(IAssetDirectory assets, IMeterDirectory mete
         ArgumentNullException.ThrowIfNull(machine);
         return machine.SiteAt(clock.GetUtcNow());
     }
+
+    /// <summary>Whether the caller may enter what a part cost on this site.</summary>
+    public bool MayPrice(Guid? site) => caller.Current.FieldAccessFor(MaintenancePermissions.CostField, site) >= FieldAccess.Write;
 
     /// <summary>The machine, when the caller may see the parts of the site it is on.</summary>
     public async Task<Result<AssetSummary>> SeenAsync(Guid assetId, CancellationToken cancellationToken) =>

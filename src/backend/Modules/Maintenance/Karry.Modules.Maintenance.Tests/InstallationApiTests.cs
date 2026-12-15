@@ -153,6 +153,8 @@ public sealed class InstallationApiTests(MaintenanceHost host) : IClassFixture<M
 
         priced.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         unpriced.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await Json(await SendAsync(HttpMethod.Get, Parts(shop), manager))).GetProperty("priceable").GetBoolean().Should().BeFalse();
+        (await Json(await SendAsync(HttpMethod.Get, Parts(shop), shop.Token))).GetProperty("priceable").GetBoolean().Should().BeTrue();
     }
 
     [Fact]

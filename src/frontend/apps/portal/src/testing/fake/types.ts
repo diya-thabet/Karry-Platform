@@ -141,6 +141,9 @@ export interface FakeApiOptions {
   materials?: Material[];
   /** Parts of the maintenance catalogue (default: none). */
   parts?: components["schemas"]["ComponentTypeResponse"][];
+  /** The parts on the machines, and whether costs may be entered. */
+  fitted?: components["schemas"]["FittedPartResponse"][];
+  priceable?: boolean;
   /** The proposed parts (default: none). */
   library?: components["schemas"]["LibraryPart"][];
   /** The company's integrity rules (default: the catalogue with its defaults, `integrityCatalog()`). */
