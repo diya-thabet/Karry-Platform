@@ -105,6 +105,7 @@ public static class ExportManifest
         new("integrity.rule_settings", "id rule enabled thresholds changed_at changed_by"),
         new("maintenance.component_types", "id name_key sheet library_key status created_at changed_at archived_at"),
         new("maintenance.installations", "id asset_id position_key part cost removal removed_at"),
+        new("maintenance.preventive_plans", "id name asset_type asset_id site_id tasks is_archived created_at"),
         new("maintenance.procurement_alerts", "id installation_id site_id status figures order_reference dismiss_reason in_stock raised_at escalated_at"),
         new("maintenance.settings", "id buffer_days"),
         new("maintenance.work_orders", "id site_id asset_id asset_code year sequence type priority status description downtime_required replacement plan tasks labour parts costs reason requested_by requested_at"),

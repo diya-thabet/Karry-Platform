@@ -25,6 +25,10 @@ public static class MaintenanceInfrastructure
         services.AddScoped<InstallationOperations>();
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<IWorkOrderStore, WorkOrderStore>();
+        services.AddScoped<IPlanStore, PlanStore>();
+        services.AddScoped<PlanOperations>();
+        services.AddScoped<PlanScopes>();
+        services.AddScoped<PlanAccess>();
         services.AddScoped<WorkOrderAccess>();
         services.AddScoped<WorkRequests>();
         services.AddScoped<WorkMechanics>();

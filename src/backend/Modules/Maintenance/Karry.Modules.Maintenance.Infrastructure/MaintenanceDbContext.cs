@@ -24,6 +24,8 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
 
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
 
+    public DbSet<PreventivePlan> Plans => Set<PreventivePlan>();
+
     public DbSet<MaintenanceSettings> Settings => Set<MaintenanceSettings>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
@@ -32,6 +34,7 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         modelBuilder.Entity<ComponentType>(MapComponentType);
         modelBuilder.Entity<ProcurementAlert>(MapProcurementAlert);
         modelBuilder.Entity<WorkOrder>(MapWorkOrder);
+        modelBuilder.Entity<PreventivePlan>(MapPlan);
         modelBuilder.Entity<MaintenanceSettings>(MapMaintenanceSettings);
         modelBuilder.Entity<Installation>(MapInstallation);
     }
@@ -95,6 +98,21 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         order.Ignore(o => o.LabourHours);
         order.Ignore(o => o.LabourCost);
         order.Ignore(o => o.TotalCost);
+    }
+
+    private static void MapPlan(EntityTypeBuilder<PreventivePlan> plan)
+    {
+        plan.ToTable("preventive_plans", t => t.HasCheckConstraint("ck_preventive_plans_scope", "(asset_type IS NULL) <> (asset_id IS NULL)"));
+        plan.HasKey(p => p.Id);
+        plan.Property(p => p.Id).HasConversion(id => id.Value, value => new PlanId(value)).ValueGeneratedNever();
+        plan.Property(p => p.Name).HasMaxLength(PreventivePlan.NameMaxLength);
+        plan.Property(p => p.AssetType).HasMaxLength(PlanScope.TypeMaxLength);
+        plan.Property(p => p.Tasks).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<PlanTask>>.Converter, Json<IReadOnlyList<PlanTask>>.Comparer);
+        plan.HasIndex(p => new { p.TenantId, p.AssetType });
+        plan.HasIndex(p => new { p.TenantId, p.AssetId });
+        plan.Property(p => p.Version).IsRecordVersion();
+        plan.Ignore(p => p.DomainEvents);
+        plan.Ignore(p => p.AggregateKey);
     }
 
     private static void MapMaintenanceSettings(EntityTypeBuilder<MaintenanceSettings> settings)

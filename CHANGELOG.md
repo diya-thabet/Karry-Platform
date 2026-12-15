@@ -19,6 +19,12 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   finished work to verify (#492).
   The portal lists the work orders under Maintenance, asks for new ones and moves them through their steps (#493); the mechanics report what was done and those who may see costs enter and read them (#494).
   Work is planned only for people who may do work on the site: the picker offers exactly those, and scheduling refuses anyone else (#495).
+- Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
+  hours, kilometres or days (whichever comes first), their checklist, parts kit and duration. What is due is calculated
+  from the machine's verified use (#496).
+- Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
+  hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
+  from the verified use of the machine (#496).
 - A failed meter no longer stops the days-left figure: it is estimated from the machine's usual day and the site's
   working days since, and marked as an estimate (#484).
 - Each part still on a machine shows how many days it has left, with the calculation behind it, from the verified

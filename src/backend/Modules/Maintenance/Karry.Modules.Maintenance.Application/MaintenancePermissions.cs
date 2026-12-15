@@ -42,6 +42,9 @@ public static class MaintenancePermissions
     /// <summary>Verify finished work, or send it back.</summary>
     public const string WorkOrdersVerify = "maintenance.workorders.verify";
 
+    /// <summary>Keep the preventive plans: of a machine on one's sites, or (company-wide) of a machine type (US-P4-MNT-07).</summary>
+    public const string PlansManage = "maintenance.plans.manage";
+
     /// <summary>Change the company's maintenance settings, such as the ordering buffer.</summary>
     public const string SettingsManage = "maintenance.settings.manage";
 
@@ -82,6 +85,7 @@ public static class MaintenancePermissions
         new(WorkOrdersManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner),
         new(WorkOrdersWork, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic),
         new(WorkOrdersVerify, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner),
+        new(PlansManage, ScopeKind.Site, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.MaintenancePlanner),
         new(SettingsManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.MaintenancePlanner),
         new(CatalogRead, ScopeKind.Tenant, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic, Roles.Storekeeper),

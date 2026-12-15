@@ -86,6 +86,7 @@ public sealed class IsolationHost : IAsyncLifetime
         AInstallation = await SeedInstallationAsync();
         AAlert = await SeedAlertAsync();
         AWorkOrder = await SeedWorkOrderAsync();
+        APlan = await SeedPlanAsync();
         // Imports (P1.14): a validated import of A without errors (to read, commit or discard), with an issue and a preview row.
         AImport = await SeedImportAsync();
         // Field tablets (P1.15): an enrolled tablet of A on its site, to list or revoke.
@@ -166,6 +167,8 @@ public sealed class IsolationHost : IAsyncLifetime
     public Guid AAlert { get; private set; }
 
     public Guid AWorkOrder { get; private set; }
+
+    public Guid APlan { get; private set; }
 
     public Guid ACustomer { get; private set; }
 
@@ -607,6 +610,12 @@ public sealed class IsolationHost : IAsyncLifetime
             """, A.Id, AInstallation, ASite,
             $$"""{"AssetId":"{{AAsset}}","AssetCode":"ALPHA","SiteId":"{{ASite}}","PartName":"Alphapart","Position":"Alphaposition","DaysLeft":4242,"Unit":"hours","Estimated":false,"LeadTimeDays":30,"BufferDays":7,"OrderBy":"2026-01-01","Supplier":"Alphasupplier","PartNumbers":["ALPHA-PN"],"Formula":"rul-1"}""");
     }
+
+    private async Task<Guid> SeedPlanAsync() => await InsertAsync(
+        """
+        INSERT INTO maintenance.preventive_plans (id, tenant_id, name, asset_type, asset_id, site_id, tasks, is_archived, created_at)
+        VALUES ($1, $2, 'Alphaplanname', NULL, $3, $4, '[]'::jsonb, false, now())
+        """, A.Id, AAsset, ASite);
 
     private async Task<Guid> SeedWorkOrderAsync() => await InsertAsync(
         """

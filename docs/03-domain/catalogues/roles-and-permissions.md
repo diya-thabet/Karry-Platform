@@ -71,6 +71,7 @@ The matrix above is the target for the whole product. In code it is the union of
 | `maintenance.workorders.request` | site | no | Tenant Admin, Site Manager, Maintenance Planner, Mechanic | Ask for work on a machine of the site |
 | `maintenance.workorders.manage` | site | no | Tenant Admin, Site Manager, Maintenance Planner | Approve, schedule, close or cancel a work order |
 | `maintenance.workorders.work` | site | no | Tenant Admin, Site Manager, Maintenance Planner, Mechanic | Start, report on and complete a work order; a mechanic only one planned for them |
+| `maintenance.plans.manage` | site | no | Tenant Admin, Site Manager, Maintenance Planner | Keep preventive plans: of a machine on the caller's sites, or (company-wide only) of a machine type (US-P4-MNT-07) |
 | `maintenance.workorders.verify` | site | no | Tenant Admin, Site Manager, Maintenance Planner | Verify finished work, or send it back for rework |
 | `sales.customers.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Customers (US-P3-SAL-01): the weighbridge needs them to issue tickets |
 | `sales.customers.manage` | tenant | no | Tenant Admin, Commercial | Create and change customers, block them with a reason and unblock them, set their credit limit (P3.1) |

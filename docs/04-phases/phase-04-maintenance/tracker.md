@@ -23,7 +23,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | P4.3 | Remaining life engine | ✅ | [slice plan](p4.3-plan.md): the calculation (#482), verified usage and the screen (#483), failed-meter estimate (#484); severity (MNT-06) carried |
 | P4.4 | Procurement alerts | ✅ | [slice plan](p4.4-plan.md): alerts (#485), notices and escalation (#486), screen (#487), Excel purchase request (#488) |
 | P4.5 | Work orders | ✅ | [slice plan](p4.5-plan.md) (swapped with plans: a plan reads the last completed work order): domain and API (#490), costs (#491), notices (#492), list, request and steps in the portal (#493), the report of the work and the cost form (#494); not yet looked at in a real browser |
-| P4.6 | Preventive plans | 🟡 | [slice plan](p4.6-plan.md) |
+| P4.6 | Preventive plans | 🟡 | [slice plan](p4.6-plan.md): plans, tasks, intervals and the due calculation, through the API (#496) |
 | P4.7 | Mechanic flow and breakdown request | ⬜ | |
 | P4.8 | Downtime and KPIs | ⬜ | |
 | P4.9 | Grouped stops | ⬜ | |
