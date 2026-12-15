@@ -79,6 +79,8 @@ public sealed record RemainingLife
 
     public required IReadOnlyList<LifeEstimate> Estimates { get; init; }
 
+    public string FormulaVersion { get; init; } = Formula;
+
     /// <summary>The rating with the fewest days left; null when no rating gives a figure.</summary>
     public LifeEstimate? Limiting => Estimates.Where(e => e.Days is not null).MinBy(e => e.Days);
 

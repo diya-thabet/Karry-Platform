@@ -20,7 +20,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | P4.0 | Entry, carry-overs, ADR-0055 | ✅ | #474 |
 | P4.1 | Component catalogue | ✅ | [slice plan](p4.1-plan.md): module and API (#476), library and Excel import (#477), portal screens (#478) |
 | P4.2 | Installed base and achieved life | ✅ | [slice plan](p4.2-plan.md): domain and API (#480), screens on the machine page (#481) |
-| P4.3 | Remaining life engine | 🟡 | [slice plan](p4.3-plan.md): the calculation (#482); verified usage and screen next |
+| P4.3 | Remaining life engine | 🟡 | [slice plan](p4.3-plan.md): the calculation (#482), verified usage and the screen (#483); failed-meter estimate next |
 | P4.4 | Procurement alerts | ⬜ | |
 | P4.5 | Preventive plans | ⬜ | |
 | P4.6 | Work orders | ⬜ | |

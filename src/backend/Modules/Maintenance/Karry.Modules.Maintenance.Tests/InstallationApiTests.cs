@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.Modules.FieldOps.Contracts;
 using Karry.Testing;
 
 namespace Karry.Modules.Maintenance.Tests;
@@ -167,6 +168,25 @@ public sealed class InstallationApiTests(MaintenanceHost host) : IClassFixture<M
         var fitted = await SendAsync(HttpMethod.Post, Parts(shop), shop.Token, Fitting(shop));
 
         fitted.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    [Trait("Story", "US-P4-MNT-04")]
+    public async Task A_part_on_the_machine_says_how_many_days_it_has_left_and_from_what()
+    {
+        var shop = await WorkshopAsync();
+        await SendAsync(HttpMethod.Post, Parts(shop), shop.Token, Fitting(shop));
+        host.Field.Worked(shop.Machine, Enumerable.Repeat(10m, 8));
+        host.Field.Showed(shop.Machine, new MeterReadingPoint(DateTimeOffset.UtcNow.AddHours(-1), 1_100.5m));
+
+        var listed = (await Items(await SendAsync(HttpMethod.Get, Parts(shop), shop.Token))).Should().ContainSingle().Which;
+
+        var remaining = listed.GetProperty("remaining");
+        remaining.GetProperty("formulaVersion").GetString().Should().Be("rul-1");
+        var hours = remaining.GetProperty("limiting");
+        hours.GetProperty("days").GetInt32().Should().Be(15);
+        hours.GetProperty("input").GetProperty("used").GetDecimal().Should().Be(100.5m);
+        hours.GetProperty("input").GetProperty("rate").GetProperty("perDay").GetDecimal().Should().Be(10m);
     }
 
     private async Task<Workshop> WorkshopAsync(Setup? asked = null)

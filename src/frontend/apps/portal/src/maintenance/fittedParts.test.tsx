@@ -62,6 +62,19 @@ describe("parts on a machine (US-P4-MNT-02 and 03)", () => {
     expect((await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
   });
 
+  it("says how many days a part has left and shows what that came from", async () => {
+    const hours = { input: { unit: "hours", rating: 250, used: 100, rate: { perDay: 10, days: 30 } }, severity: 1, days: 15 };
+    const calendar = { input: { unit: "days", rating: 400 }, severity: 1, why: "no_reading" };
+    const fitted = fittedPart({}, { remaining: { estimates: [hours, calendar], limiting: hours, formulaVersion: "rul-1" } });
+    const panel = await renderAt(fakeApi({ permissions: mechanic, ...world, fitted: [fitted] }));
+
+    expect(await within(panel).findAllByText("Days left: 15")).not.toHaveLength(0);
+    fireEvent.click(within(panel).getByText("Show calculation"));
+
+    expect(within(panel).getByText("100 of 250 h used · 10 h a day · Days left: 15")).toBeInTheDocument();
+    expect(within(panel).getByText("no meter reading to count from")).toBeInTheDocument();
+  });
+
   it("shows the parts without any way to change them, and no cost, to someone who may only read", async () => {
     const panel = await renderAt(fakeApi({ permissions: mechanic, ...world, fitted: [fittedPart()] }));
 

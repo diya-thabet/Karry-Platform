@@ -20,6 +20,8 @@ public static class MaintenanceInfrastructure
         services.AddScoped<IInstallationStore, InstallationStore>();
         services.AddScoped<MachineRegistry>();
         services.AddScoped<FittingPlanner>();
+        services.AddScoped<MachineWork>();
+        services.AddScoped<LifeForecaster>();
         services.AddScoped<InstallationOperations>();
         services.AddScoped<IImportTarget, ComponentImport>();
         return services;

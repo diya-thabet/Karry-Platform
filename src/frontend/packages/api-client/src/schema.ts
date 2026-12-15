@@ -4159,6 +4159,16 @@ export interface components {
             version: string;
             maskedFields?: null | string[];
         };
+        /** @description A machine's usual use in a day, and how many days of work it was taken from. */
+        DailyRate: {
+            /**
+             * Format: double
+             * @description Per operating day; null below int DailyRate.FewestDays.
+             */
+            perDay?: null | number | string;
+            /** Format: int32 */
+            days: number | string;
+        };
         /** @description What the integrity dashboard shows: open flags, how they came in, and the modules' own numbers. */
         Dashboard: {
             open: components["schemas"]["FlagTally"][];
@@ -4547,6 +4557,7 @@ export interface components {
             /** @description Sensitive field `maintenance.installations.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked). */
             costCurrency?: null | string;
             removal?: null | components["schemas"]["Removal"];
+            remaining?: null | components["schemas"]["RemainingLife"];
             /** Format: uuid */
             siteId?: null | string;
             maskedFields?: null | string[];
@@ -4989,6 +5000,21 @@ export interface components {
         };
         LibraryResponse: {
             items: components["schemas"]["LibraryPart"][];
+        };
+        /** @description What one rating gives, with the figures it came from (MNT-04 AC4). */
+        LifeEstimate: {
+            input: components["schemas"]["RatedUse"];
+            /**
+             * Format: double
+             * @description How hard the material is on the part (δ); 1 when it makes no difference.
+             */
+            severity: number | string;
+            /**
+             * Format: int32
+             * @description Whole days left, rounded down; 0 when overdue, null when it cannot be told.
+             */
+            days?: null | number | string;
+            why?: null | string;
         };
         /** @description A rated life as given: a unit and an amount. */
         LifeInput: {
@@ -5731,6 +5757,20 @@ export interface components {
             /** Format: double */
             amount: number | string;
         };
+        /** @description One rating of a fitted part with what has been used of it. */
+        RatedUse: {
+            unit: string;
+            /** Format: double */
+            rating: number | string;
+            /**
+             * Format: double
+             * @description Used since the fitting, in the same unit; null when it cannot be known.
+             */
+            used?: null | number | string;
+            rate?: null | components["schemas"]["DailyRate"];
+            /** @description Why decimal? RatedUse.Used is not known (LifeReasons). */
+            unknown?: null | string;
+        };
         /** @description What a meter shows; `ReadAt` defaults to now. */
         ReadingInput: {
             /** Format: double */
@@ -5816,6 +5856,13 @@ export interface components {
         /** @description A release as the portal sends it: why the machine may run again. */
         ReleaseHold: {
             reason: null | string;
+        };
+        /** @description Remaining useful life of one part (engine §10.5): the rating that runs out first. */
+        RemainingLife: {
+            estimates: components["schemas"]["LifeEstimate"][];
+            formulaVersion?: string;
+            /** @description The rating with the fewest days left; null when no rating gives a figure. */
+            limiting?: components["schemas"]["LifeEstimate"];
         };
         /** @description A removal with what the part lasted (US-P4-MNT-03). */
         Removal: {

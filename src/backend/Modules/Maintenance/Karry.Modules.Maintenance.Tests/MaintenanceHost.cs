@@ -43,6 +43,9 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
     /// <summary>The machines the parts are fitted on.</summary>
     public FakeRegistry Registry { get; } = new();
 
+    /// <summary>What the shifts say of those machines.</summary>
+    public FakeField Field { get; } = new();
+
     /// <summary>The site a subject's role is on; company-wide when absent.</summary>
     public Dictionary<string, Guid> SiteOf { get; } = [];
 
@@ -65,6 +68,8 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IAssetDirectory>(Registry);
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterDirectory>(Registry);
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterEvents>(Registry);
+        builder.Services.AddSingleton<Karry.Modules.FieldOps.Contracts.IVerifiedUsage>(Field);
+        builder.Services.AddSingleton<Karry.Modules.FieldOps.Contracts.IShiftMeterReadings>(Field);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();
