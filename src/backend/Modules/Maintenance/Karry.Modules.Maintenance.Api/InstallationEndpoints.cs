@@ -72,7 +72,7 @@ internal static class InstallationEndpoints
         }
 
         // A part fitted with little life left is told at once, not at the next night's run.
-        await services.Alerts.RunAsync(assetId, cancellationToken).ConfigureAwait(false);
+        await services.Alerts.AfterFittingAsync(assetId, cancellationToken).ConfigureAwait(false);
         return TypedResults.Created($"/api/v1/maintenance/assets/{assetId}/components", FittedPartResponse.From(result.Value));
     }
 
@@ -85,7 +85,7 @@ internal static class InstallationEndpoints
 }
 
 /// <summary>What fitting a part needs: the operation, and the look for an alert that follows it.</summary>
-internal sealed record FittingServices([FromServices] InstallationOperations Operations, [FromServices] AlertRaiser Alerts);
+internal sealed record FittingServices([FromServices] InstallationOperations Operations, [FromServices] FittingAlert Alerts);
 
 /// <summary><c>Priceable</c>: the caller may enter what a part cost on this machine's site.</summary>
 public sealed record FittedPartListResponse(IReadOnlyList<FittedPartResponse> Items, bool Priceable);

@@ -152,6 +152,25 @@ public sealed class AlertApiTests(MaintenanceHost host) : IClassFixture<Maintena
         unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task A_fitting_is_kept_when_the_look_for_an_alert_fails_and_the_nightly_run_raises_it_later()
+    {
+        var yard = await YardAsync();
+        host.Field.Broken = true;
+        try
+        {
+            await FitAsync(yard, daysAgo: 90);
+        }
+        finally
+        {
+            host.Field.Broken = false;
+        }
+
+        (await AlertsAsync(yard)).Should().BeEmpty();
+        await host.Services.GetRequiredService<RaiseProcurementAlerts>().RunAsync(Ct);
+        (await AlertsAsync(yard)).Should().ContainSingle();
+    }
+
     private async Task<Yard> YardAsync(Guid? site = null)
     {
         var slug = $"m-{Guid.NewGuid():N}"[..20];
