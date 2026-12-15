@@ -46,6 +46,8 @@ function records(options: FakeApiOptions) {
     library: [...(options.library ?? [])],
     fitted: [...(options.fitted ?? [])],
     priceable: options.priceable ?? true,
+    alerts: structuredClone(options.alerts ?? []),
+    bufferDays: 7,
     customers: [...(options.customers ?? [])],
     products: [...(options.products ?? [])],
     trucks: [...(options.trucks ?? [])],

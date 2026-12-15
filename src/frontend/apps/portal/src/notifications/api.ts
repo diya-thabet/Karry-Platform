@@ -16,7 +16,7 @@ export const noticesPollMs = 30_000;
 export const noticeTypes = ["review.rejected", "review.escalated", "asset.unsafe", "integrity.fraud_suspected", "integrity.missing_end", "fuel.tank_variance", "report.monthly", "notifications.messages_blocked", "maintenance.part_to_order", "maintenance.order_overdue"] as const;
 
 /** The portal's pages a notice may open; another link (a tablet's page) is not followed here. */
-const portalPages = ["/review", "/assets/holds", "/assets/integrity", "/reports", "/settings/plan"] as const;
+const portalPages = ["/review", "/assets/holds", "/assets/integrity", "/reports", "/settings/plan", "/maintenance/alerts"] as const;
 
 /** The page a notice opens in the portal, or null when it belongs to another app (the tablet's history). */
 export function portalLink(link: string): (typeof portalPages)[number] | null {

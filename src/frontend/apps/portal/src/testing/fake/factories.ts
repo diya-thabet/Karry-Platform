@@ -369,3 +369,21 @@ export function fittedPart(part: Partial<components["schemas"]["FittedPart"]> = 
     ...overrides,
   };
 }
+
+/** A part to order that is already late: 16 days left, 30 to deliver and 7 of buffer (GE-12). */
+export function procurementAlert(overrides: Partial<components["schemas"]["AlertResponse"]> = {}): components["schemas"]["AlertResponse"] {
+  return {
+    id: "0192f0c1-0000-7000-8000-00000000d001",
+    status: "open",
+    figures: {
+      assetId: "0192f0c1-0000-7000-8000-00000000a001", assetCode: "PEL-01", siteId: "0192f0c1-0000-7000-8000-000000005001",
+      partName: "Bucket teeth", position: "Bucket", daysLeft: 16, unit: "hours", estimated: false, leadTimeDays: 30, bufferDays: 7,
+      orderBy: "2026-01-05", supplier: "Carrière Pièces", partNumbers: ["KP-8841"], formula: "rul-1",
+    },
+    orderReference: null,
+    dismissReason: null,
+    inStock: false,
+    raisedAt: "2026-01-02T01:40:00Z",
+    ...overrides,
+  };
+}

@@ -4,6 +4,7 @@ import { useTranslation } from "@karry/i18n";
 import { Button, Checkbox, DataTable, EmptyState, PageHeader } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
+import { AlertsReadPermission } from "./alerts";
 import { MaintenanceFeature, MaintenanceManagePermission, useParts, usePartText, type Part } from "./api";
 import { PartStatus } from "./PartStatus";
 
@@ -33,18 +34,24 @@ function Parts() {
 function PartsActions() {
   const { t } = useTranslation();
   const { can } = useAccess();
-  if (!can(MaintenanceManagePermission)) {
-    return null;
-  }
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button asChild variant="secondary">
-        <Link to="/maintenance/parts/library">{t("portal.maintenance.fromLibrary")}</Link>
-      </Button>
-      <Button asChild>
-        <Link to="/maintenance/parts/new">{t("portal.maintenance.new")}</Link>
-      </Button>
+      {can(AlertsReadPermission) && (
+        <Button asChild variant="secondary">
+          <Link to="/maintenance/alerts">{t("portal.alerts.title")}</Link>
+        </Button>
+      )}
+      {can(MaintenanceManagePermission) && (
+        <>
+          <Button asChild variant="secondary">
+            <Link to="/maintenance/parts/library">{t("portal.maintenance.fromLibrary")}</Link>
+          </Button>
+          <Button asChild>
+            <Link to="/maintenance/parts/new">{t("portal.maintenance.new")}</Link>
+          </Button>
+        </>
+      )}
     </div>
   );
 }

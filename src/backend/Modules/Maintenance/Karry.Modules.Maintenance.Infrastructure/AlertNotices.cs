@@ -12,12 +12,15 @@ namespace Karry.Modules.Maintenance.Infrastructure;
 internal sealed class AlertNotices(IEnumerable<INotices> notices)
     : IDomainEventSubscriber<ProcurementAlertRaised>, IDomainEventSubscriber<ProcurementAlertOverdue>
 {
+    /// <summary>The portal page a notice opens.</summary>
+    private const string Page = "/maintenance/alerts";
+
     public Task HandleAsync(ProcurementAlertRaised domainEvent, DomainEventContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         var figures = domainEvent.Figures;
         var notice = new Notice(
-            context.MessageId, NoticeTypes.PartToOrder, Words(domainEvent.AlertId, figures), $"/assets/{figures.AssetId:D}", domainEvent.SiteId);
+            context.MessageId, NoticeTypes.PartToOrder, Words(domainEvent.AlertId, figures), Page, domainEvent.SiteId);
         return PublishAsync(context, notice, cancellationToken);
     }
 
@@ -26,7 +29,7 @@ internal sealed class AlertNotices(IEnumerable<INotices> notices)
         ArgumentNullException.ThrowIfNull(domainEvent);
         var figures = domainEvent.Figures;
         var notice = new Notice(
-            context.MessageId, NoticeTypes.OrderOverdue, Words(domainEvent.AlertId, figures), $"/assets/{figures.AssetId:D}", domainEvent.SiteId);
+            context.MessageId, NoticeTypes.OrderOverdue, Words(domainEvent.AlertId, figures), Page, domainEvent.SiteId);
         return PublishAsync(context, notice, cancellationToken);
     }
 
