@@ -13,6 +13,11 @@ public sealed record MeterSummary(Guid MeterId, Guid AssetId, string AssetCode, 
 {
     /// <summary>The site the machine was on at <paramref name="instant"/>, or null before its first assignment.</summary>
     public Guid? SiteAt(DateTimeOffset instant) => Sites.LastOrDefault(s => s.From <= instant)?.SiteId;
+
+    /// <summary>The value the office last recorded for the meter, and when it was read.</summary>
+    public decimal? LastValue { get; init; }
+
+    public DateTimeOffset? LastReadAt { get; init; }
 }
 
 /// <summary>The current tenant's meters, for other modules (field entries). Read in the caller's unit of work (RLS).</summary>

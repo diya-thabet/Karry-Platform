@@ -1205,6 +1205,7 @@
         "dependencies": {
           "Karry.BuildingBlocks": "[1.0.0, )",
           "Karry.Modules.Assets.Contracts": "[1.0.0, )",
+          "Karry.Modules.FieldOps.Contracts": "[1.0.0, )",
           "Karry.Modules.Maintenance.Domain": "[1.0.0, )"
         }
       },

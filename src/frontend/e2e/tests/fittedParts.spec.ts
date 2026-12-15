@@ -27,6 +27,8 @@ test.describe("parts on a machine (P4.2, US-P4-MNT-02)", () => {
     await panel.getByRole("textbox", { name: "Emplacement" }).fill(position);
     await panel.getByRole("button", { name: "Enregistrer la pose" }).click();
     await expect(panel.getByRole("cell", { name: position, exact: true })).toBeVisible();
+    await panel.getByRole("row", { name: position }).getByText("Voir le calcul").click();
+    await expect(panel.getByRole("row", { name: position })).toContainText("250");
 
     await panel.getByRole("button", { name: `Déposer ${name} (${position})` }).click();
     await panel.getByRole("button", { name: "Enregistrer la dépose" }).click();

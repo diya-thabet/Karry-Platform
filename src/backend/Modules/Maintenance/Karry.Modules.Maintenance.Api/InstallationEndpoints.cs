@@ -47,13 +47,19 @@ internal static class InstallationEndpoints
     }
 
     private static async Task<Results<Ok<FittedPartListResponse>, ProblemHttpResult>> ListAsync(
-        Guid assetId, [FromServices] InstallationOperations operations, CancellationToken cancellationToken)
+        Guid assetId, [FromServices] InstallationOperations operations, [FromServices] LifeForecaster forecaster, CancellationToken cancellationToken)
     {
         var result = await operations.ListAsync(assetId, cancellationToken).ConfigureAwait(false);
-        return result.IsSuccess
-            ? TypedResults.Ok(new FittedPartListResponse(
-                [.. result.Value.Installations.Select(i => FittedPartResponse.From(new PartOnMachine(i, result.Value.SiteId)))], result.Value.Priceable))
-            : result.Error.ToProblem();
+        if (!result.IsSuccess)
+        {
+            return result.Error.ToProblem();
+        }
+
+        var parts = result.Value;
+        var remaining = await forecaster.OfAsync(assetId, parts.Installations, cancellationToken).ConfigureAwait(false);
+        return TypedResults.Ok(new FittedPartListResponse(
+            [.. parts.Installations.Select(i => FittedPartResponse.From(new PartOnMachine(i, parts.SiteId)) with { Remaining = remaining.GetValueOrDefault(i.Id) })],
+            parts.Priceable));
     }
 
     private static async Task<Results<Created<FittedPartResponse>, ProblemHttpResult>> InstallAsync(
@@ -90,6 +96,9 @@ public sealed record FittedPartResponse : ISiteScoped
     public string? CostCurrency { get; init; }
 
     public Removal? Removal { get; init; }
+
+    /// <summary>How long the part has left, on the list of a machine's parts, while it is on.</summary>
+    public RemainingLife? Remaining { get; init; }
 
     public Guid? SiteId { get; init; }
 

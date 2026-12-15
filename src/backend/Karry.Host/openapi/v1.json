@@ -18275,6 +18275,33 @@
         },
         "description": "A customer. `AllowedSiteIds` empty means every site; `CreditLimit` is the sensitive field\n`sales.customers.credit-limit` (absent and listed in `maskedFields` for roles that may not read it)."
       },
+      "DailyRate": {
+        "required": [
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "perDay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Per operating day; null below int DailyRate.FewestDays.",
+            "format": "double"
+          },
+          "days": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "A machine's usual use in a day, and how many days of work it was taken from."
+      },
       "Dashboard": {
         "required": [
           "open",
@@ -19638,6 +19665,17 @@
               },
               {
                 "$ref": "#/components/schemas/Removal"
+              }
+            ]
+          },
+          "remaining": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How long the part has left, on the list of a machine's parts, while it is on.",
+                "$ref": "#/components/schemas/RemainingLife"
               }
             ]
           },
@@ -21181,6 +21219,44 @@
             }
           }
         }
+      },
+      "LifeEstimate": {
+        "required": [
+          "input",
+          "severity"
+        ],
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/RatedUse"
+          },
+          "severity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "How hard the material is on the part (δ); 1 when it makes no difference.",
+            "format": "double"
+          },
+          "days": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Whole days left, rounded down; 0 when overdue, null when it cannot be told.",
+            "format": "int32"
+          },
+          "why": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What one rating gives, with the figures it came from (MNT-04 AC4)."
       },
       "LifeInput": {
         "required": [
@@ -23893,6 +23969,54 @@
         },
         "description": "How long a part lasts in one unit: engine hours, kilometres, days, or tonnes processed."
       },
+      "RatedUse": {
+        "required": [
+          "unit",
+          "rating"
+        ],
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string"
+          },
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "used": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Used since the fitting, in the same unit; null when it cannot be known.",
+            "format": "double"
+          },
+          "rate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DailyRate"
+              }
+            ]
+          },
+          "unknown": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why decimal? RatedUse.Used is not known (LifeReasons)."
+          }
+        },
+        "description": "One rating of a fitted part with what has been used of it."
+      },
       "ReadingInput": {
         "required": [
           "value",
@@ -24191,6 +24315,28 @@
           }
         },
         "description": "A release as the portal sends it: why the machine may run again."
+      },
+      "RemainingLife": {
+        "required": [
+          "estimates"
+        ],
+        "type": "object",
+        "properties": {
+          "estimates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LifeEstimate"
+            }
+          },
+          "formulaVersion": {
+            "type": "string"
+          },
+          "limiting": {
+            "description": "The rating with the fewest days left; null when no rating gives a figure.",
+            "$ref": "#/components/schemas/LifeEstimate"
+          }
+        },
+        "description": "Remaining useful life of one part (engine §10.5): the rating that runs out first."
       },
       "Removal": {
         "required": [

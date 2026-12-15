@@ -21,6 +21,7 @@ public static class FieldOpsInfrastructure
         // A shift's entries for documents (the shift report, ADR-0040).
         services.AddScoped<Contracts.IShiftEntriesOfShift, ShiftEntriesOfShift>();
         services.AddScoped<Contracts.IShiftMeterReadings, ShiftMeterReadings>();
+        services.AddScoped<Contracts.IVerifiedUsage, VerifiedUsage>();
         services.AddScoped<EntryReading>();
         services.AddScoped<IOpenSegments, OpenSegments>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.AssetMarkedUnsafe>, HoldNotices>();

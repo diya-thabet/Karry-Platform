@@ -48,6 +48,7 @@ public sealed partial class MaskingSuite : IDisposable
         ["LifeInput.amount"] = "How long a part lasts in hours, kilometres, days or tonnes, not a price or any money.",
         ["RatedLife.amount"] = "The same rated life, as the catalogue answers it.",
         ["AchievedLife.amount"] = "How long a part lasted, in hours, kilometres or days, not a price or any money.",
+        ["RatedUse.rate"] = "A machine's usual hours or kilometres a day, not a price.",
         ["ConsumptionLine.rate"] = "A machine's fuel burnt per hour or per kilometre, not a price or any money.",
         ["IntervalPoint.rate"] = "The same burn rate, as a point of the fuel dashboard.",
         ["TypeRate.rate"] = "The burn rate of a machine type, not a price or any money.",

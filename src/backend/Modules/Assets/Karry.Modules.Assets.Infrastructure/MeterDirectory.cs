@@ -36,7 +36,11 @@ internal sealed class MeterDirectory(AssetsDbContext db) : IMeterDirectory
 
     private static MeterSummary Summary(Meter meter, Asset asset) => new(
         meter.Id.Value, asset.Id.Value, asset.Code, AssetRules.MeterKindCode(meter.Kind), MeterRules.StatusCode(meter.Status),
-        [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))]);
+        [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))])
+    {
+        LastValue = meter.LastValue,
+        LastReadAt = meter.LastReadAt,
+    };
 }
 
 /// <summary>Meter events for other modules (ADR-0036 §5), oldest first.</summary>

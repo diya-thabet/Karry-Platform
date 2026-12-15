@@ -6,6 +6,7 @@ import type { Asset } from "../assets/api";
 import { MaintenanceFeature, usePartText } from "./api";
 import { FitPartForm } from "./FitPartForm";
 import { InstallationsManagePermission, InstallationsReadPermission, ratedShare, useFittedParts, type FittedPart } from "./installed";
+import { Remaining } from "./Remaining";
 import { TakeOffForm } from "./TakeOffForm";
 
 /** The wear parts on a machine, for those who may see them and whose plan has maintenance. */
@@ -87,6 +88,7 @@ function FittedTable({ rows, loading, takeOff }: { rows: FittedPart[]; loading: 
     { key: "fitted", header: t("portal.installed.fittedOn"), cell: (row: FittedPart) => text.day(row.part.installedAt) },
     { key: "rated", header: t("portal.installed.rated"), cell: (row: FittedPart) => text.lives(row.part.ratedLives) },
     { key: "state", header: t("portal.installed.state"), cell: (row: FittedPart) => text.state(row) },
+    { key: "left", header: t("portal.installed.left"), cell: (row: FittedPart) => <Remaining fitted={row} /> },
     { key: "lasted", header: t("portal.installed.lasted"), cell: (row: FittedPart) => <Lasted fitted={row} /> },
     ...(priced ? [{ key: "cost", header: t("portal.installed.cost"), cell: (row: FittedPart) => text.money(row) }] : []),
     ...(takeOff ? [{
