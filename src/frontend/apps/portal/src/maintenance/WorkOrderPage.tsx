@@ -9,7 +9,7 @@ import { WorkCostsPanel } from "./WorkCostsPanel";
 import { WorkReportPanel } from "./WorkReportPanel";
 import { WorkOrderActions } from "./WorkOrderActions";
 import { PriorityChip, WorkOrderStatusChip } from "./WorkOrderChips";
-import { usePeople, useWorkOrder, type WorkOrder } from "./workOrders";
+import { useMechanics, useWorkOrder, type WorkOrder } from "./workOrders";
 
 /** One work order: what is asked, when it is planned and by whom, the checklist, and the steps one may take. */
 export function WorkOrderPage({ workOrderId }: { workOrderId: string }) {
@@ -47,8 +47,8 @@ function Details({ workOrderId }: { workOrderId: string }) {
 
 function Facts({ order }: { order: WorkOrder }) {
   const { t, i18n } = useTranslation();
-  const people = usePeople();
-  const names = new Map((people.data ?? []).map((person) => [person.subject, person.name]));
+  const mechanics = useMechanics(order.id);
+  const names = new Map((mechanics.data?.planned ?? []).map((person) => [person.subject, person.name]));
   const at = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const rows: [string, React.ReactNode][] = [
     [t("portal.workOrders.state"), <WorkOrderStatusChip key="s" order={order} />],

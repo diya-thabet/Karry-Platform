@@ -1688,6 +1688,7 @@
   "errors.maintenance.workorder_action_invalid": "الإجراء هو اعتماد أو جدولة أو بدء أو إنهاء أو تحقق أو إعادة عمل أو إغلاق أو إلغاء.",
   "errors.maintenance.workorder_reason_required": "اذكر السبب في 1000 حرف على الأكثر.",
   "errors.maintenance.workorder_plan_invalid": "خطط لبداية قبل النهاية، ولميكانيكي واحد إلى 10.",
+  "errors.maintenance.workorder_mechanic_not_allowed": "أحد الميكانيكيين لا يستطيع العمل في هذا الموقع. اختر من القائمة.",
   "errors.maintenance.workorder_report_invalid": "مهام التقرير وساعاته وقطعه غير صالحة.",
   "errors.maintenance.workorder_step_refused": "لا يسمح أمر العمل بذلك في حالته الحالية.",
   "errors.maintenance.workorder_tasks_open": "يجب إنجاز كل مهمة أولاً.",

@@ -18,6 +18,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   those who may see costs (#491). The site's mechanics are told of scheduled work, and its planners and managers of
   finished work to verify (#492).
   The portal lists the work orders under Maintenance, asks for new ones and moves them through their steps (#493); the mechanics report what was done and those who may see costs enter and read them (#494).
+  Work is planned only for people who may do work on the site: the picker offers exactly those, and scheduling refuses anyone else (#495).
 - A failed meter no longer stops the days-left figure: it is estimated from the machine's usual day and the site's
   working days since, and marked as an estimate (#484).
 - Each part still on a machine shows how many days it has left, with the calculation behind it, from the verified

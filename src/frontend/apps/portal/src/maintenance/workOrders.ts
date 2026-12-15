@@ -54,13 +54,13 @@ export function plannedInstant(value: string): string | null {
 const workOrdersKey = ["maintenance", "work-orders"] as const;
 const workOrderKey = (id: string) => [...workOrdersKey, id] as const;
 
-export function useWorkOrders(status: string, assetId: string) {
+export function useWorkOrders(filter: { status: string; assetId: string }) {
   const api = useApi();
   const { can } = useAccess();
   return useQuery({
-    queryKey: [...workOrdersKey, { status, assetId }],
+    queryKey: [...workOrdersKey, filter],
     queryFn: async () => (await api.GET("/api/v1/maintenance/work-orders", {
-      params: { query: { ...(status ? { status } : {}), ...(assetId ? { assetId } : {}) } },
+      params: { query: { ...(filter.status ? { status: filter.status } : {}), ...(filter.assetId ? { assetId: filter.assetId } : {}) } },
     })).data?.items ?? [],
     enabled: can(WorkOrdersReadPermission),
   });
@@ -76,13 +76,13 @@ export function useWorkOrder(id: string) {
   });
 }
 
-/** The company's people, by name, to plan work for. */
-export function usePeople() {
+/** The mechanics a work order is planned for, by name, and for a planner those it may be planned for. */
+export function useMechanics(workOrderId: string) {
   const api = useApi();
   const { can } = useAccess();
   return useQuery({
-    queryKey: [...workOrdersKey, "people"],
-    queryFn: async () => (await api.GET("/api/v1/maintenance/work-orders/people", {})).data?.items ?? [],
+    queryKey: [...workOrdersKey, workOrderId, "mechanics"],
+    queryFn: async () => (await api.GET("/api/v1/maintenance/work-orders/{workOrderId}/mechanics", { params: { path: { workOrderId } } })).data ?? { planned: [], candidates: [] },
     enabled: can(WorkOrdersReadPermission),
   });
 }

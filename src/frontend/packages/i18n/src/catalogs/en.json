@@ -1688,6 +1688,7 @@
   "errors.maintenance.workorder_action_invalid": "The action is approve, schedule, start, complete, verify, rework, close or cancel.",
   "errors.maintenance.workorder_reason_required": "Say why, in 1000 characters at most.",
   "errors.maintenance.workorder_plan_invalid": "Plan a start before an end, and one to 10 mechanics.",
+  "errors.maintenance.workorder_mechanic_not_allowed": "One of the mechanics may not do work on this site. Choose from the list.",
   "errors.maintenance.workorder_report_invalid": "The tasks, hours and parts of the report are not valid.",
   "errors.maintenance.workorder_step_refused": "The work order cannot do this from the state it is in.",
   "errors.maintenance.workorder_tasks_open": "Every task has to be done first.",

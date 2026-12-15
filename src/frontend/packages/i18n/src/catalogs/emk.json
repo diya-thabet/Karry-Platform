@@ -1688,6 +1688,7 @@
   "errors.maintenance.workorder_action_invalid": "Kɛwale ye sɔn, labɛn, daminɛ, ban, lajɛ, segin, datugu walima dabila ye.",
   "errors.maintenance.workorder_reason_required": "A fɔ mun na, sɛbɛn 1000 laban.",
   "errors.maintenance.workorder_plan_invalid": "Daminɛ labɛn sanni laban, ka mekanisiyɛn 1 ka se 10 sugandi.",
+  "errors.maintenance.workorder_mechanic_not_allowed": "Mekanisiyɛn dɔ tɛ se ka baara kɛ nin yɔrɔ la. A sugandi lisɛ kɔnɔ.",
   "errors.maintenance.workorder_report_invalid": "Baara, waati ni minɛn minnu bɛ ɲɛfɔli kɔnɔ, olu tɛ ɲi.",
   "errors.maintenance.workorder_step_refused": "Baara ɲɛfɔlan tɛ se ka nin kɛ sisan cogo la.",
   "errors.maintenance.workorder_tasks_open": "Baara bɛɛ ka kan ka kɛ fɔlɔ.",

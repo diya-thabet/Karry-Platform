@@ -25,16 +25,24 @@ internal static class WorkOrderEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithName("ListWorkOrders");
 
-        endpoints.MapGet("/work-orders/people", PeopleAsync)
-            .RequirePermission(MaintenancePermissions.WorkOrdersRead)
-            .RequiresFeature(Features.Maintenance)
-            .WithName("ListWorkPeople");
-
         endpoints.MapGet("/work-orders/{workOrderId:guid}", GetAsync)
             .RequirePermission(MaintenancePermissions.WorkOrdersRead)
             .RequiresFeature(Features.Maintenance)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetWorkOrder");
+
+        // Deprecated: the first version of the picker. Kept (removing a route breaks the contract) but only for those who plan
+        // work; use the mechanics of the work order. Removed with the next version of the contract.
+        endpoints.MapGet("/work-orders/people", PeopleAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersManage)
+            .RequiresFeature(Features.Maintenance)
+            .WithName("ListWorkPeople");
+
+        endpoints.MapGet("/work-orders/{workOrderId:guid}/mechanics", MechanicsAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersRead)
+            .RequiresFeature(Features.Maintenance)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("ListWorkMechanics");
 
         endpoints.MapPost("/work-orders", RequestAsync)
             .RequirePermission(MaintenancePermissions.WorkOrdersRequest)
@@ -88,8 +96,16 @@ internal static class WorkOrderEndpoints
         return TypedResults.Ok(new WorkOrderListResponse([.. found.Select(services.Respond)]));
     }
 
-    private static async Task<Ok<WorkPeopleResponse>> PeopleAsync([FromServices] WorkPeople people, CancellationToken cancellationToken) =>
-        TypedResults.Ok(new WorkPeopleResponse(await people.EveryoneAsync(cancellationToken).ConfigureAwait(false)));
+    private static async Task<Ok<WorkPeopleResponse>> PeopleAsync([FromServices] WorkMechanics mechanics, CancellationToken cancellationToken) =>
+        TypedResults.Ok(new WorkPeopleResponse(await mechanics.EveryoneAsync(cancellationToken).ConfigureAwait(false)));
+
+    /// <summary>The mechanics the work order is planned for, by name, and for a planner those it may be planned for.</summary>
+    private static async Task<Results<Ok<WorkMechanicsResponse>, ProblemHttpResult>> MechanicsAsync(
+        Guid workOrderId, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken)
+    {
+        var found = await services.Operations.MechanicsAsync(new WorkOrderId(workOrderId), cancellationToken).ConfigureAwait(false);
+        return found.IsSuccess ? TypedResults.Ok(new WorkMechanicsResponse(found.Value.Planned, found.Value.Candidates)) : found.Error.ToProblem();
+    }
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> GetAsync(
         Guid workOrderId, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
@@ -129,6 +145,8 @@ internal sealed record WorkOrderServices([FromServices] WorkOrderOperations Oper
 internal sealed record WorkOrderListQuery([FromQuery(Name = "status")] string? Status, [FromQuery(Name = "assetId")] Guid? AssetId);
 
 public sealed record WorkPeopleResponse(IReadOnlyList<WorkPerson> Items);
+
+public sealed record WorkMechanicsResponse(IReadOnlyList<WorkPerson> Planned, IReadOnlyList<WorkPerson> Candidates);
 
 public sealed record WorkOrderListResponse(IReadOnlyList<WorkOrderResponse> Items);
 

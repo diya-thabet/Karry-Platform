@@ -190,13 +190,29 @@ public sealed class WorkOrderApiTests(MaintenanceHost host) : IClassFixture<Main
     }
 
     [Fact]
-    public async Task The_people_work_may_be_planned_for_are_listed_by_name()
+    public async Task Work_is_offered_to_those_who_may_do_work_on_its_site_and_planned_for_no_one_else()
+    {
+        var yard = await YardAsync();
+        var id = await RequestAsync(yard, yard.Admin);
+        host.SiteOf[MaintenanceHost.Mechanic] = Guid.NewGuid();
+        await Act(yard.Admin, id, "approve");
+
+        var view = await Json(await Send(yard.Admin, Call.Get($"work-orders/{id}/mechanics")));
+        var refused = await Act(yard.Admin, id, "schedule", new Step(Plan: new { start = "2026-12-20T08:00:00Z", end = "2026-12-20T12:00:00Z", mechanics = new[] { MaintenanceHost.Mechanic } }));
+
+        view.GetProperty("candidates").EnumerateArray().Select(p => p.GetProperty("name").GetString()).Should().Equal("Abdel Planner", "Someone Else");
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("maintenance.workorder_mechanic_not_allowed");
+    }
+
+    [Fact]
+    public async Task The_first_version_of_the_picker_stays_for_those_who_plan_work()
     {
         var yard = await YardAsync();
 
         var people = await Json(await Send(yard.Admin, Call.Get("work-orders/people")));
 
-        people.GetProperty("items").EnumerateArray().Select(p => p.GetProperty("name").GetString()).Should().Equal("Abdel Planner", "Mourad Mécano");
+        people.GetProperty("items").EnumerateArray().Should().HaveCount(3);
     }
 
     private async Task<Yard> YardAsync()

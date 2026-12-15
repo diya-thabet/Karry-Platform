@@ -84,7 +84,7 @@ function alertRoutes(s: FakeState): Route[] {
 }
 
 const workOrdersPath = /^\/api\/v1\/maintenance\/work-orders$/;
-const workPeoplePath = /^\/api\/v1\/maintenance\/work-orders\/people$/;
+const workMechanicsPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/mechanics$/;
 const workOrderPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)$/;
 const workReportPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/report$/;
 const workCostsPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/costs$/;
@@ -97,7 +97,10 @@ const reached: Record<string, string> = {
 
 /** Work orders (US-P4-MNT-08): asked for, then moved by their steps. */
 function workOrderRoutes(s: FakeState): Route[] {
-  const people = on("GET", workPeoplePath, () => json(200, { items: s.people }));
+  const mechanics = on("GET", workMechanicsPath, (_, [id]) => {
+    const planned = s.workOrders.find((o) => o.id === id)?.plan?.mechanics ?? [];
+    return json(200, { planned: s.people.filter((p) => planned.includes(p.subject)), candidates: s.people });
+  });
 
   const list = on("GET", workOrdersPath, ({ url }) => {
     const status = url.searchParams.get("status");
@@ -109,6 +112,11 @@ function workOrderRoutes(s: FakeState): Route[] {
     return found ? json(200, found) : problem(404, "maintenance.workorder_not_found");
   });
 
+  return [mechanics, list, one, ...workStepRoutes(s), ...workDoneRoutes(s)];
+}
+
+/** Asking for work, and moving a work order by its steps. */
+function workStepRoutes(s: FakeState): Route[] {
   const ask = on("POST", workOrdersPath, ({ body }) => {
     const input = body as components["schemas"]["RequestWorkInput"];
     const made = workOrder({
@@ -133,7 +141,7 @@ function workOrderRoutes(s: FakeState): Route[] {
     return json(200, found);
   });
 
-  return [people, list, one, ask, act, ...workDoneRoutes(s)];
+  return [ask, act];
 }
 
 /** What was done on a work order and what it cost. */

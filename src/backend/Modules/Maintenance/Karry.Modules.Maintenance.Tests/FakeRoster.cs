@@ -6,5 +6,5 @@ namespace Karry.Modules.Maintenance.Tests;
 public sealed class FakeRoster : IUserRoster
 {
     public Task<IReadOnlyDictionary<string, string>> EveryoneAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string> { [MaintenanceHost.Mechanic] = "Mourad Mécano", ["abdel"] = "Abdel Planner" });
+        Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string> { [MaintenanceHost.Mechanic] = "Mourad Mécano", ["abdel"] = "Abdel Planner", ["someone-else"] = "Someone Else" });
 }

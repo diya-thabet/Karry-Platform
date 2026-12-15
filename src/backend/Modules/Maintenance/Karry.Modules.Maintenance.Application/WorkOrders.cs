@@ -71,8 +71,11 @@ public sealed record WorkCostsInput
 public sealed record WorkReportInput(IReadOnlyList<int>? DoneTasks, IReadOnlyList<WorkLabourInput>? Labour, IReadOnlyList<WorkPartInput>? Parts);
 
 /// <summary>US-P4-MNT-08: work orders, site by site, each step in the ledger under a person's name.</summary>
+/// <summary>The mechanics a work order names, and those it may be planned for.</summary>
+public sealed record WorkMechanicsView(IReadOnlyList<WorkPerson> Planned, IReadOnlyList<WorkPerson> Candidates);
+
 public sealed class WorkOrderOperations(
-    IWorkOrderStore store, WorkRequests requests, WorkOrderAccess access)
+    IWorkOrderStore store, WorkRequests requests, WorkOrderAccess access, WorkMechanics mechanics)
 {
     private const int Attempts = 5;
 
@@ -120,6 +123,11 @@ public sealed class WorkOrderOperations(
     {
         ArgumentNullException.ThrowIfNull(input);
         var step = new WorkStep(input.Action?.Trim().ToLowerInvariant() ?? "", input.Reason, PlanOf(input.Plan));
+        if (await PlanRefusalAsync(id, step, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
         return await ChangeAsync(id, step.Action, order => order.Take(access.Me, step), cancellationToken).ConfigureAwait(false);
     }
 
@@ -146,6 +154,35 @@ public sealed class WorkOrderOperations(
             ExternalCost = input.ExternalCost ?? 0m,
         };
         return await ChangeAsync(id, WorkOrderAccess.Costing, order => order.Cost(access.Me, costs), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The mechanics a plan names, when each may do work where the work order is.</summary>
+    private async Task<Error?> PlanRefusalAsync(WorkOrderId id, WorkStep step, CancellationToken cancellationToken)
+    {
+        if (step is not { Action: "schedule", Plan: { } plan })
+        {
+            return null;
+        }
+
+        var order = await store.FindAsync(id, cancellationToken).ConfigureAwait(false);
+        return order is null || access.Refused(order, step.Action) is not null
+            ? null
+            : await mechanics.RefusalAsync(plan.Mechanics, order.SiteId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Who the work order's plan names, and, for a planner, who else it may be planned for.</summary>
+    public async Task<Result<WorkMechanicsView>> MechanicsAsync(WorkOrderId id, CancellationToken cancellationToken)
+    {
+        var found = await GetAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!found.IsSuccess)
+        {
+            return found.Error;
+        }
+
+        var order = found.Value;
+        return new WorkMechanicsView(
+            await mechanics.NamedAsync(order.Plan?.Mechanics ?? [], cancellationToken).ConfigureAwait(false),
+            access.MayManage(order) ? await mechanics.CandidatesAsync(order.SiteId, cancellationToken).ConfigureAwait(false) : []);
     }
 
     private static WorkPlan? PlanOf(WorkPlanInput? plan) =>

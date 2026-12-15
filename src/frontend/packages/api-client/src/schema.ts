@@ -1300,6 +1300,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/work-orders/{workOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetWorkOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders/people": {
         parameters: {
             query?: never;
@@ -1316,14 +1332,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/maintenance/work-orders/{workOrderId}": {
+    "/api/v1/maintenance/work-orders/{workOrderId}/mechanics": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["GetWorkOrder"];
+        get: operations["ListWorkMechanics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7020,6 +7036,10 @@ export interface components {
             /** Format: double */
             hours: null | number | string;
         };
+        WorkMechanicsResponse: {
+            planned: components["schemas"]["WorkPerson"][];
+            candidates: components["schemas"]["WorkPerson"][];
+        };
         WorkOrderListResponse: {
             items: components["schemas"]["WorkOrderResponse"][];
         };
@@ -11987,6 +12007,37 @@ export interface operations {
             };
         };
     };
+    GetWorkOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOrderResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListWorkPeople: {
         parameters: {
             query?: never;
@@ -12007,7 +12058,7 @@ export interface operations {
             };
         };
     };
-    GetWorkOrder: {
+    ListWorkMechanics: {
         parameters: {
             query?: never;
             header?: never;
@@ -12024,7 +12075,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkOrderResponse"];
+                    "application/json": components["schemas"]["WorkMechanicsResponse"];
                 };
             };
             /** @description Not Found */
