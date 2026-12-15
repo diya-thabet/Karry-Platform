@@ -24007,6 +24007,10 @@
               }
             ]
           },
+          "estimated": {
+            "type": "boolean",
+            "description": "Part of decimal? RatedUse.Used was not measured: the meter has failed."
+          },
           "unknown": {
             "type": [
               "null",

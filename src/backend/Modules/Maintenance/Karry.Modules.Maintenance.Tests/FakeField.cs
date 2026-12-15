@@ -1,11 +1,16 @@
 using System.Collections.Concurrent;
 using Karry.Modules.FieldOps.Contracts;
+using Karry.Modules.Organization.Contracts;
 
 namespace Karry.Modules.Maintenance.Tests;
 
 /// <summary>What the shifts say of a machine: its verified days and the last value one wrote down.</summary>
-public sealed class FakeField : IVerifiedUsage, IShiftMeterReadings
+public sealed class FakeField : IVerifiedUsage, IShiftMeterReadings, IWorkingDays
 {
+    /// <summary>Every date is a working day.</summary>
+    public Task<int> CountAsync(Guid siteId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+        Task.FromResult(Math.Max(0, to.DayNumber - from.DayNumber + 1));
+
     private readonly ConcurrentDictionary<Guid, IReadOnlyList<DayUsage>> days = new();
     private readonly ConcurrentDictionary<Guid, MeterReadingPoint> shown = new();
 

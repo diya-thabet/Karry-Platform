@@ -1122,6 +1122,7 @@
   "portal.settings.materialsHint": "Materials of the company with their densities, and conversions between tonnes and m³.",
   "portal.settings.checklistsHint": "What operators check before starting a machine",
   "portal.nav.maintenance": "Maintenance",
+  "portal.installed.estimatedUse": "estimated because the meter is failed",
   "portal.installed.left": "Time left",
   "portal.installed.days": "Days left: {days}",
   "portal.installed.cannotTell": "Cannot tell yet",

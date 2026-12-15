@@ -29,9 +29,14 @@ function Headline({ limiting }: { limiting: Estimate | undefined }) {
     return <span className="text-text-muted">{t("portal.installed.cannotTell")}</span>;
   }
 
-  return limiting.why === "overdue"
-    ? <span className="font-semibold">{t("portal.installed.why.overdue")}</span>
-    : <span className="font-semibold">{t("portal.installed.days", { days: Number(limiting.days) })}</span>;
+  return (
+    <span className="flex flex-col">
+      <span className="font-semibold">
+        {limiting.why === "overdue" ? t("portal.installed.why.overdue") : t("portal.installed.days", { days: Number(limiting.days) })}
+      </span>
+      {limiting.input.estimated && <span className="text-sm text-text-muted">{t("portal.installed.estimated")}</span>}
+    </span>
+  );
 }
 
 /** One rating: what was used of it, the usual day, and what they give or why they give nothing. */
@@ -43,6 +48,7 @@ function Calculation({ estimate }: { estimate: Estimate }) {
   const perDay = rate?.perDay == null ? null : Number(rate.perDay);
   const lines = [
     used == null ? null : t("portal.installed.usedOf", { used: number.format(Number(used)), rating: number.format(Number(rating)), unit }),
+    estimate.input.estimated ? t("portal.installed.estimatedUse") : null,
     perDay === null ? null : t("portal.installed.perDay", { rate: number.format(perDay), unit }),
     Number(estimate.severity) === 1 ? null : t("portal.installed.severity", { severity: number.format(Number(estimate.severity)) }),
     estimate.why ? t(`portal.installed.why.${estimate.why}`) : t("portal.installed.days", { days: Number(estimate.days) }),

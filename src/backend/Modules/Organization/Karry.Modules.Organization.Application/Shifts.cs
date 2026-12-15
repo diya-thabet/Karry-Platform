@@ -51,8 +51,21 @@ public interface IShiftStore
 }
 
 /// <summary>The shift of a site an instant belongs to, for other modules (ADR-0034 §2).</summary>
-public sealed class ShiftResolution(ISiteStore sites, IShiftStore store) : IShiftCalendar, ISiteHours
+public sealed class ShiftResolution(ISiteStore sites, IShiftStore store) : IShiftCalendar, ISiteHours, IWorkingDays
 {
+    public async Task<int> CountAsync(Guid siteId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        if (from > to || await sites.FindAsync(new SiteId(siteId), cancellationToken).ConfigureAwait(false) is not { } site)
+        {
+            return 0;
+        }
+
+        var patterns = await store.PatternsAsync(site.Id, cancellationToken).ConfigureAwait(false);
+        var days = await store.NonWorkingDaysAsync(site.Id, from, to, cancellationToken).ConfigureAwait(false);
+        var shifts = ShiftCalendar.Compute(site.TimeZone, [.. patterns.Select(p => (p.EffectiveFrom, p.Shifts))], days.Select(d => d.Date).ToHashSet(), from, to);
+        return shifts.Select(shift => shift.Date).Distinct().Count();
+    }
+
     public async Task<bool?> OpenAtAsync(Guid siteId, DateTimeOffset instant, TimeSpan margin, CancellationToken cancellationToken)
     {
         if (await sites.FindAsync(new SiteId(siteId), cancellationToken).ConfigureAwait(false) is not { } site)

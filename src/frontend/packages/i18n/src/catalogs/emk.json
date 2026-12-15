@@ -1122,6 +1122,7 @@
   "portal.settings.materialsHint": "Sosiyete ka fɛnlu ni u girinyalu, ani tɔni ni m³ falenni.",
   "portal.settings.checklistsHint": "Mun ye lajɛ sani masin ye daminɛ",
   "portal.nav.maintenance": "Ladilan",
+  "portal.installed.estimatedUse": "jateminɛ don, jatelan tiɲɛnen kama",
   "portal.installed.left": "Waati tolen",
   "portal.installed.days": "Tile tolen: {days}",
   "portal.installed.cannotTell": "A tɛ se ka dɔn fɔlɔ",

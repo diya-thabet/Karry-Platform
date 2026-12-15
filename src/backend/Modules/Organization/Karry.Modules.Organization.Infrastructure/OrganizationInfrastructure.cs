@@ -31,6 +31,7 @@ public static class OrganizationInfrastructure
         services.AddScoped<ISiteDirectory, SiteDirectory>();
         services.AddScoped<IShiftCalendar, ShiftResolution>();
         services.AddScoped<ISiteHours, ShiftResolution>();
+        services.AddScoped<IWorkingDays, ShiftResolution>();
         services.AddScoped<ISiteGeofence, SiteGeofence>();
         services.AddScoped<IImportTarget, SiteImport>();
         services.AddScoped<BuildingBlocks.Sync.ISyncSource, OrganizationSync>();

@@ -70,6 +70,7 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterEvents>(Registry);
         builder.Services.AddSingleton<Karry.Modules.FieldOps.Contracts.IVerifiedUsage>(Field);
         builder.Services.AddSingleton<Karry.Modules.FieldOps.Contracts.IShiftMeterReadings>(Field);
+        builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.IWorkingDays>(Field);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();

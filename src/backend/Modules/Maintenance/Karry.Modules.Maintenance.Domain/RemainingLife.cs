@@ -53,6 +53,9 @@ public sealed record RatedUse
 
     public DailyRate? Rate { get; init; }
 
+    /// <summary>Part of <see cref="Used"/> was not measured: the meter has failed.</summary>
+    public bool Estimated { get; init; }
+
     /// <summary>Why <see cref="Used"/> is not known (<see cref="LifeReasons"/>).</summary>
     public string? Unknown { get; init; }
 }

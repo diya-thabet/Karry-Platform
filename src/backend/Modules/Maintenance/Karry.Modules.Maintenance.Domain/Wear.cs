@@ -1,5 +1,8 @@
 namespace Karry.Modules.Maintenance.Domain;
 
+/// <summary>A meter that stands failed: the last value it can be trusted for, and the site's working days since.</summary>
+public sealed record MeterFailure(Guid MeterId, decimal? LastValid, int WorkingDays);
+
 /// <summary>What is known of a machine when the remaining life of its parts is worked out.</summary>
 public sealed record MachineState
 {
@@ -8,7 +11,7 @@ public sealed record MachineState
     /// <summary>The newest value each meter is known to have shown.</summary>
     public required IReadOnlyList<MeterReading> Current { get; init; }
 
-    public required IReadOnlyList<Guid> FailedMeters { get; init; }
+    public required IReadOnlyList<MeterFailure> Failures { get; init; }
 
     public required IReadOnlyList<MeterChange> Changes { get; init; }
 
@@ -48,15 +51,27 @@ public static class Wear
             return use with { Unknown = LifeReasons.NoReading };
         }
 
-        // A failed meter stands still: counting from it would make the part look younger than it is.
-        if (state.FailedMeters.Contains(start.MeterId))
+        if (state.Failures.FirstOrDefault(f => f.MeterId == start.MeterId) is { } failure)
         {
-            return use with { Unknown = LifeReasons.MeterFailed };
+            return Estimated(use, part, (start, failure), state);
         }
 
         return state.Current.FirstOrDefault(r => r.MeterId == start.MeterId) is { } now && SinceFitting(part, (start, now), state) is { } used
             ? use with { Used = used }
             : use with { Unknown = LifeReasons.NoReading };
+    }
+
+    /// <summary>
+    /// A failed meter stands still, so what it showed last is carried on by the usual day of work for every working day
+    /// since (engine §10.5, GE-13), and marked as an estimate (MNT-05).
+    /// </summary>
+    private static RatedUse Estimated(RatedUse use, FittedPart part, (MeterReading Start, MeterFailure Failure) failed, MachineState state)
+    {
+        var (start, failure) = failed;
+        var until = failure.LastValid is { } value ? SinceFitting(part, (start, start with { Value = value }), state) : null;
+        return until is { } used && use.Rate?.PerDay is { } perDay
+            ? use with { Used = used + (perDay * failure.WorkingDays), Estimated = true }
+            : use with { Unknown = LifeReasons.MeterFailed };
     }
 
     /// <summary>The achieved life so far, as at a removal today (P4.2); null when the readings contradict the fitting's.</summary>

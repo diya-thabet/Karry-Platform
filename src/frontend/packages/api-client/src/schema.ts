@@ -5768,6 +5768,8 @@ export interface components {
              */
             used?: null | number | string;
             rate?: null | components["schemas"]["DailyRate"];
+            /** @description Part of decimal? RatedUse.Used was not measured: the meter has failed. */
+            estimated?: boolean;
             /** @description Why decimal? RatedUse.Used is not known (LifeReasons). */
             unknown?: null | string;
         };

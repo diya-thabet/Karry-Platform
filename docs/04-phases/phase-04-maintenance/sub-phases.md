@@ -45,6 +45,7 @@ None of these blocks the Phase 4 build. Each stays open until someone does it.
 | C-11 | Seven green nightly runs; `purge-demos` scheduled; `VITE_RELEASE` set; website links with `?lang=` | Deployment |
 | C-12 | Rated lives and lead times of the wear parts (open question 9) | The pilot's planner; until then drafted values marked as such |
 | C-13 | Phase 4's own exit gate (all three boxes) | A pilot planner and workshop |
+| C-15 | After a meter repair, show the difference between the estimate and the real reading (MNT-05 AC2) | P4.4, with stored figures |
 | C-14 | Default daily use per type of machine, for a machine with less than 7 days of verified usage (MNT-04 AC2) | The pilot's planner; until then no figure is shown |
 
 ## 1. What already exists
