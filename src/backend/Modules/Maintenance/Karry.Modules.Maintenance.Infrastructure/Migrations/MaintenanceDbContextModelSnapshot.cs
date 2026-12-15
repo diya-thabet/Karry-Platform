@@ -498,10 +498,19 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("labour");
 
+                    b.Property<bool>("MachineStopped")
+                        .HasColumnType("boolean")
+                        .HasColumnName("machine_stopped");
+
                     b.Property<string>("Parts")
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("parts");
+
+                    b.Property<string>("Photos")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("photos");
 
                     b.Property<string>("Plan")
                         .HasColumnType("jsonb")

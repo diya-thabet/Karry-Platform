@@ -181,6 +181,7 @@ public sealed class DailyDigests(
         ["maintenance.order_overdue"] = "Commandes de pièces en retard",
         ["maintenance.work_to_verify"] = "Travaux à vérifier",
         ["maintenance.service_due"] = "Entretiens à approuver",
+        ["maintenance.breakdown_reported"] = "Pannes signalées",
     };
 
     private static readonly Dictionary<string, string> English = new(StringComparer.Ordinal)
@@ -193,6 +194,7 @@ public sealed class DailyDigests(
         ["maintenance.order_overdue"] = "Overdue part orders",
         ["maintenance.work_to_verify"] = "Work to verify",
         ["maintenance.service_due"] = "Services to approve",
+        ["maintenance.breakdown_reported"] = "Breakdowns reported",
     };
 }
 

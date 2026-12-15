@@ -29638,6 +29638,8 @@
           "siteId",
           "description",
           "downtimeRequired",
+          "machineStopped",
+          "photos",
           "tasks",
           "labour",
           "parts",
@@ -29679,6 +29681,17 @@
           },
           "downtimeRequired": {
             "type": "boolean"
+          },
+          "machineStopped": {
+            "type": "boolean",
+            "description": "The machine stopped when a breakdown was reported from the tablet."
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The photos reported with the request, as `sha256:` references."
           },
           "tasks": {
             "type": "array",

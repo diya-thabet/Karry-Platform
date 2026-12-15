@@ -1,6 +1,7 @@
 using Karry.BuildingBlocks.Imports;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
+using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Maintenance.Application;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -47,13 +48,17 @@ public static class MaintenanceInfrastructure
         services.AddSingleton<RaiseProcurementAlerts>();
         services.AddSingleton<RaisePreventiveWork>();
         services.AddScoped<PlanDay>();
+        services.AddScoped<IBreakdownStore, BreakdownStore>();
+        services.AddScoped<BreakdownEvidence>();
+        services.AddScoped<BreakdownSigners>();
+        services.AddSyncCommandHandler<ReportBreakdown>(ReportBreakdown.Name);
         services.AddScoped<WorkMaker>();
         services.AddScoped<PreventiveWork>();
         services.AddScoped<IImportTarget, ComponentImport>();
         services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertRaised>, AlertNotices>();
         services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertOverdue>, AlertNotices>();
         services.AddScoped<IDomainEventSubscriber<Domain.WorkOrderChanged>, WorkOrderNotices>();
-        services.AddScoped<IDomainEventSubscriber<Domain.WorkOrderRequested>, ServiceDueNotices>();
+        services.AddScoped<IDomainEventSubscriber<Domain.WorkOrderRequested>, RequestNotices>();
         return services;
     }
 }

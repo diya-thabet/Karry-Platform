@@ -8,6 +8,7 @@
     <ProjectReference Include="../../FieldOps/Karry.Modules.FieldOps.Contracts/Karry.Modules.FieldOps.Contracts.csproj" />
     <ProjectReference Include="../../Organization/Karry.Modules.Organization.Contracts/Karry.Modules.Organization.Contracts.csproj" />
     <ProjectReference Include="../../Tenancy/Karry.Modules.Tenancy.Contracts/Karry.Modules.Tenancy.Contracts.csproj" />
+    <ProjectReference Include="../../Trust/Karry.Modules.Trust.Contracts/Karry.Modules.Trust.Contracts.csproj" />
     <ProjectReference Include="../../../Karry.BuildingBlocks/Karry.BuildingBlocks.csproj" />
   </ItemGroup>
 </Project>
