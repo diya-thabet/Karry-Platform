@@ -97,6 +97,52 @@ describe("work orders (US-P4-MNT-08)", () => {
     expect(posted(api)[0]).toMatchObject({ action: "cancel", reason: "Not needed any more" });
   });
 
+  it("reports the work in progress: tasks done, hours of a planned mechanic, parts used", async () => {
+    const api = fakeApi({
+      permissions: all,
+      workOrders: [workOrder({ status: "in_progress", plan: { start: "2026-12-20T08:00:00Z", end: "2026-12-20T12:00:00Z", mechanics: ["mechanic-1"] } })],
+    });
+    await renderAt(api, detail);
+    await heading("OT-2026-0001");
+
+    const form = await screen.findByRole("form", { name: "What was done" });
+    fireEvent.click(within(form).getByRole("checkbox", { name: "Replace the hose" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Add hours" }));
+    const save = within(form).getByRole("button", { name: "Save the report" });
+    expect(save).toBeDisabled();
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Hours/ }), { target: { value: "3,5" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add a part" }));
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Part/ }), { target: { value: "Hose 1/2" } });
+    fireEvent.click(save);
+
+    await waitFor(() => { expect(api.sent.filter((c) => c.method === "PUT")).toHaveLength(1); });
+    expect(api.sent.find((c) => c.method === "PUT")?.body).toEqual({
+      doneTasks: [0], labour: [{ mechanic: "mechanic-1", hours: 3.5 }], parts: [{ name: "Hose 1/2", quantity: 1 }],
+    });
+  });
+
+  it("enters the cost for those who may, and shows the figures", async () => {
+    const api = fakeApi({ permissions: all, workOrders: [workOrder({ status: "completed", priceable: true, labourHours: 2 })] });
+    await renderAt(api, detail);
+    await heading("OT-2026-0001");
+
+    const form = await screen.findByRole("form", { name: "Enter the cost" });
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Hourly rate/ }), { target: { value: "40" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Parts \(/ }), { target: { value: "120,5" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save the cost" }));
+
+    await waitFor(() => { expect(api.sent.find((c) => c.method === "PUT")?.body).toMatchObject({ labourRate: 40, partsCost: 120.5, externalCost: 0 }); });
+    expect(await screen.findByText("Total")).toBeInTheDocument();
+  });
+
+  it("draws no cost, not even a zero, when the server sends none", async () => {
+    await renderAt(fakeApi({ permissions: reader, workOrders: [workOrder({ status: "completed", priceable: false })] }), detail);
+    await heading("OT-2026-0001");
+
+    expect(screen.queryByRole("heading", { name: "Cost" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Enter the cost" })).not.toBeInTheDocument();
+  });
+
   it("offers a reader no step, and has no accessibility violation", async () => {
     const { container } = await renderAt(fakeApi({ permissions: reader, workOrders: [workOrder({ status: "completed" })] }), detail);
     await heading("OT-2026-0001");

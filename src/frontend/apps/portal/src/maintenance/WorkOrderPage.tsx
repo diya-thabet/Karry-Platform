@@ -5,6 +5,8 @@ import { EmptyState, PageHeader } from "@karry/ui";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
 import { MaintenanceFeature } from "./api";
+import { WorkCostsPanel } from "./WorkCostsPanel";
+import { WorkReportPanel } from "./WorkReportPanel";
 import { WorkOrderActions } from "./WorkOrderActions";
 import { PriorityChip, WorkOrderStatusChip } from "./WorkOrderChips";
 import { usePeople, useWorkOrder, type WorkOrder } from "./workOrders";
@@ -37,6 +39,8 @@ function Details({ workOrderId }: { workOrderId: string }) {
       />
       <Facts order={order} />
       <Checklist order={order} />
+      <WorkReportPanel order={order} />
+      <WorkCostsPanel order={order} />
     </div>
   );
 }
