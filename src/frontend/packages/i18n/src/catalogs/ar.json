@@ -1122,6 +1122,7 @@
   "portal.settings.materialsHint": "مواد الشركة مع كثافاتها، والتحويل بين الأطنان والأمتار المكعبة.",
   "portal.settings.checklistsHint": "ما يتحقق منه المشغّل قبل تشغيل الآلة",
   "portal.nav.maintenance": "الصيانة",
+  "portal.installed.estimatedUse": "تقديري لأن العداد معطل",
   "portal.installed.left": "المتبقي",
   "portal.installed.days": "الأيام المتبقية: {days}",
   "portal.installed.cannotTell": "لا يمكن الحساب بعد",

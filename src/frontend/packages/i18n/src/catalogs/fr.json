@@ -1122,6 +1122,7 @@
   "portal.settings.materialsHint": "Matériaux de l’entreprise avec leurs densités, et conversions entre tonnes et m³.",
   "portal.settings.checklistsHint": "Ce que l’opérateur vérifie avant de démarrer un engin",
   "portal.nav.maintenance": "Maintenance",
+  "portal.installed.estimatedUse": "estimé car le compteur est en panne",
   "portal.installed.left": "Reste",
   "portal.installed.days": "Jours restants : {days}",
   "portal.installed.cannotTell": "Pas encore calculable",

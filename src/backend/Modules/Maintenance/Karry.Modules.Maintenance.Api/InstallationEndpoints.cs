@@ -56,7 +56,7 @@ internal static class InstallationEndpoints
         }
 
         var parts = result.Value;
-        var remaining = await forecaster.OfAsync(assetId, parts.Installations, cancellationToken).ConfigureAwait(false);
+        var remaining = await forecaster.OfAsync(assetId, parts, cancellationToken).ConfigureAwait(false);
         return TypedResults.Ok(new FittedPartListResponse(
             [.. parts.Installations.Select(i => FittedPartResponse.From(new PartOnMachine(i, parts.SiteId)) with { Remaining = remaining.GetValueOrDefault(i.Id) })],
             parts.Priceable));

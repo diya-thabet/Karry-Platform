@@ -7,6 +7,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- A failed meter no longer stops the days-left figure: it is estimated from the machine's usual day and the site's
+  working days since, and marked as an estimate (#484).
 - Each part still on a machine shows how many days it has left, with the calculation behind it, from the verified
   shift hours of the last weeks (at least 7 days of them) (#483).
 - A machine's page lists its fitted parts: fit one, take it off with a reason, and see how long it lasted against its
