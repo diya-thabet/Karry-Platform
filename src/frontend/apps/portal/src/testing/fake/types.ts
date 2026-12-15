@@ -144,6 +144,8 @@ export interface FakeApiOptions {
   /** The parts on the machines, and whether costs may be entered. */
   fitted?: components["schemas"]["FittedPartResponse"][];
   priceable?: boolean;
+  /** Procurement alerts (default: none). */
+  alerts?: components["schemas"]["AlertResponse"][];
   /** The proposed parts (default: none). */
   library?: components["schemas"]["LibraryPart"][];
   /** The company's integrity rules (default: the catalogue with its defaults, `integrityCatalog()`). */

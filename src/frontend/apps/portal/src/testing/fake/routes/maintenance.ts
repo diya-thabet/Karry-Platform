@@ -42,6 +42,44 @@ function fittedRoutes(s: FakeState): Route[] {
   return [list, fit, takeOff];
 }
 
+const alertsPath = /^\/api\/v1\/maintenance\/alerts$/;
+const alertActionPath = /^\/api\/v1\/maintenance\/alerts\/([^/]+)\/actions$/;
+const alertStockPath = /^\/api\/v1\/maintenance\/alerts\/([^/]+)\/stock$/;
+const settingsPath = /^\/api\/v1\/maintenance\/settings$/;
+
+/** The state each action leads to. */
+const after: Record<string, string> = { acknowledge: "acknowledged", order: "ordered", receive: "received", close: "closed", dismiss: "dismissed" };
+
+/** The procurement alerts and the buffer (US-P4-MNT-12). */
+function alertRoutes(s: FakeState): Route[] {
+  const change = (id: string | undefined, to: Partial<components["schemas"]["AlertResponse"]>) => {
+    const found = s.alerts.find((a) => a.id === id);
+    return found ? json(200, Object.assign(found, to)) : problem(404, "maintenance.alert_not_found");
+  };
+
+  const list = on("GET", alertsPath, ({ url }) => {
+    const all = url.searchParams.get("includeFinished") === "true";
+    return json(200, { items: s.alerts.filter((a) => all || (a.status !== "closed" && a.status !== "dismissed")) });
+  });
+
+  const act = on("POST", alertActionPath, ({ body }, [id]) => {
+    const input = body as components["schemas"]["AlertActionInput"];
+    return change(id, { status: after[input.action ?? ""] ?? "open", orderReference: input.reference ?? null, dismissReason: input.reason ?? null });
+  });
+
+  const stock = on("PUT", alertStockPath, ({ body }, [id]) => change(id, { inStock: (body as components["schemas"]["AlertStockInput"]).inStock }));
+
+  const settings = on("*", settingsPath, ({ method, body }) => {
+    if (method === "PUT") {
+      s.bufferDays = Number((body as components["schemas"]["MaintenanceSettingsInput"]).bufferDays);
+    }
+
+    return json(200, { bufferDays: s.bufferDays });
+  });
+
+  return [list, act, stock, settings];
+}
+
 /** The catalogue of wear parts and the library (US-P4-MNT-01). */
 export function maintenanceRoutes(s: FakeState): Route[] {
   const parts = versioned(s.parts, "maintenance.component_not_found");
@@ -74,5 +112,5 @@ export function maintenanceRoutes(s: FakeState): Route[] {
     return parts.add({ ...taken, libraryKey: key ?? null, sheet: { ...taken.sheet, unconfirmed: true } });
   });
 
-  return [list, create, one, archive, library, take, ...fittedRoutes(s)];
+  return [list, create, one, archive, library, take, ...fittedRoutes(s), ...alertRoutes(s)];
 }
