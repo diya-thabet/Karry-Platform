@@ -11,6 +11,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   an order-by date, and follows it to its arrival (#485).
   The site's planners and storekeepers are notified, and its managers once if the date to order passes (#486).
   The portal lists them under Maintenance, "Parts to order", where each is followed to its arrival and the buffer is set (#487).
+  The chosen ones can be taken out as an Excel purchase request (#488).
 - A failed meter no longer stops the days-left figure: it is estimated from the machine's usual day and the site's
   working days since, and marked as an estimate (#484).
 - Each part still on a machine shows how many days it has left, with the calculation behind it, from the verified

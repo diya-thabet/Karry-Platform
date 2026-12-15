@@ -26,6 +26,8 @@ public static class MaintenanceInfrastructure
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<AlertOperations>();
         services.AddScoped<AlertRaiser>();
+        services.AddScoped<PurchaseRequests>();
+        services.AddSingleton<IPurchaseWorkbook, PurchaseWorkbook>();
         services.AddSingleton<RaiseProcurementAlerts>();
         services.AddScoped<IImportTarget, ComponentImport>();
         services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertRaised>, AlertNotices>();

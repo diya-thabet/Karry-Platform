@@ -125,6 +125,7 @@ const explained = new Set([
   "maintenance.order_reference_required",
   "maintenance.dismiss_reason_required",
   "maintenance.buffer_invalid",
+  "maintenance.purchase_selection_invalid",
   "maintenance.library_part_not_found",
   "maintenance.library_part_taken",
   "maintenance.name_invalid",

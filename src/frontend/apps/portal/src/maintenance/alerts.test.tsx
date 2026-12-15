@@ -65,6 +65,17 @@ describe("parts to order (US-P4-MNT-12)", () => {
     await waitFor(async () => { expect(within(await row()).queryByText("Late")).not.toBeInTheDocument(); });
   });
 
+  it("asks for a purchase request with the chosen alerts only", async () => {
+    const api = fakeApi({ permissions: reader, alerts: [teeth] });
+    await renderAlerts(api);
+
+    expect(screen.getByRole("button", { name: "Purchase request (0)" })).toBeDisabled();
+    fireEvent.click(within(await row()).getByRole("checkbox", { name: "Choose Bucket teeth for PEL-01" }));
+    fireEvent.click(screen.getByRole("button", { name: "Purchase request (1)" }));
+
+    await waitFor(() => { expect(api.sent.map((call) => call.path)).toContain("/api/v1/maintenance/alerts/purchase-request"); });
+  });
+
   it("changes the buffer, and has no accessibility violation", async () => {
     const api = fakeApi({ permissions: planner, alerts: [teeth] });
     const { container } = await renderAlerts(api);

@@ -23,6 +23,14 @@ internal static class AlertEndpoints
             .RequiresFeature(Features.Maintenance)
             .WithName("ListProcurementAlerts");
 
+        endpoints.MapGet("/alerts/purchase-request", PurchaseRequestAsync)
+            .RequirePermission(MaintenancePermissions.AlertsRead)
+            .RequiresFeature(Features.Maintenance)
+            .Produces(StatusCodes.Status200OK, contentType: XlsxContentType)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("ExportPurchaseRequest");
+
         endpoints.MapPost("/alerts/{alertId:guid}/actions", ActAsync)
             .RequirePermission(MaintenancePermissions.AlertsManage)
             .RequiresFeature(Features.Maintenance)
@@ -50,6 +58,19 @@ internal static class AlertEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("SaveMaintenanceSettings");
+    }
+
+    private const string XlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    /// <summary><c>alertId</c>, once per chosen alert; <c>language</c> of the headings: <c>fr</c> (the default) or <c>en</c>.</summary>
+    private static async Task<IResult> PurchaseRequestAsync(
+        [AsParameters] PurchaseRequestQuery query, [FromServices] PurchaseRequests requests, [FromServices] IPurchaseWorkbook workbook,
+        CancellationToken cancellationToken)
+    {
+        var lines = await requests.LinesAsync(query.AlertId ?? [], cancellationToken).ConfigureAwait(false);
+        return lines.IsSuccess
+            ? TypedResults.File(workbook.Write(lines.Value, query.Language), XlsxContentType, "purchase-request.xlsx")
+            : lines.Error.ToProblem();
     }
 
     private static async Task<Ok<AlertListResponse>> ListAsync(
@@ -83,6 +104,8 @@ internal static class AlertEndpoints
         return result.IsSuccess ? TypedResults.Ok(new MaintenanceSettingsResponse(result.Value)) : result.Error.ToProblem();
     }
 }
+
+internal sealed record PurchaseRequestQuery([FromQuery(Name = "alertId")] Guid[]? AlertId, [FromQuery(Name = "language")] string? Language);
 
 public sealed record AlertListResponse(IReadOnlyList<AlertResponse> Items);
 

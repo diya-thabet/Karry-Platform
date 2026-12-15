@@ -1220,6 +1220,7 @@
       "karry.modules.maintenance.infrastructure": {
         "type": "Project",
         "dependencies": {
+          "ClosedXML": "[0.105.1, )",
           "Karry.BuildingBlocks": "[1.0.0, )",
           "Karry.Modules.Maintenance.Application": "[1.0.0, )",
           "Karry.Modules.Maintenance.Domain": "[1.0.0, )",
