@@ -256,6 +256,36 @@ public sealed class MetersApiTests(AssetsHost host) : IClassFixture<AssetsHost>
     }
 
     [Fact]
+    public async Task The_machines_of_a_type_are_listed_in_their_company_only()
+    {
+        var tenant = await ProvisionAsync();
+        var other = await ProvisionAsync();
+        var site = await SiteAsync(tenant);
+        var first = await RegisterAsync(tenant, site, "PEL-01", "excavator");
+        await RegisterAsync(tenant, site, "CAM-01", "haul-truck");
+
+        await using var mine = Scope(tenant);
+        await using var theirs = Scope(other);
+        var found = await mine.ServiceProvider.GetRequiredService<IAssetDirectory>().OfTypeAsync("excavator", Ct);
+
+        found.Select(m => m.AssetId).Should().Equal(first);
+        (await theirs.ServiceProvider.GetRequiredService<IAssetDirectory>().OfTypeAsync("excavator", Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_directory_that_cannot_list_a_type_says_so()
+    {
+        var asked = () => ((IAssetDirectory)new Unlisted()).OfTypeAsync("excavator", Ct);
+
+        await asked.Should().ThrowAsync<NotSupportedException>();
+    }
+
+    private sealed class Unlisted : IAssetDirectory
+    {
+        public Task<AssetSummary?> FindAsync(Guid assetId, CancellationToken cancellationToken) => Task.FromResult<AssetSummary?>(null);
+    }
+
+    [Fact]
     [Trait("Story", "US-P2-AST-01")]
     [Trait("TestCase", "TC-P2-FO-009")]
     public async Task A_replacement_keeps_usage_continuous_by_an_offset_and_is_ledgered_with_its_reason_and_photos()

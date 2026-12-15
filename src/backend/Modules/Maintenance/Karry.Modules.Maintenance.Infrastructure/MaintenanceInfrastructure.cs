@@ -29,6 +29,12 @@ public static class MaintenanceInfrastructure
         services.AddScoped<PlanOperations>();
         services.AddScoped<PlanScopes>();
         services.AddScoped<PlanAccess>();
+        services.AddScoped<PlanMachines>();
+        services.AddScoped<PlanRounds>();
+        services.AddScoped<PlanWindows>();
+        services.AddScoped<PlanBaselines>();
+        services.AddScoped<DueBoard>();
+        services.AddScoped<PlanDue>();
         services.AddScoped<WorkOrderAccess>();
         services.AddScoped<WorkRequests>();
         services.AddScoped<WorkMechanics>();

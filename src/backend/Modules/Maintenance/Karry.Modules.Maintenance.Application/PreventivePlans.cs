@@ -1,4 +1,3 @@
-using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Maintenance.Domain;
 using Karry.SharedKernel.Results;
 
@@ -13,6 +12,11 @@ public interface IPlanStore
     Task<IReadOnlyList<PreventivePlan>> ListAsync(bool withArchived, CancellationToken cancellationToken);
 
     Task<bool> TrySaveAsync(PreventivePlan plan, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<PlanBaseline>> BaselinesAsync(IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken);
+
+    /// <summary>Adds the baselines the company does not have yet; with <paramref name="overwrite"/>, moves the ones it has.</summary>
+    Task SaveBaselinesAsync(IReadOnlyList<PlanBaseline> wanted, bool overwrite, CancellationToken cancellationToken);
 }
 
 public sealed record MaintenancePlanIntervalInput(decimal? Use, string? Unit, int? Days);
@@ -48,7 +52,7 @@ public sealed record MaintenancePlanInput
 }
 
 /// <summary>Keeping the plans: who sees them, who makes and changes them.</summary>
-public sealed class PlanOperations(IPlanStore store, PlanAccess access, PlanScopes scopes, ITenantContext tenant)
+public sealed class PlanOperations(IPlanStore store, PlanAccess access, PlanScopes scopes, PlanBaselines baselines)
 {
     public static readonly Error NotFound = Error.NotFound("maintenance.plan_not_found", "No such plan.");
 
@@ -72,7 +76,7 @@ public sealed class PlanOperations(IPlanStore store, PlanAccess access, PlanScop
             return draft.Error;
         }
 
-        var made = PreventivePlan.Create(access.Me, tenant.Current ?? throw new InvalidOperationException("Plans are kept in a tenant."), draft.Value);
+        var made = PreventivePlan.Create(access.Me, access.Company, draft.Value);
         return made.IsSuccess ? await SavedAsync(made.Value, cancellationToken).ConfigureAwait(false) : made.Error;
     }
 
@@ -104,7 +108,7 @@ public sealed class PlanOperations(IPlanStore store, PlanAccess access, PlanScop
     }
 
     private async Task<Result<PreventivePlan>> SavedAsync(PreventivePlan plan, CancellationToken cancellationToken) =>
-        await store.TrySaveAsync(plan, cancellationToken).ConfigureAwait(false) ? plan : PlanChangedMeanwhile;
+        await store.TrySaveAsync(plan, cancellationToken).ConfigureAwait(false) && await baselines.EnsureAsync(plan, cancellationToken).ConfigureAwait(false) ? plan : PlanChangedMeanwhile;
 
     public static readonly Error PlanChangedMeanwhile = Error.Conflict("maintenance.plan_changed", "The plan was changed meanwhile: open it again.");
 }

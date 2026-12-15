@@ -47,6 +47,9 @@ public interface IAssetDirectory
 {
     Task<AssetSummary?> FindAsync(Guid assetId, CancellationToken cancellationToken);
 
+    /// <summary>The machines of a type (a code of the type catalogue) that are not retired. A stand-in that is never asked may leave it out.</summary>
+    Task<IReadOnlyList<AssetSummary>> OfTypeAsync(string type, CancellationToken cancellationToken) => throw new NotSupportedException();
+
     /// <summary>
     /// The known machines among these, for a caller that needs many at once: the registry answers with one query (the
     /// default asks one by one, which is enough for a stand-in).

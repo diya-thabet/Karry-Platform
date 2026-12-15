@@ -26,6 +26,8 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
 
     public DbSet<PreventivePlan> Plans => Set<PreventivePlan>();
 
+    public DbSet<PlanBaseline> PlanBaselines => Set<PlanBaseline>();
+
     public DbSet<MaintenanceSettings> Settings => Set<MaintenanceSettings>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
@@ -35,6 +37,7 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         modelBuilder.Entity<ProcurementAlert>(MapProcurementAlert);
         modelBuilder.Entity<WorkOrder>(MapWorkOrder);
         modelBuilder.Entity<PreventivePlan>(MapPlan);
+        modelBuilder.Entity<PlanBaseline>(MapBaseline);
         modelBuilder.Entity<MaintenanceSettings>(MapMaintenanceSettings);
         modelBuilder.Entity<Installation>(MapInstallation);
     }
@@ -91,6 +94,8 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         order.Property(o => o.Parts).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<PartLine>>.Converter, Json<IReadOnlyList<PartLine>>.Comparer);
         order.HasIndex(o => new { o.TenantId, o.Year, o.Sequence }).IsUnique();
         order.HasIndex(o => new { o.TenantId, o.AssetId });
+        order.HasIndex(o => new { o.TenantId, o.PlanTaskId, o.AssetId }).IsUnique()
+            .HasFilter("plan_task_id IS NOT NULL AND status NOT IN ('Verified', 'Closed', 'Cancelled')");
         order.Property(o => o.Version).IsRecordVersion();
         order.Ignore(o => o.DomainEvents);
         order.Ignore(o => o.AggregateKey);
@@ -113,6 +118,14 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         plan.Property(p => p.Version).IsRecordVersion();
         plan.Ignore(p => p.DomainEvents);
         plan.Ignore(p => p.AggregateKey);
+    }
+
+    private static void MapBaseline(EntityTypeBuilder<PlanBaseline> baseline)
+    {
+        baseline.ToTable("plan_baselines");
+        baseline.HasKey(b => b.Id);
+        baseline.Property(b => b.Id).ValueGeneratedNever();
+        baseline.HasIndex(b => new { b.TenantId, b.PlanTaskId, b.AssetId }).IsUnique();
     }
 
     private static void MapMaintenanceSettings(EntityTypeBuilder<MaintenanceSettings> settings)

@@ -17,6 +17,9 @@ public sealed class FakeRegistry : IAssetDirectory, IMeterDirectory, IMeterEvent
     private readonly ConcurrentDictionary<Guid, MeterSummary> meters = new();
     private readonly ConcurrentQueue<MeterEventSummary> events = new();
 
+    public Task<IReadOnlyList<AssetSummary>> OfTypeAsync(string type, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AssetSummary>>([.. machines.Values.Where(m => m.Type == type && !m.Disposed)]);
+
     /// <summary>An excavator with an hour meter.</summary>
     public (Guid Machine, Guid Meter) Excavator(Excavated asked)
     {
