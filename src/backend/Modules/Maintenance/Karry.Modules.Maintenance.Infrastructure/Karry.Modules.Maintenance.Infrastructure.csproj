@@ -2,6 +2,7 @@
   <!-- Persistence (EF Core mappings, migrations), adapters implementing Application ports. -->
   <ItemGroup>
     <ProjectReference Include="../Karry.Modules.Maintenance.Application/Karry.Modules.Maintenance.Application.csproj" />
+    <ProjectReference Include="../../Notifications/Karry.Modules.Notifications.Contracts/Karry.Modules.Notifications.Contracts.csproj" />
     <ProjectReference Include="../Karry.Modules.Maintenance.Domain/Karry.Modules.Maintenance.Domain.csproj" />
     <ProjectReference Include="../../../Karry.BuildingBlocks/Karry.BuildingBlocks.csproj" />
   </ItemGroup>

@@ -9,6 +9,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 - Karry now raises a procurement alert when a fitted part has no more days left than it takes to get a new one, with
   an order-by date, and follows it to its arrival (through the API; the screen follows) (#485).
+  The site's planners and storekeepers are notified, and its managers once if the date to order passes (#486).
 - A failed meter no longer stops the days-left figure: it is estimated from the machine's usual day and the site's
   working days since, and marked as an estimate (#484).
 - Each part still on a machine shows how many days it has left, with the calculation behind it, from the verified

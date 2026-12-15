@@ -24,6 +24,11 @@ internal sealed class AlertStore(MaintenanceDbContext db) : IAlertStore
             .Where(a => includeFinished || (a.Status != AlertStatus.Closed && a.Status != AlertStatus.Dismissed))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<ProcurementAlert>> UnescalatedAsync(CancellationToken cancellationToken) =>
+        await db.Alerts
+            .Where(a => a.EscalatedAt == null && (a.Status == AlertStatus.Open || a.Status == AlertStatus.Acknowledged))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public Task<bool> TrySaveAsync(ProcurementAlert alert, CancellationToken cancellationToken)
     {
         if (db.Entry(alert).State == EntityState.Detached)

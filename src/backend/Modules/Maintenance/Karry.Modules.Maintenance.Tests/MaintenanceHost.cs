@@ -46,6 +46,8 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
     /// <summary>What the shifts say of those machines.</summary>
     public FakeField Field { get; } = new();
 
+    public FakeNotices Notices { get; } = new();
+
     /// <summary>The site a subject's role is on; company-wide when absent.</summary>
     public Dictionary<string, Guid> SiteOf { get; } = [];
 
@@ -70,6 +72,7 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterEvents>(Registry);
         builder.Services.AddSingleton<Karry.Modules.FieldOps.Contracts.IVerifiedUsage>(Field);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.IWorkingDays>(Field);
+        builder.Services.AddSingleton<Karry.Modules.Notifications.Contracts.INotices>(Notices);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();

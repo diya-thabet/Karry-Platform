@@ -177,6 +177,8 @@ public sealed class DailyDigests(
         ["integrity.fraud_suspected"] = "Soupçons de fraude",
         ["integrity.missing_end"] = "Fins de poste manquantes",
         ["fuel.tank_variance"] = "Écarts de stock de carburant",
+        ["maintenance.part_to_order"] = "Pièces à commander",
+        ["maintenance.order_overdue"] = "Commandes de pièces en retard",
     };
 
     private static readonly Dictionary<string, string> English = new(StringComparer.Ordinal)
@@ -185,6 +187,8 @@ public sealed class DailyDigests(
         ["integrity.fraud_suspected"] = "Fraud suspicions",
         ["integrity.missing_end"] = "Missing shift ends",
         ["fuel.tank_variance"] = "Fuel stock variances",
+        ["maintenance.part_to_order"] = "Parts to order",
+        ["maintenance.order_overdue"] = "Overdue part orders",
     };
 }
 

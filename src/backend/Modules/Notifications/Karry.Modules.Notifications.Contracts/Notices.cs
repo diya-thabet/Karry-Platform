@@ -29,7 +29,14 @@ public static class NoticeTypes
     /// <summary>Messages to phones stopped (quota spent or undeliverable): company administrators (TC-P3-NOT-001).</summary>
     public const string MessagesBlocked = "notifications.messages_blocked";
 
-    public static IReadOnlyList<string> All { get; } = [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport, MessagesBlocked];
+    /// <summary>A fitted part's replacement has to be ordered (US-P4-MNT-12): the site's planners and storekeepers.</summary>
+    public const string PartToOrder = "maintenance.part_to_order";
+
+    /// <summary>The date to order by has passed: the site's managers.</summary>
+    public const string OrderOverdue = "maintenance.order_overdue";
+
+    public static IReadOnlyList<string> All { get; } =
+        [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport, MessagesBlocked, PartToOrder, OrderOverdue];
 }
 
 /// <summary>
