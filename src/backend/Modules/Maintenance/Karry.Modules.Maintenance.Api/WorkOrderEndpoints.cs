@@ -25,6 +25,11 @@ internal static class WorkOrderEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithName("ListWorkOrders");
 
+        endpoints.MapGet("/work-orders/people", PeopleAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersRead)
+            .RequiresFeature(Features.Maintenance)
+            .WithName("ListWorkPeople");
+
         endpoints.MapGet("/work-orders/{workOrderId:guid}", GetAsync)
             .RequirePermission(MaintenancePermissions.WorkOrdersRead)
             .RequiresFeature(Features.Maintenance)
@@ -83,6 +88,9 @@ internal static class WorkOrderEndpoints
         return TypedResults.Ok(new WorkOrderListResponse([.. found.Select(services.Respond)]));
     }
 
+    private static async Task<Ok<WorkPeopleResponse>> PeopleAsync([FromServices] WorkPeople people, CancellationToken cancellationToken) =>
+        TypedResults.Ok(new WorkPeopleResponse(await people.EveryoneAsync(cancellationToken).ConfigureAwait(false)));
+
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> GetAsync(
         Guid workOrderId, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
         services.Reply(await services.Operations.GetAsync(new WorkOrderId(workOrderId), cancellationToken).ConfigureAwait(false));
@@ -119,6 +127,8 @@ internal sealed record WorkOrderServices([FromServices] WorkOrderOperations Oper
 }
 
 internal sealed record WorkOrderListQuery([FromQuery(Name = "status")] string? Status, [FromQuery(Name = "assetId")] Guid? AssetId);
+
+public sealed record WorkPeopleResponse(IReadOnlyList<WorkPerson> Items);
 
 public sealed record WorkOrderListResponse(IReadOnlyList<WorkOrderResponse> Items);
 

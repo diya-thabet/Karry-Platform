@@ -387,3 +387,27 @@ export function procurementAlert(overrides: Partial<components["schemas"]["Alert
     ...overrides,
   };
 }
+
+/** A corrective work order that was just asked for. */
+export function workOrder(overrides: Partial<components["schemas"]["WorkOrderResponse"]> = {}): components["schemas"]["WorkOrderResponse"] {
+  return {
+    id: "0192f0c1-0000-7000-8000-00000000e001",
+    number: "OT-2026-0001",
+    status: "requested",
+    type: "corrective",
+    priority: "high",
+    assetId: "0192f0c1-0000-7000-8000-00000000a001",
+    assetCode: "PEL-01",
+    siteId: "0192f0c1-0000-7000-8000-000000005001",
+    description: "Hydraulic leak on the boom",
+    downtimeRequired: true,
+    tasks: [{ title: "Replace the hose", done: false }],
+    labour: [],
+    parts: [],
+    requestedBy: "abdel",
+    requestedAt: "2026-12-14T08:00:00Z",
+    priceable: false,
+    labourHours: 0,
+    ...overrides,
+  };
+}

@@ -1,0 +1,108 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import axe from "axe-core";
+import { signedInAuth } from "@karry/auth/testing";
+import { createI18n } from "@karry/i18n";
+import { App } from "../App";
+import { asset, fakeApi } from "../testing/fakeApi";
+import { workOrder } from "../testing/fake/factories";
+import { plannedInstant } from "./workOrders";
+
+const all = [
+  "maintenance.workorders.read", "maintenance.workorders.request", "maintenance.workorders.manage", "maintenance.workorders.work", "maintenance.workorders.verify",
+];
+const reader = ["maintenance.workorders.read"];
+const order = workOrder();
+const detail = `/maintenance/work-orders/${order.id}`;
+
+async function renderAt(api: ReturnType<typeof fakeApi>, path: string) {
+  const i18n = await createI18n({ language: "en", pseudo: false });
+  const auth = await signedInAuth({ stepUp: true });
+  return render(<App i18n={i18n} auth={auth} api={api.client} history={createMemoryHistory({ initialEntries: [path] })} />);
+}
+
+const heading = async (name: string) => await screen.findByRole("heading", { level: 1, name });
+
+const posted = (api: ReturnType<typeof fakeApi>) => api.sent.filter((call) => call.method === "POST").map((call) => call.body);
+
+describe("work orders (US-P4-MNT-08)", () => {
+  it("lists the work orders with their number, machine, state and priority", async () => {
+    await renderAt(fakeApi({ permissions: reader, workOrders: [order] }), "/maintenance/work-orders");
+    await heading("Work orders");
+
+    const row = await screen.findByRole("row", { name: /OT-2026-0001/ });
+
+    expect(within(row).getByText("PEL-01")).toBeInTheDocument();
+    expect(within(row).getByText("Requested")).toBeInTheDocument();
+    expect(within(row).getByText("High")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "New work order" })).not.toBeInTheDocument();
+  });
+
+  it("asks for work: the machine, what to do, one task a line", async () => {
+    const machine = asset();
+    const api = fakeApi({ permissions: all, assets: [machine] });
+    await renderAt(api, "/maintenance/work-orders/new");
+    await heading("New work order");
+
+    fireEvent.click(await screen.findByRole("combobox", { name: /^Machine/ }));
+    fireEvent.click(await screen.findByRole("option", { name: new RegExp(machine.code) }));
+    fireEvent.change(screen.getByRole("textbox", { name: /^What is to be done/ }), { target: { value: " Hydraulic leak " } });
+    fireEvent.change(screen.getByRole("textbox", { name: /^Tasks/ }), { target: { value: "Replace the hose\n\n Test the circuit " } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask for the work" }));
+
+    await waitFor(() => { expect(posted(api)).toHaveLength(1); });
+    expect(posted(api)[0]).toMatchObject({
+      assetId: machine.id, type: "corrective", priority: "normal", description: "Hydraulic leak", downtimeRequired: false, tasks: ["Replace the hose", "Test the circuit"],
+    });
+    expect(await heading("OT-2026-0001")).toBeInTheDocument();
+  });
+
+  it("is approved, then scheduled with its time and mechanics", async () => {
+    const api = fakeApi({ permissions: all, workOrders: [order] });
+    await renderAt(api, detail);
+    await heading("OT-2026-0001");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    await waitFor(() => { expect(screen.getByText("Approved")).toBeInTheDocument(); });
+    fireEvent.click(await screen.findByRole("button", { name: "Schedule" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Schedule" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText(/^Start/), { target: { value: "2026-12-20T08:00" } });
+    fireEvent.change(within(dialog).getByLabelText(/^End/), { target: { value: "2026-12-20T12:00" } });
+    fireEvent.click(await within(dialog).findByRole("checkbox", { name: "Mourad Mécano" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));
+
+    await waitFor(() => { expect(screen.getByText("Scheduled")).toBeInTheDocument(); });
+    expect(posted(api).at(-1)).toMatchObject({
+      action: "schedule", plan: { start: plannedInstant("2026-12-20T08:00"), end: plannedInstant("2026-12-20T12:00"), mechanics: ["mechanic-1"] },
+    });
+    expect(await screen.findByText("Mourad Mécano")).toBeInTheDocument();
+  });
+
+  it("is cancelled only with a reason", async () => {
+    const api = fakeApi({ permissions: all, workOrders: [order] });
+    await renderAt(api, detail);
+    await heading("OT-2026-0001");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel the work order" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel the work order" }));
+    expect(await within(dialog).findByText("This is needed.")).toBeInTheDocument();
+    expect(posted(api)).toHaveLength(0);
+
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Reason/ }), { target: { value: "Not needed any more" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel the work order" }));
+
+    await waitFor(() => { expect(screen.getByText("Cancelled")).toBeInTheDocument(); });
+    expect(posted(api)[0]).toMatchObject({ action: "cancel", reason: "Not needed any more" });
+  });
+
+  it("offers a reader no step, and has no accessibility violation", async () => {
+    const { container } = await renderAt(fakeApi({ permissions: reader, workOrders: [workOrder({ status: "completed" })] }), detail);
+    await heading("OT-2026-0001");
+
+    expect(screen.queryByRole("button", { name: /Verify|Approve|Schedule|Send back/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Replace the hose")).toBeInTheDocument();
+    expect((await axe.run(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  });
+});

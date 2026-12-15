@@ -4,6 +4,7 @@
     <ProjectReference Include="../Karry.Modules.Maintenance.Domain/Karry.Modules.Maintenance.Domain.csproj" />
     <!-- The machine types a part applies to. -->
     <ProjectReference Include="../../Assets/Karry.Modules.Assets.Contracts/Karry.Modules.Assets.Contracts.csproj" />
+    <ProjectReference Include="../../Identity/Karry.Modules.Identity.Contracts/Karry.Modules.Identity.Contracts.csproj" />
     <ProjectReference Include="../../FieldOps/Karry.Modules.FieldOps.Contracts/Karry.Modules.FieldOps.Contracts.csproj" />
     <ProjectReference Include="../../Organization/Karry.Modules.Organization.Contracts/Karry.Modules.Organization.Contracts.csproj" />
     <ProjectReference Include="../../Tenancy/Karry.Modules.Tenancy.Contracts/Karry.Modules.Tenancy.Contracts.csproj" />

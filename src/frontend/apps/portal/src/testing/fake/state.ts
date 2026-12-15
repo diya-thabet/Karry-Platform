@@ -50,6 +50,8 @@ function records(options: FakeApiOptions) {
     priceable: options.priceable ?? true,
     alerts: structuredClone(options.alerts ?? []),
     bufferDays: 7,
+    workOrders: structuredClone(options.workOrders ?? []),
+    people: options.people ?? [{ subject: "mechanic-1", name: "Mourad Mécano" }, { subject: "abdel", name: "Abdel Planner" }],
     customers: [...(options.customers ?? [])],
     products: [...(options.products ?? [])],
     trucks: [...(options.trucks ?? [])],

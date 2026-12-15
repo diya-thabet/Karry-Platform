@@ -5,6 +5,7 @@ import { Button, Checkbox, DataTable, EmptyState, PageHeader } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { AlertsReadPermission } from "./alerts";
+import { WorkOrdersReadPermission } from "./workOrders";
 import { MaintenanceFeature, MaintenanceManagePermission, useParts, usePartText, type Part } from "./api";
 import { PartStatus } from "./PartStatus";
 
@@ -37,6 +38,11 @@ function PartsActions() {
 
   return (
     <div className="flex flex-wrap gap-2">
+      {can(WorkOrdersReadPermission) && (
+        <Button asChild variant="secondary">
+          <Link to="/maintenance/work-orders">{t("portal.workOrders.title")}</Link>
+        </Button>
+      )}
       {can(AlertsReadPermission) && (
         <Button asChild variant="secondary">
           <Link to="/maintenance/alerts">{t("portal.alerts.title")}</Link>

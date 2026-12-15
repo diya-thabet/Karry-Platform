@@ -6027,6 +6027,26 @@
         }
       }
     },
+    "/api/v1/maintenance/work-orders/people": {
+      "get": {
+        "tags": [
+          "WorkOrderEndpoints"
+        ],
+        "operationId": "ListWorkPeople",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPeopleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders/{workOrderId}": {
       "get": {
         "tags": [
@@ -28871,6 +28891,36 @@
             "format": "double"
           }
         }
+      },
+      "WorkPeopleResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkPerson"
+            }
+          }
+        }
+      },
+      "WorkPerson": {
+        "required": [
+          "subject",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "Someone work may be planned for: their sign-in subject and their name."
       },
       "WorkPlan": {
         "required": [
