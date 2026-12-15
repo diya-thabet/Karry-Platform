@@ -46,6 +46,9 @@ None of these blocks the Phase 4 build. Each stays open until someone does it.
 | C-12 | Rated lives and lead times of the wear parts (open question 9) | The pilot's planner; until then drafted values marked as such |
 | C-13 | Phase 4's own exit gate (all three boxes) | A pilot planner and workshop |
 | C-17 | Recalculate remaining life as soon as an entry is approved, not only nightly (MNT-04 AC3 for alerts) | A fan-out contract in Verification |
+| C-19 | Photos on a work order (MNT-08 AC2) | P4.7, with the mechanic's photos |
+| C-20 | The device signature of a completion and its verification (MNT-09 AC3) | P4.7 |
+| C-21 | Cost per asset per period for finance (MNT-10 AC2) | Phase 7 |
 | C-18 | The purchase request as a PDF (MNT-13 AC1 says PDF/Excel; Excel is done) | A PDF library decision, with the reports' print layout |
 | C-16 | Severity of the material per site, the factor δ (MNT-06, a Should); it is 1 meanwhile | Later in Phase 4 |
 | C-15 | After a meter repair, show the difference between the estimate and the real reading (MNT-05 AC2) | P4.4, with stored figures |
@@ -66,7 +69,7 @@ None of these blocks the Phase 4 build. Each stays open until someone does it.
 
 ## 2. Order
 
-Each sub-phase is finished, tested and merged before the next. A slice plan (`p4.N-plan.md`) is written when it starts.
+Each sub-phase is finished, tested and merged before the next. P4.5 and P4.6 were swapped on 2026-12-15: a plan's next due date is computed from the last completed preventive work order, so the work orders come first ([why](p4.5-plan.md)). A slice plan (`p4.N-plan.md`) is written when it starts.
 
 | # | Sub-phase | Stories | Done when |
 |---|---|---|---|
@@ -75,8 +78,8 @@ Each sub-phase is finished, tested and merged before the next. A slice plan (`p4
 | P4.2 | Installed base and achieved life | MNT-02, MNT-03 | A part is put on a machine, taken off, and its life shown |
 | P4.3 | Remaining life: engine, fallback estimate, abrasion | MNT-04, 05, 06 | Golden examples and property tests pass; recomputed on verified usage and nightly |
 | P4.4 | Procurement alerts and purchase request | MNT-12, 13 | An alert appears once, at the boundary |
-| P4.5 | Preventive plans | MNT-07 | A plan shows what is due, and makes work orders |
-| P4.6 | Work orders in the portal, with costs | MNT-08, 10 | The life cycle runs, costs masked where the role says |
+| P4.5 | Work orders in the portal, with costs | MNT-08, 10 | The life cycle runs, costs masked where the role says |
+| P4.6 | Preventive plans | MNT-07 | A plan shows what is due, and makes work orders |
 | P4.7 | Mechanic flow offline, and breakdown request | MNT-09, MNT-08 AC3 | A mechanic completes a work order offline; an operator reports a breakdown |
 | P4.8 | Downtime and KPIs, with their definitions | MNT-11, ANA-02 | Availability, MTBF, MTTR match a golden set |
 | P4.9 | Grouped stops | MNT-14 | A stop is proposed with what it sacrifices |

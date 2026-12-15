@@ -67,6 +67,11 @@ The matrix above is the target for the whole product. In code it is the union of
 | `maintenance.alerts.read` | site | no | Tenant Admin, Executive, Finance, Site Manager, Maintenance Planner, Storekeeper | The procurement alerts of the caller's sites (US-P4-MNT-12) and the ordering buffer |
 | `maintenance.alerts.manage` | site | no | Tenant Admin, Site Manager, Maintenance Planner, Storekeeper | Acknowledge, order, receive, close or dismiss an alert; mark the part as in stock |
 | `maintenance.settings.manage` | tenant | no | Tenant Admin, Maintenance Planner | The company's maintenance settings |
+| `maintenance.workorders.read` | site | no | Tenant Admin, Executive, Finance, Site Manager, Maintenance Planner, Mechanic, Storekeeper | The work orders of the caller's sites (US-P4-MNT-08) |
+| `maintenance.workorders.request` | site | no | Tenant Admin, Site Manager, Maintenance Planner, Mechanic | Ask for work on a machine of the site |
+| `maintenance.workorders.manage` | site | no | Tenant Admin, Site Manager, Maintenance Planner | Approve, schedule, close or cancel a work order |
+| `maintenance.workorders.work` | site | no | Tenant Admin, Site Manager, Maintenance Planner, Mechanic | Start, report on and complete a work order; a mechanic only one planned for them |
+| `maintenance.workorders.verify` | site | no | Tenant Admin, Site Manager, Maintenance Planner | Verify finished work, or send it back for rework |
 | `sales.customers.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Customers (US-P3-SAL-01): the weighbridge needs them to issue tickets |
 | `sales.customers.manage` | tenant | no | Tenant Admin, Commercial | Create and change customers, block them with a reason and unblock them, set their credit limit (P3.1) |
 | `sales.products.read` | tenant | no | Tenant Admin, Executive, Finance, Commercial, Controller, Site Manager, Weighmaster | Products, price list versions and the price on a date (US-P3-SAL-02); unit prices are the sensitive field `sales.prices.unit-price` |

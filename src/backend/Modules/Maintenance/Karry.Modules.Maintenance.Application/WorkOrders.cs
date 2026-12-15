@@ -1,0 +1,142 @@
+using Karry.Modules.Maintenance.Domain;
+using Karry.SharedKernel.Results;
+
+namespace Karry.Modules.Maintenance.Application;
+
+/// <summary>What is asked for in a list of work orders.</summary>
+public sealed record WorkOrderFilter(WorkOrderStatus? Status, Guid? AssetId);
+
+/// <summary>Persistence port of work orders and their numbering (the caller's unit of work, RLS).</summary>
+public interface IWorkOrderStore
+{
+    Task<WorkOrder?> FindAsync(WorkOrderId id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<WorkOrder>> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken);
+
+    /// <summary>The next number of the company's year: one more than the highest so far.</summary>
+    Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken);
+
+    /// <summary>Saves with its events; false, with nothing saved, when the number was taken or the work order changed meanwhile.</summary>
+    Task<bool> TrySaveAsync(WorkOrder order, CancellationToken cancellationToken);
+}
+
+/// <summary>A work order as asked (US-P4-MNT-08 AC2).</summary>
+public sealed record RequestWorkInput
+{
+    public Guid? AssetId { get; init; }
+
+    /// <summary><c>preventive</c>, <c>corrective</c>, <c>inspection</c> or <c>replacement</c>.</summary>
+    public string? Type { get; init; }
+
+    /// <summary><c>low</c>, <c>normal</c> (the default), <c>high</c> or <c>urgent</c>.</summary>
+    public string? Priority { get; init; }
+
+    public string? Description { get; init; }
+
+    public bool DowntimeRequired { get; init; }
+
+    public IReadOnlyList<string>? Tasks { get; init; }
+
+    /// <summary>For a replacement: the fitted part to take off, and the catalogue part to put on.</summary>
+    public Guid? ReplacesInstallationId { get; init; }
+
+    public Guid? ComponentTypeId { get; init; }
+}
+
+public sealed record WorkPlanInput(DateTimeOffset? Start, DateTimeOffset? End, IReadOnlyList<string>? Mechanics);
+
+public sealed record WorkStepInput(string? Action, string? Reason, WorkPlanInput? Plan);
+
+public sealed record WorkLabourInput(string? Mechanic, decimal? Hours);
+
+public sealed record WorkPartInput(string? Name, decimal? Quantity);
+
+public sealed record WorkReportInput(IReadOnlyList<int>? DoneTasks, IReadOnlyList<WorkLabourInput>? Labour, IReadOnlyList<WorkPartInput>? Parts);
+
+/// <summary>US-P4-MNT-08: work orders, site by site, each step in the ledger under a person's name.</summary>
+public sealed class WorkOrderOperations(
+    IWorkOrderStore store, WorkRequests requests, WorkOrderAccess access)
+{
+    private const int Attempts = 5;
+
+    public static readonly Error NotFound = Error.NotFound("maintenance.workorder_not_found", "No such work order on your sites.");
+
+    public static readonly Error MachineRetired = Error.Validation("maintenance.workorder_machine_retired", "The machine is retired.");
+
+    public static readonly Error NumberBusy = Error.Conflict("maintenance.workorder_number_busy", "Another work order was made at the same moment: ask again.");
+
+    public async Task<IReadOnlyList<WorkOrder>> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken)
+    {
+        var seen = access.Seeing;
+        var all = await store.ListAsync(filter, cancellationToken).ConfigureAwait(false);
+        return [.. all.Where(o => seen.CoversSite(o.SiteId)).OrderByDescending(o => o.RequestedAt)];
+    }
+
+    public async Task<Result<WorkOrder>> GetAsync(WorkOrderId id, CancellationToken cancellationToken)
+    {
+        var order = await store.FindAsync(id, cancellationToken).ConfigureAwait(false);
+        return order is not null && access.Seeing.CoversSite(order.SiteId) ? order : NotFound;
+    }
+
+    public async Task<Result<WorkOrder>> RequestAsync(RequestWorkInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var asked = await requests.ReadAsync(input, cancellationToken).ConfigureAwait(false);
+        if (!asked.IsSuccess)
+        {
+            return asked.Error;
+        }
+
+        for (var attempt = 0; attempt < Attempts; attempt++)
+        {
+            var made = WorkOrder.Request(access.Me, await access.NumberedAsync(store, asked.Value, cancellationToken).ConfigureAwait(false));
+            if (!made.IsSuccess || await store.TrySaveAsync(made.Value, cancellationToken).ConfigureAwait(false))
+            {
+                return made;
+            }
+        }
+
+        return NumberBusy;
+    }
+
+    public async Task<Result<WorkOrder>> ActAsync(WorkOrderId id, WorkStepInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var step = new WorkStep(input.Action?.Trim().ToLowerInvariant() ?? "", input.Reason, PlanOf(input.Plan));
+        return await ChangeAsync(id, step.Action, order => order.Take(access.Me, step), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<Result<WorkOrder>> ReportAsync(WorkOrderId id, WorkReportInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var report = new WorkReport
+        {
+            DoneTasks = input.DoneTasks ?? [],
+            Labour = [.. (input.Labour ?? []).Select(l => new LabourLine(l.Mechanic ?? "", l.Hours ?? 0))],
+            Parts = [.. (input.Parts ?? []).Select(p => new PartLine(p.Name ?? "", p.Quantity ?? 0))],
+        };
+        return await ChangeAsync(id, "report", order => order.Report(access.Me, report), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static WorkPlan? PlanOf(WorkPlanInput? plan) =>
+        plan is { Start: { } start, End: { } end } ? new WorkPlan(start, end, [.. (plan.Mechanics ?? []).Select(m => m.Trim())]) : null;
+
+    private async Task<Result<WorkOrder>> ChangeAsync(
+        WorkOrderId id, string action, Func<WorkOrder, Result<bool>> change, CancellationToken cancellationToken)
+    {
+        var order = await store.FindAsync(id, cancellationToken).ConfigureAwait(false);
+        if (access.Refused(order, action) is { } refused)
+        {
+            return refused;
+        }
+
+        var changed = change(order!);
+        if (!changed.IsSuccess)
+        {
+            return changed.Error;
+        }
+
+        var saved = !changed.Value || await store.TrySaveAsync(order!, cancellationToken).ConfigureAwait(false);
+        return saved ? order! : WorkOrder.StepRefused;
+    }
+}
