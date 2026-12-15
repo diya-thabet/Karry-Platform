@@ -1412,6 +1412,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/plans/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListDueMaintenance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/plans/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDueWindow"];
+        put: operations["SaveDueWindow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/plans/{planId}": {
         parameters: {
             query?: never;
@@ -1421,6 +1453,22 @@ export interface paths {
         };
         get: operations["GetMaintenancePlan"];
         put: operations["ReviseMaintenancePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/maintenance/plans/{planId}/baselines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetPlanBaseline"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3978,6 +4026,14 @@ export interface components {
             /** Format: int32 */
             samples: number | string;
         };
+        BaselineInput: {
+            /** Format: uuid */
+            taskId: null | string;
+            /** Format: uuid */
+            assetId: null | string;
+            /** Format: date */
+            since: null | string;
+        };
         /**
          * @description The answer to a batch, in its order; long BatchReceipt.LastSequence is the device's last stored sequence number and
          *     DateTimeOffset BatchReceipt.ServerTime the server's clock when it answered (the tablet measures its offset from it, ADR-0031 §6).
@@ -4706,6 +4762,48 @@ export interface components {
             value: string;
             /** Format: date-time */
             signedAt: string;
+        };
+        /** @description One task on one machine: `State` is ok, due_soon, overdue or not_applicable; what is left is in use (`Unit`) and days. */
+        DueItemResponse: {
+            /** Format: uuid */
+            planId: string;
+            planName: string;
+            /** Format: uuid */
+            taskId: string;
+            taskName: string;
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            /** Format: uuid */
+            siteId?: null | string;
+            state: string;
+            /** Format: double */
+            useLeft?: null | number | string;
+            unit?: null | string;
+            /** Format: int32 */
+            daysLeft?: null | number | string;
+            /**
+             * Format: date
+             * @description The day the interval counts from; null when no baseline is kept yet.
+             */
+            since?: null | string;
+            /** Format: uuid */
+            openWorkOrderId?: null | string;
+        };
+        DueListResponse: {
+            items: components["schemas"]["DueItemResponse"][];
+        };
+        DueWindowInput: {
+            /** Format: int32 */
+            days: null | number | string;
+            /** Format: int32 */
+            sharePercent: null | number | string;
+        };
+        DueWindowResponse: {
+            /** Format: int32 */
+            days: number | string;
+            /** Format: int32 */
+            sharePercent: number | string;
         };
         EnrollDevice: {
             tenant: null | string;
@@ -12467,6 +12565,79 @@ export interface operations {
             };
         };
     };
+    ListDueMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueListResponse"];
+                };
+            };
+        };
+    };
+    GetDueWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueWindowResponse"];
+                };
+            };
+        };
+    };
+    SaveDueWindow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DueWindowInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DueWindowResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetMaintenancePlan: {
         parameters: {
             query?: never;
@@ -12551,6 +12722,57 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetPlanBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaselineInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

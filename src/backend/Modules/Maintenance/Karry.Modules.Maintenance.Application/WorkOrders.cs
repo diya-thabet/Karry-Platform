@@ -14,6 +14,9 @@ public interface IWorkOrderStore
 
     Task<IReadOnlyList<WorkOrder>> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken);
 
+    /// <summary>The work orders made for these plan tasks, whatever their state.</summary>
+    Task<IReadOnlyList<WorkOrder>> OfPlanTasksAsync(IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken);
+
     /// <summary>The next number of the company's year: one more than the highest so far.</summary>
     Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken);
 

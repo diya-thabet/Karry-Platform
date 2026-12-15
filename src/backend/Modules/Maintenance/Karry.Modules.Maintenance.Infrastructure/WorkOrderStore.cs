@@ -20,6 +20,12 @@ internal sealed class WorkOrderStore(MaintenanceDbContext db) : IWorkOrderStore
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<WorkOrder>> OfPlanTasksAsync(IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(taskIds);
+        return await db.WorkOrders.AsNoTracking().Where(o => o.PlanTaskId != null && taskIds.Contains(o.PlanTaskId.Value)).ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken) =>
         (await db.WorkOrders.Where(o => o.Year == year).MaxAsync(o => (int?)o.Sequence, cancellationToken).ConfigureAwait(false) ?? 0) + 1;
 

@@ -147,6 +147,8 @@ const explained = new Set([
   "maintenance.plan_not_found",
   "maintenance.plan_forbidden",
   "maintenance.plan_changed",
+  "maintenance.plan_baseline_invalid",
+  "maintenance.due_window_invalid",
   "maintenance.workorder_report_invalid",
   "maintenance.workorder_step_refused",
   "maintenance.workorder_tasks_open",

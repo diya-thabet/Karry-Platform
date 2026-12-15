@@ -76,6 +76,9 @@ public sealed record WorkRequest
     public required IReadOnlyList<string> Tasks { get; init; }
 
     public PartToReplace? Replacement { get; init; }
+
+    /// <summary>The task of a preventive plan this work order is the round of, when a plan made it (US-P4-MNT-07).</summary>
+    public Guid? PlanTaskId { get; init; }
 }
 
 /// <summary>A work order's place in the company's numbering, and what is asked.</summary>
@@ -190,6 +193,7 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         Replacement = order.Request.Replacement;
         Tasks = [.. order.Request.Tasks.Select(title => new WorkTask(title, false))];
         Status = WorkOrderStatus.Requested;
+        PlanTaskId = order.Request.PlanTaskId;
     }
 
     // EF Core
@@ -230,6 +234,15 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
     public IReadOnlyList<PartLine> Parts { get; private set; } = [];
 
     public WorkOrderStatus Status { get; private set; }
+
+    /// <summary>The task of a preventive plan this work order is the round of; null for any other.</summary>
+    public Guid? PlanTaskId { get; private set; }
+
+    /// <summary>When the work was last completed (a plan counts its interval from the accepted one).</summary>
+    public DateTimeOffset? CompletedAt { get; private set; }
+
+    /// <summary>When it was cancelled: for a work order a plan made, the round is skipped.</summary>
+    public DateTimeOffset? CancelledAt { get; private set; }
 
     /// <summary>Why it was cancelled, or sent back for rework.</summary>
     public string? Reason { get; private set; }
@@ -279,6 +292,7 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         Plan = step.Plan ?? Plan;
         Reason = step.Reason?.Trim() ?? Reason;
         Status = allowed.To;
+        Stamp(by);
         Changed(by, step.Reason?.Trim());
         return true;
     }
@@ -344,6 +358,13 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
 
     private static bool PartsFit(IReadOnlyList<PartLine> parts) =>
         parts.Count <= MaxTasks && parts.All(p => Named(p.Name) && p.Quantity > 0);
+
+    private void Stamp(Doer by)
+    {
+        var now = by.Clock.GetUtcNow();
+        CompletedAt = Status == WorkOrderStatus.Completed ? now : CompletedAt;
+        CancelledAt = Status == WorkOrderStatus.Cancelled ? now : CancelledAt;
+    }
 
     private void Changed(Doer by, string? note) =>
         Raise(new WorkOrderChanged(Id.Value, SiteId, Status.ToString().ToLowerInvariant(), note, by.Actor)

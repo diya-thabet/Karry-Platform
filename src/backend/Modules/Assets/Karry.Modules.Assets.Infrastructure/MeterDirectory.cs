@@ -93,6 +93,12 @@ internal sealed class AssetDirectory(AssetsDbContext db) : IAssetDirectory
         return asset is null ? null : Summary(asset);
     }
 
+    public async Task<IReadOnlyList<AssetSummary>> OfTypeAsync(string type, CancellationToken cancellationToken)
+    {
+        var found = await db.Assets.AsNoTracking().Where(a => a.Type == type && a.Status != AssetStatus.Disposed).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. found.Select(Summary)];
+    }
+
     public async Task<IReadOnlyList<AssetSummary>> FindManyAsync(IReadOnlyCollection<Guid> assetIds, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(assetIds);

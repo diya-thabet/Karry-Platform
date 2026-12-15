@@ -257,6 +257,14 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("buffer_days");
 
+                    b.Property<int>("DueSoonDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_soon_days");
+
+                    b.Property<int>("DueSoonSharePercent")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_soon_share_percent");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -274,6 +282,41 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .HasDatabaseName("ix_settings_tenant_id");
 
                     b.ToTable("settings", "maintenance");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Maintenance.Domain.PlanBaseline", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<Guid>("PlanTaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_task_id");
+
+                    b.Property<DateOnly>("Since")
+                        .HasColumnType("date")
+                        .HasColumnName("since");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_plan_baselines");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_plan_baselines_tenant_id");
+
+                    b.HasIndex("TenantId", "PlanTaskId", "AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_plan_baselines_tenant_id_plan_task_id_asset_id");
+
+                    b.ToTable("plan_baselines", "maintenance");
                 });
 
             modelBuilder.Entity("Karry.Modules.Maintenance.Domain.PreventivePlan", b =>
@@ -428,6 +471,14 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("asset_id");
 
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
                     b.Property<string>("Costs")
                         .HasColumnType("jsonb")
                         .HasColumnName("costs");
@@ -455,6 +506,10 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                     b.Property<string>("Plan")
                         .HasColumnType("jsonb")
                         .HasColumnName("plan");
+
+                    b.Property<Guid?>("PlanTaskId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("plan_task_id");
 
                     b.Property<string>("Priority")
                         .IsRequired()
@@ -527,6 +582,11 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "AssetId")
                         .HasDatabaseName("ix_work_orders_tenant_id_asset_id");
+
+                    b.HasIndex("TenantId", "PlanTaskId", "AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_work_orders_tenant_id_plan_task_id_asset_id")
+                        .HasFilter("plan_task_id IS NOT NULL AND status NOT IN ('Verified', 'Closed', 'Cancelled')");
 
                     b.HasIndex("TenantId", "Year", "Sequence")
                         .IsUnique()

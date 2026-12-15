@@ -17,6 +17,10 @@ public sealed class FakeField : IVerifiedUsage, IWorkingDays
     public void Worked(Guid machine, IEnumerable<decimal> perDay) =>
         days[machine] = [.. perDay.Select((amount, day) => new DayUsage(new DateOnly(2026, 4, 1).AddDays(day), amount))];
 
+    /// <summary>One more verified day of work for the machine.</summary>
+    public void WorkedOn(Guid machine, DateOnly day, decimal amount) =>
+        days[machine] = [.. (days.GetValueOrDefault(machine) ?? []), new DayUsage(day, amount)];
+
     /// <summary>The shifts cannot be read: what a machine's days are asked for throws.</summary>
     public bool Broken { get; set; }
 

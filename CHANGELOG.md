@@ -22,6 +22,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration. What is due is calculated
   from the machine's verified use (#496).
+  A list says what is due on each machine (ok, due soon, overdue), counted from the day the task was last done or accepted; the planner can say when a task was last done, and the company sets how soon "due soon" is (#497).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).
