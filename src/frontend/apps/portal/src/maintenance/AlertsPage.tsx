@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { intlLocale, useTranslation } from "@karry/i18n";
-import { Checkbox, DataTable, EmptyState, PageHeader, StatusChip, type Status } from "@karry/ui";
+import { Button, Checkbox, DataTable, EmptyState, PageHeader, StatusChip, type Status } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
 import { AlertActions } from "./AlertActions";
-import { AlertsManagePermission, late, useAlerts, type Alert } from "./alerts";
+import { AlertsManagePermission, late, useAlerts, usePurchaseRequest, type Alert } from "./alerts";
 import { MaintenanceFeature } from "./api";
 import { BufferForm } from "./BufferForm";
 
@@ -26,6 +26,8 @@ function Alerts() {
   const { can } = useAccess();
   const [includeFinished, setIncludeFinished] = useState(false);
   const alerts = useAlerts(includeFinished);
+  const chosen = useChosen(alerts.data ?? []);
+  const request = usePurchaseRequest();
 
   return (
     <div className="flex flex-col gap-4">
@@ -35,6 +37,10 @@ function Alerts() {
         description={t("portal.alerts.description")}
       />
       <BufferForm />
+      <Button variant="secondary" className="self-start" loading={request.isPending} disabled={chosen.ids.length === 0}
+        onClick={() => { request.mutate(chosen.ids); }}>
+        {t("portal.alerts.request", { count: String(chosen.ids.length) })}
+      </Button>
       <Checkbox label={t("portal.alerts.includeFinished")} checked={includeFinished} onChange={(event) => { setIncludeFinished(event.currentTarget.checked); }} className="self-start" />
       <DataTable<Alert>
         caption={t("portal.alerts.title")}
@@ -43,6 +49,7 @@ function Alerts() {
         loading={alerts.isPending && alerts.fetchStatus !== "idle"}
         empty={<EmptyState title={t("portal.alerts.none")} />}
         columns={[
+          { key: "choose", header: t("portal.alerts.choose"), cell: (alert) => <ChooseCell alert={alert} chosen={chosen} /> },
           { key: "part", header: t("portal.alerts.part"), cell: (alert) => <PartCell alert={alert} /> },
           { key: "orderBy", header: t("portal.alerts.orderBy"), cell: (alert) => <OrderByCell alert={alert} /> },
           { key: "left", header: t("portal.alerts.left"), cell: (alert) => <LeftCell alert={alert} /> },
@@ -52,6 +59,30 @@ function Alerts() {
         ]}
       />
     </div>
+  );
+}
+
+/** The alerts ticked for a purchase request; one that left the list or was finished no longer counts. */
+function useChosen(alerts: readonly Alert[]) {
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const ids = alerts.filter((alert) => ticked.has(alert.id) && open(alert)).map((alert) => alert.id);
+  const tick = (id: string, on: boolean) => {
+    setTicked((current) => new Set(on ? [...current, id] : [...current].filter((other) => other !== id)));
+  };
+  return { ids, tick };
+}
+
+const open = (alert: Alert) => alert.status !== "closed" && alert.status !== "dismissed";
+
+function ChooseCell({ alert, chosen }: { alert: Alert; chosen: ReturnType<typeof useChosen> }) {
+  const { t } = useTranslation();
+  if (!open(alert)) {
+    return null;
+  }
+
+  return (
+    <Checkbox label={<span className="sr-only">{t("portal.alerts.chooseOne", { part: alert.figures.partName, machine: alert.figures.assetCode })}</span>}
+      checked={chosen.ids.includes(alert.id)} onChange={(event) => { chosen.tick(alert.id, event.currentTarget.checked); }} />
   );
 }
 

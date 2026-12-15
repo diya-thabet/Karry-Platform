@@ -3,6 +3,7 @@ import type { components } from "@karry/api-client";
 import { useTranslation } from "@karry/i18n";
 import { useToast } from "@karry/ui";
 import { useAccess, useApi } from "../app/api";
+import { saveFile } from "../imports/api";
 
 export type Alert = components["schemas"]["AlertResponse"];
 
@@ -95,5 +96,18 @@ export function useSaveBuffer() {
       await queryClient.invalidateQueries({ queryKey: bufferKey });
       toast({ status: "ok", title: t("portal.alerts.bufferSaved") });
     },
+  });
+}
+
+/** The chosen alerts as an Excel file for the company's purchasing (MNT-13). */
+export function usePurchaseRequest() {
+  const api = useApi();
+  const { i18n } = useTranslation();
+  return useMutation({
+    mutationFn: async (alertId: string[]) => (await api.GET("/api/v1/maintenance/alerts/purchase-request", {
+      params: { query: { alertId, language: i18n.language.startsWith("en") ? "en" : "fr" } },
+      parseAs: "blob",
+    })).data,
+    onSuccess: (blob) => { if (blob) saveFile(blob, "purchase-request.xlsx"); },
   });
 }

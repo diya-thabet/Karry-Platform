@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ClosedXML.Excel;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.BuildingBlocks.Outbox;
 using Karry.Modules.Maintenance.Application;
@@ -124,6 +125,32 @@ public sealed class AlertApiTests(MaintenanceHost host) : IClassFixture<Maintena
     /// <summary>What the worker's dispatcher does in production: hands the waiting events to their subscribers.</summary>
     private async Task DeliverAsync() =>
         await host.Services.GetRequiredService<OutboxDispatcher<MaintenanceDbContext>>().DispatchPendingAsync(int.MaxValue, Ct);
+
+    [Fact]
+    [Trait("Story", "US-P4-MNT-13")]
+    public async Task The_chosen_alerts_become_the_lines_of_a_purchase_request()
+    {
+        var site = Guid.CreateVersion7();
+        host.Sites.Add(site);
+        var yard = await YardAsync(site);
+        await FitAsync(yard, daysAgo: 90);
+        var id = (await AlertsAsync(yard))[0].GetProperty("id").GetGuid();
+
+        var file = await SendAsync(HttpMethod.Get, Route($"alerts/purchase-request?alertId={id}&language=en"), yard.Token);
+        file.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var workbook = new XLWorkbook(await file.Content.ReadAsStreamAsync(Ct));
+        var sheet = workbook.Worksheet("Purchase request");
+        sheet.Row(1).CellsUsed().Select(c => c.GetString()).Should().StartWith(["Part", "Part numbers", "Quantity"]);
+        sheet.Cell(2, 1).GetString().Should().Be("Courroie");
+        sheet.Cell(2, 3).GetValue<int>().Should().Be(1);
+        sheet.Cell(2, 7).GetString().Should().Be(FakeSites.Name);
+        sheet.LastRowUsed()!.RowNumber().Should().Be(2);
+
+        var none = await SendAsync(HttpMethod.Get, Route("alerts/purchase-request"), yard.Token);
+        none.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var unknown = await SendAsync(HttpMethod.Get, Route($"alerts/purchase-request?alertId={id}&alertId={Guid.CreateVersion7()}"), yard.Token);
+        unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 
     private async Task<Yard> YardAsync(Guid? site = null)
     {

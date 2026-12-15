@@ -45,6 +45,7 @@ function fittedRoutes(s: FakeState): Route[] {
 const alertsPath = /^\/api\/v1\/maintenance\/alerts$/;
 const alertActionPath = /^\/api\/v1\/maintenance\/alerts\/([^/]+)\/actions$/;
 const alertStockPath = /^\/api\/v1\/maintenance\/alerts\/([^/]+)\/stock$/;
+const requestPath = /^\/api\/v1\/maintenance\/alerts\/purchase-request$/;
 const settingsPath = /^\/api\/v1\/maintenance\/settings$/;
 
 /** The state each action leads to. */
@@ -77,7 +78,9 @@ function alertRoutes(s: FakeState): Route[] {
     return json(200, { bufferDays: s.bufferDays });
   });
 
-  return [list, act, stock, settings];
+  const request = on("GET", requestPath, () => json(200, {}));
+
+  return [list, request, act, stock, settings];
 }
 
 /** The catalogue of wear parts and the library (US-P4-MNT-01). */
