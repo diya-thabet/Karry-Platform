@@ -1,6 +1,6 @@
 import type { components } from "@karry/api-client";
 import { json, on, problem, stale, testId, versioned, type Route } from "../http";
-import { fittedPart, libraryPart, part } from "../factories";
+import { fittedPart, libraryPart, part, workOrder } from "../factories";
 import type { FakeState } from "../state";
 
 type PartInput = components["schemas"]["ComponentInput"];
@@ -83,6 +83,57 @@ function alertRoutes(s: FakeState): Route[] {
   return [list, request, act, stock, settings];
 }
 
+const workOrdersPath = /^\/api\/v1\/maintenance\/work-orders$/;
+const workPeoplePath = /^\/api\/v1\/maintenance\/work-orders\/people$/;
+const workOrderPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)$/;
+const workActionPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/actions$/;
+
+/** The state each step leads to. */
+const reached: Record<string, string> = {
+  approve: "approved", schedule: "scheduled", start: "in_progress", complete: "completed", verify: "verified", rework: "in_progress", close: "closed", cancel: "cancelled",
+};
+
+/** Work orders (US-P4-MNT-08): asked for, then moved by their steps. */
+function workOrderRoutes(s: FakeState): Route[] {
+  const people = on("GET", workPeoplePath, () => json(200, { items: s.people }));
+
+  const list = on("GET", workOrdersPath, ({ url }) => {
+    const status = url.searchParams.get("status");
+    return json(200, { items: s.workOrders.filter((o) => !status || o.status === status) });
+  });
+
+  const one = on("GET", workOrderPath, (_, [id]) => {
+    const found = s.workOrders.find((o) => o.id === id);
+    return found ? json(200, found) : problem(404, "maintenance.workorder_not_found");
+  });
+
+  const ask = on("POST", workOrdersPath, ({ body }) => {
+    const input = body as components["schemas"]["RequestWorkInput"];
+    const made = workOrder({
+      id: testId(9, s.workOrders.length + 1), number: `OT-2026-${String(s.workOrders.length + 1).padStart(4, "0")}`, type: input.type ?? "corrective",
+      priority: input.priority ?? "normal", description: input.description ?? "", downtimeRequired: input.downtimeRequired ?? false,
+      tasks: (input.tasks ?? []).map((title) => ({ title, done: false })),
+    });
+    s.workOrders.unshift(made);
+    return json(201, made);
+  });
+
+  const act = on("POST", workActionPath, ({ body }, [id]) => {
+    const input = body as components["schemas"]["WorkStepInput"];
+    const found = s.workOrders.find((o) => o.id === id);
+    if (!found) {
+      return problem(404, "maintenance.workorder_not_found");
+    }
+
+    found.status = reached[input.action ?? ""] ?? found.status;
+    found.reason = input.reason ?? found.reason ?? null;
+    found.plan = input.plan?.start && input.plan.end ? { start: input.plan.start, end: input.plan.end, mechanics: input.plan.mechanics ?? [] } : found.plan ?? null;
+    return json(200, found);
+  });
+
+  return [people, list, one, ask, act];
+}
+
 /** The catalogue of wear parts and the library (US-P4-MNT-01). */
 export function maintenanceRoutes(s: FakeState): Route[] {
   const parts = versioned(s.parts, "maintenance.component_not_found");
@@ -115,5 +166,5 @@ export function maintenanceRoutes(s: FakeState): Route[] {
     return parts.add({ ...taken, libraryKey: key ?? null, sheet: { ...taken.sheet, unconfirmed: true } });
   });
 
-  return [list, create, one, archive, library, take, ...fittedRoutes(s), ...alertRoutes(s)];
+  return [list, create, one, archive, library, take, ...fittedRoutes(s), ...alertRoutes(s), ...workOrderRoutes(s)];
 }

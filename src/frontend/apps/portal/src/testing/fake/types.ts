@@ -144,6 +144,9 @@ export interface FakeApiOptions {
   /** The parts on the machines, and whether costs may be entered. */
   fitted?: components["schemas"]["FittedPartResponse"][];
   priceable?: boolean;
+  /** Work orders (default: none) and the people work is planned for. */
+  workOrders?: components["schemas"]["WorkOrderResponse"][];
+  people?: { subject: string; name: string }[];
   /** Procurement alerts (default: none). */
   alerts?: components["schemas"]["AlertResponse"][];
   /** The proposed parts (default: none). */

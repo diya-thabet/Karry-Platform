@@ -27,6 +27,7 @@ public static class MaintenanceInfrastructure
         services.AddScoped<IWorkOrderStore, WorkOrderStore>();
         services.AddScoped<WorkOrderAccess>();
         services.AddScoped<WorkRequests>();
+        services.AddScoped<WorkPeople>();
         services.AddScoped<WorkOrderOperations>();
         services.AddScoped<AlertOperations>();
         services.AddScoped<AlertRaiser>();

@@ -189,6 +189,16 @@ public sealed class WorkOrderApiTests(MaintenanceHost host) : IClassFixture<Main
         told.Should().OnlyContain(n => n.Parameters["assetCode"] != "" && n.Parameters["number"].StartsWith("OT-", StringComparison.Ordinal) && n.Link == "/maintenance/work-orders");
     }
 
+    [Fact]
+    public async Task The_people_work_may_be_planned_for_are_listed_by_name()
+    {
+        var yard = await YardAsync();
+
+        var people = await Json(await Send(yard.Admin, Call.Get("work-orders/people")));
+
+        people.GetProperty("items").EnumerateArray().Select(p => p.GetProperty("name").GetString()).Should().Equal("Abdel Planner", "Mourad Mécano");
+    }
+
     private async Task<Yard> YardAsync()
     {
         var slug = $"w-{Guid.NewGuid():N}"[..20];
