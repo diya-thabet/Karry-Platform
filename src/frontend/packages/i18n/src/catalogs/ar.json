@@ -261,6 +261,7 @@
   "portal.audit.eventName.maintenance.workorder_requested.v1": "أمر عمل: طلب",
   "portal.audit.eventName.maintenance.workorder_changed.v1": "أمر عمل: خطوة",
   "portal.audit.eventName.maintenance.workorder_reported.v1": "أمر عمل: تقرير العمل",
+  "portal.audit.eventName.maintenance.workorder_costed.v1": "أمر عمل: تحديد التكاليف",
   "portal.audit.eventName.materials.material_archived.v1": "مادة: أرشفة",
   "portal.audit.eventName.materials.material_changed.v1": "مادة: تعديل",
   "portal.audit.eventName.materials.material_created.v1": "مادة: إضافة",

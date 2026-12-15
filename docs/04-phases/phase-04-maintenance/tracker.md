@@ -22,7 +22,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | P4.2 | Installed base and achieved life | ✅ | [slice plan](p4.2-plan.md): domain and API (#480), screens on the machine page (#481) |
 | P4.3 | Remaining life engine | ✅ | [slice plan](p4.3-plan.md): the calculation (#482), verified usage and the screen (#483), failed-meter estimate (#484); severity (MNT-06) carried |
 | P4.4 | Procurement alerts | ✅ | [slice plan](p4.4-plan.md): alerts (#485), notices and escalation (#486), screen (#487), Excel purchase request (#488) |
-| P4.5 | Work orders | 🟡 | [slice plan](p4.5-plan.md) (swapped with plans: a plan reads the last completed work order): domain and API (#490) |
+| P4.5 | Work orders | 🟡 | [slice plan](p4.5-plan.md) (swapped with plans: a plan reads the last completed work order): domain and API (#490), costs (#491) |
 | P4.6 | Preventive plans | ⬜ | |
 | P4.7 | Mechanic flow and breakdown request | ⬜ | |
 | P4.8 | Downtime and KPIs | ⬜ | |

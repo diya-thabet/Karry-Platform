@@ -45,8 +45,19 @@ public static class MaintenancePermissions
     /// <summary>Change the company's maintenance settings, such as the ordering buffer.</summary>
     public const string SettingsManage = "maintenance.settings.manage";
 
+    /// <summary>What a work order cost: the hourly rate and the amounts (US-P4-MNT-10).</summary>
+    public const string WorkOrderCostField = "maintenance.workorders.cost";
+
     public static IReadOnlyList<SensitiveFieldDefinition> SensitiveFields { get; } =
     [
+        new(WorkOrderCostField, new Dictionary<string, FieldAccess>
+        {
+            [Roles.TenantAdmin] = FieldAccess.Write,
+            [Roles.MaintenancePlanner] = FieldAccess.Write,
+            [Roles.SiteManager] = FieldAccess.Read,
+            [Roles.Executive] = FieldAccess.Read,
+            [Roles.Finance] = FieldAccess.Read,
+        }),
         new(CostField, new Dictionary<string, FieldAccess>
         {
             [Roles.TenantAdmin] = FieldAccess.Write,

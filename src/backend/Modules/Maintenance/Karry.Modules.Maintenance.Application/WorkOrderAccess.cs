@@ -2,6 +2,7 @@ using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Assets.Contracts;
 using Karry.Modules.Maintenance.Domain;
+using Karry.SharedKernel.Authorization;
 using Karry.SharedKernel.Results;
 
 namespace Karry.Modules.Maintenance.Application;
@@ -19,9 +20,13 @@ public sealed class WorkOrderAccess(ICallerAccess caller, ITenantContext tenant,
         ["start"] = MaintenancePermissions.WorkOrdersWork,
         ["complete"] = MaintenancePermissions.WorkOrdersWork,
         ["report"] = MaintenancePermissions.WorkOrdersWork,
+        [Costing] = MaintenancePermissions.WorkOrdersRead,
         ["verify"] = MaintenancePermissions.WorkOrdersVerify,
         ["rework"] = MaintenancePermissions.WorkOrdersVerify,
     };
+
+    /// <summary>The step of entering what the work cost: needs the right to write the cost field on the site.</summary>
+    public const string Costing = "costs";
 
     public Doer Me => new(clock, caller.Subject);
 
@@ -42,6 +47,10 @@ public sealed class WorkOrderAccess(ICallerAccess caller, ITenantContext tenant,
 
         return MayDo(action, order) ? null : MachineRegistry.SiteForbidden;
     }
+
+    /// <summary>Whether the caller may enter what this work order cost.</summary>
+    public bool MayPrice(WorkOrder order) =>
+        caller.Current.FieldAccessFor(MaintenancePermissions.WorkOrderCostField, order.SiteId) >= FieldAccess.Write;
 
     /// <summary>Whether the step exists at all.</summary>
     public static bool Knows(string action) => Needs.ContainsKey(action);
@@ -70,6 +79,11 @@ public sealed class WorkOrderAccess(ICallerAccess caller, ITenantContext tenant,
     /// </summary>
     public bool MayDo(string action, WorkOrder order)
     {
+        if (action == Costing)
+        {
+            return Seeing.CoversSite(order.SiteId) && MayPrice(order);
+        }
+
         if (!Needs.TryGetValue(action, out var permission) || !caller.Current.ScopeOf(permission).CoversSite(order.SiteId))
         {
             return false;

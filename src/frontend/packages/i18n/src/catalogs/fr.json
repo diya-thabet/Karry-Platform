@@ -261,6 +261,7 @@
   "portal.audit.eventName.maintenance.workorder_requested.v1": "Ordre de travail : demandé",
   "portal.audit.eventName.maintenance.workorder_changed.v1": "Ordre de travail : étape franchie",
   "portal.audit.eventName.maintenance.workorder_reported.v1": "Ordre de travail : travail déclaré",
+  "portal.audit.eventName.maintenance.workorder_costed.v1": "Ordre de travail : coûts saisis",
   "portal.audit.eventName.materials.material_archived.v1": "Matériau : archivé",
   "portal.audit.eventName.materials.material_changed.v1": "Matériau : modifié",
   "portal.audit.eventName.materials.material_created.v1": "Matériau : ajouté",

@@ -1,4 +1,5 @@
 using Karry.Modules.Maintenance.Domain;
+using Karry.SharedKernel.Authorization;
 using Karry.SharedKernel.Results;
 
 namespace Karry.Modules.Maintenance.Application;
@@ -50,6 +51,22 @@ public sealed record WorkStepInput(string? Action, string? Reason, WorkPlanInput
 public sealed record WorkLabourInput(string? Mechanic, decimal? Hours);
 
 public sealed record WorkPartInput(string? Name, decimal? Quantity);
+
+/// <summary>What the work cost, as given; all of it the sensitive field <c>maintenance.workorders.cost</c>.</summary>
+public sealed record WorkCostsInput
+{
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public string? Currency { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? LabourRate { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? PartsCost { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? ExternalCost { get; init; }
+}
 
 public sealed record WorkReportInput(IReadOnlyList<int>? DoneTasks, IReadOnlyList<WorkLabourInput>? Labour, IReadOnlyList<WorkPartInput>? Parts);
 
@@ -116,6 +133,19 @@ public sealed class WorkOrderOperations(
             Parts = [.. (input.Parts ?? []).Select(p => new PartLine(p.Name ?? "", p.Quantity ?? 0))],
         };
         return await ChangeAsync(id, "report", order => order.Report(access.Me, report), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<Result<WorkOrder>> CostAsync(WorkOrderId id, WorkCostsInput input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var costs = new WorkCosts
+        {
+            Currency = input.Currency ?? "",
+            LabourRate = input.LabourRate,
+            PartsCost = input.PartsCost ?? 0m,
+            ExternalCost = input.ExternalCost ?? 0m,
+        };
+        return await ChangeAsync(id, WorkOrderAccess.Costing, order => order.Cost(access.Me, costs), cancellationToken).ConfigureAwait(false);
     }
 
     private static WorkPlan? PlanOf(WorkPlanInput? plan) =>

@@ -261,6 +261,7 @@
   "portal.audit.eventName.maintenance.workorder_requested.v1": "Work order: requested",
   "portal.audit.eventName.maintenance.workorder_changed.v1": "Work order: step taken",
   "portal.audit.eventName.maintenance.workorder_reported.v1": "Work order: work reported",
+  "portal.audit.eventName.maintenance.workorder_costed.v1": "Work order: costs set",
   "portal.audit.eventName.materials.material_archived.v1": "Material: archived",
   "portal.audit.eventName.materials.material_changed.v1": "Material: changed",
   "portal.audit.eventName.materials.material_created.v1": "Material: added",

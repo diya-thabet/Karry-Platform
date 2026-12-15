@@ -6149,6 +6149,87 @@
         }
       }
     },
+    "/api/v1/maintenance/work-orders/{workOrderId}/costs": {
+      "put": {
+        "tags": [
+          "WorkOrderEndpoints"
+        ],
+        "operationId": "CostWorkOrder",
+        "parameters": [
+          {
+            "name": "workOrderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkCostsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders/{workOrderId}/report": {
       "put": {
         "tags": [
@@ -28479,6 +28560,62 @@
         },
         "description": "Numbers voided: `First` to `Last` of the block (its site is the block's), never issued."
       },
+      "WorkCostsInput": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "labourRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "partsCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "externalCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "maskedFields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "What the work cost, as given; all of it the sensitive field `maintenance.workorders.cost`."
+      },
       "WorkLabourInput": {
         "required": [
           "mechanic",
@@ -28532,7 +28669,9 @@
           "tasks",
           "labour",
           "parts",
-          "requestedAt"
+          "requestedAt",
+          "priceable",
+          "labourHours"
         ],
         "type": "object",
         "properties": {
@@ -28622,8 +28761,92 @@
           "requestedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "priceable": {
+            "type": "boolean"
+          },
+          "labourHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "costCurrency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "labourRate": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "labourCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "partsCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "externalCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "totalCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "maskedFields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
-        }
+        },
+        "description": "A work order. The cost fields are the sensitive field `maintenance.workorders.cost`, masked by site; `Priceable`\nsays whether the caller may enter them."
       },
       "WorkPartInput": {
         "required": [

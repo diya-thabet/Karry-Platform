@@ -362,6 +362,10 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("asset_id");
 
+                    b.Property<string>("Costs")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("costs");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(1000)

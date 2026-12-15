@@ -133,6 +133,42 @@ public sealed class WorkOrderApiTests(MaintenanceHost host) : IClassFixture<Main
         (await Send(yard.Admin, Call.Get("work-orders?status=nonsense"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    [Trait("Story", "US-P4-MNT-10")]
+    public async Task Costs_are_entered_by_those_who_may_and_seen_only_by_those_who_may_see_them()
+    {
+        var yard = await YardAsync();
+        var manager = new Person(TestTokens.ForTenant(yard.Tenant, subject: MaintenanceHost.SiteManager));
+        var mechanic = new Person(TestTokens.ForTenant(yard.Tenant, subject: MaintenanceHost.Mechanic));
+        host.SiteOf[MaintenanceHost.SiteManager] = yard.Site;
+        host.SiteOf[MaintenanceHost.Mechanic] = yard.Site;
+        var id = await RequestAsync(yard, yard.Admin);
+        await Act(yard.Admin, id, "approve");
+        await Act(yard.Admin, id, "schedule", new Step(Plan: new { start = "2026-12-20T08:00:00Z", end = "2026-12-20T12:00:00Z", mechanics = Others }));
+        await Act(yard.Admin, id, "start");
+        await Send(yard.Admin, Call.Put($"work-orders/{id}/report", new { doneTasks = Array.Empty<int>(), labour = new[] { new { mechanic = "m-1", hours = 2m } }, parts = Array.Empty<object>() }));
+        var costs = new { currency = "tnd", labourRate = 20m, partsCost = 100m, externalCost = 10m };
+
+        (await Send(manager, Call.Put($"work-orders/{id}/costs", costs))).StatusCode.Should().Be(HttpStatusCode.Forbidden, "a site manager reads costs, not enters them");
+        (await Send(mechanic, Call.Put($"work-orders/{id}/costs", costs))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var entered = await Json(await Send(yard.Admin, Call.Put($"work-orders/{id}/costs", costs)));
+        entered.GetProperty("totalCost").GetDecimal().Should().Be(150m);
+        entered.GetProperty("costCurrency").GetString().Should().Be("TND");
+        entered.GetProperty("priceable").GetBoolean().Should().BeTrue();
+
+        var seen = await Json(await Send(manager, Call.Get($"work-orders/{id}")));
+        seen.GetProperty("totalCost").GetDecimal().Should().Be(150m);
+        seen.GetProperty("priceable").GetBoolean().Should().BeFalse();
+        var hidden = await Json(await Send(mechanic, Call.Get($"work-orders/{id}")));
+        foreach (var field in new[] { "totalCost", "labourCost", "labourRate", "partsCost", "externalCost", "costCurrency" })
+        {
+            hidden.TryGetProperty(field, out var value).Should().BeFalse($"{field} is masked, not zero");
+            value.ValueKind.Should().Be(JsonValueKind.Undefined);
+        }
+
+        (await Send(yard.Admin, Call.Put($"work-orders/{id}/costs", new { currency = "TND", partsCost = -1m }))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     private async Task<Yard> YardAsync()
     {
         var slug = $"w-{Guid.NewGuid():N}"[..20];
