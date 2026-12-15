@@ -1,6 +1,6 @@
 import type { components } from "@karry/api-client";
 import { json, on, problem, stale, testId, versioned, type Route } from "../http";
-import { libraryPart, part } from "../factories";
+import { fittedPart, libraryPart, part } from "../factories";
 import type { FakeState } from "../state";
 
 type PartInput = components["schemas"]["ComponentInput"];
@@ -10,6 +10,37 @@ const partPath = /^\/api\/v1\/maintenance\/component-types\/([^/]+)$/;
 const partAction = /^\/api\/v1\/maintenance\/component-types\/([^/]+)\/(archive|restore)$/;
 const libraryPath = /^\/api\/v1\/maintenance\/component-library$/;
 const fromLibraryPath = /^\/api\/v1\/maintenance\/component-library\/([^/]+)$/;
+
+const fittedPath = /^\/api\/v1\/maintenance\/assets\/([^/]+)\/components$/;
+const removalPath = /^\/api\/v1\/maintenance\/components\/([^/]+)\/removal$/;
+
+/** The parts on a machine (US-P4-MNT-02); the life of a removed one is what the test gave the fake. */
+function fittedRoutes(s: FakeState): Route[] {
+  const list = on("GET", fittedPath, (_, [assetId]) => json(200, { items: s.fitted.filter((f) => f.part.assetId === assetId), priceable: s.priceable }));
+
+  const fit = on("POST", fittedPath, ({ body }, [assetId = ""]) => {
+    const input = body as components["schemas"]["InstallInput"];
+    const made = fittedPart({ assetId, position: input.position ?? "", partName: s.parts.find((p) => p.id === input.componentTypeId)?.sheet.name ?? "" });
+    s.fitted.unshift({ ...made, id: testId(8, s.fitted.length + 1) });
+    return json(201, s.fitted[0]);
+  });
+
+  const takeOff = on("POST", removalPath, ({ body }, [id]) => {
+    const input = body as components["schemas"]["RemoveInput"];
+    const found = s.fitted.find((f) => f.id === id);
+    if (!found) {
+      return problem(404, "maintenance.installation_not_found");
+    }
+
+    found.removal = {
+      facts: { removedAt: "2026-12-14T08:00:00Z", reason: input.reason ?? "worn", readings: [] },
+      achieved: [{ unit: "hours", amount: 300, estimated: false }],
+    };
+    return json(200, found);
+  });
+
+  return [list, fit, takeOff];
+}
 
 /** The catalogue of wear parts and the library (US-P4-MNT-01). */
 export function maintenanceRoutes(s: FakeState): Route[] {
@@ -43,5 +74,5 @@ export function maintenanceRoutes(s: FakeState): Route[] {
     return parts.add({ ...taken, libraryKey: key ?? null, sheet: { ...taken.sheet, unconfirmed: true } });
   });
 
-  return [list, create, one, archive, library, take];
+  return [list, create, one, archive, library, take, ...fittedRoutes(s)];
 }

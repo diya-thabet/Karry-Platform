@@ -17,6 +17,7 @@ import { AssetForm } from "./AssetForm";
 import { AssetStatusChip } from "./AssetStatusChip";
 import { LabelPrintDialog } from "./LabelPrintDialog";
 import { FuelTankPanel } from "./FuelTankPanel";
+import { FittedPartsPanel } from "../maintenance/FittedPartsPanel";
 import { assetKey, assetsKey, AssetsManagePermission, assetStatuses, maxLabels, useAssetTypes, useSiteNames, type Asset } from "./api";
 
 /** "Any" in a filter: the select needs a value of its own. */
@@ -187,6 +188,7 @@ export function AssetPage({ assetId }: { assetId?: string }) {
           <LabelPanel asset={asset.data} />
         </div>
         <MetersPanel asset={asset.data} />
+        <FittedPartsPanel asset={asset.data} />
       </div>
       {/* Its shifts with their meter photos, today's and older ones, over a period (owner's review 2026-11-27). */}
       {can(EntriesReadPermission) && (

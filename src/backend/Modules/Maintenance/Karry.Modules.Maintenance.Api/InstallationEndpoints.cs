@@ -52,7 +52,7 @@ internal static class InstallationEndpoints
         var result = await operations.ListAsync(assetId, cancellationToken).ConfigureAwait(false);
         return result.IsSuccess
             ? TypedResults.Ok(new FittedPartListResponse(
-                [.. result.Value.Installations.Select(i => FittedPartResponse.From(new PartOnMachine(i, result.Value.SiteId)))]))
+                [.. result.Value.Installations.Select(i => FittedPartResponse.From(new PartOnMachine(i, result.Value.SiteId)))], result.Value.Priceable))
             : result.Error.ToProblem();
     }
 
@@ -73,7 +73,8 @@ internal static class InstallationEndpoints
     }
 }
 
-public sealed record FittedPartListResponse(IReadOnlyList<FittedPartResponse> Items);
+/// <summary><c>Priceable</c>: the caller may enter what a part cost on this machine's site.</summary>
+public sealed record FittedPartListResponse(IReadOnlyList<FittedPartResponse> Items, bool Priceable);
 
 /// <summary>A part on a machine. <c>CostAmount</c> and <c>CostCurrency</c> are the sensitive field <c>maintenance.installations.cost</c>, masked by site.</summary>
 public sealed record FittedPartResponse : ISiteScoped

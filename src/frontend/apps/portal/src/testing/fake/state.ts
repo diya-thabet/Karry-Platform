@@ -42,6 +42,8 @@ function records(options: FakeApiOptions) {
     materials: [...(options.materials ?? [])],
     parts: [...(options.parts ?? [])],
     library: [...(options.library ?? [])],
+    fitted: [...(options.fitted ?? [])],
+    priceable: options.priceable ?? true,
     customers: [...(options.customers ?? [])],
     products: [...(options.products ?? [])],
     trucks: [...(options.trucks ?? [])],
