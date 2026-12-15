@@ -16,6 +16,8 @@ const noticeChannels: Record<string, string[]> = {
   "notifications.messages_blocked": ["in_app"],
   "maintenance.part_to_order": ["in_app", "push", "digest"],
   "maintenance.order_overdue": ["in_app", "push", "digest"],
+  "maintenance.work_scheduled": ["in_app", "push"],
+  "maintenance.work_to_verify": ["in_app", "push", "digest"],
 };
 
 /** The company's notice rules (on unless the test switched them off) and the person's channel choices (all on at first). */

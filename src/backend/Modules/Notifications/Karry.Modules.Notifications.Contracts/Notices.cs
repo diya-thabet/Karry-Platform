@@ -35,8 +35,14 @@ public static class NoticeTypes
     /// <summary>The date to order by has passed: the site's managers.</summary>
     public const string OrderOverdue = "maintenance.order_overdue";
 
+    /// <summary>Work was scheduled on a machine of the site: its mechanics.</summary>
+    public const string WorkScheduled = "maintenance.work_scheduled";
+
+    /// <summary>Finished work waits for its verification: the site's planners and managers.</summary>
+    public const string WorkToVerify = "maintenance.work_to_verify";
+
     public static IReadOnlyList<string> All { get; } =
-        [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport, MessagesBlocked, PartToOrder, OrderOverdue];
+        [ReviewRejected, ReviewEscalated, AssetUnsafe, FraudSuspected, MissingEnd, TankVariance, MonthlyReport, MessagesBlocked, PartToOrder, OrderOverdue, WorkScheduled, WorkToVerify];
 }
 
 /// <summary>
