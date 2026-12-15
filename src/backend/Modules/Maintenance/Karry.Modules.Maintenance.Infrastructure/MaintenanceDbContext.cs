@@ -19,6 +19,10 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
 
     public DbSet<Installation> Installations => Set<Installation>();
 
+    public DbSet<ProcurementAlert> Alerts => Set<ProcurementAlert>();
+
+    public DbSet<MaintenanceSettings> Settings => Set<MaintenanceSettings>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -36,6 +40,30 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
             part.Property(p => p.Sheet).HasColumnType("jsonb").HasConversion(Json<ComponentSheet>.Converter, Json<ComponentSheet>.Comparer);
             part.Ignore(p => p.DomainEvents);
             part.Ignore(p => p.AggregateKey);
+        });
+        modelBuilder.Entity<ProcurementAlert>(alert =>
+        {
+            alert.ToTable("procurement_alerts");
+            alert.HasKey(a => a.Id);
+            alert.Property(a => a.Id).HasConversion(id => id.Value, value => new ProcurementAlertId(value)).ValueGeneratedNever();
+            alert.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
+            alert.Property(a => a.OrderReference).HasMaxLength(ProcurementAlert.NoteMaxLength);
+            alert.Property(a => a.DismissReason).HasMaxLength(ProcurementAlert.NoteMaxLength);
+            alert.Property(a => a.Figures).HasColumnType("jsonb").HasConversion(Json<AlertFigures>.Converter, Json<AlertFigures>.Comparer);
+            alert.HasIndex(a => new { a.TenantId, a.InstallationId }).IsUnique();
+            alert.Property(a => a.Version).IsRecordVersion();
+            alert.Ignore(a => a.DomainEvents);
+            alert.Ignore(a => a.AggregateKey);
+            alert.Ignore(a => a.Finished);
+        });
+        modelBuilder.Entity<MaintenanceSettings>(settings =>
+        {
+            settings.ToTable("settings");
+            settings.HasKey(x => x.Id);
+            settings.Property(x => x.Id).HasConversion(id => id.Value, value => new MaintenanceSettingsId(value)).ValueGeneratedNever();
+            settings.Property(x => x.Version).IsRecordVersion();
+            settings.Ignore(x => x.DomainEvents);
+            settings.Ignore(x => x.AggregateKey);
         });
         modelBuilder.Entity<Installation>(fitted =>
         {

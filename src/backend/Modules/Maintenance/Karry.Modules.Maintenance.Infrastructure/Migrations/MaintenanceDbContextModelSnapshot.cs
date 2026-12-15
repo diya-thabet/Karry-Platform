@@ -246,6 +246,101 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                             t.HasCheckConstraint("ck_installations_removed", "(removal IS NULL) = (removed_at IS NULL)");
                         });
                 });
+
+            modelBuilder.Entity("Karry.Modules.Maintenance.Domain.MaintenanceSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BufferDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("buffer_days");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settings");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_settings_tenant_id");
+
+                    b.ToTable("settings", "maintenance");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Maintenance.Domain.ProcurementAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DismissReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dismiss_reason");
+
+                    b.Property<string>("Figures")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("figures");
+
+                    b.Property<bool>("InStock")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_stock");
+
+                    b.Property<Guid>("InstallationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("installation_id");
+
+                    b.Property<string>("OrderReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("order_reference");
+
+                    b.Property<DateTimeOffset>("RaisedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("raised_at");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_procurement_alerts");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_procurement_alerts_tenant_id");
+
+                    b.HasIndex("TenantId", "InstallationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_procurement_alerts_tenant_id_installation_id");
+
+                    b.ToTable("procurement_alerts", "maintenance");
+                });
 #pragma warning restore 612, 618
         }
     }

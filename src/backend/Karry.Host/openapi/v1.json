@@ -5640,6 +5640,235 @@
         }
       }
     },
+    "/api/v1/maintenance/alerts": {
+      "get": {
+        "tags": [
+          "AlertEndpoints"
+        ],
+        "operationId": "ListProcurementAlerts",
+        "parameters": [
+          {
+            "name": "includeFinished",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/alerts/{alertId}/actions": {
+      "post": {
+        "tags": [
+          "AlertEndpoints"
+        ],
+        "operationId": "ActOnProcurementAlert",
+        "parameters": [
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/alerts/{alertId}/stock": {
+      "put": {
+        "tags": [
+          "AlertEndpoints"
+        ],
+        "operationId": "MarkProcurementAlertInStock",
+        "parameters": [
+          {
+            "name": "alertId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertStockInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/settings": {
+      "get": {
+        "tags": [
+          "AlertEndpoints"
+        ],
+        "operationId": "GetMaintenanceSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceSettingsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AlertEndpoints"
+        ],
+        "operationId": "SaveMaintenanceSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/materials": {
       "get": {
         "tags": [
@@ -15815,6 +16044,190 @@
         },
         "description": "`Invited` is false when the tenant already had an administrator, or on `Error`."
       },
+      "AlertActionInput": {
+        "required": [
+          "action",
+          "reference",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A step asked on an alert: `acknowledge`, `order`, `receive`, `close` or `dismiss`."
+      },
+      "AlertFigures": {
+        "required": [
+          "assetId",
+          "assetCode",
+          "siteId",
+          "partName",
+          "position",
+          "daysLeft",
+          "unit",
+          "estimated",
+          "bufferDays",
+          "orderBy",
+          "partNumbers",
+          "formula"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetCode": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partName": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "daysLeft": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unit": {
+            "type": "string",
+            "description": "The rating that runs out first."
+          },
+          "estimated": {
+            "type": "boolean"
+          },
+          "leadTimeDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Null when the catalogue has none; counted as 0.",
+            "format": "int32"
+          },
+          "bufferDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "orderBy": {
+            "type": "string",
+            "format": "date"
+          },
+          "supplier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formula": {
+            "type": "string"
+          }
+        },
+        "description": "What an alert was raised on, as it was then (US-P4-MNT-12 AC2)."
+      },
+      "AlertListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlertResponse"
+            }
+          }
+        }
+      },
+      "AlertResponse": {
+        "required": [
+          "id",
+          "status",
+          "figures",
+          "inStock",
+          "raisedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/AlertFigures"
+          },
+          "orderReference": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dismissReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inStock": {
+            "type": "boolean"
+          },
+          "raisedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AlertStockInput": {
+        "required": [
+          "inStock"
+        ],
+        "type": "object",
+        "properties": {
+          "inStock": {
+            "type": "boolean"
+          }
+        }
+      },
       "ApproveItem": {
         "required": [
           "id",
@@ -21345,6 +21758,39 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "MaintenanceSettingsInput": {
+        "required": [
+          "bufferDays"
+        ],
+        "type": "object",
+        "properties": {
+          "bufferDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "MaintenanceSettingsResponse": {
+        "required": [
+          "bufferDays"
+        ],
+        "type": "object",
+        "properties": {
+          "bufferDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -27593,6 +28039,9 @@
     },
     {
       "name": "InstallationEndpoints"
+    },
+    {
+      "name": "AlertEndpoints"
     },
     {
       "name": "MaterialsModule"

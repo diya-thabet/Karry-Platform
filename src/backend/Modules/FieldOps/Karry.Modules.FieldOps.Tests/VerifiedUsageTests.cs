@@ -17,6 +17,7 @@ public sealed class VerifiedUsageTests
         MeterKind = "hours",
         ShiftDate = Monday.AddDays(day),
         StartValue = 100m,
+        EndedAt = new DateTimeOffset(2026, 11, 2, 16, 0, 0, TimeSpan.Zero).AddDays(day),
         EndValue = 100m + ran,
         Estimated = estimated,
         StartPhoto = "p",
@@ -37,6 +38,8 @@ public sealed class VerifiedUsageTests
         var days = await new VerifiedUsage(reader, reviews).OfAssetAsync(Guid.CreateVersion7(), "hours", TestContext.Current.CancellationToken);
 
         days.Select(d => (d.Day, d.Amount)).Should().Equal((Monday, 9.5m), (Monday.AddDays(1), 0m));
+        var latest = await new VerifiedUsage(reader, reviews).LatestAsync(Guid.CreateVersion7(), "hours", TestContext.Current.CancellationToken);
+        latest!.Value.Should().Be(100m, "the last approved end, not the pending or the estimated one");
     }
 
     private sealed class Entries(IReadOnlyList<ShiftEntryVersion> entries) : IShiftEntryReader
