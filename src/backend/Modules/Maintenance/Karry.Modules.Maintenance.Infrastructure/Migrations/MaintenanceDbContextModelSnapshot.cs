@@ -187,6 +187,78 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Karry.Modules.Maintenance.Domain.DowntimeEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<string>("Cause")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("cause");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<bool>("Placed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("placed");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid?>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_downtime_events");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_downtime_events_tenant_id");
+
+                    b.HasIndex("TenantId", "WorkOrderId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_downtime_events_tenant_id_work_order_id")
+                        .HasFilter("work_order_id IS NOT NULL");
+
+                    b.HasIndex("TenantId", "AssetId", "StartedAt")
+                        .HasDatabaseName("ix_downtime_events_tenant_id_asset_id_started_at");
+
+                    b.ToTable("downtime_events", "maintenance", t =>
+                        {
+                            t.HasCheckConstraint("ck_downtime_events_times", "ended_at IS NULL OR ended_at > started_at");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Maintenance.Domain.FieldReport", b =>
                 {
                     b.Property<Guid>("Id")

@@ -52,6 +52,7 @@
 | Why a modular monolith and not microservices | [02-architecture/modular-monolith-decision.md](02-architecture/modular-monolith-decision.md) |
 | Which libraries / versions / tools to use | [02-architecture/technology-stack.md](02-architecture/technology-stack.md) |
 | Module boundaries, aggregates, domain events | [03-domain/bounded-contexts.md](03-domain/bounded-contexts.md) |
+| Availability, MTBF, MTTR and downtime rules (`kpi-1`) | [03-domain/maintenance-kpis.md](03-domain/maintenance-kpis.md) |
 | A formula (units, blast, mass balance, RUL, fuel, DSCR, weather, stock variance) | [03-domain/computational-engines.md](03-domain/computational-engines.md) |
 | Why the original spec was changed | [03-domain/spec-review-corrections.md](03-domain/spec-review-corrections.md) |
 | A French/English domain term | [03-domain/glossary.md](03-domain/glossary.md) |

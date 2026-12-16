@@ -71,6 +71,7 @@ public sealed partial class TenantIsolationSuite
         ["alertId"] = host.AAlert.ToString(),
         ["workOrderId"] = host.AWorkOrder.ToString(),
         ["planId"] = host.APlan.ToString(),
+        ["downtimeId"] = host.ADowntime.ToString(),
         // A key of the shipped library: B takes it into its own catalogue, never A's.
         ["libraryKey"] = "jaw-plates",
         ["customerId"] = host.ACustomer.ToString(),

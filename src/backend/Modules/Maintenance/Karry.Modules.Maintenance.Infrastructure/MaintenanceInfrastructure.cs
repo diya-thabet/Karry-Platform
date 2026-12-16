@@ -50,6 +50,8 @@ public static class MaintenanceInfrastructure
         services.AddScoped<PlanDay>();
         services.AddScoped<IBreakdownStore, BreakdownStore>();
         services.AddScoped<IFieldWorkStore, FieldWorkStore>();
+        services.AddScoped<IDowntimeStore, DowntimeStore>();
+        services.AddScoped<DowntimeOperations>();
         services.AddSyncCommandHandler<ReportFieldWork>(ReportFieldWork.Name);
         services.AddScoped<ISyncSource, WorkOrdersSync>();
         services.AddScoped<FieldEvidence>();

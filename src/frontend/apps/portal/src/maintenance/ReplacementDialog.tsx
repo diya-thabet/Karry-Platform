@@ -27,7 +27,7 @@ export function ReplacementDialog({ order, close }: { order: WorkOrder; close: (
       open
       onOpenChange={(open) => { if (!open) { close(); } }}
       title={t("portal.workOrders.do.verify")}
-      description={t("portal.workOrders.replacementHint")}
+      description={t("portal.workOrders.replacementHint", { at: order.completedAt ? new Date(order.completedAt) : "" })}
       closeLabel={t("portal.workOrders.cancelDialog")}
       footer={(
         <>

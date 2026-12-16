@@ -30,6 +30,8 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
 
     public DbSet<FieldReport> FieldReports => Set<FieldReport>();
 
+    public DbSet<DowntimeEvent> DowntimeEvents => Set<DowntimeEvent>();
+
     public DbSet<MaintenanceSettings> Settings => Set<MaintenanceSettings>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
@@ -41,6 +43,7 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         modelBuilder.Entity<PreventivePlan>(MapPlan);
         modelBuilder.Entity<PlanBaseline>(MapBaseline);
         modelBuilder.Entity<FieldReport>(MapFieldReport);
+        modelBuilder.Entity<DowntimeEvent>(MapDowntime);
         modelBuilder.Entity<MaintenanceSettings>(MapMaintenanceSettings);
         modelBuilder.Entity<Installation>(MapInstallation);
     }
@@ -133,6 +136,18 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         report.Property(r => r.Record).HasColumnType("jsonb");
         report.Property(r => r.Flags).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<string>>.Converter, Json<IReadOnlyList<string>>.Comparer);
         report.HasIndex(r => new { r.TenantId, r.WorkOrderId });
+    }
+
+    private static void MapDowntime(EntityTypeBuilder<DowntimeEvent> downtime)
+    {
+        downtime.ToTable("downtime_events", t => t.HasCheckConstraint("ck_downtime_events_times", "ended_at IS NULL OR ended_at > started_at"));
+        downtime.HasKey(d => d.Id);
+        downtime.Property(d => d.Id).ValueGeneratedNever();
+        downtime.Property(d => d.Cause).HasMaxLength(30);
+        downtime.Property(d => d.Source).HasMaxLength(20);
+        downtime.Property(d => d.Note).HasMaxLength(DowntimeEvent.NoteMaxLength);
+        downtime.HasIndex(d => new { d.TenantId, d.AssetId, d.StartedAt });
+        downtime.HasIndex(d => new { d.TenantId, d.WorkOrderId }).IsUnique().HasFilter("work_order_id IS NOT NULL");
     }
 
     private static void MapBaseline(EntityTypeBuilder<PlanBaseline> baseline)

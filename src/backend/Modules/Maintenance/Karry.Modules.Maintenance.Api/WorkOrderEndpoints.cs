@@ -200,6 +200,9 @@ public sealed record WorkOrderResponse : ISiteScoped
 
     public required DateTimeOffset RequestedAt { get; init; }
 
+    /// <summary>When the work was completed: the time the replacement's meter readings are asked for.</summary>
+    public DateTimeOffset? CompletedAt { get; init; }
+
     public required bool Priceable { get; init; }
 
     public required decimal LabourHours { get; init; }
@@ -247,6 +250,7 @@ public sealed record WorkOrderResponse : ISiteScoped
             Reason = order.Reason,
             RequestedBy = order.RequestedBy,
             RequestedAt = order.RequestedAt,
+            CompletedAt = order.CompletedAt,
             Priceable = priceable,
             LabourHours = order.LabourHours,
             CostCurrency = order.Costs?.Currency,
