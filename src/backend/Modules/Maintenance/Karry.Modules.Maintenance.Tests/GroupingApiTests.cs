@@ -58,6 +58,8 @@ public sealed class GroupingApiTests(MaintenanceHost host) : IClassFixture<Maint
         (await Send(admin, HttpMethod.Get, Url("grouping-proposals?tolerance=31"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         var chosen = stop.GetProperty("items").EnumerateArray().Select(i => new { kind = i.GetProperty("kind").GetString(), id = i.GetProperty("id").GetGuid() }).ToArray();
+        var people = await Json(await Send(admin, HttpMethod.Get, Url($"grouping-proposals/mechanics?siteId={site}")));
+        people.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("subject").GetString()).Should().Contain(MaintenanceHost.Mechanic);
         object Accept(int inDays) => new
         {
             assetId = machine,

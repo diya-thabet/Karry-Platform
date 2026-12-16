@@ -54,6 +54,8 @@ function records(options: FakeApiOptions) {
     downtime: structuredClone(options.downtime ?? []),
     kpis: structuredClone(options.kpis),
     backlog: structuredClone(options.backlog ?? { week: 0, month: 0, older: 0 }),
+    stops: structuredClone(options.stops ?? []),
+    notPlaced: structuredClone(options.notPlaced ?? []),
     bufferDays: 7,
     workOrders: structuredClone(options.workOrders ?? []),
     plans: structuredClone(options.plans ?? []),

@@ -94,6 +94,8 @@ public sealed class WorkOrderAccess(ICallerAccess caller, ITenantContext tenant,
         return !working || manages || (caller.Subject is { } me && order.Plan?.Mechanics.Contains(me) == true);
     }
 
+    public bool MayPlanOn(Guid siteId) => caller.Current.ScopeOf(MaintenancePermissions.WorkOrdersManage).CoversSite(siteId);
+
     /// <summary>Whether the caller plans work on the work order's site.</summary>
     public bool MayManage(WorkOrder order) => caller.Current.ScopeOf(MaintenancePermissions.WorkOrdersManage).CoversSite(order.SiteId);
 

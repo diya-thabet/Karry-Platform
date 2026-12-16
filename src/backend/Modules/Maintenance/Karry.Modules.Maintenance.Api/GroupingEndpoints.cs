@@ -27,11 +27,23 @@ internal static class GroupingEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("AcceptGroupingProposal");
 
+        endpoints.MapGet("/grouping-proposals/mechanics", MechanicsAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersManage)
+            .RequiresFeature(Features.Maintenance)
+            .WithName("ListStopMechanics");
+
         endpoints.MapGet("/grouping-proposals", ReadAsync)
             .RequirePermission(MaintenancePermissions.InstallationsRead)
             .RequiresFeature(Features.Maintenance)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithName("ListGroupingProposals");
+    }
+
+    private static async Task<Ok<StopMechanicsResponse>> MechanicsAsync(
+        [FromQuery] Guid siteId, [FromServices] StopCheck check, CancellationToken cancellationToken)
+    {
+        var people = await check.MechanicsAsync(siteId, cancellationToken).ConfigureAwait(false);
+        return TypedResults.Ok(new StopMechanicsResponse([.. people.Select(p => new StopMechanicResponse(p.Subject, p.Name))]));
     }
 
     private static async Task<Results<Ok<AcceptedStopResponse>, ProblemHttpResult>> AcceptAsync(
@@ -167,3 +179,8 @@ public sealed record UnplacedResponse
 public sealed record AcceptedStopResponse(IReadOnlyList<AcceptedWorkResponse> WorkOrders);
 
 public sealed record AcceptedWorkResponse(Guid Id, string Number);
+
+/// <summary>Who a stop on a site may be planned for.</summary>
+public sealed record StopMechanicsResponse(IReadOnlyList<StopMechanicResponse> People);
+
+public sealed record StopMechanicResponse(string Subject, string Name);
