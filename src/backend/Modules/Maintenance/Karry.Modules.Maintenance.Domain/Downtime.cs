@@ -153,6 +153,17 @@ public sealed class DowntimeEvent : ITenantOwned
         };
     }
 
+    /// <summary>A shift stop's event: computed, never stored (<see cref="StoppageDowntime"/>).</summary>
+    internal static DowntimeEvent OfStop(MachineAt machine, DateTimeOffset from, DateTimeOffset to, string cause) =>
+        new(machine.Tenant, Guid.CreateVersion7(from), machine.AssetId, machine.SiteId)
+        {
+            StartedAt = from,
+            EndedAt = to,
+            Cause = cause,
+            Source = DowntimeSources.ShiftStoppage,
+            Placed = true,
+        };
+
     /// <summary>The source says when the machine ran again (null while it has not): a rework opens it again.</summary>
     public void Follow(DateTimeOffset? end) =>
         EndedAt = end is { } at ? (at > StartedAt ? at : StartedAt.AddSeconds(1)) : null;
