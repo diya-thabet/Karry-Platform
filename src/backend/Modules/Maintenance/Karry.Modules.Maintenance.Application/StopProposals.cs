@@ -21,6 +21,13 @@ public sealed class StopProposals(TaskCandidates tasks, PartCandidates parts, Fi
     public static readonly Error ToleranceInvalid = Error.Validation(
         "maintenance.grouping_tolerance_invalid", $"The tolerance is 0 to {Grouping.MaxTolerance} days.");
 
+    /// <summary>Everything of one machine that will need a stop, as it stands now.</summary>
+    public async Task<IReadOnlyList<StopCandidate>> CandidatesAsync(Guid assetId, CancellationToken cancellationToken)
+    {
+        var due = await tasks.AllAsync(day.Today, cancellationToken).ConfigureAwait(false);
+        return [.. due.Where(c => c.AssetId == assetId), .. await parts.AllAsync(assetId, cancellationToken).ConfigureAwait(false)];
+    }
+
     public async Task<Result<StopPlan>> ProposeAsync(int tolerance, CancellationToken cancellationToken)
     {
         if (tolerance is < 0 or > Grouping.MaxTolerance)

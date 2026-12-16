@@ -18,12 +18,14 @@ public sealed class GroupingApiTests(MaintenanceHost host) : IClassFixture<Maint
     private static string Url(string path) => $"/api/v1/maintenance/{path}";
 
     [Fact]
-    public async Task Two_tasks_due_close_together_are_one_stop_and_a_later_one_is_left_alone()
+    public async Task Two_tasks_due_close_together_are_one_stop_that_can_be_accepted_once()
     {
         var slug = $"g-{Guid.NewGuid():N}"[..20];
         var tenant = (await Json(await Send(TestTokens.ForPlatformOperator(), HttpMethod.Post, "/api/v1/tenancy/tenants", new { slug, name = $"Carrière {slug}" }))).GetProperty("id").GetGuid();
         var admin = TestTokens.ForTenant(tenant);
-        var machine = host.Registry.Excavator(new Excavated(Guid.CreateVersion7())).Machine;
+        var site = Guid.CreateVersion7();
+        var machine = host.Registry.Excavator(new Excavated(site)).Machine;
+        host.SiteOf[MaintenanceHost.Mechanic] = site;
         var plan = await Json(await Send(admin, HttpMethod.Post, Url("plans"), new
         {
             name = "Excavators",
@@ -54,6 +56,24 @@ public sealed class GroupingApiTests(MaintenanceHost host) : IClassFixture<Maint
         stop.GetProperty("items")[1].GetProperty("daysEarly").GetInt32().Should().Be(3);
         stop.GetProperty("items")[1].GetProperty("sacrificedPercent").GetDecimal().Should().Be(6.3m);
         (await Send(admin, HttpMethod.Get, Url("grouping-proposals?tolerance=31"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var chosen = stop.GetProperty("items").EnumerateArray().Select(i => new { kind = i.GetProperty("kind").GetString(), id = i.GetProperty("id").GetGuid() }).ToArray();
+        object Accept(int inDays) => new
+        {
+            assetId = machine,
+            plan = new { start = $"{Today.AddDays(inDays):yyyy-MM-dd}T08:00:00Z", end = $"{Today.AddDays(inDays):yyyy-MM-dd}T12:00:00Z", mechanics = new[] { MaintenanceHost.Mechanic } },
+            items = chosen,
+        };
+        (await Send(admin, HttpMethod.Post, Url("grouping-proposals/accept"), Accept(6))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "the first item is due in five days");
+
+        var accepted = await Send(admin, HttpMethod.Post, Url("grouping-proposals/accept"), Accept(5));
+
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK, await accepted.Content.ReadAsStringAsync(Ct));
+        (await Json(accepted)).GetProperty("workOrders").GetArrayLength().Should().Be(2);
+        var orders = (await Json(await Send(admin, HttpMethod.Get, Url("work-orders")))).GetProperty("items").EnumerateArray().Where(o => o.GetProperty("assetId").GetGuid() == machine).ToList();
+        orders.Should().HaveCount(2).And.OnlyContain(o => o.GetProperty("status").GetString() == "scheduled" && o.GetProperty("downtimeRequired").GetBoolean());
+        (await Send(admin, HttpMethod.Post, Url("grouping-proposals/accept"), Accept(5))).StatusCode.Should().Be(HttpStatusCode.Conflict, "they are planned now");
+        (await Json(await Send(admin, HttpMethod.Get, Url("grouping-proposals")))).GetProperty("stops").GetArrayLength().Should().Be(0);
     }
 
     private async Task<HttpResponseMessage> Send(string token, HttpMethod method, string path, object? body = null)

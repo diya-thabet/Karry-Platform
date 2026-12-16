@@ -6163,6 +6163,66 @@
         }
       }
     },
+    "/api/v1/maintenance/grouping-proposals/accept": {
+      "post": {
+        "tags": [
+          "GroupingEndpoints"
+        ],
+        "operationId": "AcceptGroupingProposal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptStopInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedStopResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/grouping-proposals": {
       "get": {
         "tags": [
@@ -17134,6 +17194,69 @@
           }
         }
       },
+      "AcceptStopInput": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkPlanInput"
+              }
+            ]
+          },
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ChosenItem"
+            }
+          }
+        },
+        "description": "The planner's version of a proposal: the machine, when it stops and who works, and what is done."
+      },
+      "AcceptedStopResponse": {
+        "required": [
+          "workOrders"
+        ],
+        "type": "object",
+        "properties": {
+          "workOrders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptedWorkResponse"
+            }
+          }
+        },
+        "description": "The work orders the stop now holds, scheduled."
+      },
+      "AcceptedWorkResponse": {
+        "required": [
+          "id",
+          "number"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          }
+        }
+      },
       "AccessResponse": {
         "required": [
           "permissions"
@@ -18905,6 +19028,29 @@
           }
         },
         "description": "A published version of an asset type's checklist (ADR-0035 §2); `required`: answered before every start."
+      },
+      "ChosenItem": {
+        "required": [
+          "kind",
+          "id"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "A task or part chosen for the stop."
       },
       "CollectionChanges": {
         "required": [

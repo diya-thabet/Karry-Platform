@@ -1348,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/grouping-proposals/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AcceptGroupingProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/grouping-proposals": {
         parameters: {
             query?: never;
@@ -3868,6 +3884,22 @@ export interface components {
             token: null | string;
             password: null | string;
         };
+        /** @description The planner's version of a proposal: the machine, when it stops and who works, and what is done. */
+        AcceptStopInput: {
+            /** Format: uuid */
+            assetId?: null | string;
+            plan?: null | components["schemas"]["WorkPlanInput"];
+            items?: null | components["schemas"]["ChosenItem"][];
+        };
+        /** @description The work orders the stop now holds, scheduled. */
+        AcceptedStopResponse: {
+            workOrders: components["schemas"]["AcceptedWorkResponse"][];
+        };
+        AcceptedWorkResponse: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+        };
         /** @description The permissions the caller holds at some scope (display only: every call is still checked). */
         AccessResponse: {
             permissions: string[];
@@ -4328,6 +4360,12 @@ export interface components {
             items: components["schemas"]["ChecklistItemResponse"][];
             /** Format: date-time */
             publishedAt: string;
+        };
+        /** @description A task or part chosen for the stop. */
+        ChosenItem: {
+            kind: null | string;
+            /** Format: uuid */
+            id: null | string;
         };
         /** @description One collection of a change set: rows to keep, IDs to drop; bool CollectionChanges.Replace: the rows are the whole collection. */
         CollectionChanges: {
@@ -12551,6 +12589,57 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AcceptGroupingProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptStopInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedStopResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

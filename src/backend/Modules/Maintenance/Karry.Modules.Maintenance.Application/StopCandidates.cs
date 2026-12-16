@@ -30,6 +30,14 @@ public sealed record StopCandidate
     /// <summary>The work order already asked for it and not yet scheduled, to be reused.</summary>
     public Guid? WorkOrder { get; init; }
 
+    /// <summary>What a work order for it says, when none was asked yet.</summary>
+    public string Description { get; init; } = "";
+
+    public IReadOnlyList<string> Checklist { get; init; } = [];
+
+    /// <summary>The catalogue part a replacement puts on.</summary>
+    public Guid? ComponentTypeId { get; init; }
+
     public StopItem ToItem() => new(Id, DueInDays ?? 0, LifeDays, Minutes);
 }
 
@@ -81,6 +89,8 @@ public sealed class TaskCandidates(IPlanStore plans, DueBoard board, MachineWork
             LifeDays = Sooner(interval.Days, rate is > 0 && interval.Use is { } use ? (int)Math.Floor(use / rate.Value) : null),
             Minutes = item.Task.EstimatedMinutes,
             WorkOrder = item.OpenWorkOrder,
+            Description = PreventiveWork.DescriptionOf(item),
+            Checklist = item.Task.Checklist,
         };
     }
 
@@ -113,6 +123,8 @@ public sealed class PartCandidates(IInstallationStore installations, LifeForecas
             DueInDays = limiting?.Days,
             Why = limiting is null ? life.Estimates.Select(e => e.Why).FirstOrDefault(why => why is not null) : null,
             LifeDays = limiting is null ? null : WholeLife(limiting.Input),
+            Description = $"Replace {part.Part.PartName} · {part.Part.Position}",
+            ComponentTypeId = part.Part.ComponentTypeId,
         };
     }
 

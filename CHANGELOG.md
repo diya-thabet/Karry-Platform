@@ -38,6 +38,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   A maintenance overview page (availability, time to restore and between failures by type of machine, work waiting by age, open alerts) and, on each machine, its downtime with a form to record a stop and correct a cause (#512).
   The overview can be filtered by site, and its work waiting is counted over all work orders, not only the newest 500 (#513).
   The API proposes stops that do several due tasks and worn parts of a machine at once, saying how early each is done (#515).
+  A planner can accept a proposed stop with a date and mechanics: each item gets its scheduled work order (#516).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).

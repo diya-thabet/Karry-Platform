@@ -1,6 +1,7 @@
 using Karry.BuildingBlocks.Api;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Entitlements;
+using Karry.BuildingBlocks.Idempotency;
 using Karry.Modules.Maintenance.Application;
 using Karry.Modules.Maintenance.Domain;
 using Karry.SharedKernel.Entitlements;
@@ -15,12 +16,32 @@ namespace Karry.Modules.Maintenance.Api;
 /// <summary>Grouped stops (US-P4-MNT-14).</summary>
 internal static class GroupingEndpoints
 {
-    public static void Map(IEndpointRouteBuilder endpoints) =>
+    public static void Map(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapPost("/grouping-proposals/accept", AcceptAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersManage)
+            .RequiresFeature(Features.Maintenance)
+            .RequireIdempotencyKey()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("AcceptGroupingProposal");
+
         endpoints.MapGet("/grouping-proposals", ReadAsync)
             .RequirePermission(MaintenancePermissions.InstallationsRead)
             .RequiresFeature(Features.Maintenance)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithName("ListGroupingProposals");
+    }
+
+    private static async Task<Results<Ok<AcceptedStopResponse>, ProblemHttpResult>> AcceptAsync(
+        [FromBody] AcceptStopInput input, [FromServices] StopAcceptance acceptance, CancellationToken cancellationToken)
+    {
+        var made = await acceptance.AcceptAsync(input, cancellationToken).ConfigureAwait(false);
+        return made.IsSuccess
+            ? TypedResults.Ok(new AcceptedStopResponse([.. made.Value.Select(o => new AcceptedWorkResponse(o.Id.Value, o.Number))]))
+            : made.Error.ToProblem();
+    }
 
     private static async Task<Results<Ok<GroupingResponse>, ProblemHttpResult>> ReadAsync(
         [FromQuery] int? tolerance, [FromServices] StopProposals proposals, CancellationToken cancellationToken)
@@ -141,3 +162,8 @@ public sealed record UnplacedResponse
         Why = u.Candidate.Why,
     };
 }
+
+/// <summary>The work orders the stop now holds, scheduled.</summary>
+public sealed record AcceptedStopResponse(IReadOnlyList<AcceptedWorkResponse> WorkOrders);
+
+public sealed record AcceptedWorkResponse(Guid Id, string Number);
