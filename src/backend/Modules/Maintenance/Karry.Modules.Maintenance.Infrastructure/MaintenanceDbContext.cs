@@ -95,6 +95,7 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         order.Property(o => o.Parts).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<PartLine>>.Converter, Json<IReadOnlyList<PartLine>>.Comparer);
         order.HasIndex(o => new { o.TenantId, o.Year, o.Sequence }).IsUnique();
         order.HasIndex(o => new { o.TenantId, o.AssetId });
+        order.HasIndex(o => new { o.TenantId, o.SiteId, o.ChangedAt });
         order.HasIndex(o => new { o.TenantId, o.PlanTaskId, o.AssetId }).IsUnique()
             .HasFilter("plan_task_id IS NOT NULL AND status NOT IN ('Verified', 'Closed', 'Cancelled')");
         order.Property(o => o.Version).IsRecordVersion();

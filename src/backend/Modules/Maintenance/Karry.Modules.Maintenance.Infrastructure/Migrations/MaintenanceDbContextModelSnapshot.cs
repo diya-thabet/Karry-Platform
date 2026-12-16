@@ -475,6 +475,10 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
 
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
@@ -596,6 +600,9 @@ namespace Karry.Modules.Maintenance.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_work_orders_tenant_id_plan_task_id_asset_id")
                         .HasFilter("plan_task_id IS NOT NULL AND status NOT IN ('Verified', 'Closed', 'Cancelled')");
+
+                    b.HasIndex("TenantId", "SiteId", "ChangedAt")
+                        .HasDatabaseName("ix_work_orders_tenant_id_site_id_changed_at");
 
                     b.HasIndex("TenantId", "Year", "Sequence")
                         .IsUnique()

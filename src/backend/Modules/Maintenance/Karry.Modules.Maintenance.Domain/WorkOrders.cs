@@ -271,6 +271,9 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
 
     public DateTimeOffset RequestedAt { get; private set; }
 
+    /// <summary>When the work order last changed: the tablets' pull reads the changes since their cursor by it.</summary>
+    public DateTimeOffset ChangedAt { get; private set; }
+
     public uint Version { get; private set; }
 
     /// <summary>The number the company sees, such as OT-2026-0007.</summary>
@@ -286,7 +289,7 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         }
 
         var now = by.Clock.GetUtcNow();
-        var made = new WorkOrder(order.Id is { } own ? new WorkOrderId(own) : EntityId.New<WorkOrderId>(by.Clock), order) { RequestedBy = by.Actor, RequestedAt = now };
+        var made = new WorkOrder(order.Id is { } own ? new WorkOrderId(own) : EntityId.New<WorkOrderId>(by.Clock), order) { RequestedBy = by.Actor, RequestedAt = now, ChangedAt = now };
         made.Raise(new WorkOrderRequested(made.Id.Value, made.SiteId, order.Request, made.Number, by.Actor) { OccurredAt = now });
         return made;
     }
@@ -335,6 +338,7 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         Tasks = [.. Tasks.Select((task, at) => task with { Done = report.DoneTasks.Contains(at) })];
         Labour = [.. report.Labour];
         Parts = [.. report.Parts.Select(p => p with { Name = p.Name.Trim() })];
+        ChangedAt = by.Clock.GetUtcNow();
         Raise(new WorkOrderReported(Id.Value, SiteId, Labour.Sum(l => l.Hours), Parts.Count, by.Actor) { OccurredAt = by.Clock.GetUtcNow() });
         return true;
     }
@@ -386,7 +390,9 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         CancelledAt = Status == WorkOrderStatus.Cancelled ? now : CancelledAt;
     }
 
-    private void Changed(Doer by, string? note) =>
+    private void Changed(Doer by, string? note)
+    {
+        ChangedAt = by.Clock.GetUtcNow();
         Raise(new WorkOrderChanged(Id.Value, SiteId, Status.ToString().ToLowerInvariant(), note, by.Actor)
         {
             OccurredAt = by.Clock.GetUtcNow(),
@@ -394,4 +400,5 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
             AssetCode = AssetCode,
             Planned = Plan?.Mechanics ?? [],
         });
+    }
 }
