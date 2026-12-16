@@ -1348,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/grouping-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListGroupingProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders": {
         parameters: {
             query?: never;
@@ -5142,6 +5158,14 @@ export interface components {
             /** Format: date-time */
             setAt: string;
         };
+        /** @description The stops that do two things or more, soonest first, and what has no date. */
+        GroupingResponse: {
+            formulaVersion: string;
+            /** Format: int32 */
+            tolerance: number | string;
+            stops: components["schemas"]["StopResponse"][];
+            notPlaced: components["schemas"]["UnplacedResponse"][];
+        };
         HaulerInput: {
             name: null | string;
             phone: null | string;
@@ -6923,6 +6947,43 @@ export interface components {
             /** @description `dip` or `opening-stock`. */
             source: string;
         };
+        /** @description A task or a part on a stop: how early it would be done, and the share of its life given up. */
+        StopItemResponse: {
+            /** @description `task` or `part`. */
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date */
+            dueDate: string;
+            /** Format: int32 */
+            daysEarly: number | string;
+            /** Format: double */
+            sacrificedPercent?: null | number | string;
+            /** Format: int32 */
+            minutes?: null | number | string;
+            /** Format: uuid */
+            workOrderId?: null | string;
+        };
+        StopResponse: {
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            /** Format: uuid */
+            siteId?: null | string;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            stopsSaved: number | string;
+            /**
+             * Format: int32
+             * @description The work of the items whose duration is known, in minutes.
+             */
+            knownMinutes: number | string;
+            /** Format: int32 */
+            itemsOfUnknownDuration: number | string;
+            items: components["schemas"]["StopItemResponse"][];
+        };
         /** @description A stoppage during the segment. */
         StoppageResponse: {
             reason: string;
@@ -7269,6 +7330,17 @@ export interface components {
         UnlockOnTablet: {
             employeeId: null | string;
             pin: null | string;
+        };
+        UnplacedResponse: {
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            kind: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Why no date can be given. */
+            why?: null | string;
         };
         /** @description New settings, every field given (a full replacement). */
         UpdateTenantSettings: {
@@ -12475,6 +12547,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KpiResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListGroupingProposals: {
+        parameters: {
+            query?: {
+                tolerance?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupingResponse"];
                 };
             };
             /** @description Bad Request */

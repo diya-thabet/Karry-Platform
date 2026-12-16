@@ -55,6 +55,10 @@ public static class MaintenanceInfrastructure
         services.AddScoped<ShiftStoppages>();
         services.AddScoped<MachineFacts>();
         services.AddScoped<KpiReport>();
+        services.AddScoped<TaskCandidates>();
+        services.AddScoped<PartCandidates>();
+        services.AddScoped<FittedMachines>();
+        services.AddScoped<StopProposals>();
         services.AddSyncCommandHandler<ReportFieldWork>(ReportFieldWork.Name);
         services.AddScoped<ISyncSource, WorkOrdersSync>();
         services.AddScoped<FieldEvidence>();

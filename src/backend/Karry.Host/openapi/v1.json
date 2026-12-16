@@ -6163,6 +6163,50 @@
         }
       }
     },
+    "/api/v1/maintenance/grouping-proposals": {
+      "get": {
+        "tags": [
+          "GroupingEndpoints"
+        ],
+        "operationId": "ListGroupingProposals",
+        "parameters": [
+          {
+            "name": "tolerance",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders": {
       "get": {
         "tags": [
@@ -21847,6 +21891,41 @@
           }
         }
       },
+      "GroupingResponse": {
+        "required": [
+          "formulaVersion",
+          "tolerance",
+          "stops",
+          "notPlaced"
+        ],
+        "type": "object",
+        "properties": {
+          "formulaVersion": {
+            "type": "string"
+          },
+          "tolerance": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopResponse"
+            }
+          },
+          "notPlaced": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnplacedResponse"
+            }
+          }
+        },
+        "description": "The stops that do two things or more, soonest first, and what has no date."
+      },
       "HaulerInput": {
         "required": [
           "name",
@@ -28387,6 +28466,130 @@
         },
         "description": "A moment the stock was measured: a dip read in litres, or the opening stock someone declared (ADR-0046 §2)."
       },
+      "StopItemResponse": {
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "dueDate",
+          "daysEarly"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`task` or `part`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysEarly": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "sacrificedPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "minutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "workOrderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "A task or a part on a stop: how early it would be done, and the share of its life given up."
+      },
+      "StopResponse": {
+        "required": [
+          "assetId",
+          "assetCode",
+          "date",
+          "stopsSaved",
+          "knownMinutes",
+          "itemsOfUnknownDuration",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetCode": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "stopsSaved": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "knownMinutes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The work of the items whose duration is known, in minutes.",
+            "format": "int32"
+          },
+          "itemsOfUnknownDuration": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopItemResponse"
+            }
+          }
+        }
+      },
       "StoppageResponse": {
         "required": [
           "reason",
@@ -29643,6 +29846,42 @@
           }
         }
       },
+      "UnplacedResponse": {
+        "required": [
+          "assetId",
+          "assetCode",
+          "kind",
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetCode": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "why": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why no date can be given."
+          }
+        }
+      },
       "UpdateTenantSettings": {
         "required": [
           "legalName",
@@ -30727,6 +30966,9 @@
     },
     {
       "name": "KpiEndpoints"
+    },
+    {
+      "name": "GroupingEndpoints"
     },
     {
       "name": "WorkOrderEndpoints"
