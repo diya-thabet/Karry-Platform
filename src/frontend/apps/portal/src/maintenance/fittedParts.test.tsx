@@ -79,7 +79,7 @@ describe("parts on a machine (US-P4-MNT-02 and 03)", () => {
     const panel = await renderAt(fakeApi({ permissions: mechanic, ...world, fitted: [fittedPart()] }));
 
     expect(await within(panel).findByRole("cell", { name: "Bucket teeth" })).toBeInTheDocument();
-    expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /Fit|Take off/ })).not.toBeInTheDocument();
     expect(within(panel).queryByRole("columnheader", { name: "Cost" })).not.toBeInTheDocument();
   });
 

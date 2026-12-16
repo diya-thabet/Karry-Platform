@@ -5,6 +5,7 @@ import { useAccess, useEntitlements } from "../app/api";
 import type { Asset } from "../assets/api";
 import { MaintenanceFeature, usePartText } from "./api";
 import { FitPartForm } from "./FitPartForm";
+import { LifeBars } from "./LifeBars";
 import { InstallationsManagePermission, InstallationsReadPermission, ratedShare, useFittedParts, type FittedPart } from "./installed";
 import { Remaining } from "./Remaining";
 import { TakeOffForm } from "./TakeOffForm";
@@ -32,6 +33,7 @@ function FittedParts({ asset }: { asset: Asset }) {
       <h2 id="asset-fitted-parts" className="text-base font-semibold">{t("portal.installed.title")}</h2>
       {manage && open === null && <div><Button onClick={() => { setOpen("fit"); }}>{t("portal.installed.fit")}</Button></div>}
       <OpenForm asset={asset} open={open} priceable={fitted.data?.priceable ?? false} close={close} />
+      <LifeBars parts={fitted.data?.items ?? []} />
       <FittedTable rows={fitted.data?.items ?? []} loading={fitted.isPending} takeOff={manage ? setOpen : null} />
     </section>
   );
