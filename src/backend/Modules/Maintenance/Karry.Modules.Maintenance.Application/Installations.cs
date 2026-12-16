@@ -58,6 +58,9 @@ public interface IInstallationStore
 
     /// <summary>Saves with its events; false, with nothing saved, when the position was taken or the record changed meanwhile.</summary>
     Task<bool> TrySaveAsync(Installation installation, CancellationToken cancellationToken);
+
+    /// <summary>Has the unit of work keep a new or changed part without saving it: the caller's own save commits it with the rest.</summary>
+    void Stage(Installation installation);
 }
 
 /// <summary>A fitted part and the machine it is on.</summary>
@@ -67,7 +70,7 @@ public sealed record PartOnMachine(Installation Installation, Guid? SiteId);
 public sealed record MachineParts(Guid? SiteId, bool Priceable, IReadOnlyList<Installation> Installations);
 
 /// <summary>US-P4-MNT-02: the parts on each machine, each change in the company's ledger.</summary>
-public sealed class InstallationOperations(
+public sealed partial class InstallationOperations(
     IInstallationStore store, FittingPlanner planner, MachineRegistry registry, ICallerAccess caller, ITenantContext tenant, TimeProvider clock, IAlertStore alerts)
 {
     public static readonly Error NotFound = Error.NotFound("maintenance.installation_not_found", "No such fitted part on your sites.");

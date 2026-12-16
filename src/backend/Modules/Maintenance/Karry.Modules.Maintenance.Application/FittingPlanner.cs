@@ -15,11 +15,15 @@ public sealed class FittingPlanner(IInstallationStore store, IComponentStore cat
 
     public static readonly Error PositionTaken = Error.Conflict("maintenance.position_taken", "A part is already fitted there; remove it first.");
 
-    public async Task<Result<NewInstallation>> PlanAsync(AssetSummary machine, InstallInput input, CancellationToken cancellationToken)
+    public Task<Result<NewInstallation>> PlanAsync(AssetSummary machine, InstallInput input, CancellationToken cancellationToken) =>
+        PlanAsync(machine, input, null, cancellationToken);
+
+    /// <summary>As above, the position being free once the part <paramref name="leaving"/> is off it (a replacement takes one off and puts one on).</summary>
+    public async Task<Result<NewInstallation>> PlanAsync(AssetSummary machine, InstallInput input, InstallationId? leaving, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentNullException.ThrowIfNull(input);
-        var type = await TypeForAsync(machine, input, cancellationToken).ConfigureAwait(false);
+        var type = await TypeForAsync(machine, input, leaving, cancellationToken).ConfigureAwait(false);
         if (!type.IsSuccess)
         {
             return type.Error;
@@ -47,7 +51,7 @@ public sealed class FittingPlanner(IInstallationStore store, IComponentStore cat
     }
 
     /// <summary>The catalogue's part, in use, made for this machine, on a free position.</summary>
-    private async Task<Result<ComponentType>> TypeForAsync(AssetSummary machine, InstallInput input, CancellationToken cancellationToken)
+    private async Task<Result<ComponentType>> TypeForAsync(AssetSummary machine, InstallInput input, InstallationId? leaving, CancellationToken cancellationToken)
     {
         if (machine.Disposed)
         {
@@ -65,14 +69,14 @@ public sealed class FittingPlanner(IInstallationStore store, IComponentStore cat
             return PartNotForMachine;
         }
 
-        return await OccupiedAsync(machine.AssetId, input, cancellationToken).ConfigureAwait(false) ? PositionTaken : type;
+        return await OccupiedAsync(machine.AssetId, input, leaving, cancellationToken).ConfigureAwait(false) ? PositionTaken : type;
     }
 
-    private async Task<bool> OccupiedAsync(Guid assetId, InstallInput input, CancellationToken cancellationToken)
+    private async Task<bool> OccupiedAsync(Guid assetId, InstallInput input, InstallationId? leaving, CancellationToken cancellationToken)
     {
         var position = Installation.KeyOf(input.Position ?? "");
         var fitted = await store.OfAssetAsync(assetId, cancellationToken).ConfigureAwait(false);
-        return fitted.Any(other => other.RemovedAt is null && other.PositionKey == position);
+        return fitted.Any(other => other.RemovedAt is null && other.Id != leaving && other.PositionKey == position);
     }
 
     /// <summary>The fitting's own rated lives, checked like a catalogue entry's; the catalogue's when it gives none.</summary>
