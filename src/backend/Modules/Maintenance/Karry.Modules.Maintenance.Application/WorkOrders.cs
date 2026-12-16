@@ -14,6 +14,9 @@ public interface IWorkOrderStore
 
     Task<IReadOnlyList<WorkOrder>> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken);
 
+    /// <summary>The site and request time of every work order not yet done (requested to in progress), uncapped.</summary>
+    Task<IReadOnlyList<WaitingWork>> WaitingAsync(CancellationToken cancellationToken);
+
     /// <summary>The work orders made for these plan tasks, whatever their state.</summary>
     Task<IReadOnlyList<WorkOrder>> OfPlanTasksAsync(IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken);
 
@@ -97,6 +100,14 @@ public sealed partial class WorkOrderOperations(
         var seen = access.Seeing;
         var all = await store.ListAsync(filter, cancellationToken).ConfigureAwait(false);
         return [.. all.Where(o => seen.CoversSite(o.SiteId)).OrderByDescending(o => o.RequestedAt)];
+    }
+
+    /// <summary>US-P4-ANA-02: the work waiting on the sites the caller sees (or on the one asked), by how long ago it was asked.</summary>
+    public async Task<Backlog> BacklogAsync(Guid? siteId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var seen = access.Seeing;
+        var waiting = await store.WaitingAsync(cancellationToken).ConfigureAwait(false);
+        return Backlog.Of(waiting.Where(w => seen.CoversSite(w.SiteId) && (siteId is null || w.SiteId == siteId)).Select(w => w.RequestedAt), now);
     }
 
     public async Task<Result<WorkOrder>> GetAsync(WorkOrderId id, CancellationToken cancellationToken)

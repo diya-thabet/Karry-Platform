@@ -6268,6 +6268,36 @@
         }
       }
     },
+    "/api/v1/maintenance/work-orders/backlog": {
+      "get": {
+        "tags": [
+          "WorkOrderEndpoints"
+        ],
+        "operationId": "GetWorkBacklog",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkBacklogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders/{workOrderId}": {
       "get": {
         "tags": [
@@ -30065,6 +30095,41 @@
           }
         },
         "description": "Numbers voided: `First` to `Last` of the block (its site is the block's), never issued."
+      },
+      "WorkBacklogResponse": {
+        "required": [
+          "week",
+          "month",
+          "older"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "month": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "older": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "The work orders not yet done, by age."
       },
       "WorkCostsInput": {
         "type": "object",

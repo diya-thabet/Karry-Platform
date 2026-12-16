@@ -214,5 +214,5 @@ export function maintenanceRoutes(s: FakeState): Route[] {
     return parts.add({ ...taken, libraryKey: key ?? null, sheet: { ...taken.sheet, unconfirmed: true } });
   });
 
-  return [list, create, one, archive, library, take, ...fittedRoutes(s), ...alertRoutes(s), ...workOrderRoutes(s), ...downtimeRoutes(s), ...planRoutes(s)];
+  return [list, create, one, archive, library, take, ...fittedRoutes(s), ...alertRoutes(s), ...downtimeRoutes(s), ...workOrderRoutes(s), ...planRoutes(s)];
 }

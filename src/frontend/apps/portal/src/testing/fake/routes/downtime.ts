@@ -6,6 +6,7 @@ import type { FakeState } from "../state";
 const downtimePath = /^\/api\/v1\/maintenance\/assets\/([^/]+)\/downtime$/;
 const recordDowntimePath = /^\/api\/v1\/maintenance\/downtime$/;
 const causePath = /^\/api\/v1\/maintenance\/downtime\/([^/]+)\/cause$/;
+const backlogPath = /^\/api\/v1\/maintenance\/work-orders\/backlog$/;
 const kpiPath = /^\/api\/v1\/maintenance\/kpis$/;
 
 /** Downtime (US-P4-MNT-11) and the figures of a type (US-P4-ANA-02). */
@@ -27,5 +28,6 @@ export function downtimeRoutes(s: FakeState): Route[] {
     return json(200, found);
   });
   const kpis = on("GET", kpiPath, () => (s.kpis ? json(200, s.kpis) : problem(400, "maintenance.kpi_query_invalid")));
-  return [list, record, correct, kpis];
+  const backlog = on("GET", backlogPath, () => json(200, s.backlog));
+  return [list, record, correct, kpis, backlog];
 }

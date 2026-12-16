@@ -36,6 +36,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   The stops operators record on verified shifts show in a machine's downtime, placed at the end of their shift and marked as estimates (#510).
   Availability, mean time to restore and time between failures of a type of machine, per machine and in total, through the API (#511).
   A maintenance overview page (availability, time to restore and between failures by type of machine, work waiting by age, open alerts) and, on each machine, its downtime with a form to record a stop and correct a cause (#512).
+  The overview can be filtered by site, and its work waiting is counted over all work orders, not only the newest 500 (#513).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).
