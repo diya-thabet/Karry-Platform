@@ -28,6 +28,8 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
 
     public DbSet<PlanBaseline> PlanBaselines => Set<PlanBaseline>();
 
+    public DbSet<FieldReport> FieldReports => Set<FieldReport>();
+
     public DbSet<MaintenanceSettings> Settings => Set<MaintenanceSettings>();
 
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
@@ -38,6 +40,7 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         modelBuilder.Entity<WorkOrder>(MapWorkOrder);
         modelBuilder.Entity<PreventivePlan>(MapPlan);
         modelBuilder.Entity<PlanBaseline>(MapBaseline);
+        modelBuilder.Entity<FieldReport>(MapFieldReport);
         modelBuilder.Entity<MaintenanceSettings>(MapMaintenanceSettings);
         modelBuilder.Entity<Installation>(MapInstallation);
     }
@@ -120,6 +123,16 @@ public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> 
         plan.Property(p => p.Version).IsRecordVersion();
         plan.Ignore(p => p.DomainEvents);
         plan.Ignore(p => p.AggregateKey);
+    }
+
+    private static void MapFieldReport(EntityTypeBuilder<FieldReport> report)
+    {
+        report.ToTable("field_reports");
+        report.HasKey(r => r.Id);
+        report.Property(r => r.Id).ValueGeneratedNever();
+        report.Property(r => r.Record).HasColumnType("jsonb");
+        report.Property(r => r.Flags).HasColumnType("jsonb").HasConversion(Json<IReadOnlyList<string>>.Converter, Json<IReadOnlyList<string>>.Comparer);
+        report.HasIndex(r => new { r.TenantId, r.WorkOrderId });
     }
 
     private static void MapBaseline(EntityTypeBuilder<PlanBaseline> baseline)

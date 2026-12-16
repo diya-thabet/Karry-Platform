@@ -106,6 +106,7 @@ public static class ExportManifest
         new("maintenance.component_types", "id name_key sheet library_key status created_at changed_at archived_at"),
         new("maintenance.installations", "id asset_id position_key part cost removal removed_at"),
         new("maintenance.plan_baselines", "id plan_task_id asset_id since"),
+        new("maintenance.field_reports", "id work_order_id site_id signer_id device_id envelope_id command_id received_at record applied flags"),
         new("maintenance.preventive_plans", "id name asset_type asset_id site_id tasks is_archived created_at"),
         new("maintenance.procurement_alerts", "id installation_id site_id status figures order_reference dismiss_reason in_stock raised_at escalated_at"),
         new("maintenance.settings", "id buffer_days due_soon_days due_soon_share_percent"),

@@ -95,8 +95,7 @@ internal static class FuelPayloads
             ["recordId"] = record[idMember]!.GetValue<string>(),
             ["recordVersion"] = 1,
             ["payloadHash"] = SignatureEnvelopes.PayloadHash(document.RootElement),
-            ["evidence"] = new JsonArray([.. record.Select(m => m.Value?.GetValueKind() == JsonValueKind.String ? m.Value.GetValue<string>() : null).OfType<string>()
-                .Where(v => v.StartsWith("sha256:", StringComparison.Ordinal)).Distinct().Select(v => (JsonNode)JsonValue.Create(v)!)]),
+            ["evidence"] = new JsonArray([.. References(record).Distinct().Select(v => (JsonNode)JsonValue.Create(v)!)]),
             ["signer"] = new JsonObject { ["userId"] = signer.ToString(), ["role"] = "operator", ["deviceId"] = tablet.Id.ToString() },
             ["context"] = new JsonObject { ["deviceTime"] = "2026-12-09T10:02:11.250+00:00", ["appVersion"] = "1.4.0" },
         };
@@ -119,8 +118,16 @@ internal static class FuelPayloads
     }
 
     internal static JsonArray CapturesOf(JsonObject record) =>
-        [.. record.Select(m => m.Value?.GetValueKind() == JsonValueKind.String ? m.Value.GetValue<string>() : null).OfType<string>()
-            .Where(v => v.StartsWith("sha256:", StringComparison.Ordinal)).Select(v => (JsonNode)new JsonObject { ["sha256"] = v["sha256:".Length..] })];
+        [.. References(record).Select(v => (JsonNode)new JsonObject { ["sha256"] = v["sha256:".Length..] })];
+
+    /// <summary>Every <c>sha256:</c> reference in the record, at any depth (a report's photos sit in a list).</summary>
+    private static IEnumerable<string> References(JsonNode? node) => node switch
+    {
+        JsonObject o => o.SelectMany(m => References(m.Value)),
+        JsonArray a => a.SelectMany(References),
+        JsonValue v when v.GetValueKind() == JsonValueKind.String && v.GetValue<string>().StartsWith("sha256:", StringComparison.Ordinal) => [v.GetValue<string>()],
+        _ => [],
+    };
 
     internal static JsonObject Command(TestTablet tablet, long sequence, string type, JsonObject payload) => tablet.Command(sequence, payload, type: type);
 }

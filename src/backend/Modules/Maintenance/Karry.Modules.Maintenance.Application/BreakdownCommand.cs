@@ -1,12 +1,7 @@
-using Karry.BuildingBlocks.Entitlements;
 using Karry.BuildingBlocks.Sync;
-using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Assets.Contracts;
-using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Maintenance.Domain;
 using Karry.Modules.Trust.Contracts;
-using Karry.SharedKernel.Entitlements;
-using Karry.SharedKernel.Tenancy;
 
 namespace Karry.Modules.Maintenance.Application;
 
@@ -33,47 +28,12 @@ public interface IBreakdownStore
     Task AddAsync(WorkOrder order, CancellationToken cancellationToken);
 }
 
-/// <summary>The envelope Trust keeps for a breakdown, and whether the company's plan has maintenance at all.</summary>
-public sealed class BreakdownEvidence(IEnvelopeRecorder envelopes, IEntitlementResolver entitlements, ITenantContext tenant)
-{
-    public TenantId Company => tenant.Current ?? throw new InvalidOperationException("A sync command is handled in its tenant.");
-
-    /// <summary>Whether the company's plan has maintenance (US-P4-MNT-08 is a feature of it).</summary>
-    public async Task<bool> PlanHasMaintenanceAsync(CancellationToken cancellationToken) =>
-        (await entitlements.ResolveAsync(Company, cancellationToken).ConfigureAwait(false)).Features.Contains(Features.Maintenance);
-
-    /// <summary>The envelope with the device's signature; a final rejection when Trust refuses it.</summary>
-    public async Task<HandlerOutcome.Rejected?> RecordAsync(VerifiedCommand command, ISyncTransaction transaction, SignedPayload payload, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-        ArgumentNullException.ThrowIfNull(transaction);
-        ArgumentNullException.ThrowIfNull(payload);
-        var submission = new EnvelopeSubmission(Company.Value, command.DeviceId, command.CommandId, payload.Envelope, payload.DeviceSignature, command.ReceivedAt);
-        var outcome = await envelopes.RecordAsync(transaction.Connection, transaction.Transaction, submission, cancellationToken).ConfigureAwait(false);
-        return outcome is EnvelopeOutcome.Refused refused ? new HandlerOutcome.Rejected(refused.Code, Retryable: false) : null;
-    }
-}
-
-/// <summary>Who signed a breakdown: whether they may sign on the site, and the name the work order carries as who asked for it.</summary>
-public sealed class BreakdownSigners(IFieldSigners signers, IUserNames names, TimeProvider clock)
-{
-    public async Task<bool> RefusedAsync(Guid signer, Guid siteId, CancellationToken cancellationToken) =>
-        await signers.RefusalAsync(signer, siteId, cancellationToken).ConfigureAwait(false) is not null;
-
-    /// <summary>The signer as the one who asked: their name, else their ID.</summary>
-    public async Task<Doer> AsDoerAsync(Guid signer, CancellationToken cancellationToken)
-    {
-        var found = await names.ByIdAsync([signer], cancellationToken).ConfigureAwait(false);
-        return new Doer(clock, found.GetValueOrDefault(signer) ?? signer.ToString("D"));
-    }
-}
-
 /// <summary>
 /// <c>maintenance.breakdown.report.v1</c> (US-P4-MNT-08 AC3): an operator's signed breakdown, with a photo and a "machine
 /// stopped" flag. It becomes a corrective work order in <em>Requested</em> (a planner approves it) in the upload's
 /// transaction, with its envelope stored by Trust. The downtime itself is P4.8's.
 /// </summary>
-public sealed class ReportBreakdown(IBreakdownStore store, BreakdownEvidence evidence, BreakdownSigners signers, IAssetDirectory assets) : ISyncCommandHandler
+public sealed class ReportBreakdown(IBreakdownStore store, FieldEvidence evidence, FieldSigners signers, IAssetDirectory assets) : ISyncCommandHandler
 {
     public const string Name = "maintenance.breakdown.report.v1";
 

@@ -49,9 +49,11 @@ public static class MaintenanceInfrastructure
         services.AddSingleton<RaisePreventiveWork>();
         services.AddScoped<PlanDay>();
         services.AddScoped<IBreakdownStore, BreakdownStore>();
+        services.AddScoped<IFieldWorkStore, FieldWorkStore>();
+        services.AddSyncCommandHandler<ReportFieldWork>(ReportFieldWork.Name);
         services.AddScoped<ISyncSource, WorkOrdersSync>();
-        services.AddScoped<BreakdownEvidence>();
-        services.AddScoped<BreakdownSigners>();
+        services.AddScoped<FieldEvidence>();
+        services.AddScoped<FieldSigners>();
         services.AddSyncCommandHandler<ReportBreakdown>(ReportBreakdown.Name);
         services.AddScoped<WorkMaker>();
         services.AddScoped<PreventiveWork>();
