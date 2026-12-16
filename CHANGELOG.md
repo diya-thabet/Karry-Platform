@@ -40,6 +40,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   The API proposes stops that do several due tasks and worn parts of a machine at once, saying how early each is done (#515).
   A planner can accept a proposed stop with a date and mechanics: each item gets its scheduled work order (#516).
   A grouped stops page in the portal shows the proposals and plans a chosen one (#517).
+  The API gives a fitted part's wear over time, where it is heading and the day to order its replacement (#519).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).

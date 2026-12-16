@@ -1396,6 +1396,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/components/{installationId}/trajectory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPartTrajectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders": {
         parameters: {
             query?: never;
@@ -7334,6 +7350,29 @@ export interface components {
             /** Format: int64 */
             netKg: number | string;
         };
+        /**
+         * @description One rating of one part: what was used up over time, where the line is heading and when to order. The projection runs
+         *     from the last point to the rating on DateOnly? TrajectoryResponse.ProjectedEnd.
+         */
+        TrajectoryResponse: {
+            /** Format: uuid */
+            installationId: string;
+            partName: string;
+            position: string;
+            unit: string;
+            /** Format: double */
+            rating: number | string;
+            /** Format: date */
+            today: string;
+            points: components["schemas"]["WearPointResponse"][];
+            /** Format: date */
+            projectedEnd?: null | string;
+            /** @description Why there is no projection, or `overdue`. */
+            why?: null | string;
+            /** Format: date */
+            orderBy?: null | string;
+            formulaVersion: string;
+        };
         /** @description A truck as the portal or an import sends it; the plate is given once, at registration. */
         TruckInput: {
             plate: null | string;
@@ -7525,6 +7564,13 @@ export interface components {
             /** Format: int64 */
             last: number | string;
             reason: string;
+        };
+        WearPointResponse: {
+            /** Format: date */
+            day: string;
+            /** Format: double */
+            used: number | string;
+            estimated: boolean;
         };
         /** @description The work orders not yet done, by age. */
         WorkBacklogResponse: {
@@ -12717,6 +12763,37 @@ export interface operations {
             };
             /** @description Bad Request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetPartTrajectory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrajectoryResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
