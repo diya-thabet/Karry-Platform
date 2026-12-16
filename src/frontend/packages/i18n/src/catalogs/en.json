@@ -1274,6 +1274,8 @@
   "portal.workOrders.amountInvalid": "Enter an amount, up to three decimals.",
   "portal.workOrders.saveCosts": "Save the cost",
   "portal.workOrders.costsSaved": "Cost saved",
+  "portal.workOrders.replacementHint": "Verifying takes the old part off the machine and puts the new one on, as of the day the work was done. Read the meters now.",
+  "portal.workOrders.newSerial": "Serial number of the new part",
   "portal.plans.addTask": "Add a task",
   "portal.plans.archive": "Archive the plan",
   "portal.plans.archived": "Plan archived.",

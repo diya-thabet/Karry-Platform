@@ -21,7 +21,7 @@ export const workOrderPriorities = ["low", "normal", "high", "urgent"] as const;
 export type WorkAction = "approve" | "schedule" | "start" | "complete" | "verify" | "rework" | "close" | "cancel";
 
 /** What a step asks of the person beyond pressing it. */
-export type WorkAsk = "reason" | "plan" | null;
+export type WorkAsk = "reason" | "plan" | "replacement" | null;
 
 interface Step { action: WorkAction; permission: string; ask: WorkAsk }
 
@@ -42,7 +42,9 @@ const stepsOf: Record<string, readonly Step[]> = {
 /** The steps of the work order the caller has the right for (the server decides on the site and on who is planned). */
 export function useSteps(order: WorkOrder): readonly Step[] {
   const { can } = useAccess();
-  return (stepsOf[order.status] ?? []).filter((step) => can(step.permission));
+  // Verifying a replacement also records the part taken off and the one put on: the verifier reads the meters first.
+  const own = (step: Step): Step => (step.action === "verify" && order.replacement ? { ...step, ask: "replacement" } : step);
+  return (stepsOf[order.status] ?? []).filter((step) => can(step.permission)).map(own);
 }
 
 /** "2026-12-20T08:00" as typed in the browser's local time → an instant, which may be ahead: work is planned; or null. */
