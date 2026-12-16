@@ -59,8 +59,6 @@ public sealed class DowntimeEvent : ITenantOwned
 
     public static readonly Error NotFound = Error.NotFound("maintenance.downtime_not_found", "No such downtime on your sites.");
 
-    public static readonly Error AlreadyClosed = Error.Conflict("maintenance.downtime_closed", "It has already ended.");
-
     public DowntimeEvent(TenantId tenantId, Guid id, Guid assetId, Guid siteId)
     {
         Id = id;
@@ -142,25 +140,22 @@ public sealed class DowntimeEvent : ITenantOwned
         return end <= now && span > TimeSpan.Zero && span <= TimeSpan.FromDays(365);
     }
 
-    /// <summary>A source ends it: the machine runs again.</summary>
-    public Result<bool> Close(DateTimeOffset at)
+    /// <summary>A work order's event: it opens where the machine stopped and is open until <see cref="Follow"/> says otherwise.</summary>
+    internal static DowntimeEvent OfWork(TenantId tenant, DowntimeWork work)
     {
-        if (EndedAt is not null)
+        ArgumentNullException.ThrowIfNull(work);
+        return new DowntimeEvent(tenant, Guid.CreateVersion7(work.StartedAt), work.AssetId, work.SiteId)
         {
-            return AlreadyClosed;
-        }
-
-        if (at <= StartedAt)
-        {
-            return TimesInvalid;
-        }
-
-        EndedAt = at;
-        return true;
+            StartedAt = work.StartedAt,
+            Source = DowntimeSources.WorkOrder,
+            WorkOrderId = work.WorkOrderId,
+            Cause = work.Cause,
+        };
     }
 
-    /// <summary>A source finds the machine down again (a rework after the completion).</summary>
-    public void Reopen() => EndedAt = null;
+    /// <summary>The source says when the machine ran again (null while it has not): a rework opens it again.</summary>
+    public void Follow(DateTimeOffset? end) =>
+        EndedAt = end is { } at ? (at > StartedAt ? at : StartedAt.AddSeconds(1)) : null;
 
     /// <summary>A person sets what really stopped the machine.</summary>
     public Result<bool> Correct(string cause)

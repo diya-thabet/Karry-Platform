@@ -7,7 +7,7 @@ using Karry.Testing;
 
 namespace Karry.Modules.Maintenance.Tests;
 
-/// <summary>The times a machine was down: listed, recorded by hand and corrected (US-P4-MNT-11 AC1).</summary>
+/// <summary>The times a machine was down: listed, recorded by hand and corrected (US-P4-MNT-11 AC1), by hand and by work orders.</summary>
 [Trait("Story", "US-P4-MNT-11")]
 public sealed class DowntimeApiTests(MaintenanceHost host) : IClassFixture<MaintenanceHost>
 {
@@ -15,7 +15,7 @@ public sealed class DowntimeApiTests(MaintenanceHost host) : IClassFixture<Maint
 
     private static Uri Route(string path) => new($"/api/v1/maintenance/{path}", UriKind.Relative);
 
-    private sealed record Yard(string Token, Guid Machine);
+    private sealed record Yard(string Token, Guid Machine, Guid Site);
 
     [Fact]
     public async Task An_event_is_recorded_by_hand_listed_with_its_cause_and_corrected()
@@ -65,13 +65,69 @@ public sealed class DowntimeApiTests(MaintenanceHost host) : IClassFixture<Maint
         (await SendAsync(HttpMethod.Get, Route($"assets/{Guid.CreateVersion7()}/downtime"), yard.Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task Work_that_needs_the_machine_stopped_is_one_event_from_its_start_to_its_completion_again_open_on_a_rework()
+    {
+        var yard = await YardAsync();
+        var order = await ScheduledAsync(yard, type: "preventive", downtimeRequired: true);
+        (await ListAsync(yard)).Should().BeEmpty("the machine still runs until the work starts");
+
+        await ActAsync(yard, order, "start");
+        var open = (await ListAsync(yard)).Should().ContainSingle().Which;
+        open.GetProperty("source").GetString().Should().Be("work_order");
+        open.GetProperty("cause").GetString().Should().Be("planned_maintenance");
+        open.GetProperty("workOrderId").GetGuid().Should().Be(order);
+        open.GetProperty("endedAt").ValueKind.Should().Be(JsonValueKind.Null);
+
+        await ActAsync(yard, order, "complete");
+        (await ListAsync(yard)).Should().ContainSingle().Which.GetProperty("endedAt").ValueKind.Should().NotBe(JsonValueKind.Null);
+
+        await ActAsync(yard, order, "rework", "not good enough");
+        (await ListAsync(yard)).Should().ContainSingle().Which.GetProperty("endedAt").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task Work_that_leaves_the_machine_running_makes_no_event_and_a_corrective_one_is_mechanical()
+    {
+        var yard = await YardAsync();
+        await ActAsync(yard, await ScheduledAsync(yard, type: "corrective", downtimeRequired: false), "start");
+        (await ListAsync(yard)).Should().BeEmpty();
+
+        await ActAsync(yard, await ScheduledAsync(yard, type: "corrective", downtimeRequired: true), "start");
+
+        (await ListAsync(yard)).Should().ContainSingle().Which.GetProperty("cause").GetString().Should().Be("mechanical");
+    }
+
+    private async Task<Guid> ScheduledAsync(Yard yard, string type, bool downtimeRequired)
+    {
+        var made = await SendAsync(HttpMethod.Post, Route("work-orders"), yard.Token, new
+        {
+            assetId = yard.Machine,
+            type,
+            priority = "normal",
+            description = "Service",
+            downtimeRequired,
+        });
+        made.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await Json(made)).GetProperty("id").GetGuid();
+        await ActAsync(yard, id, "approve");
+        host.SiteOf[MaintenanceHost.Mechanic] = yard.Site;
+        var plan = new { start = "2026-12-20T08:00:00Z", end = "2026-12-20T12:00:00Z", mechanics = new[] { MaintenanceHost.Mechanic } };
+        (await SendAsync(HttpMethod.Post, Route($"work-orders/{id}/actions"), yard.Token, new { action = "schedule", plan })).StatusCode.Should().Be(HttpStatusCode.OK);
+        return id;
+    }
+
+    private async Task ActAsync(Yard yard, Guid id, string action, string? reason = null) =>
+        (await SendAsync(HttpMethod.Post, Route($"work-orders/{id}/actions"), yard.Token, new { action, reason })).StatusCode.Should().Be(HttpStatusCode.OK);
+
     private async Task<Yard> YardAsync()
     {
         var slug = $"d-{Guid.NewGuid():N}"[..20];
         var created = await SendAsync(
             HttpMethod.Post, new Uri("/api/v1/tenancy/tenants", UriKind.Relative), TestTokens.ForPlatformOperator(), new { slug, name = $"Carrière {slug}" });
         var tenant = (await Json(created)).GetProperty("id").GetGuid();
-        return new Yard(TestTokens.ForTenant(tenant), host.Registry.Excavator(new Excavated(Guid.CreateVersion7())).Machine);
+        var site = Guid.CreateVersion7();
+        return new Yard(TestTokens.ForTenant(tenant), host.Registry.Excavator(new Excavated(site)).Machine, site);
     }
 
     private async Task<IReadOnlyList<JsonElement>> ListAsync(Yard yard)
