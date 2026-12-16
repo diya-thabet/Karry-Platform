@@ -8,6 +8,8 @@ export interface FuelSigning {
   userId: string;
   appVersion: string;
   now?: () => Date;
+  /** The role the envelope names for the signer; an attendant by default (a mechanic or an operator signs maintenance records). */
+  role?: string;
 }
 
 /** The role each signer's envelope names. */
@@ -25,13 +27,24 @@ export interface FuelToSign {
   receiverId: string | null;
 }
 
+const reference = /^sha256:[0-9a-f]{64}$/;
+
+/** Every `sha256:` reference in a value, at any depth: a report keeps its photos in a list. */
+function references(value: unknown): string[] {
+  if (typeof value === "string") {
+    return reference.test(value) ? [value] : [];
+  }
+
+  return value !== null && typeof value === "object" ? Object.values(value).flatMap(references) : [];
+}
+
 /** The hashes the record names (`sha256:…`), once each: the evidence an envelope binds. */
 export function evidenceOf(record: Record<string, unknown>): `sha256:${string}`[] {
-  const named = Object.values(record).filter((v): v is string => typeof v === "string" && /^sha256:[0-9a-f]{64}$/.test(v));
-  return [...new Set(named)] as `sha256:${string}`[];
+  return [...new Set(references(record))] as `sha256:${string}`[];
 }
 
 async function envelopeOf(signing: FuelSigning, device: DeviceRecord, toSign: FuelToSign, signer: { userId: string; role: string }): Promise<SignatureEnvelopeV1> {
+  const evidence = evidenceOf(toSign.record);
   return {
     v: 1,
     envelopeId: uuidv7(),
@@ -39,7 +52,8 @@ async function envelopeOf(signing: FuelSigning, device: DeviceRecord, toSign: Fu
     recordId: toSign.recordId,
     recordVersion: 1,
     payloadHash: await payloadHash(toSign.record),
-    evidence: evidenceOf(toSign.record),
+    // An envelope names at least one hash or none at all: a report without a photo has no evidence.
+    ...(evidence.length === 0 ? {} : { evidence }),
     signer: { userId: signer.userId, role: signer.role, deviceId: device.deviceId },
     context: { deviceTime: (signing.now ?? (() => new Date()))().toISOString(), appVersion: signing.appVersion },
   };
@@ -63,7 +77,7 @@ export async function signFuel(signing: FuelSigning, toSign: FuelToSign): Promis
     throw new Error("The tablet is not enrolled.");
   }
 
-  const signed = await signEnvelope(device.privateKey, await envelopeOf(signing, device, toSign, { userId: signing.userId, role: attendantRole }));
+  const signed = await signEnvelope(device.privateKey, await envelopeOf(signing, device, toSign, { userId: signing.userId, role: signing.role ?? attendantRole }));
   return enqueue(signing.db, {
     type: toSign.command,
     payload: {
