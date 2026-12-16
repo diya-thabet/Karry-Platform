@@ -160,6 +160,10 @@ public sealed partial class WorkOrderOperations(
         return await ChangeAsync(id, step.Action, order => order.Take(access.Me, step), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Marks a work order as stopping the machine, for one put on a planned stop.</summary>
+    internal async Task<Result<WorkOrder>> StopMachineAsync(WorkOrderId id, CancellationToken cancellationToken) =>
+        await ChangeAsync(id, "schedule", order => order.RequireDowntime(access.Me), cancellationToken).ConfigureAwait(false);
+
     public async Task<Result<WorkOrder>> ReportAsync(WorkOrderId id, WorkReportInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);

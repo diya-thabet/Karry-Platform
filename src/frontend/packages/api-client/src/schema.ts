@@ -1364,6 +1364,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/grouping-proposals/mechanics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStopMechanics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/grouping-proposals": {
         parameters: {
             query?: never;
@@ -7002,6 +7018,14 @@ export interface components {
             minutes?: null | number | string;
             /** Format: uuid */
             workOrderId?: null | string;
+        };
+        StopMechanicResponse: {
+            subject: string;
+            name: string;
+        };
+        /** @description Who a stop on a site may be planned for. */
+        StopMechanicsResponse: {
+            people: components["schemas"]["StopMechanicResponse"][];
         };
         StopResponse: {
             /** Format: uuid */
@@ -12645,6 +12669,28 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListStopMechanics: {
+        parameters: {
+            query: {
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopMechanicsResponse"];
                 };
             };
         };

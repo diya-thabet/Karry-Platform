@@ -155,6 +155,8 @@ export interface FakeApiOptions {
   downtime?: components["schemas"]["DowntimeResponse"][];
   kpis?: components["schemas"]["KpiResponse"];
   backlog?: components["schemas"]["WorkBacklogResponse"];
+  stops?: components["schemas"]["StopResponse"][];
+  notPlaced?: components["schemas"]["UnplacedResponse"][];
   /** The proposed parts (default: none). */
   library?: components["schemas"]["LibraryPart"][];
   /** The company's integrity rules (default: the catalogue with its defaults, `integrityCatalog()`). */

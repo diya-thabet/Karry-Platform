@@ -6223,6 +6223,37 @@
         }
       }
     },
+    "/api/v1/maintenance/grouping-proposals/mechanics": {
+      "get": {
+        "tags": [
+          "GroupingEndpoints"
+        ],
+        "operationId": "ListStopMechanics",
+        "parameters": [
+          {
+            "name": "siteId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopMechanicsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/grouping-proposals": {
       "get": {
         "tags": [
@@ -28672,6 +28703,36 @@
           }
         },
         "description": "A task or a part on a stop: how early it would be done, and the share of its life given up."
+      },
+      "StopMechanicResponse": {
+        "required": [
+          "subject",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "StopMechanicsResponse": {
+        "required": [
+          "people"
+        ],
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopMechanicResponse"
+            }
+          }
+        },
+        "description": "Who a stop on a site may be planned for."
       },
       "StopResponse": {
         "required": [

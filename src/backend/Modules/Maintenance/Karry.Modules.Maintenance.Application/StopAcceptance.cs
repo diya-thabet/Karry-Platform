@@ -57,7 +57,7 @@ public sealed class StopAcceptance(StopProposals proposals, WorkOrderOperations 
     private async Task<Result<WorkOrder>> ScheduleAsync((StopMachine Machine, StopCandidate Item) work, WorkPlanInput plan, CancellationToken cancellationToken)
     {
         var found = work.Item.WorkOrder is { } asked
-            ? await orders.GetAsync(new WorkOrderId(asked), cancellationToken).ConfigureAwait(false)
+            ? await orders.StopMachineAsync(new WorkOrderId(asked), cancellationToken).ConfigureAwait(false)
             : await orders.RaiseAsync(RequestOf(work.Machine, work.Item), cancellationToken).ConfigureAwait(false);
         if (found.IsSuccess && found.Value.Status == WorkOrderStatus.Requested)
         {
@@ -126,9 +126,13 @@ public sealed class StopCheck(IAssetDirectory assets, MachineRegistry registry, 
 
     private static bool Planned(WorkPlanInput plan) => plan.End > plan.Start && plan.Mechanics?.Count is > 0 and <= WorkOrder.MaxMechanics;
 
-    /// <summary>The site of a machine in service that the caller sees.</summary>
+    /// <summary>Who a stop on this site may be planned for; nobody when the caller does not plan there.</summary>
+    public async Task<IReadOnlyList<WorkPerson>> MechanicsAsync(Guid siteId, CancellationToken cancellationToken) =>
+        access.MayPlanOn(siteId) ? await mechanics.CandidatesAsync(siteId, cancellationToken).ConfigureAwait(false) : [];
+
+    /// <summary>The site of a machine in service where the caller plans work.</summary>
     private Guid? SeenSite(AssetSummary? machine) =>
-        machine is { Disposed: false } && registry.SiteOf(machine) is { } site && access.Seeing.CoversSite(site) ? site : null;
+        machine is { Disposed: false } && registry.SiteOf(machine) is { } site && access.MayPlanOn(site) ? site : null;
 
     /// <summary>The chosen items among those due now, each due on or after the stop's day.</summary>
     public Result<IReadOnlyList<StopCandidate>> Items(AcceptStopInput input, IReadOnlyList<StopCandidate> due)

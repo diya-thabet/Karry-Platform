@@ -49,6 +49,11 @@ None of these blocks the Phase 4 build. Each stays open until someone does it.
 | C-19 | Photos on a work order (MNT-08 AC2) | P4.7, with the mechanic's photos |
 | C-20 | The device signature of a completion and its verification (MNT-09 AC3) | P4.7 |
 | C-21 | Cost per asset per period for finance (MNT-10 AC2) | Phase 7 |
+| C-37 | Production loss of a grouped stop (MNT-14 AC2) | When machines carry a nominal rate |
+| C-36 | Grouping across a plant line (MNT-14 AC1) | When machines are placed on lines |
+| C-35 | Criticality filter of the maintenance overview (ANA-02 AC2) | When machines carry a criticality |
+| C-34 | PM compliance % (ANA-02 AC1) | When a plan's work order carries a due date |
+| — | Owner or expert check of the golden set of `kpi-1`; mutation score of the grouping rule, at least 75 % | The pilot's planner; P4.12 |
 | C-32 | Signed verification on the portal, if it needs a trust-layer decision | P4.7 slice 7 |
 | C-31 | Assigned-only mechanics on the tablet | When a company asks |
 | C-30 | A downtime event from the breakdown flag | P4.8 |
