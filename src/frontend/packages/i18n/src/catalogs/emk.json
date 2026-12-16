@@ -1274,6 +1274,8 @@
   "portal.workOrders.amountInvalid": "Wari hakɛ sɛbɛn, desimali saba tɛmɛ.",
   "portal.workOrders.saveCosts": "Joli mara",
   "portal.workOrders.costsSaved": "Joli marara",
+  "portal.workOrders.replacementHint": "Ka a lajɛ bɛ fɛn kɔrɔ bɔ mashin na ka kura da a la, baara kɛra don min na. Kɔntɔrɔw kalan sisan.",
+  "portal.workOrders.newSerial": "Fɛn kura sɛrili nɔmɔrɔ",
   "portal.plans.addTask": "Baara dɔ fara a kan",
   "portal.plans.archive": "Plan dogo",
   "portal.plans.archived": "Plan dogolen don.",

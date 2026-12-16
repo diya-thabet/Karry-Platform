@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Button, Checkbox, Dialog, TextField } from "@karry/ui";
+import { ReplacementDialog } from "./ReplacementDialog";
 import { plannedInstant, useSteps, useMechanics, useWorkAction, type WorkAction, type WorkOrder } from "./workOrders";
 
 /** The steps the caller may take on a work order; those that need a word or a plan ask for it first (US-P4-MNT-08 AC1). */
@@ -8,7 +9,7 @@ export function WorkOrderActions({ order }: { order: WorkOrder }) {
   const { t } = useTranslation();
   const steps = useSteps(order);
   const act = useWorkAction(order);
-  const [asking, setAsking] = useState<{ action: WorkAction; ask: "reason" | "plan" } | null>(null);
+  const [asking, setAsking] = useState<{ action: WorkAction; ask: "reason" | "plan" | "replacement" } | null>(null);
 
   if (steps.length === 0) {
     return null;
@@ -22,10 +23,18 @@ export function WorkOrderActions({ order }: { order: WorkOrder }) {
           {t(`portal.workOrders.do.${step.action}`)}
         </Button>
       ))}
-      {asking?.ask === "reason" && <ReasonDialog order={order} action={asking.action} close={() => { setAsking(null); }} />}
-      {asking?.ask === "plan" && <PlanDialog order={order} close={() => { setAsking(null); }} />}
+      {asking && <AskDialog order={order} asking={asking} close={() => { setAsking(null); }} />}
     </div>
   );
+}
+
+/** The question a step asks before it is taken. */
+function AskDialog({ order, asking, close }: { order: WorkOrder; asking: { action: WorkAction; ask: "reason" | "plan" | "replacement" }; close: () => void }) {
+  switch (asking.ask) {
+    case "reason": return <ReasonDialog order={order} action={asking.action} close={close} />;
+    case "plan": return <PlanDialog order={order} close={close} />;
+    case "replacement": return <ReplacementDialog order={order} close={close} />;
+  }
 }
 
 function ReasonDialog({ order, action, close }: { order: WorkOrder; action: WorkAction; close: () => void }) {

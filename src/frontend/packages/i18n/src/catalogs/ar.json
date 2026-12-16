@@ -1274,6 +1274,8 @@
   "portal.workOrders.amountInvalid": "أدخل مبلغًا بحد أقصى ثلاث خانات عشرية.",
   "portal.workOrders.saveCosts": "حفظ التكلفة",
   "portal.workOrders.costsSaved": "تم حفظ التكلفة",
+  "portal.workOrders.replacementHint": "يؤدي التحقق إلى نزع القطعة القديمة من الآلية وتركيب الجديدة بتاريخ إنجاز العمل. سجّل قراءات العدادات الآن.",
+  "portal.workOrders.newSerial": "الرقم التسلسلي للقطعة الجديدة",
   "portal.plans.addTask": "إضافة مهمة",
   "portal.plans.archive": "أرشفة الخطة",
   "portal.plans.archived": "تمت أرشفة الخطة.",

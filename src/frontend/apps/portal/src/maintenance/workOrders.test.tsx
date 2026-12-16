@@ -5,7 +5,7 @@ import { signedInAuth } from "@karry/auth/testing";
 import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { asset, fakeApi } from "../testing/fakeApi";
-import { workOrder } from "../testing/fake/factories";
+import { meterOf, workOrder } from "../testing/fake/factories";
 import { plannedInstant } from "./workOrders";
 
 const all = [
@@ -166,5 +166,40 @@ describe("work orders (US-P4-MNT-08)", () => {
     expect(screen.queryByRole("button", { name: /Verify|Approve|Schedule|Send back/ })).not.toBeInTheDocument();
     expect(screen.getByText("Replace the hose")).toBeInTheDocument();
     expect((await axe.run(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it("verifies a replacement with the meters read, why the part came off and the new serial number", async () => {
+    const replacement = workOrder({
+      status: "completed", type: "replacement", replacement: { installationId: "0192f0c1-0000-7000-8000-00000000f001", componentTypeId: "0192f0c1-0000-7000-8000-00000000f002" },
+    });
+    const machine = asset({ id: replacement.assetId });
+    const api = fakeApi({ permissions: all, workOrders: [replacement], assets: [machine], meters: { [machine.id]: [meterOf()] } });
+    await renderAt(api, detail);
+    await heading("OT-2026-0001");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Verify" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(await within(dialog).findByRole("textbox", { name: /^Meter reading/ }), { target: { value: "4300,5" } });
+    fireEvent.click(within(dialog).getByRole("combobox", { name: /^Reason/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Failure" }));
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /^Serial number of the new part/ }), { target: { value: " SN-9 " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Verify" }));
+
+    await waitFor(() => { expect(posted(api)).toHaveLength(1); });
+    expect(posted(api)[0]).toMatchObject({
+      action: "verify", replacement: { reason: "failure", serialNumber: "SN-9", readings: [{ value: "4300.5" }] },
+    });
+  });
+
+  it("verifies any other work order at once, with no question", async () => {
+    const api = fakeApi({ permissions: all, workOrders: [workOrder({ status: "completed" })] });
+    await renderAt(api, detail);
+    await heading("OT-2026-0001");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Verify" }));
+
+    await waitFor(() => { expect(posted(api)).toHaveLength(1); });
+    expect(posted(api)[0]).toMatchObject({ action: "verify" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
