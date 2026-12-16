@@ -5922,6 +5922,184 @@
         }
       }
     },
+    "/api/v1/maintenance/assets/{assetId}/downtime": {
+      "get": {
+        "tags": [
+          "DowntimeEndpoints"
+        ],
+        "operationId": "ListMachineDowntime",
+        "parameters": [
+          {
+            "name": "assetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DowntimeListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/downtime": {
+      "post": {
+        "tags": [
+          "DowntimeEndpoints"
+        ],
+        "operationId": "RecordDowntime",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DowntimeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DowntimeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/downtime/{downtimeId}/cause": {
+      "put": {
+        "tags": [
+          "DowntimeEndpoints"
+        ],
+        "operationId": "CorrectDowntimeCause",
+        "parameters": [
+          {
+            "name": "downtimeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DowntimeCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DowntimeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders": {
       "get": {
         "tags": [
@@ -20532,6 +20710,135 @@
         },
         "description": "The server's signature of a verified document, once the Workers signed it."
       },
+      "DowntimeCorrection": {
+        "required": [
+          "cause"
+        ],
+        "type": "object",
+        "properties": {
+          "cause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DowntimeInput": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cause": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A downtime event a person records, as given."
+      },
+      "DowntimeListResponse": {
+        "required": [
+          "siteId",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DowntimeResponse"
+            }
+          }
+        }
+      },
+      "DowntimeResponse": {
+        "required": [
+          "id",
+          "assetId",
+          "startedAt",
+          "cause",
+          "source",
+          "placed",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cause": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "workOrderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "placed": {
+            "type": "boolean",
+            "description": "The start is an approximation (a shift stoppage knows minutes, not a start)."
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "description": "A time a machine was down; `endedAt` is empty while it still is."
+      },
       "DueItemResponse": {
         "required": [
           "planId",
@@ -29784,6 +30091,14 @@
             "type": "string",
             "format": "date-time"
           },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the work was completed: the time the replacement's meter readings are asked for.",
+            "format": "date-time"
+          },
           "priceable": {
             "type": "boolean"
           },
@@ -30130,6 +30445,9 @@
     },
     {
       "name": "AlertEndpoints"
+    },
+    {
+      "name": "DowntimeEndpoints"
     },
     {
       "name": "WorkOrderEndpoints"

@@ -1274,7 +1274,7 @@
   "portal.workOrders.amountInvalid": "Saisissez un montant, au plus trois décimales.",
   "portal.workOrders.saveCosts": "Enregistrer le coût",
   "portal.workOrders.costsSaved": "Coût enregistré",
-  "portal.workOrders.replacementHint": "La vérification retire l’ancienne pièce de l’engin et pose la nouvelle, à la date où le travail a été fait. Relevez les compteurs maintenant.",
+  "portal.workOrders.replacementHint": "La vérification retire l’ancienne pièce de l’engin et pose la nouvelle, au {at}, quand le travail a été terminé. Saisissez les compteurs tels qu’ils étaient alors.",
   "portal.workOrders.newSerial": "Numéro de série de la nouvelle pièce",
   "portal.plans.addTask": "Ajouter une tâche",
   "portal.plans.archive": "Archiver le plan",

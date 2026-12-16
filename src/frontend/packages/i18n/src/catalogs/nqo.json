@@ -1274,7 +1274,7 @@
   "portal.workOrders.amountInvalid": "ߥߊߙߌ ߤߊߞߍ ߛߍߓߍ߲߸ ߘߋߛߌߡߊߟߌ ߛߊߓߊ ߕߍߡߍ.",
   "portal.workOrders.saveCosts": "ߖߏߟߌ ߡߊߙߊ",
   "portal.workOrders.costsSaved": "ߖߏߟߌ ߡߊߙߊߙߊ",
-  "portal.workOrders.replacementHint": "ߞߊ ߊ ߟߊߖߍ ߓߍ ߝߍ߲ ߞߐߙߐ ߓߐ ߡߊߛߤߌ߲ ߣߊ ߞߊ ߞߎߙߊ ߘߊ ߊ ߟߊ߸ ߓߊ߯ߙߊ ߞߍߙߊ ߘߏ߲ min ߣߊ. ߞߐ߲ߕߐߙߐߥ ߞߊߟߊ߲ ߛߌߛߊ߲.",
+  "portal.workOrders.replacementHint": "ߞߊ ߊ ߟߊߖߍ ߓߍ ߝߍ߲ ߞߐߙߐ ߓߐ ߡߊߛߤߌ߲ ߣߊ ߞߊ ߞߎߙߊ ߘߊ ߊ ߟߊ߸ {at}߸ ߓߊ߯ߙߊ ߓߊ߲ߣߊ ߕߎߡߊ min. ߞߐ߲ߕߐߙߐߥ ߛߍߓߍ߲ ߌ ߣߊ ߝߐ ߎ ߕߎ߲ ߓߍ ߗߏߜ߭ߏ min ߣߊ ߏ ߕߎߡߊ.",
   "portal.workOrders.newSerial": "ߝߍ߲ ߞߎߙߊ ߛߍߙߌߟߌ ߣߐߡߐߙߐ",
   "portal.plans.addTask": "ߓߊ߯ߙߊ ߘߐ ߝߊߙߊ ߊ ߞߊ߲",
   "portal.plans.archive": "ߔߟߊ߲ ߘߏߜ߭ߏ",

@@ -32,6 +32,7 @@ public sealed class ReplacementApiTests(MaintenanceHost host) : IClassFixture<Ma
         var verified = await ActAsync(yard, order, "verify", new { replacement = new { serialNumber = "SN-2", reason = "failure" } });
 
         verified.StatusCode.Should().Be(HttpStatusCode.OK, await verified.Content.ReadAsStringAsync(Ct));
+        (await GetAsync(yard, order)).GetProperty("completedAt").ValueKind.Should().NotBe(JsonValueKind.Null);
         var parts = (await ListAsync(yard)).OrderBy(p => p.GetProperty("part").GetProperty("installedAt").GetDateTimeOffset()).ToList();
         parts.Should().HaveCount(2);
         parts[0].GetProperty("id").GetGuid().Should().Be(old);
