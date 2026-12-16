@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Karry.Modules.Maintenance.Infrastructure;
 
 /// <summary>Schema <c>maintenance</c> (tenant-owned, RLS): the catalogue, each sheet as one JSON document read and written whole.</summary>
-public sealed class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> options) : ModuleDbContext(options)
+public sealed partial class MaintenanceDbContext(DbContextOptions<MaintenanceDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "maintenance";
 

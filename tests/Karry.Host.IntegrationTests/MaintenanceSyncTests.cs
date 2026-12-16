@@ -52,6 +52,11 @@ public sealed class MaintenanceSyncTests(SyncHost host) : IClassFixture<SyncHost
         order.GetProperty("machineStopped").GetBoolean().Should().BeTrue();
         order.GetProperty("photos").EnumerateArray().Select(p => p.GetString()).Should().Equal(Photo('e'));
         order.GetProperty("number").GetString().Should().StartWith("OT-");
+        var downtime = (await ReadAsync(await host.SendAsync(HttpMethod.Get, $"/api/v1/maintenance/assets/{company.Excavator}/downtime", host.Admin(company)), HttpStatusCode.OK))
+            .GetProperty("items").EnumerateArray().Should().ContainSingle().Which;
+        downtime.GetProperty("cause").GetString().Should().Be("mechanical");
+        downtime.GetProperty("startedAt").GetDateTimeOffset().Should().BeCloseTo(DateTimeOffset.Parse(record["reportedAt"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture), TimeSpan.FromMilliseconds(1), "it starts when the operator saw it, not when it arrived");
+        downtime.GetProperty("endedAt").ValueKind.Should().Be(JsonValueKind.Null);
 
         var again = await UploadAsync(tablet, command);
         again.GetProperty("results")[0].GetProperty("status").GetString().Should().Be("duplicate");

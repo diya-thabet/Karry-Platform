@@ -32,6 +32,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   The field app has a Maintenance entry: report a breakdown with a photo, see the site's scheduled work offline, and sign a report with hours, parts, lines done and the completion (#505).
   Verifying a replacement work order takes the old part off the machine and puts the new one on the same position, in the same save, at the time the work was done (#506); the portal asks for the meters, the reason and the new serial number when verifying a replacement (#507).
   Downtime of a machine can be listed, recorded by hand with a cause and corrected, through the API (#508); the replacement dialog asks for the meters as they were when the work was completed.
+  Downtime is now kept by work orders themselves: a breakdown opens it when the operator saw the machine stop, work that needs the machine stopped opens it when it starts, completion or cancellation closes it, a rework reopens it (#509).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).

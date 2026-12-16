@@ -83,6 +83,9 @@ public sealed record WorkRequest
     /// <summary>The machine stopped because of it: a breakdown reported from the tablet (US-P4-MNT-08 AC3).</summary>
     public bool MachineStopped { get; init; }
 
+    /// <summary>When the operator saw the machine stop (the breakdown's time): where its downtime starts.</summary>
+    public DateTimeOffset? StoppedAt { get; init; }
+
     /// <summary>The photos of the evidence, as <c>sha256:</c> references (a breakdown's photo).</summary>
     public IReadOnlyList<string> Photos { get; init; } = [];
 }
@@ -207,6 +210,7 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         Status = WorkOrderStatus.Requested;
         PlanTaskId = order.Request.PlanTaskId;
         MachineStopped = order.Request.MachineStopped;
+        StoppedAt = order.Request.StoppedAt;
         Photos = order.Request.Photos;
     }
 
@@ -239,6 +243,12 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
 
     /// <summary>The machine stopped when this was reported (a breakdown from the tablet); P4.8 reads it for the downtime.</summary>
     public bool MachineStopped { get; private set; }
+
+    /// <summary>When the operator saw it stop; null for any other work order.</summary>
+    public DateTimeOffset? StoppedAt { get; private set; }
+
+    /// <summary>When the work first started: a rework does not move it.</summary>
+    public DateTimeOffset? StartedAt { get; private set; }
 
     /// <summary>The photos reported with the request, as <c>sha256:</c> references.</summary>
     public IReadOnlyList<string> Photos { get; private set; } = [];
@@ -386,6 +396,7 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
     private void Stamp(Doer by)
     {
         var now = by.Clock.GetUtcNow();
+        StartedAt = Status == WorkOrderStatus.InProgress ? StartedAt ?? now : StartedAt;
         CompletedAt = Status == WorkOrderStatus.Completed ? now : CompletedAt;
         CancelledAt = Status == WorkOrderStatus.Cancelled ? now : CancelledAt;
     }

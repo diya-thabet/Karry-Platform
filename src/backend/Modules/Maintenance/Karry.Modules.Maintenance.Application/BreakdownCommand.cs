@@ -138,6 +138,7 @@ public sealed class ReportBreakdown(IBreakdownStore store, FieldEvidence evidenc
             DowntimeRequired = Record.MachineStopped,
             Tasks = [],
             MachineStopped = Record.MachineStopped,
+            StoppedAt = Record.MachineStopped ? Record.ReportedAt : null,
             Photos = [Record.Photo],
         };
     }
