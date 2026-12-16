@@ -18,12 +18,17 @@ internal sealed class InstallationStore(MaintenanceDbContext db) : IInstallation
             .Where(i => i.RemovedAt == null && (assetId == null || i.AssetId == assetId))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
-    public async Task<bool> TrySaveAsync(Installation installation, CancellationToken cancellationToken)
+    public void Stage(Installation installation)
     {
         if (db.Entry(installation).State == EntityState.Detached)
         {
             db.Installations.Add(installation);
         }
+    }
+
+    public async Task<bool> TrySaveAsync(Installation installation, CancellationToken cancellationToken)
+    {
+        Stage(installation);
 
         try
         {

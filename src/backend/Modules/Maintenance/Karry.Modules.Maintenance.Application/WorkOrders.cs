@@ -49,7 +49,11 @@ public sealed record RequestWorkInput
 
 public sealed record WorkPlanInput(DateTimeOffset? Start, DateTimeOffset? End, IReadOnlyList<string>? Mechanics);
 
-public sealed record WorkStepInput(string? Action, string? Reason, WorkPlanInput? Plan);
+public sealed record WorkStepInput(string? Action, string? Reason, WorkPlanInput? Plan)
+{
+    /// <summary>For the verification of a replacement: what to record about the part taken off and the one put on.</summary>
+    public ReplacementInput? Replacement { get; init; }
+}
 
 public sealed record WorkLabourInput(string? Mechanic, decimal? Hours);
 
@@ -77,8 +81,8 @@ public sealed record WorkReportInput(IReadOnlyList<int>? DoneTasks, IReadOnlyLis
 /// <summary>The mechanics a work order names, and those it may be planned for.</summary>
 public sealed record WorkMechanicsView(IReadOnlyList<WorkPerson> Planned, IReadOnlyList<WorkPerson> Candidates);
 
-public sealed class WorkOrderOperations(
-    IWorkOrderStore store, WorkRequests requests, WorkOrderAccess access, WorkMechanics mechanics)
+public sealed partial class WorkOrderOperations(
+    IWorkOrderStore store, WorkRequests requests, WorkOrderAccess access, WorkMechanics mechanics, InstallationOperations installations)
 {
     private const int Attempts = 5;
 
@@ -131,31 +135,25 @@ public sealed class WorkOrderOperations(
             return refused;
         }
 
+        if (step.Action == "verify" && await ReplacementRefusalAsync(id, input, cancellationToken).ConfigureAwait(false) is { } unfit)
+        {
+            return unfit;
+        }
+
         return await ChangeAsync(id, step.Action, order => order.Take(access.Me, step), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<Result<WorkOrder>> ReportAsync(WorkOrderId id, WorkReportInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var report = new WorkReport
-        {
-            DoneTasks = input.DoneTasks ?? [],
-            Labour = [.. (input.Labour ?? []).Select(l => new LabourLine(l.Mechanic ?? "", l.Hours ?? 0))],
-            Parts = [.. (input.Parts ?? []).Select(p => new PartLine(p.Name ?? "", p.Quantity ?? 0))],
-        };
+        var report = input.ToReport();
         return await ChangeAsync(id, "report", order => order.Report(access.Me, report), cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<Result<WorkOrder>> CostAsync(WorkOrderId id, WorkCostsInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var costs = new WorkCosts
-        {
-            Currency = input.Currency ?? "",
-            LabourRate = input.LabourRate,
-            PartsCost = input.PartsCost ?? 0m,
-            ExternalCost = input.ExternalCost ?? 0m,
-        };
+        var costs = input.ToCosts();
         return await ChangeAsync(id, WorkOrderAccess.Costing, order => order.Cost(access.Me, costs), cancellationToken).ConfigureAwait(false);
     }
 

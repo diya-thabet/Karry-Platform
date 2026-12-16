@@ -6375,6 +6375,15 @@ export interface components {
             wearMm?: null | number | string;
             readings?: null | components["schemas"]["MeterReadingInput"][];
         };
+        /** @description What the person who verifies a replacement tells about it: the meters, the wear, the new part's serial number and why the old one came off. */
+        ReplacementInput: {
+            readings?: null | components["schemas"]["MeterReadingInput"][];
+            serialNumber?: null | string;
+            /** Format: double */
+            wearMm?: null | number | string;
+            /** @description `worn` (the default), `failure` or `preventive`. */
+            reason?: null | string;
+        };
         /** @description A work order as asked (US-P4-MNT-08 AC2). */
         RequestWorkInput: {
             /** Format: uuid */
@@ -7360,6 +7369,7 @@ export interface components {
             action: null | string;
             reason: null | string;
             plan: null | components["schemas"]["WorkPlanInput"];
+            replacement?: null | components["schemas"]["ReplacementInput"];
         };
         /** @description A line of the work order's checklist. */
         WorkTask: {

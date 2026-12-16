@@ -30,6 +30,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   The tablet downloads the site's scheduled and in-progress work orders with its other data, with no costs (#503).
   A mechanic's signed report from the tablet, with hours, parts, lines done and a signed completion, is added to the work order, and kept with flags when the work order moved on (#504).
   The field app has a Maintenance entry: report a breakdown with a photo, see the site's scheduled work offline, and sign a report with hours, parts, lines done and the completion (#505).
+  Verifying a replacement work order takes the old part off the machine and puts the new one on the same position, in the same save, at the time the work was done (#506).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).

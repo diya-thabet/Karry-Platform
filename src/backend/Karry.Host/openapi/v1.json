@@ -26333,6 +26333,43 @@
         },
         "description": "A part taken off, as given (US-P4-MNT-02 AC2)."
       },
+      "ReplacementInput": {
+        "type": "object",
+        "properties": {
+          "readings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/MeterReadingInput"
+            }
+          },
+          "serialNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "wearMm": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`worn` (the default), `failure` or `preventive`."
+          }
+        },
+        "description": "What the person who verifies a replacement tells about it: the meters, the wear, the new part's serial number and why the old one came off."
+      },
       "RequestWorkInput": {
         "type": "object",
         "properties": {
@@ -30014,6 +30051,17 @@
               },
               {
                 "$ref": "#/components/schemas/WorkPlanInput"
+              }
+            ]
+          },
+          "replacement": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "For the verification of a replacement: what to record about the part taken off and the one put on.",
+                "$ref": "#/components/schemas/ReplacementInput"
               }
             ]
           }
