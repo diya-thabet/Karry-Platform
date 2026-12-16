@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.Modules.FieldOps.Contracts;
 using Karry.Testing;
 
 namespace Karry.Modules.Maintenance.Tests;
@@ -96,6 +97,21 @@ public sealed class DowntimeApiTests(MaintenanceHost host) : IClassFixture<Maint
         await ActAsync(yard, await ScheduledAsync(yard, type: "corrective", downtimeRequired: true), "start");
 
         (await ListAsync(yard)).Should().ContainSingle().Which.GetProperty("cause").GetString().Should().Be("mechanical");
+    }
+
+    [Fact]
+    public async Task The_stops_of_the_verified_shifts_are_listed_with_the_recorded_events()
+    {
+        var yard = await YardAsync();
+        var end = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddDays(-1).ToUnixTimeSeconds());
+        host.Field.Stopped(yard.Machine, new VerifiedSegment(end.AddHours(-8), end, [new SegmentStoppage("weather", 90)]));
+
+        var stop = (await ListAsync(yard)).Should().ContainSingle().Which;
+
+        stop.GetProperty("source").GetString().Should().Be("shift_stoppage");
+        stop.GetProperty("cause").GetString().Should().Be("weather");
+        stop.GetProperty("placed").GetBoolean().Should().BeTrue();
+        stop.GetProperty("startedAt").GetDateTimeOffset().Should().Be(end.AddMinutes(-90));
     }
 
     private async Task<Guid> ScheduledAsync(Yard yard, string type, bool downtimeRequired)

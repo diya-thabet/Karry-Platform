@@ -22,6 +22,7 @@ public static class FieldOpsInfrastructure
         services.AddScoped<Contracts.IShiftEntriesOfShift, ShiftEntriesOfShift>();
         services.AddScoped<Contracts.IShiftMeterReadings, ShiftMeterReadings>();
         services.AddScoped<Contracts.IVerifiedUsage, VerifiedUsage>();
+        services.AddScoped<Contracts.IVerifiedSegments, VerifiedUsage>();
         services.AddScoped<EntryReading>();
         services.AddScoped<IOpenSegments, OpenSegments>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.AssetMarkedUnsafe>, HoldNotices>();

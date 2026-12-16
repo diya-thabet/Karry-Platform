@@ -73,6 +73,7 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterDirectory>(Registry);
         builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IMeterEvents>(Registry);
         builder.Services.AddSingleton<Karry.Modules.FieldOps.Contracts.IVerifiedUsage>(Field);
+        builder.Services.AddSingleton<Karry.Modules.FieldOps.Contracts.IVerifiedSegments>(Field);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.IWorkingDays>(Field);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteDirectory>(Sites);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserRoster, FakeRoster>();

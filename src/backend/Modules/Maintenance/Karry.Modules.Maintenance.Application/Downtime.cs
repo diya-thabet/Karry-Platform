@@ -1,7 +1,9 @@
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Assets.Contracts;
+using Karry.Modules.FieldOps.Contracts;
 using Karry.Modules.Maintenance.Domain;
 using Karry.SharedKernel.Results;
+using Karry.SharedKernel.Tenancy;
 
 namespace Karry.Modules.Maintenance.Application;
 
@@ -37,8 +39,25 @@ public sealed record DowntimeCorrection(string? Cause);
 /// <summary>A machine's downtime in a period, with the site it is on.</summary>
 public sealed record MachineDowntime(Guid? SiteId, IReadOnlyList<DowntimeEvent> Events);
 
+/// <summary>What the verified shifts say stopped a machine, as downtime (decision 4 of the P4.8 plan).</summary>
+public sealed class ShiftStoppages(IVerifiedSegments shifts, ITenantContext tenant)
+{
+    public TenantId Company => tenant.Current ?? throw new InvalidOperationException("Maintenance needs a tenant.");
+
+    public async Task<IReadOnlyList<DowntimeEvent>> OfAsync(
+        MachineAt machine, IReadOnlyList<DowntimeEvent> recorded, (DateTimeOffset From, DateTimeOffset To) period, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        var segments = await shifts.OfAssetAsync(machine.AssetId, period.From, period.To, cancellationToken).ConfigureAwait(false);
+        return StoppageDowntime.Of(
+            machine,
+            [.. segments.Select(s => new ShiftSegment(s.StartedAt, s.EndedAt, [.. s.Stoppages.Select(x => new Stop(x.Reason, x.Minutes))]))],
+            recorded);
+    }
+}
+
 /// <summary>US-P4-MNT-11: the times a machine was down, listed, added by hand and corrected (the sources come in P4.8 slices 3 and 4).</summary>
-public sealed class DowntimeOperations(IDowntimeStore store, MachineRegistry registry, ITenantContext tenant, TimeProvider clock)
+public sealed class DowntimeOperations(IDowntimeStore store, MachineRegistry registry, ShiftStoppages stoppages, TimeProvider clock)
 {
     private const int DefaultDays = 90;
 
@@ -54,9 +73,15 @@ public sealed class DowntimeOperations(IDowntimeStore store, MachineRegistry reg
         }
 
         var machine = await registry.SeenAsync(assetId, cancellationToken).ConfigureAwait(false);
-        return machine.IsSuccess
-            ? new MachineDowntime(registry.SiteOf(machine.Value), await store.OfAssetAsync(assetId, start, end, cancellationToken).ConfigureAwait(false))
-            : machine.Error;
+        if (!machine.IsSuccess)
+        {
+            return machine.Error;
+        }
+
+        var site = registry.SiteOf(machine.Value);
+        var recorded = await store.OfAssetAsync(assetId, start, end, cancellationToken).ConfigureAwait(false);
+        var placed = await stoppages.OfAsync(new MachineAt(stoppages.Company, assetId, site ?? Guid.Empty), recorded, (start, end), cancellationToken).ConfigureAwait(false);
+        return new MachineDowntime(site, [.. recorded.Concat(placed).OrderByDescending(e => e.StartedAt)]);
     }
 
     public async Task<Result<DowntimeEvent>> RecordAsync(DowntimeInput input, CancellationToken cancellationToken)
@@ -68,8 +93,7 @@ public sealed class DowntimeOperations(IDowntimeStore store, MachineRegistry reg
             return machine.Error;
         }
 
-        var company = tenant.Current ?? throw new InvalidOperationException("Maintenance needs a tenant.");
-        var recorded = DowntimeEvent.Record(clock, company, Read(input, machine.Value));
+        var recorded = DowntimeEvent.Record(clock, stoppages.Company, Read(input, machine.Value));
         if (recorded.IsSuccess)
         {
             await store.AddAsync(recorded.Value, cancellationToken).ConfigureAwait(false);

@@ -5,8 +5,15 @@ using Karry.Modules.Organization.Contracts;
 namespace Karry.Modules.Maintenance.Tests;
 
 /// <summary>What the shifts say of a machine: its verified days and the last value one wrote down.</summary>
-public sealed class FakeField : IVerifiedUsage, IWorkingDays
+public sealed class FakeField : IVerifiedUsage, IVerifiedSegments, IWorkingDays
 {
+    private readonly ConcurrentDictionary<Guid, IReadOnlyList<VerifiedSegment>> segments = new();
+
+    public void Stopped(Guid machine, params VerifiedSegment[] verified) => segments[machine] = verified;
+
+    public Task<IReadOnlyList<VerifiedSegment>> OfAssetAsync(Guid assetId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<VerifiedSegment>>([.. (segments.GetValueOrDefault(assetId) ?? []).Where(s => s.EndedAt > from && s.StartedAt < to)]);
+
     /// <summary>Every date is a working day.</summary>
     public Task<int> CountAsync(Guid siteId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
         Task.FromResult(Math.Max(0, to.DayNumber - from.DayNumber + 1));
