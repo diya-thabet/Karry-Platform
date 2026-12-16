@@ -440,3 +440,10 @@ export function dueItem(overrides: Partial<components["schemas"]["DueItemRespons
     ...overrides,
   };
 }
+
+export function downtimeEvent(overrides: Partial<components["schemas"]["DowntimeResponse"]> = {}): components["schemas"]["DowntimeResponse"] {
+  return {
+    id: "0192f0c1-0000-7000-8000-00000000d001", assetId: "0192f0c1-0000-7000-8000-00000000a001", startedAt: "2026-12-14T08:00:00Z", endedAt: "2026-12-14T12:00:00Z",
+    cause: "mechanical", source: "manual", workOrderId: null, placed: false, note: "", ...overrides,
+  };
+}

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { InstallationsReadPermission } from "./installed";
 import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Button, Checkbox, DataTable, EmptyState, PageHeader } from "@karry/ui";
@@ -38,6 +39,11 @@ function PartsActions() {
 
   return (
     <div className="flex flex-wrap gap-2">
+      {can(InstallationsReadPermission) && (
+        <Button asChild variant="secondary">
+          <Link to="/maintenance/overview">{t("portal.overview.title")}</Link>
+        </Button>
+      )}
       {can(WorkOrdersReadPermission) && (
         <Button asChild variant="secondary">
           <Link to="/maintenance/work-orders">{t("portal.workOrders.title")}</Link>

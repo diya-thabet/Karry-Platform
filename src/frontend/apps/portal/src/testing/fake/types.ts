@@ -152,6 +152,8 @@ export interface FakeApiOptions {
   due?: components["schemas"]["DueItemResponse"][];
   /** Procurement alerts (default: none). */
   alerts?: components["schemas"]["AlertResponse"][];
+  downtime?: components["schemas"]["DowntimeResponse"][];
+  kpis?: components["schemas"]["KpiResponse"];
   /** The proposed parts (default: none). */
   library?: components["schemas"]["LibraryPart"][];
   /** The company's integrity rules (default: the catalogue with its defaults, `integrityCatalog()`). */
