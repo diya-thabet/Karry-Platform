@@ -125,9 +125,15 @@ public sealed partial class WorkOrderOperations(
             return asked.Error;
         }
 
+        return await RaiseAsync(asked.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Numbers and saves a request already checked.</summary>
+    internal async Task<Result<WorkOrder>> RaiseAsync(WorkRequest request, CancellationToken cancellationToken)
+    {
         for (var attempt = 0; attempt < Attempts; attempt++)
         {
-            var made = WorkOrder.Request(access.Me, await access.NumberedAsync(store, asked.Value, cancellationToken).ConfigureAwait(false));
+            var made = WorkOrder.Request(access.Me, await access.NumberedAsync(store, request, cancellationToken).ConfigureAwait(false));
             if (!made.IsSuccess || await store.TrySaveAsync(made.Value, cancellationToken).ConfigureAwait(false))
             {
                 return made;

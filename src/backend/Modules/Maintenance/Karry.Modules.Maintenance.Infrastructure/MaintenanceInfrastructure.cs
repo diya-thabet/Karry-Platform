@@ -59,6 +59,8 @@ public static class MaintenanceInfrastructure
         services.AddScoped<PartCandidates>();
         services.AddScoped<FittedMachines>();
         services.AddScoped<StopProposals>();
+        services.AddScoped<StopAcceptance>();
+        services.AddScoped<StopCheck>();
         services.AddSyncCommandHandler<ReportFieldWork>(ReportFieldWork.Name);
         services.AddScoped<ISyncSource, WorkOrdersSync>();
         services.AddScoped<FieldEvidence>();

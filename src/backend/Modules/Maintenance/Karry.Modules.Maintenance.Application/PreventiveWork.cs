@@ -76,10 +76,6 @@ public sealed class PreventiveWork(IPlanStore plans, DueBoard board, WorkMaker m
             return null;
         }
 
-        var task = item.Task;
-        var kit = task.Kit.Count == 0 ? "" : $" · {string.Join(", ", task.Kit.Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Name} x{k.Quantity:0.##}")))}";
-        var minutes = task.EstimatedMinutes is { } m ? $" · {m} min" : "";
-        var description = $"{item.Plan.Name}: {task.Name}{kit}{minutes}";
         return new WorkRequest
         {
             AssetId = item.Machine.Machine.AssetId,
@@ -87,10 +83,20 @@ public sealed class PreventiveWork(IPlanStore plans, DueBoard board, WorkMaker m
             SiteId = site,
             Type = WorkOrderType.Preventive,
             Priority = WorkOrderPriority.Normal,
-            Description = description.Length > DescriptionMax ? description[..DescriptionMax] : description,
+            Description = DescriptionOf(item),
             DowntimeRequired = false,
-            Tasks = task.Checklist,
-            PlanTaskId = task.Id,
+            Tasks = item.Task.Checklist,
+            PlanTaskId = item.Task.Id,
         };
+    }
+
+    /// <summary>The plan, the task, its kit and its duration, as a work order says them.</summary>
+    internal static string DescriptionOf(DueItem item)
+    {
+        var task = item.Task;
+        var kit = task.Kit.Count == 0 ? "" : $" · {string.Join(", ", task.Kit.Select(k => string.Create(CultureInfo.InvariantCulture, $"{k.Name} x{k.Quantity:0.##}")))}";
+        var minutes = task.EstimatedMinutes is { } m ? $" · {m} min" : "";
+        var description = $"{item.Plan.Name}: {task.Name}{kit}{minutes}";
+        return description.Length > DescriptionMax ? description[..DescriptionMax] : description;
     }
 }
