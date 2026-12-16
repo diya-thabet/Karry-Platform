@@ -27,6 +27,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   The portal has a service plans page: what is due on each machine, the plans and their tasks (checklist, parts kit, duration), the last-done date of a task on a machine, and the due-soon window (#499).
   The due list says its units in words, and the work orders plans make carry no English words; the P4.7 slice plan is written.
   Scheduled work is told to the mechanics it is planned for, each by name (#501). An operator's breakdown, signed on the tablet with a photo and a "machine stopped" flag, becomes a corrective work order to approve, and the site's planners are told (#502).
+  The tablet downloads the site's scheduled and in-progress work orders with its other data, with no costs (#503).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).
