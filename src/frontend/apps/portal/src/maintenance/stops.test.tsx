@@ -31,7 +31,7 @@ describe("grouped stops (US-P4-MNT-14)", () => {
     const card = await screen.findByRole("region", { name: /^PEL-01/ });
 
     expect(within(card).getByRole("row", { name: /Jaw plate/ })).toHaveTextContent("6.3 %");
-    expect(screen.getByText("PEL-01 · Belt")).toBeInTheDocument();
+    expect(screen.getByText("PEL-01 · Belt", { exact: false })).toHaveTextContent("no meter reading to count from");
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
     expect((await axe.run(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
   });

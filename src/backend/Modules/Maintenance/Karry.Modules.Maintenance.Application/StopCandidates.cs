@@ -123,7 +123,7 @@ public sealed class PartCandidates(IInstallationStore installations, LifeForecas
             DueInDays = limiting?.Days,
             Why = limiting is null ? life.Estimates.Select(e => e.Why).FirstOrDefault(why => why is not null) : null,
             LifeDays = limiting is null ? null : WholeLife(limiting.Input),
-            Description = $"Replace {part.Part.PartName} · {part.Part.Position}",
+            Description = $"{part.Part.PartName} · {part.Part.Position}",
             ComponentTypeId = part.Part.ComponentTypeId,
         };
     }

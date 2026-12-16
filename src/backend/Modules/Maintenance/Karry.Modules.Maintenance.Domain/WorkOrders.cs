@@ -330,6 +330,25 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         return true;
     }
 
+    /// <summary>The machine will stop for it after all: it was put on a planned stop. Before the work starts only.</summary>
+    public Result<bool> RequireDowntime(Doer by)
+    {
+        ArgumentNullException.ThrowIfNull(by);
+        if (Status is not (WorkOrderStatus.Requested or WorkOrderStatus.Approved or WorkOrderStatus.Scheduled))
+        {
+            return StepRefused;
+        }
+
+        if (!DowntimeRequired)
+        {
+            DowntimeRequired = true;
+            Stamp(by);
+            Changed(by, null);
+        }
+
+        return true;
+    }
+
     /// <summary>Replaces what was done so far; while the work is in progress only.</summary>
     public Result<bool> Report(Doer by, WorkReport report)
     {

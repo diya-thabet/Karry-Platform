@@ -49,7 +49,7 @@ function NotPlaced({ rows }: { rows: Proposals["notPlaced"] }) {
     <section aria-labelledby="stops-not-placed" className="flex flex-col gap-2">
       <h2 id="stops-not-placed" className="text-base font-semibold">{t("portal.stops.notPlaced")}</h2>
       <ul className="flex flex-col gap-1">
-        {rows.map((row) => <li key={`${row.assetId}-${row.id}`}>{`${row.assetCode} · ${row.name}`}</li>)}
+        {rows.map((row) => <li key={`${row.assetId}-${row.id}`}>{`${row.assetCode} · ${row.name}`}{row.why && <span className="text-text-muted">{` — ${t(`portal.installed.why.${row.why}`)}`}</span>}</li>)}
       </ul>
     </section>
   );

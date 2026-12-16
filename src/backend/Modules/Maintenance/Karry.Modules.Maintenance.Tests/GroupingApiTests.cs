@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.Modules.Maintenance.Application;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Karry.Modules.Maintenance.Tests;
 
@@ -42,6 +44,9 @@ public sealed class GroupingApiTests(MaintenanceHost host) : IClassFixture<Maint
             await Send(admin, HttpMethod.Put, Url($"plans/{plan.GetProperty("id").GetGuid()}/baselines"),
                 new { taskId = task.GetProperty("id").GetGuid(), assetId = machine, since = Today.AddDays(-40).ToString("yyyy-MM-dd") });
         }
+
+        // The nightly run has already asked for what is due soon, without a stop of the machine.
+        await host.Services.GetRequiredService<RaisePreventiveWork>().RunAsync(Ct);
 
         var response = await Send(admin, HttpMethod.Get, Url("grouping-proposals"));
 

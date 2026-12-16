@@ -42,7 +42,7 @@ function requestOf(stop: Stop, draft: Draft) {
 
 /** An overdue item may be done on the proposed day at the earliest one can. */
 function latestDay(items: readonly StopItem[], proposed: string): string {
-  const first = items.map((item) => item.dueDate).sort()[0] ?? proposed;
+  const first = items.map((item) => item.dueDate).sort((a, b) => a.localeCompare(b))[0] ?? proposed;
   return first < proposed ? proposed : first;
 }
 

@@ -57,7 +57,7 @@ public sealed class StopAcceptance(StopProposals proposals, WorkOrderOperations 
     private async Task<Result<WorkOrder>> ScheduleAsync((StopMachine Machine, StopCandidate Item) work, WorkPlanInput plan, CancellationToken cancellationToken)
     {
         var found = work.Item.WorkOrder is { } asked
-            ? await orders.GetAsync(new WorkOrderId(asked), cancellationToken).ConfigureAwait(false)
+            ? await orders.StopMachineAsync(new WorkOrderId(asked), cancellationToken).ConfigureAwait(false)
             : await orders.RaiseAsync(RequestOf(work.Machine, work.Item), cancellationToken).ConfigureAwait(false);
         if (found.IsSuccess && found.Value.Status == WorkOrderStatus.Requested)
         {
