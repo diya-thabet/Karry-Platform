@@ -40,6 +40,7 @@ public sealed class MaintenanceModule : IModule
         AlertEndpoints.Map(endpoints);
         DowntimeEndpoints.Map(endpoints);
         KpiEndpoints.Map(endpoints);
+        GroupingEndpoints.Map(endpoints);
         WorkOrderEndpoints.Map(endpoints);
         PlanEndpoints.Map(endpoints);
     }

@@ -296,7 +296,7 @@ describe("field home (US-P1-OFF-01/05/06, TC-P1-PLT-015)", () => {
     expect(await within(main).findByRole("button", { name: "Commencer mon poste" })).toBeEnabled();
     expect(within(main).getByRole("button", { name: "Carburant" })).toBeEnabled();
     expect(screen.queryByText("Bientôt disponible")).not.toBeInTheDocument();
-    expect(document.querySelectorAll("button:disabled")).toHaveLength(0);
+    await waitFor(() => { expect(document.querySelectorAll("button:disabled")).toHaveLength(0); });
     expect(document.documentElement.dataset.theme).toBe("outdoor");
     expect(document.documentElement.dataset.density).toBe("field");
   });
