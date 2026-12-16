@@ -34,6 +34,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   Downtime of a machine can be listed, recorded by hand with a cause and corrected, through the API (#508); the replacement dialog asks for the meters as they were when the work was completed.
   Downtime is now kept by work orders themselves: a breakdown opens it when the operator saw the machine stop, work that needs the machine stopped opens it when it starts, completion or cancellation closes it, a rework reopens it (#509).
   The stops operators record on verified shifts show in a machine's downtime, placed at the end of their shift and marked as estimates (#510).
+  Availability, mean time to restore and time between failures of a type of machine, per machine and in total, through the API (#511).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).

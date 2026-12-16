@@ -1332,6 +1332,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/kpis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMaintenanceKpis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders": {
         parameters: {
             query?: never;
@@ -5415,6 +5431,37 @@ export interface components {
             /** Format: double */
             quantity: number | string;
         };
+        /** @description Availability in percent, times in hours; a figure that is not defined is absent, with why for the MTBF. */
+        KpiFigures: {
+            /** Format: double */
+            periodHours: number | string;
+            /** Format: double */
+            plannedHours: number | string;
+            /** Format: double */
+            unplannedHours: number | string;
+            /** Format: int32 */
+            failures: number | string;
+            /** Format: double */
+            operatingHours: number | string;
+            /** Format: double */
+            availability?: null | number | string;
+            /** Format: double */
+            mttr?: null | number | string;
+            /** Format: double */
+            mtbf?: null | number | string;
+            /** @description `no_failure` or `no_hours_meter`. */
+            mtbfUnknown?: null | string;
+        };
+        /** @description The figures of a set of machines; a type's are computed from the sums, never averaged (`kpi-1`). */
+        KpiResponse: {
+            formulaVersion: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            machines: components["schemas"]["MachineKpiResponse"][];
+            total: components["schemas"]["KpiFigures"];
+        };
         /** @description Labels to print in this order on A4 sheets; `Skip` leaves the first labels of a partly used sheet empty. */
         LabelSheetInput: {
             assetIds: null | string[];
@@ -5522,6 +5569,14 @@ export interface components {
             latitude: number | string;
             /** Format: double */
             longitude: number | string;
+        };
+        MachineKpiResponse: {
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            /** Format: uuid */
+            siteId: null | string;
+            figures: components["schemas"]["KpiFigures"];
         };
         /** @description A plan as it is typed: what it is for is set once, when it is made. */
         MaintenancePlanInput: {
@@ -12365,6 +12420,40 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetMaintenanceKpis: {
+        parameters: {
+            query?: {
+                assetType?: string;
+                siteId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KpiResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

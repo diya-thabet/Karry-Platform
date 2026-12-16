@@ -25,6 +25,9 @@ public sealed class MachineRegistry(IAssetDirectory assets, IMeterDirectory mete
     /// <summary>Whether the caller may enter what a part cost on this site.</summary>
     public bool MayPrice(Guid? site) => caller.Current.FieldAccessFor(MaintenancePermissions.CostField, site) >= FieldAccess.Write;
 
+    /// <summary>Whether the caller may see the parts of the site the machine is on.</summary>
+    public bool Sees(AssetSummary machine) => Covers(MaintenancePermissions.InstallationsRead, machine);
+
     /// <summary>The machine, when the caller may see the parts of the site it is on.</summary>
     public async Task<Result<AssetSummary>> SeenAsync(Guid assetId, CancellationToken cancellationToken) =>
         await assets.FindAsync(assetId, cancellationToken).ConfigureAwait(false) is { } machine && Covers(MaintenancePermissions.InstallationsRead, machine)

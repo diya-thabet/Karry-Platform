@@ -6100,6 +6100,69 @@
         }
       }
     },
+    "/api/v1/maintenance/kpis": {
+      "get": {
+        "tags": [
+          "KpiEndpoints"
+        ],
+        "operationId": "GetMaintenanceKpis",
+        "parameters": [
+          {
+            "name": "assetType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders": {
       "get": {
         "tags": [
@@ -22806,6 +22869,126 @@
         },
         "description": "A part of a task's kit: free text and a quantity, until the stock exists (Phase 5)."
       },
+      "KpiFigures": {
+        "required": [
+          "periodHours",
+          "plannedHours",
+          "unplannedHours",
+          "failures",
+          "operatingHours"
+        ],
+        "type": "object",
+        "properties": {
+          "periodHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "plannedHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unplannedHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "failures": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "operatingHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "availability": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "mttr": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "mtbf": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "mtbfUnknown": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`no_failure` or `no_hours_meter`."
+          }
+        },
+        "description": "Availability in percent, times in hours; a figure that is not defined is absent, with why for the MTBF."
+      },
+      "KpiResponse": {
+        "required": [
+          "formulaVersion",
+          "from",
+          "to",
+          "machines",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "formulaVersion": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "machines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MachineKpiResponse"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/KpiFigures"
+          }
+        },
+        "description": "The figures of a set of machines; a type's are computed from the sums, never averaged (`kpi-1`)."
+      },
       "LabelSheetInput": {
         "required": [
           "assetIds",
@@ -23202,6 +23385,34 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "MachineKpiResponse": {
+        "required": [
+          "assetId",
+          "assetCode",
+          "siteId",
+          "figures"
+        ],
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetCode": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/KpiFigures"
           }
         }
       },
@@ -30448,6 +30659,9 @@
     },
     {
       "name": "DowntimeEndpoints"
+    },
+    {
+      "name": "KpiEndpoints"
     },
     {
       "name": "WorkOrderEndpoints"
