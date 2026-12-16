@@ -171,6 +171,29 @@ public sealed class AlertApiTests(MaintenanceHost host) : IClassFixture<Maintena
         (await AlertsAsync(yard)).Should().ContainSingle();
     }
 
+    [Fact]
+    [Trait("Story", "US-P4-ANA-01")]
+    public async Task A_parts_chart_ends_where_its_remaining_life_starts_and_orders_on_the_alerts_day()
+    {
+        var yard = await YardAsync();
+        var fitted = await FitAsync(yard, daysAgo: 90);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var response = await SendAsync(HttpMethod.Get, Route($"components/{fitted}/trajectory"), yard.Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var chart = await Json(response);
+        chart.GetProperty("unit").GetString().Should().Be("days");
+        chart.GetProperty("rating").GetDecimal().Should().Be(100m);
+        var points = chart.GetProperty("points").EnumerateArray().ToList();
+        points.Select(p => p.GetProperty("used").GetDecimal()).Should().Equal(0m, 90m);
+        points.Should().OnlyContain(p => !p.GetProperty("estimated").GetBoolean());
+        chart.GetProperty("projectedEnd").GetString().Should().Be(today.AddDays(10).ToString("yyyy-MM-dd"));
+        var alert = (await AlertsAsync(yard)).Single();
+        chart.GetProperty("orderBy").GetString().Should().Be(alert.GetProperty("figures").GetProperty("orderBy").GetString());
+        (await SendAsync(HttpMethod.Get, Route($"components/{Guid.CreateVersion7()}/trajectory"), yard.Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     private async Task<Yard> YardAsync(Guid? site = null)
     {
         var slug = $"m-{Guid.NewGuid():N}"[..20];

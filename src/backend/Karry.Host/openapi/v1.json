@@ -6298,6 +6298,47 @@
         }
       }
     },
+    "/api/v1/maintenance/components/{installationId}/trajectory": {
+      "get": {
+        "tags": [
+          "TrajectoryEndpoints"
+        ],
+        "operationId": "GetPartTrajectory",
+        "parameters": [
+          {
+            "name": "installationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrajectoryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders": {
       "get": {
         "tags": [
@@ -29825,6 +29866,77 @@
         },
         "description": "One line of a day's totals: a product or a customer (null: walk-in sales), its tickets and their net in whole kg."
       },
+      "TrajectoryResponse": {
+        "required": [
+          "installationId",
+          "partName",
+          "position",
+          "unit",
+          "rating",
+          "today",
+          "points",
+          "formulaVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partName": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "rating": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WearPointResponse"
+            }
+          },
+          "projectedEnd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "why": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why there is no projection, or `overdue`."
+          },
+          "orderBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "formulaVersion": {
+            "type": "string"
+          }
+        },
+        "description": "One rating of one part: what was used up over time, where the line is heading and when to order. The projection runs\nfrom the last point to the rating on DateOnly? TrajectoryResponse.ProjectedEnd."
+      },
       "TruckInput": {
         "required": [
           "plate",
@@ -30542,6 +30654,31 @@
         },
         "description": "Numbers voided: `First` to `Last` of the block (its site is the block's), never issued."
       },
+      "WearPointResponse": {
+        "required": [
+          "day",
+          "used",
+          "estimated"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "used": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "estimated": {
+            "type": "boolean"
+          }
+        }
+      },
       "WorkBacklogResponse": {
         "required": [
           "week",
@@ -31176,6 +31313,9 @@
     },
     {
       "name": "GroupingEndpoints"
+    },
+    {
+      "name": "TrajectoryEndpoints"
     },
     {
       "name": "WorkOrderEndpoints"
