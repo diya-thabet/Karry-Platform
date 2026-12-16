@@ -18,7 +18,7 @@ A downtime event is a machine, a start, an end (open while the machine is still 
 
 | Cause | Counts as | In availability, MTTR, MTBF |
 |---|---|---|
-| `mechanical`, `electrical` | unplanned maintenance downtime `Du` | yes (a *failure* when its source is a breakdown or a corrective work order) |
+| `mechanical`, `electrical` | unplanned maintenance downtime `Du` | yes (a *failure* unless it is a shift stoppage: a breakdown, corrective work or a person's own record) |
 | `planned_maintenance` | planned maintenance downtime `Dp` | in availability only (no failure) |
 | `operational`, `weather`, `no_material` | standby: recorded and listed | **no** |
 
@@ -32,12 +32,12 @@ before any figure (a minute counts once).
 
 ## The figures, for one machine over a period `[from, to)`
 
-- `T` = the hours of the period, in the site's time, the machine was in service (a retired machine is left out; whole period
+- `T` = the hours of the period (a period still running stops now) the machine was in service (a retired machine is left out; whole period
   otherwise: the registry gives no commissioning date).
 - Events are **clipped** to the period; a failure counts in the period where it **started**; an open event runs to the earlier
   of the period's end and now.
 - **Availability** `A = (T − Dp − Du) / T` (planned and unplanned hours are shown beside it).
-- **MTTR** (mean time to restore) = the sum of the durations of the failures that started in the period and are **closed** /
+- **MTTR** (mean time to restore) = the sum of the whole durations (even past the period's end) of the failures that started in the period and are **closed** /
   their number: from the machine stopping to the work being completed. An open failure is shown, not averaged.
 - **MTBF** = verified operating hours of the period / the number of failures that started in it. The hours are the
   verified entries' hours (`IVerifiedUsage`), never calendar uptime (a machine parked every night would otherwise look

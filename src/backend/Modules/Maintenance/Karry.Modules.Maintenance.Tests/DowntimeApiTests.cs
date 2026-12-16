@@ -114,6 +114,27 @@ public sealed class DowntimeApiTests(MaintenanceHost host) : IClassFixture<Maint
         stop.GetProperty("startedAt").GetDateTimeOffset().Should().Be(end.AddMinutes(-90));
     }
 
+    [Fact]
+    public async Task The_figures_of_a_type_on_a_site_say_their_version_and_divide_verified_hours_by_failures()
+    {
+        var yard = await YardAsync();
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddDays(-3).ToUnixTimeSeconds());
+        (await SendAsync(HttpMethod.Post, Route("downtime"), yard.Token, new { assetId = yard.Machine, startedAt = start, endedAt = start.AddHours(6), cause = "mechanical" })).StatusCode.Should().Be(HttpStatusCode.Created);
+        host.Field.WorkedOn(yard.Machine, DateOnly.FromDateTime(start.UtcDateTime), 100m);
+
+        var response = await SendAsync(HttpMethod.Get, Route($"kpis?assetType=excavator&siteId={yard.Site}"), yard.Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var figures = await Json(response);
+        figures.GetProperty("formulaVersion").GetString().Should().Be("kpi-1");
+        var machine = figures.GetProperty("machines").EnumerateArray().Should().ContainSingle().Which.GetProperty("figures");
+        machine.GetProperty("unplannedHours").GetDecimal().Should().Be(6m);
+        machine.GetProperty("mttr").GetDecimal().Should().Be(6m);
+        machine.GetProperty("mtbf").GetDecimal().Should().Be(100m);
+        figures.GetProperty("total").GetProperty("availability").GetDecimal().Should().Be(machine.GetProperty("availability").GetDecimal());
+        (await SendAsync(HttpMethod.Get, Route("kpis"), yard.Token)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     private async Task<Guid> ScheduledAsync(Yard yard, string type, bool downtimeRequired)
     {
         var made = await SendAsync(HttpMethod.Post, Route("work-orders"), yard.Token, new

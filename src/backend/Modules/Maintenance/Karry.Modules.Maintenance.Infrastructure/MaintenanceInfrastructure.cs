@@ -53,6 +53,8 @@ public static class MaintenanceInfrastructure
         services.AddScoped<IDowntimeStore, DowntimeStore>();
         services.AddScoped<DowntimeOperations>();
         services.AddScoped<ShiftStoppages>();
+        services.AddScoped<MachineFacts>();
+        services.AddScoped<KpiReport>();
         services.AddSyncCommandHandler<ReportFieldWork>(ReportFieldWork.Name);
         services.AddScoped<ISyncSource, WorkOrdersSync>();
         services.AddScoped<FieldEvidence>();
