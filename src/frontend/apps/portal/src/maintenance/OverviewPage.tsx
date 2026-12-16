@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "@karry/i18n";
 import { Button, DataTable, EmptyState, SelectField } from "@karry/ui";
+import { useAccess } from "../app/api";
 import { useAssetTypes } from "../assets/api";
-import { useAlerts } from "./alerts";
-import { backlogByAge } from "./backlog";
-import { useKpis, type Kpis } from "./downtime";
-import { useWorkOrders } from "./workOrders";
+import { useSites } from "../sites/api";
+import { AlertsReadPermission, useAlerts } from "./alerts";
+import { useKpis, useWorkBacklog, type Kpis } from "./downtime";
+import { WorkOrdersReadPermission } from "./workOrders";
 
 type Figures = Kpis["total"];
 type Row = Kpis["machines"][number];
@@ -59,44 +60,89 @@ function Machines({ rows, loading }: { rows: Row[]; loading: boolean }) {
   );
 }
 
-function Waiting() {
+/** A count, or a dash until it is known. */
+const count = (value: number | string | undefined) => (value === undefined ? "—" : String(value));
+
+function BacklogCards({ siteId }: { siteId: string }) {
   const { t } = useTranslation();
-  const orders = useWorkOrders({ status: "", assetId: "" });
+  const ages = useWorkBacklog({ site: siteId }).data;
+  return (
+    <>
+      <Card label={t("portal.overview.backlog.week")} value={count(ages?.week)} />
+      <Card label={t("portal.overview.backlog.month")} value={count(ages?.month)} />
+      <Card label={t("portal.overview.backlog.older")} value={count(ages?.older)} />
+    </>
+  );
+}
+
+function AlertsCard() {
+  const { t } = useTranslation();
   const alerts = useAlerts(false);
-  const ages = backlogByAge(orders.data ?? [], new Date());
+  return <Card label={t("portal.overview.alerts")} value={count(alerts.data?.length)} />;
+}
+
+/** What waits to be done, each part only for those who may read it. */
+function Waiting({ siteId }: { siteId: string }) {
+  const { t } = useTranslation();
+  const { can } = useAccess();
+  const orders = can(WorkOrdersReadPermission);
+  const alerts = can(AlertsReadPermission);
+  if (!orders && !alerts) {
+    return null;
+  }
+
   return (
     <section aria-labelledby="overview-waiting" className="flex flex-col gap-3">
       <h2 id="overview-waiting" className="text-base font-semibold">{t("portal.overview.waiting")}</h2>
       <dl className="flex flex-wrap gap-3">
-        <Card label={t("portal.overview.backlog.week")} value={String(ages.week)} />
-        <Card label={t("portal.overview.backlog.month")} value={String(ages.month)} />
-        <Card label={t("portal.overview.backlog.older")} value={String(ages.older)} />
-        <Card label={t("portal.overview.alerts")} value={String((alerts.data ?? []).length)} />
+        {orders && <BacklogCards siteId={siteId} />}
+        {alerts && <AlertsCard />}
       </dl>
     </section>
+  );
+}
+
+/** The type chosen (the first of the catalogue until one is) and the site, empty for all. */
+function useOverviewFilters() {
+  const types = useAssetTypes();
+  const [type, setType] = useState("");
+  const [site, setSite] = useState("");
+  return { types: types.data ?? [], type: type === "" ? (types.data?.[0]?.code ?? "") : type, setType, site, setSite };
+}
+
+function Filters({ filters }: { filters: ReturnType<typeof useOverviewFilters> }) {
+  const { t } = useTranslation();
+  const sites = useSites();
+  const all = "all";
+  return (
+    <div className="grid max-w-2xl gap-4 md:grid-cols-2">
+      <SelectField label={t("portal.plans.machineType")} value={filters.type} onValueChange={filters.setType}
+        options={filters.types.map((item) => ({ value: item.code, label: t(`portal.assets.type.${item.code}`) }))} />
+      <SelectField label={t("portal.overview.site")} value={filters.site || all} onValueChange={(value) => { filters.setSite(value === all ? "" : value); }}
+        options={[{ value: all, label: t("portal.overview.allSites") }, ...(sites.data ?? []).map((site) => ({ value: site.id, label: site.name }))]} />
+    </div>
   );
 }
 
 /** US-P4-ANA-02: how available the machines are, and what waits to be done. */
 export function OverviewPage() {
   const { t } = useTranslation();
-  const types = useAssetTypes();
-  const [type, setType] = useState("");
-  const chosen = type === "" ? (types.data?.[0]?.code ?? "") : type;
-  const kpis = useKpis(chosen);
+  const { can } = useAccess();
+  const filters = useOverviewFilters();
+  const kpis = useKpis(filters.type, filters.site);
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-bold">{t("portal.overview.title")}</h1>
       <p className="text-text-muted">{t("portal.overview.period")}</p>
-      <div className="max-w-xs">
-        <SelectField label={t("portal.plans.machineType")} value={chosen} onValueChange={setType} options={(types.data ?? []).map((item) => ({ value: item.code, label: t(`portal.assets.type.${item.code}`) }))} />
-      </div>
+      <Filters filters={filters} />
       {kpis.data && <Totals figures={kpis.data.total} />}
-      <Machines rows={kpis.data?.machines ?? []} loading={kpis.isPending && chosen !== ""} />
-      <Waiting />
-      <div>
-        <Button asChild variant="secondary"><Link to="/maintenance/work-orders">{t("portal.workOrders.title")}</Link></Button>
-      </div>
+      <Machines rows={kpis.data?.machines ?? []} loading={kpis.isPending && filters.type !== ""} />
+      <Waiting siteId={filters.site} />
+      {can(WorkOrdersReadPermission) && (
+        <div>
+          <Button asChild variant="secondary"><Link to="/maintenance/work-orders">{t("portal.workOrders.title")}</Link></Button>
+        </div>
+      )}
     </div>
   );
 }

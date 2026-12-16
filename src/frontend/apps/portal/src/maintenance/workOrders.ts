@@ -53,7 +53,7 @@ export function plannedInstant(value: string): string | null {
   return date === null || Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-const workOrdersKey = ["maintenance", "work-orders"] as const;
+export const workOrdersKey = ["maintenance", "work-orders"] as const;
 const workOrderKey = (id: string) => [...workOrdersKey, id] as const;
 
 export function useWorkOrders(filter: { status: string; assetId: string }) {

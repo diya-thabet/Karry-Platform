@@ -25,6 +25,11 @@ internal static class WorkOrderEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithName("ListWorkOrders");
 
+        endpoints.MapGet("/work-orders/backlog", BacklogAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersRead)
+            .RequiresFeature(Features.Maintenance)
+            .WithName("GetWorkBacklog");
+
         endpoints.MapGet("/work-orders/{workOrderId:guid}", GetAsync)
             .RequirePermission(MaintenancePermissions.WorkOrdersRead)
             .RequiresFeature(Features.Maintenance)
@@ -83,6 +88,13 @@ internal static class WorkOrderEndpoints
     }
 
     /// <summary><c>status</c> and <c>assetId</c> narrow the list; the newest 500 of the caller's sites.</summary>
+    private static async Task<Ok<WorkBacklogResponse>> BacklogAsync(
+        [FromQuery] Guid? siteId, [FromServices] WorkOrderOperations operations, [FromServices] TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var backlog = await operations.BacklogAsync(siteId, clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        return TypedResults.Ok(new WorkBacklogResponse(backlog.Week, backlog.Month, backlog.Older));
+    }
+
     private static async Task<Results<Ok<WorkOrderListResponse>, ProblemHttpResult>> ListAsync(
         [AsParameters] WorkOrderListQuery query, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken)
     {
@@ -266,3 +278,6 @@ public sealed record WorkOrderResponse : ISiteScoped
     private static string Name<T>(T value) where T : struct, Enum =>
         string.Concat(value.ToString().Select((c, at) => char.IsUpper(c) && at > 0 ? "_" + char.ToLowerInvariant(c) : char.ToLowerInvariant(c).ToString()));
 }
+
+/// <summary>The work orders not yet done, by age.</summary>
+public sealed record WorkBacklogResponse(int Week, int Month, int Older);

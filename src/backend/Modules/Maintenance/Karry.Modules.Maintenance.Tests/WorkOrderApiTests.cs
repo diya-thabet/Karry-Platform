@@ -81,6 +81,21 @@ public sealed class WorkOrderApiTests(MaintenanceHost host) : IClassFixture<Main
     }
 
     [Fact]
+    public async Task The_backlog_counts_the_work_not_yet_done_on_the_site_asked()
+    {
+        var yard = await YardAsync();
+        await RequestAsync(yard, yard.Admin);
+        var cancelled = await RequestAsync(yard, yard.Admin);
+        (await Act(yard.Admin, cancelled, "cancel", new Step(Reason: "Asked twice"))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var here = await Json(await Send(yard.Admin, Call.Get($"work-orders/backlog?siteId={yard.Site}")));
+        var elsewhere = await Json(await Send(yard.Admin, Call.Get($"work-orders/backlog?siteId={Guid.CreateVersion7()}")));
+
+        here.GetProperty("week").GetInt32().Should().Be(1);
+        elsewhere.GetProperty("week").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
     public async Task Numbers_follow_each_other_without_a_gap_even_when_two_are_asked_at_once()
     {
         var yard = await YardAsync();

@@ -25,7 +25,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | P4.5 | Work orders | ✅ | [slice plan](p4.5-plan.md) (swapped with plans: a plan reads the last completed work order): domain and API (#490), costs (#491), notices (#492), list, request and steps in the portal (#493), the report of the work and the cost form (#494); not yet looked at in a real browser |
 | P4.6 | Preventive plans | ✅ | [slice plan](p4.6-plan.md): plans, tasks, intervals and the due calculation, through the API (#496), what is due, baselines and the window (#497), the work orders made every night and the planners' notice (#498), the portal pages: plans, due list, last-done dates, window (#499) |
 | P4.7 | Mechanic flow and breakdown request | ✅ | [slice plan](p4.7-plan.md) |
-| P4.8 | Downtime and KPIs | 🟡 | [slice plan](p4.8-plan.md), [formulas](../../03-domain/maintenance-kpis.md) |
+| P4.8 | Downtime and KPIs | ✅ | [slice plan](p4.8-plan.md), [formulas](../../03-domain/maintenance-kpis.md) |
 | P4.9 | Grouped stops | ⬜ | |
 | P4.10 | Wear charts | ⬜ | |
 | P4.11 | Starter preview | ⬜ | |

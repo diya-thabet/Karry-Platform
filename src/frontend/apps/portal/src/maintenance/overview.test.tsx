@@ -6,7 +6,6 @@ import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { asset, fakeApi } from "../testing/fakeApi";
 import { downtimeEvent } from "../testing/fake/factories";
-import { backlogByAge } from "./backlog";
 
 const all = ["maintenance.installations.read", "maintenance.installations.manage", "maintenance.workorders.read", "maintenance.alerts.read", "assets.registry.read"];
 const machine = asset();
@@ -36,13 +35,17 @@ describe("the maintenance overview (US-P4-ANA-02)", () => {
     expect((await axe.run(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
   });
 
-  it("counts the work still open by how long ago it was asked", () => {
-    const now = new Date("2026-12-16T00:00:00Z");
-    const of = (status: string, requestedAt: string) => ({ status, requestedAt });
+  it("shows the work waiting as the server counts it, and nothing of it to someone who may not read it", async () => {
+    await renderAt(fakeApi({ permissions: all, assets: [machine], kpis, backlog: { week: 3, month: 2, older: 1 } }), "/maintenance/overview");
+    const waiting = await screen.findByRole("region", { name: "Waiting" });
+    expect(await within(waiting).findByText("3")).toBeInTheDocument();
+  });
 
-    expect(backlogByAge([
-      of("requested", "2026-12-14T00:00:00Z"), of("scheduled", "2026-12-01T00:00:00Z"), of("in_progress", "2026-10-01T00:00:00Z"), of("closed", "2026-10-01T00:00:00Z"),
-    ], now)).toEqual({ week: 1, month: 1, older: 1 });
+  it("hides the waiting work from someone without those permissions", async () => {
+    await renderAt(fakeApi({ permissions: ["maintenance.installations.read", "assets.registry.read"], assets: [machine], kpis }), "/maintenance/overview");
+    await screen.findByRole("heading", { level: 1, name: "Maintenance overview" });
+
+    expect(screen.queryByRole("region", { name: "Waiting" })).not.toBeInTheDocument();
   });
 });
 

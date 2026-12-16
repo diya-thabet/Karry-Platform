@@ -1364,6 +1364,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/work-orders/backlog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetWorkBacklog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders/{workOrderId}": {
         parameters: {
             query?: never;
@@ -7376,6 +7392,15 @@ export interface components {
             last: number | string;
             reason: string;
         };
+        /** @description The work orders not yet done, by age. */
+        WorkBacklogResponse: {
+            /** Format: int32 */
+            week: number | string;
+            /** Format: int32 */
+            month: number | string;
+            /** Format: int32 */
+            older: number | string;
+        };
         /** @description What the work cost, as given; all of it the sensitive field `maintenance.workorders.cost`. */
         WorkCostsInput: {
             /** @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked). */
@@ -12542,6 +12567,28 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetWorkBacklog: {
+        parameters: {
+            query?: {
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkBacklogResponse"];
                 };
             };
         };

@@ -124,6 +124,8 @@ public sealed class PlanRoundsTests
 
         public Task<IReadOnlyList<WorkOrder>> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+        public Task<IReadOnlyList<WaitingWork>> WaitingAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
         public Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken) => throw new NotSupportedException();
 
         public Task<bool> TrySaveAsync(WorkOrder order, CancellationToken cancellationToken) => throw new NotSupportedException();
