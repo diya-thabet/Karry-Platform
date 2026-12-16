@@ -51,6 +51,8 @@ function records(options: FakeApiOptions) {
     fitted: [...(options.fitted ?? [])],
     priceable: options.priceable ?? true,
     alerts: structuredClone(options.alerts ?? []),
+    downtime: structuredClone(options.downtime ?? []),
+    kpis: structuredClone(options.kpis),
     bufferDays: 7,
     workOrders: structuredClone(options.workOrders ?? []),
     plans: structuredClone(options.plans ?? []),
