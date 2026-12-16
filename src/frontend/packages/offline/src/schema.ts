@@ -54,6 +54,29 @@ export interface FieldUserRow { id: string; employeeId: string; name: string; pi
 /** A machine's latest refuel on the site (P3.9, Fuel `lastRefuels`), `id` the machine's; amounts are decimal texts. */
 export interface LastRefuelRow { id: string; at: string; litres: string; meterId: string | null; meterReading: string | null }
 
+/** A checklist line of a work order, with its done mark. */
+export interface WorkTaskRow { title: string; done: boolean }
+
+/**
+ * A work order of the tablet's site that is scheduled or in progress (P4.7, Maintenance `workOrders`): what to do, where,
+ * when and for whom (`plannedFor` are user IDs). Never a cost or a rate.
+ */
+export interface WorkOrderRow {
+  id: string;
+  number: string;
+  assetId: string;
+  assetCode: string;
+  type: string;
+  priority: string;
+  status: string;
+  description: string;
+  machineStopped: boolean;
+  tasks: WorkTaskRow[];
+  plannedStart?: string | null;
+  plannedEnd?: string | null;
+  plannedFor: string[];
+}
+
 /**
  * Where a meter stands (P2.5, FieldOps `meterStates`): the end of its last ended segment, the reference a start is
  * checked against, and its last segment while that one still runs. Values as the records write them ("12482.5").
@@ -229,7 +252,7 @@ export interface OpenTruckRecord {
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
 export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess", "reversals", "orders"] as const;
 
-export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices", "fuelStorages", "fuelCalibrations", "lastRefuels"] as const;
+export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices", "fuelStorages", "fuelCalibrations", "lastRefuels", "workOrders"] as const;
 export type Collection = (typeof collections)[number] | (typeof deskCollections)[number];
 
 export interface SyncStateRecord {
@@ -324,6 +347,7 @@ export type KarryOfflineDb = Dexie & {
   fuelStorages: EntityTable<FuelStorageRow, "id">;
   fuelCalibrations: EntityTable<FuelCalibrationRow, "id">;
   lastRefuels: EntityTable<LastRefuelRow, "id">;
+  workOrders: EntityTable<WorkOrderRow, "id">;
   trucks: EntityTable<TruckRow, "id">;
   customers: EntityTable<CustomerRow, "id">;
   products: EntityTable<ProductRow, "id">;
@@ -350,6 +374,12 @@ function fuelVersions(db: Dexie) {
     fuelCalibrations: "id, storageId",
   });
   db.version(17).stores({ lastRefuels: "id" });
+}
+
+/** The schema version of P4.7. */
+function maintenanceVersions(db: Dexie) {
+  // v18 (P4.7): the site's scheduled and in-progress work orders, filled by the next pull (the new collection makes the tablet's sync state incomplete, so it asks for a snapshot).
+  db.version(18).stores({ workOrders: "id, assetId, status" });
 }
 
 /**
@@ -435,5 +465,6 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
     deskTickets: "id, signedAt, orderId",
   });
   fuelVersions(db);
+  maintenanceVersions(db);
   return db;
 }

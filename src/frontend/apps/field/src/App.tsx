@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CircleCheck, Download, Droplets, FilePen, HardDriveDownload, History as HistoryIcon, Lock, Play, ScanLine, Square } from "lucide-react";
+import { CircleCheck, Download, Droplets, FilePen, HardDriveDownload, History as HistoryIcon, Lock, Play, ScanLine, Square, Wrench } from "lucide-react";
 import { I18nProvider, useTranslation, type I18n } from "@karry/i18n";
 import type { DeviceRecord, KarryOfflineDb, SettingsRecord } from "@karry/offline";
 import { Button, LanguageDirection, LanguageSwitcher, ThemeProvider, ThemeSwitcher } from "@karry/ui";
@@ -18,6 +18,7 @@ import { Notices } from "./Notices";
 import { PushAlerts } from "./PushAlerts";
 import type { TabletPush } from "./push";
 import { FuelHub } from "./FuelHub";
+import { MaintenanceHub } from "./MaintenanceHub";
 import { StartShift, type FormEnvironment } from "./StartShift";
 import type { PullOutcome } from "./sync";
 import type { EnrollFailure, EnrollInput } from "./tablet";
@@ -113,7 +114,7 @@ function HomeHeader({ who, lock }: { who: string; lock: () => void }) {
 }
 
 /** What the last form saved: a start or an end. */
-const savedTexts = { started: "field.start.saved", ended: "field.end.saved", dip: "field.fuel.dip.saved", delivery: "field.fuel.delivery.saved", dispense: "field.fuel.dispense.saved", otherUse: "field.fuel.otherUse.saved" } as const;
+const savedTexts = { started: "field.start.saved", ended: "field.end.saved", dip: "field.fuel.dip.saved", delivery: "field.fuel.delivery.saved", dispense: "field.fuel.dispense.saved", otherUse: "field.fuel.otherUse.saved", breakdown: "field.maintenance.breakdown.saved", workReport: "field.maintenance.report.saved" } as const;
 
 function SavedNotice({ saved }: { saved: keyof typeof savedTexts }) {
   const { t } = useTranslation();
@@ -166,6 +167,29 @@ function ShiftActions({ active, draft, open }: { active: ActiveShift | null; dra
   );
 }
 
+type FormName = "start" | "end" | "history" | "fuel" | "maintenance";
+
+/** What a form screen needs from the home: the forms' environment, who has the tablet, the running shift, and how to leave or say what was saved. */
+interface FormScreenProps {
+  form: FormName;
+  forms: FormEnvironment;
+  active: ActiveShift | null;
+  leave: (saved?: keyof typeof savedTexts) => void;
+  open: (form: FormName) => void;
+}
+
+/** The screen of the form the home has opened: a shift's start or end, its history, the fuel hub or the maintenance hub. */
+function FormScreen({ form, forms, active, leave, open }: FormScreenProps) {
+  const back = () => { leave(); };
+  switch (form) {
+    case "start": return <StartShift environment={forms} onDone={() => { leave("started"); }} onCancel={back} />;
+    case "fuel": return <FuelHub environment={forms} onDone={leave} onBack={back} />;
+    case "maintenance": return <MaintenanceHub environment={forms} onDone={leave} onBack={back} />;
+    case "history": return <History db={forms.db} session={forms.session} now={() => new Date()} onBack={back} onStart={() => { open("start"); }} />;
+    case "end": return active ? <EndShift environment={forms} active={active} onDone={() => { leave("ended"); }} onCancel={back} /> : null;
+  }
+}
+
 /**
  * Field home (US-P1-OFF-01 shell): who has the tablet and a button to lock it, large actions for gloves, the state of
  * the tablet's offline data. It locks itself after the server's idle time (US-P1-OFF-04 AC3).
@@ -175,7 +199,7 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
 }) {
   const { t } = useTranslation();
   const [finding, setFinding] = useState(false);
-  const [form, setForm] = useState<"start" | "end" | "history" | "fuel" | null>(null);
+  const [form, setForm] = useState<FormName | null>(null);
   const [saved, setSaved] = useState<keyof typeof savedTexts | null>(null);
   // The operator's running segment, looked up again whenever a form closes (US-P2-FO-04 AC1 "My active shift").
   const [active, setActive] = useState<ActiveShift | null>(null);
@@ -201,20 +225,8 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
     db: environment.db, device, session, scanner: environment.scanner, camera: environment.camera, appVersion: environment.appVersion,
     take: (video) => environment.take(video, device.deviceId), position: environment.position,
   };
-  if (form === "start") {
-    return <StartShift environment={forms} onDone={() => { setForm(null); setSaved("started"); }} onCancel={() => { setForm(null); }} />;
-  }
-
-  if (form === "fuel") {
-    return <FuelHub environment={forms} onDone={(done) => { setForm(null); setSaved(done); }} onBack={() => { setForm(null); }} />;
-  }
-
-  if (form === "history") {
-    return <History db={environment.db} session={session} now={() => new Date()} onBack={() => { setForm(null); }} onStart={() => { setForm("start"); }} />;
-  }
-
-  if (form === "end" && active) {
-    return <EndShift environment={forms} active={active} onDone={() => { setForm(null); setSaved("ended"); }} onCancel={() => { setForm(null); }} />;
+  if (form !== null) {
+    return <FormScreen form={form} forms={forms} active={active} open={setForm} leave={(done) => { setForm(null); setSaved(done ?? null); }} />;
   }
 
   return (
@@ -236,6 +248,10 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
         <Button block onClick={() => { setSaved(null); setForm("fuel"); }} className="min-h-20 text-xl">
           <Droplets aria-hidden className="size-8" />
           {t("field.action.fuel")}
+        </Button>
+        <Button block variant="secondary" onClick={() => { setSaved(null); setForm("maintenance"); }} className="min-h-20 text-xl">
+          <Wrench aria-hidden className="size-8" />
+          {t("field.action.maintenance")}
         </Button>
       </main>
       <footer className="mt-auto grid gap-4 sm:grid-cols-2">
