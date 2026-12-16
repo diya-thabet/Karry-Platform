@@ -26,7 +26,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | P4.6 | Preventive plans | ✅ | [slice plan](p4.6-plan.md): plans, tasks, intervals and the due calculation, through the API (#496), what is due, baselines and the window (#497), the work orders made every night and the planners' notice (#498), the portal pages: plans, due list, last-done dates, window (#499) |
 | P4.7 | Mechanic flow and breakdown request | ✅ | [slice plan](p4.7-plan.md) |
 | P4.8 | Downtime and KPIs | ✅ | [slice plan](p4.8-plan.md), [formulas](../../03-domain/maintenance-kpis.md) |
-| P4.9 | Grouped stops | ⬜ | |
+| P4.9 | Grouped stops | 🟡 | [slice plan](p4.9-plan.md), [rule](../../03-domain/maintenance-grouping.md) |
 | P4.10 | Wear charts | ⬜ | |
 | P4.11 | Starter preview | ⬜ | |
 | P4.12 | Hardening | ⬜ | |
