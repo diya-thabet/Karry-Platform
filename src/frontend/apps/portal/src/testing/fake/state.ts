@@ -63,6 +63,7 @@ function records(options: FakeApiOptions) {
     stores: structuredClone(options.stores ?? []),
     keepers: structuredClone(options.keepers ?? {}),
     keeperCandidates: [...(options.keeperCandidates ?? [])],
+    items: structuredClone(options.items ?? []),
     parts: [...(options.parts ?? [])],
     library: [...(options.library ?? [])],
     fitted: [...(options.fitted ?? [])],

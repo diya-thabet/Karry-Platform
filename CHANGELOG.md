@@ -12,6 +12,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- Stock items have their own screens in the portal: find one by code, name or part number, add it with its part numbers
+  and packs, change it, archive it (#535).
 - Stores have their own screens in the portal: the list, a store’s name and kind, and who keeps it (#534).
 - A store can name who is responsible for it, from which day to which, through the API (#533). A duty is ended, never
   removed.

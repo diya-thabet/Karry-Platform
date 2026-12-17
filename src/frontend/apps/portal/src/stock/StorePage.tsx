@@ -1,18 +1,19 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "@karry/i18n";
-import { Button, EmptyState, PageHeader, PageSkeleton, SelectField, TextField, useToast } from "@karry/ui";
-import { useAccess, useApi, useWithStepUp } from "../app/api";
+import { EmptyState, PageHeader, PageSkeleton, SelectField, TextField, useToast } from "@karry/ui";
+import { useAccess, useApi } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
-import { VersionConflict } from "../app/VersionConflict";
-import { handlesVersionConflict, isVersionConflict } from "../app/conflicts";
 import { useRecordDraft } from "../app/recordDraft";
+import { useVersionedSave } from "../app/versionedSave";
 import { Trail } from "../shell/Trail";
 import { useSites } from "../sites/api";
 import { InventoryFeature, storeKey, storeKinds, StoresManagePermission, useRefreshStore, type Store } from "./api";
+import { ArchiveButton } from "./ArchiveButton";
 import { KeepersPanel } from "./KeepersPanel";
+import { SaveRow } from "./SaveRow";
 import { StoreStatus } from "./StoreStatus";
 
 /** One store with who keeps it, or a new store. */
@@ -47,40 +48,34 @@ function ExistingStore({ storeId }: { storeId: string }) {
   );
 }
 
-/** The name, kind and (for a new store) the site; a store never changes site. */
-function StoreForm({ store }: { store: Store | null }) {
+interface StoreDraft {
+  name: string;
+  kind: string;
+}
+
+const toStoreDraft = (store: Store | null): StoreDraft => ({ name: store?.name ?? "", kind: store?.kind ?? "site" });
+
+function useStoreSave(store: Store | null, body: StoreDraft & { siteId: string }, version: string | undefined, accept: (saved: Store) => void) {
   const { t } = useTranslation();
   const api = useApi();
-  const withStepUp = useWithStepUp();
   const navigate = useNavigate();
-  const refresh = useRefreshStore();
   const toast = useToast();
-  const { can } = useAccess();
-  const sites = useSites();
-  const editable = can(StoresManagePermission) && store?.status !== "archived";
-  const { draft, setDraft, version, accept } = useRecordDraft(store, (record) => ({ name: record?.name ?? "", kind: record?.kind ?? "site" }));
-  const [siteId, setSiteId] = useState(store?.siteId ?? "");
-  const [conflict, setConflict] = useState(false);
+  const refresh = useRefreshStore();
   const path = { warehouseId: store?.id ?? "" };
-
-  const save = useMutation({
-    meta: handlesVersionConflict,
-    mutationFn: async (expected: string | undefined) => withStepUp(async () => {
+  return useVersionedSave<Store>({
+    send: async (expected) => {
+      const { siteId, ...changes } = body;
       if (!store) {
-        return (await api.POST("/api/v1/inventory/warehouses", { body: { siteId, ...draft } })).data;
+        return (await api.POST("/api/v1/inventory/warehouses", { body: { siteId, ...changes } })).data;
       }
 
       const tag = expected ?? version;
-      return (await api.PUT("/api/v1/inventory/warehouses/{warehouseId}", { params: { path, header: tag ? { "If-Match": tag } : {} }, body: draft })).data;
-    }),
-    onError: (error) => { setConflict(isVersionConflict(error)); },
-    onSuccess: async (saved) => {
-      if (!saved) {
-        return;
-      }
-
-      accept(saved);
-      setConflict(false);
+      return (await api.PUT("/api/v1/inventory/warehouses/{warehouseId}", { params: { path, header: tag ? { "If-Match": tag } : {} }, body: changes })).data;
+    },
+    latest: async () => (await api.GET("/api/v1/inventory/warehouses/{warehouseId}", { params: { path } })).data,
+    accept,
+    onReloaded: refresh,
+    onSaved: async (saved) => {
       await refresh(saved);
       toast({ status: "ok", title: t("portal.stores.saved") });
       if (!store) {
@@ -88,63 +83,35 @@ function StoreForm({ store }: { store: Store | null }) {
       }
     },
   });
+}
 
-  const latest = async () => (await api.GET("/api/v1/inventory/warehouses/{warehouseId}", { params: { path } })).data;
-  // The person chose to save their entries over the other change: from the current version, deliberately.
-  const keepMine = async () => {
-    const current = await latest();
-    if (current) {
-      save.mutate(current.version);
-    }
-  };
-  // The person chose the other change: the form shows it and their entries are dropped.
-  const showTheirs = async () => {
-    const current = await latest();
-    if (current) {
-      accept(current);
-      setConflict(false);
-      await refresh(current);
-    }
-  };
+/** The name, kind and (for a new store) the site; a store never changes site. */
+function StoreForm({ store }: { store: Store | null }) {
+  const { t } = useTranslation();
+  const { can } = useAccess();
+  const editable = can(StoresManagePermission) && store?.status !== "archived";
+  const { draft, setDraft, version, accept } = useRecordDraft(store, toStoreDraft);
+  const [siteId, setSiteId] = useState(store?.siteId ?? "");
+  const { save, conflict, keepMine, showTheirs } = useStoreSave(store, { ...draft, siteId }, version, accept);
+  const change = (values: Partial<StoreDraft>) => { setDraft((current) => ({ ...current, ...values })); };
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <PageHeader
-        breadcrumbs={<Trail steps={[{ to: "/stock/stores", label: t("portal.stores.title") }]} />}
-        title={store ? store.name : t("portal.stores.new")}
-        titleTranslate={store ? "no" : undefined}
-        status={store && <StoreStatus store={store} />}
-      >
-        {store?.status === "archived" && <p className="text-text-muted">{t("portal.stores.archivedHint")}</p>}
-      </PageHeader>
+      <StoreHeader store={store} />
 
       <form className="flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6" noValidate onSubmit={(event) => { event.preventDefault(); save.mutate(undefined); }}>
-        <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
-          <TextField label={t("portal.stores.name")} value={draft.name} required onChange={(e) => { setDraft((current) => ({ ...current, name: e.target.value })); }} />
-          <SelectField
-            label={t("portal.stores.kind")}
-            value={draft.kind}
-            onValueChange={(kind) => { setDraft((current) => ({ ...current, kind })); }}
-            options={storeKinds.map((value) => ({ value, label: t(`portal.stores.kind.${value}`) }))}
-            disabled={!editable}
-          />
-          {!store && (
-            <SelectField
-              label={t("portal.stores.site")}
-              value={siteId}
-              onValueChange={setSiteId}
-              options={(sites.data ?? []).map((site) => ({ value: site.id, label: site.name }))}
-            />
-          )}
-        </fieldset>
+        <StoreFields draft={draft} editable={editable} onChange={change}>
+          {!store && <SiteField value={siteId} onChange={setSiteId} />}
+        </StoreFields>
 
-        {conflict && <VersionConflict busy={save.isPending} onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} />}
-
-        {editable && (
-          <div>
-            <Button type="submit" loading={save.isPending}>{store ? t("portal.stores.save") : t("portal.stores.create")}</Button>
-          </div>
-        )}
+        <SaveRow
+          editable={editable}
+          conflict={conflict}
+          busy={save.isPending}
+          label={t(store ? "portal.stores.save" : "portal.stores.create")}
+          onKeepMine={() => void keepMine()}
+          onShowTheirs={() => void showTheirs()}
+        />
       </form>
 
       {store && can(StoresManagePermission) && <ArchiveStore store={store} />}
@@ -152,33 +119,66 @@ function StoreForm({ store }: { store: Store | null }) {
   );
 }
 
+function StoreFields({ draft, editable, onChange, children }: { draft: StoreDraft; editable: boolean; onChange: (values: Partial<StoreDraft>) => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
+      <TextField label={t("portal.stores.name")} value={draft.name} required onChange={(e) => { onChange({ name: e.target.value }); }} />
+      <SelectField
+        label={t("portal.stores.kind")}
+        value={draft.kind}
+        onValueChange={(kind) => { onChange({ kind }); }}
+        options={storeKinds.map((value) => ({ value, label: t(`portal.stores.kind.${value}`) }))}
+        disabled={!editable}
+      />
+      {children}
+    </fieldset>
+  );
+}
+
+function StoreHeader({ store }: { store: Store | null }) {
+  const { t } = useTranslation();
+  return (
+    <PageHeader
+      breadcrumbs={<Trail steps={[{ to: "/stock/stores", label: t("portal.stores.title") }]} />}
+      title={store ? store.name : t("portal.stores.new")}
+      titleTranslate={store ? "no" : undefined}
+      status={store && <StoreStatus store={store} />}
+    >
+      {store?.status === "archived" && <p className="text-text-muted">{t("portal.stores.archivedHint")}</p>}
+    </PageHeader>
+  );
+}
+
+/** The site of a new store. */
+function SiteField({ value, onChange }: { value: string; onChange: (siteId: string) => void }) {
+  const { t } = useTranslation();
+  const sites = useSites();
+  return (
+    <SelectField
+      label={t("portal.stores.site")}
+      value={value}
+      onValueChange={onChange}
+      options={(sites.data ?? []).map((site) => ({ value: site.id, label: site.name }))}
+    />
+  );
+}
+
 function ArchiveStore({ store }: { store: Store }) {
   const { t } = useTranslation();
   const api = useApi();
-  const withStepUp = useWithStepUp();
   const refresh = useRefreshStore();
-  const toast = useToast();
   const active = store.status === "active";
-  const move = useMutation({
-    mutationFn: async () => withStepUp(async () => {
-      const params = { params: { path: { warehouseId: store.id } } };
-      return active
-        ? (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/archive", params)).data
-        : (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/restore", params)).data;
-    }),
-    onSuccess: async (saved) => {
-      if (saved) {
-        await refresh(saved);
-        toast({ status: "ok", title: t(active ? "portal.stores.archived" : "portal.stores.restored") });
-      }
-    },
-  });
-
+  const params = { params: { path: { warehouseId: store.id } } };
   return (
-    <div>
-      <Button variant={active ? "secondary" : undefined} loading={move.isPending} onClick={() => { move.mutate(); }}>
-        {t(active ? "portal.stores.archive" : "portal.stores.restore")}
-      </Button>
-    </div>
+    <ArchiveButton<Store>
+      archived={!active}
+      label={t(active ? "portal.stores.archive" : "portal.stores.restore")}
+      done={t(active ? "portal.stores.archived" : "portal.stores.restored")}
+      move={async () => active
+        ? (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/archive", params)).data
+        : (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/restore", params)).data}
+      onMoved={refresh}
+    />
   );
 }

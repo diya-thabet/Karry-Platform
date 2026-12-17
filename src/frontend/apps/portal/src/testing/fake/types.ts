@@ -15,6 +15,8 @@ export type Material = components["schemas"]["MaterialResponse"];
 export type Store = components["schemas"]["WarehouseResponse"];
 export type Keeper = components["schemas"]["KeeperResponse"];
 export type KeeperCandidate = components["schemas"]["KeeperCandidate"];
+export type Item = components["schemas"]["StockItemResponse"];
+export type ItemInput = components["schemas"]["ItemInput"];
 export type IntegrityRule = components["schemas"]["RuleResponse"];
 export type IntegrityFlag = components["schemas"]["IntegrityFlagResponse"];
 export type PolicyVersion = components["schemas"]["ReviewPolicyVersionResponse"];
@@ -146,6 +148,8 @@ export interface FakeApiOptions {
   stores?: Store[];
   keepers?: Record<string, Keeper[]>;
   keeperCandidates?: KeeperCandidate[];
+  /** The company's list of items. */
+  items?: Item[];
   /** Parts of the maintenance catalogue (default: none). */
   parts?: components["schemas"]["ComponentTypeResponse"][];
   /** The parts on the machines, and whether costs may be entered. */
