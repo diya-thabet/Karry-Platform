@@ -157,6 +157,7 @@ export interface FakeApiOptions {
   backlog?: components["schemas"]["WorkBacklogResponse"];
   stops?: components["schemas"]["StopResponse"][];
   notPlaced?: components["schemas"]["UnplacedResponse"][];
+  trajectories?: components["schemas"]["TrajectoryResponse"][];
   /** The proposed parts (default: none). */
   library?: components["schemas"]["LibraryPart"][];
   /** The company's integrity rules (default: the catalogue with its defaults, `integrityCatalog()`). */
