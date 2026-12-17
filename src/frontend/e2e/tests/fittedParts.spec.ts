@@ -30,6 +30,12 @@ test.describe("parts on a machine (P4.2, US-P4-MNT-02)", () => {
     await panel.getByRole("row", { name: position }).getByText("Voir le calcul").click();
     await expect(panel.getByRole("row", { name: position })).toContainText("250");
 
+    // Its wear chart (US-P4-ANA-01): a plot drawn from what the API says the part has used.
+    await panel.getByRole("button", { name: `Courbe d’usure de ${name} · ${position}` }).click();
+    const chart = page.getByRole("dialog", { name: `${name} · ${position}` });
+    await expect(chart.getByRole("img", { name: `Usure de ${name} dans le temps` })).toBeVisible();
+    await page.keyboard.press("Escape");
+
     await panel.getByRole("button", { name: `Déposer ${name} (${position})` }).click();
     await panel.getByRole("button", { name: "Enregistrer la dépose" }).click();
     await expect(panel.getByRole("row", { name: position })).toContainText("Déposée le");
