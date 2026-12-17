@@ -1,13 +1,13 @@
 import { expect, test } from "./guard";
 import { chg01, enrolledTablet, enrollmentCode, portal, unlock } from "./fieldTablet";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
-/** A moment some days ahead, as a datetime-local field takes it. */
-const inDays = (days: number, hour: string) => `${new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)}T${hour}`;
+/** The planned day, as a datetime-local field takes it. */
+const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
 /** The app's own camera (Chromium's fake stream), from the button that opens it to the photo kept. */
-async function takePhoto(tablet: Page, opener: string) {
-  await tablet.getByRole("button", { name: opener }).click();
+async function takePhoto(tablet: Page, opener: Locator) {
+  await opener.click();
   await tablet.getByRole("button", { name: "Prendre la photo" }).click();
   await tablet.getByRole("button", { name: "Garder cette photo" }).click();
 }
@@ -23,7 +23,7 @@ async function reportBreakdown(tablet: Page, description: string) {
   await tablet.getByLabel("Engin (code ou nom)").fill(chg01.search);
   await tablet.getByRole("button", { name: new RegExp(`^${chg01.code}`, "u") }).click();
   await tablet.getByLabel("Ce qui ne va pas").fill(description);
-  await takePhoto(tablet, "Prendre une photo");
+  await takePhoto(tablet, tablet.getByRole("button", { name: "Prendre une photo" }));
   await tablet.getByRole("button", { name: "Signer et enregistrer" }).click();
   await expect(tablet.getByText("Panne signée. Elle part quand la tablette a du réseau.")).toBeVisible();
 }
@@ -36,8 +36,8 @@ async function approveAndPlan(page: Page, description: string) {
   await expect(page.getByText("Approuvé", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Planifier" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel(/^Début/).fill(inDays(1, "08:00"));
-  await dialog.getByLabel(/^Fin/).fill(inDays(1, "12:00"));
+  await dialog.getByLabel(/^Début/).fill(`${tomorrow}T08:00`);
+  await dialog.getByLabel(/^Fin/).fill(`${tomorrow}T12:00`);
   await dialog.getByRole("checkbox", { name: /Demo Mechanic/ }).check();
   await dialog.getByRole("button", { name: "Planifier" }).click();
   await expect(page.getByText("Planifié", { exact: true })).toBeVisible();
@@ -50,7 +50,7 @@ async function completeAsMechanic(tablet: Page, description: string) {
   await expect(order).toContainText("pour vous");
   await order.click();
   await tablet.getByLabel("Heures travaillées").fill("1,5");
-  await takePhoto(tablet, "Photo après le travail");
+  await takePhoto(tablet, tablet.getByRole("button", { name: "Photo après le travail" }));
   await tablet.getByRole("checkbox", { name: "Le travail est terminé : signer la fin" }).check();
   await tablet.getByRole("button", { name: "Signer et enregistrer" }).click();
   await expect(tablet.getByText("Rapport signé. Il part quand la tablette a du réseau.")).toBeVisible();
