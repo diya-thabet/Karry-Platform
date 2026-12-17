@@ -1,6 +1,6 @@
 using Karry.Modules.Maintenance.Domain;
 
-namespace Karry.Modules.Maintenance.Tests;
+namespace Karry.Maintenance.UnitTests;
 
 /// <summary>TC-P4-MNT-012, US-P4-MNT-14 AC1-AC2: the grouping rule grp-1.</summary>
 [Trait("Story", "US-P4-MNT-14")]

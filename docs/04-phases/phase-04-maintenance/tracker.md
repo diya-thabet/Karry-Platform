@@ -29,7 +29,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | P4.9 | Grouped stops | ✅ | [slice plan](p4.9-plan.md), [rule](../../03-domain/maintenance-grouping.md) |
 | P4.10 | Wear charts | ✅ | [slice plan](p4.10-plan.md) |
 | P4.11 | Starter preview | ✅ | [slice plan](p4.11-plan.md) |
-| P4.12 | Hardening | ⬜ | |
+| P4.12 | Hardening | 🟡 | |
 
 ## 2. Carried from Phase 3
 
