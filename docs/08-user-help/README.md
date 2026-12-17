@@ -33,3 +33,10 @@ Rules: same file name in `fr/` and `en/`; written for field users (short sentenc
 | Handle an alert in a case | [fr](fr/controller/handle-an-integrity-case.md) | [en](en/controller/handle-an-integrity-case.md) |
 | Decide on a ticket reversal | [fr](fr/controller/countersign-a-ticket-reversal.md) | [en](en/controller/countersign-a-ticket-reversal.md) |
 | Approve fuel for another use | [fr](fr/site-manager/approve-fuel-for-other-use.md) | [en](en/site-manager/approve-fuel-for-other-use.md) |
+| Report a breakdown from the tablet | [fr](fr/operator/report-a-breakdown.md) | [en](en/operator/report-a-breakdown.md) |
+| Do a repair and report it from the tablet | [fr](fr/mechanic/do-a-work-order.md) | [en](en/mechanic/do-a-work-order.md) |
+| Approve, plan and verify a work order | [fr](fr/maintenance-planner/plan-a-work-order.md) | [en](en/maintenance-planner/plan-a-work-order.md) |
+| Record the parts fitted on a machine | [fr](fr/maintenance-planner/fit-a-part.md) | [en](en/maintenance-planner/fit-a-part.md) |
+| Order a part before it wears out | [fr](fr/maintenance-planner/order-a-part.md) | [en](en/maintenance-planner/order-a-part.md) |
+| Set up a service plan | [fr](fr/maintenance-planner/set-up-a-service-plan.md) | [en](en/maintenance-planner/set-up-a-service-plan.md) |
+| Do several jobs in one stop | [fr](fr/maintenance-planner/group-a-stop.md) | [en](en/maintenance-planner/group-a-stop.md) |
