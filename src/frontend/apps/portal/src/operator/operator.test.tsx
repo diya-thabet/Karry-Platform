@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { signedInAuth } from "@karry/auth/testing";
 import { createI18n } from "@karry/i18n";
 import { App } from "../App";
@@ -385,5 +385,20 @@ describe("operator console: one company (US-P1-OPS-03 AC1, US-P1-BIL-02)", () =>
     const isPlanVersion = (text: string) => /^[a-z]+ v\d+$/.test(text); // a plan code and version, shown as it is
     expect(untranslatedTexts({ skip: `${shownAsIs}, time`, isData: isPlanVersion })).toEqual([]);
     expect(await seriousViolations()).toEqual([]);
+  });
+});
+
+describe("upgrade requests (US-P4-GRW-01)", () => {
+  it("lists the companies asking and closes a request", async () => {
+    const request = { id: "request-1", feature: "maintenance", requestedAt: "2027-01-10T08:00:00Z", closedAt: null };
+    const api = fakeApi({ permissions: [], operatorTenants: [nord], upgradeLeads: [{ tenantId: nord.id, company: nord.name, request }] });
+    await renderAs("/", api);
+
+    const list = await screen.findByRole("list", { name: "Upgrade requests" });
+    expect(within(list).getByRole("listitem")).toHaveTextContent(/Maintenance.*Jan 10, 2027/);
+    fireEvent.click(within(list).getByRole("button", { name: `Close the request of ${nord.name}` }));
+
+    await waitFor(() => { expect(screen.queryByRole("list", { name: "Upgrade requests" })).not.toBeInTheDocument(); });
+    expect(posts(api).map((call) => call.path)).toEqual([`/api/v1/billing/tenants/${nord.id}/upgrade-requests/request-1/close`]);
   });
 });

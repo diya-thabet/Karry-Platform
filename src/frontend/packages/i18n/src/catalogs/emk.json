@@ -1424,6 +1424,11 @@
   "portal.outlook.dueOn": "A waati {day}",
   "portal.outlook.scheduledOn": "A labɛnna {day}",
   "portal.outlook.undated": "Minɛn don tɛ minnu na, u ma jira: {count}",
+  "portal.preview.figures": "Mansinw: {machines}. Nin kalo in baarakɛlɛrɛ sɛgɛsɛgɛlenw: {hours}.",
+  "portal.preview.offer": "Ni ladilan bɛ yen, Karry bɛ nin kɛ k’a dɔn minɛn koroliw falen waati ni u ɲinini waati.",
+  "portal.preview.ask": "Yiriwali ɲini",
+  "portal.preview.askAdmin": "A fɔ i ka sosiyete ɲɛmɔgɔ ye a ka yiriwali ɲini.",
+  "portal.preview.requested": "Yiriwali ɲinina {day}. Karry bɛna kuma i fɛ.",
   "portal.alerts.title": "Minɛn komanditaw",
   "portal.alerts.description": "Minɛn sigilenw minnu tile tɔ tɛ tɛmɛ kura sɔrɔ waati kan.",
   "portal.alerts.includeFinished": "Banniw yira",
@@ -3514,5 +3519,7 @@
   "portal.operator.roi.months": "{count, plural, one {# month} other {# months}}",
   "portal.operator.roi.yearly": "{amount} a year",
   "portal.operator.roi.litresHint": "On {litres} litres",
-  "portal.operator.roi.note": "Assumptions are conservative estimates, not results measured at a pilot: confirm them with the pilot's figures before quoting them."
+  "portal.operator.roi.note": "Assumptions are conservative estimates, not results measured at a pilot: confirm them with the pilot's figures before quoting them.",
+  "portal.operator.leads": "Yiriwali ɲininiw",
+  "portal.operator.leadClose": "{company} ka ɲinini datugu"
 }

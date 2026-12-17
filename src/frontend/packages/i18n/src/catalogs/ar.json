@@ -1424,6 +1424,11 @@
   "portal.outlook.dueOn": "يستحق في {day}",
   "portal.outlook.scheduledOn": "مبرمج في {day}",
   "portal.outlook.undated": "قطع بلا تاريخ غير معروضة: {count}",
+  "portal.preview.figures": "الآلات: {machines}. ساعات التشغيل المتحقق منها هذا الشهر: {hours}.",
+  "portal.preview.offer": "مع الصيانة، يستخدم Karry هذه البيانات لتوقّع موعد استبدال قطع التآكل وموعد طلبها.",
+  "portal.preview.ask": "اطلب الترقية",
+  "portal.preview.askAdmin": "اطلب من مسؤول شركتك طلب الترقية.",
+  "portal.preview.requested": "طُلبت الترقية في {day}. سيتواصل معك Karry.",
   "portal.alerts.title": "قطع يجب طلبها",
   "portal.alerts.description": "قطع مركبة لم يبق لها من الأيام أكثر مما يلزم للحصول على قطعة جديدة.",
   "portal.alerts.includeFinished": "إظهار المنتهية",
@@ -3514,5 +3519,7 @@
   "portal.operator.roi.months": "{count, plural, one {# شهر} other {# أشهر}}",
   "portal.operator.roi.yearly": "{amount} سنويا",
   "portal.operator.roi.litresHint": "على {litres} لتر",
-  "portal.operator.roi.note": "الافتراضات تقديرات متحفظة وليست نتائج مقاسة في تجربة: يجب تأكيدها بأرقام التجربة قبل ذكرها."
+  "portal.operator.roi.note": "الافتراضات تقديرات متحفظة وليست نتائج مقاسة في تجربة: يجب تأكيدها بأرقام التجربة قبل ذكرها.",
+  "portal.operator.leads": "طلبات الترقية",
+  "portal.operator.leadClose": "أغلق طلب {company}"
 }

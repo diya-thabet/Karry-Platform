@@ -159,6 +159,7 @@ export interface FakeApiOptions {
   notPlaced?: components["schemas"]["UnplacedResponse"][];
   trajectories?: components["schemas"]["TrajectoryResponse"][];
   replacements?: components["schemas"]["ReplacementOutlookItem"][];
+  upgradeLeads?: components["schemas"]["UpgradeLead"][];
   /** The proposed parts (default: none). */
   library?: components["schemas"]["LibraryPart"][];
   /** The company's integrity rules (default: the catalogue with its defaults, `integrityCatalog()`). */

@@ -1424,6 +1424,11 @@
   "portal.outlook.dueOn": "Due on {day}",
   "portal.outlook.scheduledOn": "Scheduled on {day}",
   "portal.outlook.undated": "Parts without a date, not shown: {count}",
+  "portal.preview.figures": "Machines: {machines}. Verified operating hours this month: {hours}.",
+  "portal.preview.offer": "With Maintenance, Karry uses these to predict when wear parts need replacing and when to order them.",
+  "portal.preview.ask": "Request upgrade",
+  "portal.preview.askAdmin": "Ask your company administrator to request the upgrade.",
+  "portal.preview.requested": "Upgrade requested on {day}. Karry will contact you.",
   "portal.alerts.title": "Parts to order",
   "portal.alerts.description": "Fitted parts with no more days left than it takes to get a new one.",
   "portal.alerts.includeFinished": "Show finished",
@@ -3514,5 +3519,7 @@
   "portal.operator.roi.months": "{count, plural, one {# month} other {# months}}",
   "portal.operator.roi.yearly": "{amount} a year",
   "portal.operator.roi.litresHint": "On {litres} litres",
-  "portal.operator.roi.note": "Assumptions are conservative estimates, not results measured at a pilot: confirm them with the pilot's figures before quoting them."
+  "portal.operator.roi.note": "Assumptions are conservative estimates, not results measured at a pilot: confirm them with the pilot's figures before quoting them.",
+  "portal.operator.leads": "Upgrade requests",
+  "portal.operator.leadClose": "Close the request of {company}"
 }

@@ -93,6 +93,27 @@ describe("wear parts (US-P4-MNT-01)", () => {
     expect(screen.getByRole("region", { name: "Part details" })).toBeInTheDocument();
   });
 
+  it("shows the company's own figures and takes one request for the upgrade (TC-P4-GRW-001)", async () => {
+    const api = fakeApi({ permissions: [...planner, "maintenance.installations.read", "billing.upgrade.request"], features: ["field-operations"] });
+    await renderAt("/maintenance/parts", api);
+
+    expect(await screen.findByText("Machines: 34. Verified operating hours this month: 1,240.")).toBeInTheDocument();
+    const ask = screen.getByRole("button", { name: "Request upgrade" });
+    await waitFor(() => { expect(ask).toBeEnabled(); });
+    fireEvent.click(ask);
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/Upgrade requested on/);
+    expect(sentTo(api, "POST", "/api/v1/billing/upgrade-requests")).toEqual({ feature: "maintenance" });
+    expect(screen.queryByRole("button", { name: "Request upgrade" })).not.toBeInTheDocument();
+  });
+
+  it("tells someone who cannot ask to go to their administrator", async () => {
+    await renderAt("/maintenance/parts", fakeApi({ permissions: planner, features: ["field-operations"] }));
+
+    expect(await screen.findByText("Ask your company administrator to request the upgrade.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Request upgrade" })).not.toBeInTheDocument();
+  });
+
   it("offers the upgrade instead of the parts when the plan has no maintenance", async () => {
     await renderAt("/maintenance/parts", fakeApi({ permissions: planner, parts: [filter], features: ["field-operations"] }));
 
