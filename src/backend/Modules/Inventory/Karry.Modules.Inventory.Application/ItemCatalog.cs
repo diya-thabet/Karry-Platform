@@ -15,6 +15,15 @@ public interface IStockItemStore
 
     /// <summary>Saves with its events; false, with nothing saved, when the code is taken or the item changed meanwhile.</summary>
     Task<bool> TrySaveAsync(StockItem item, CancellationToken cancellationToken);
+
+    /// <summary>The items with these codes (tracked, for an import), archived ones included.</summary>
+    Task<IReadOnlyList<StockItem>> FindByCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken);
+
+    /// <summary>Tracks a new item, saved with the next save of the unit of work.</summary>
+    void Add(StockItem item);
+
+    /// <summary>Saves everything tracked in one transaction (an import); false, with nothing saved, when a code was taken meanwhile.</summary>
+    Task<bool> TrySaveAllAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>US-P5-INV-02: the company's items, each change in the company's ledger.</summary>

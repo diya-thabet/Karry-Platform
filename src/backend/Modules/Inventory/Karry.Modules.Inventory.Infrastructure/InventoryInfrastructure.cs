@@ -1,3 +1,4 @@
+using Karry.BuildingBlocks.Imports;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.Inventory.Application;
@@ -19,6 +20,7 @@ public static class InventoryInfrastructure
         services.AddScoped<WarehouseRegister>();
         services.AddScoped<IStockItemStore, StockItemStore>();
         services.AddScoped<ItemCatalog>();
+        services.AddScoped<IImportTarget, ItemImport>();
         return services;
     }
 }

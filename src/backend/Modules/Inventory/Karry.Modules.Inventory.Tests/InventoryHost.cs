@@ -35,6 +35,8 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
 
     public HttpClient Client { get; private set; } = null!;
 
+    public IServiceProvider Services => app!.Services;
+
     public HashSet<Guid> OneStorePlan { get; } = [];
 
     public FakeSites Sites { get; } = new();

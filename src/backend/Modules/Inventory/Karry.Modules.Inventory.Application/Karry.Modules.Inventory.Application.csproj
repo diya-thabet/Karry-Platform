@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Commands, queries, handlers and ports (interfaces) of Inventory. -->
   <ItemGroup>
+    <InternalsVisibleTo Include="Karry.Modules.Inventory.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Karry.Modules.Inventory.Domain/Karry.Modules.Inventory.Domain.csproj" />
     <ProjectReference Include="../../Organization/Karry.Modules.Organization.Contracts/Karry.Modules.Organization.Contracts.csproj" />
     <ProjectReference Include="../../../Karry.BuildingBlocks/Karry.BuildingBlocks.csproj" />
