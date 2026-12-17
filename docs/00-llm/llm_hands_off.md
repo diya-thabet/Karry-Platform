@@ -10,7 +10,7 @@
 | Repository | `github.com/diya-thabet/Karry-Platform` |
 | Default branch | `main` |
 | Current phase | **Phase 1 in progress** (sub-phases P1.0–P1.14 and P1.16 ✅; P1.15 field app built, waiting on the owner's real-tablet run; frontend in fr, en, ar, emk, nqo since 2026-10-29 (drafts for native review); next: P1.17 when hosting is decided, P1.18). **Phase 2 in progress** (D56): P2.0–P2.4 ✅, next P2.5 (field capture flows on the tablet) ([tracker](../04-phases/phase-02-field-operations/tracker.md), [sub-phases](../04-phases/phase-02-field-operations/sub-phases.md)). Phase 0 human work packages continue with the owner. Live status: [Phase 1 tracker](../04-phases/phase-01-platform-foundation/tracker.md), [Phase 0 tracker](../04-phases/phase-00-discovery/tracker.md) |
-| Last updated | 2026-12-12 |
+| Last updated | 2026-12-17 |
 | Last updated by | Claude (Sonnet 5.5) acting as software architect |
 
 ---
@@ -356,6 +356,13 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 ---
 
 ## 10. Session Log (newest first)
+
+### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
+
+- **Done:** nightly mutation testing of `rul-1` and `grp-1` (#525), browser tests for the maintenance screens (#526).
+- **Defect found by the breakdown-to-repair browser test (from P4.7):** a person with only a tablet PIN has no sign-in subject, so planning never offered them. #527 names them `user:{id}` (`PlanningSubjects` in Identity); office people keep their subject.
+- **Trap:** restoring a file with `git show <ref>:path > path` leaves an empty file when the ref is gone, and lint and types still pass. Check the line count.
+- **Next:** slice 4 (help for the maintenance screens), then close P4.12 and Phase 4 with the carried list.
 
 ### 2026-12-12 — Phase 3 audit, then the refuel screen (agent)
 

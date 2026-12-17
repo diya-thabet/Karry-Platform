@@ -1,3 +1,4 @@
+using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Contracts;
 using Karry.SharedKernel.Tenancy;
@@ -67,6 +68,31 @@ public sealed class UserNamesTests(IdentityHost host) : IClassFixture<IdentityHo
 
         everyone.Should().BeEquivalentTo(new Dictionary<string, string> { [mine] = "Seeded Member" },
             "a field account has no sign-in of its own, and another company's people stay hidden");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P4-MNT-09")]
+    public async Task Someone_who_only_signs_on_tablets_can_be_planned_and_is_found_by_their_planning_subject()
+    {
+        var members = new TenantMembers(host);
+        var tenant = await members.TenantAsync();
+        var mine = $"plan-{Guid.NewGuid():N}";
+        var office = await members.InsertAsync(tenant, "Office", [("operator", null)], mine, employeeId: null);
+        var mechanic = await members.FieldUserAsync(tenant, ("mechanic", null));
+        var theirs = await members.FieldUserAsync(await members.TenantAsync(), ("mechanic", null));
+
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
+        var plannable = await scope.ServiceProvider.GetRequiredService<IUserRoster>().PlannableAsync(Ct);
+
+        var subject = $"user:{mechanic:D}";
+        plannable.Keys.Should().BeEquivalentTo([mine, subject]);
+        var audiences = scope.ServiceProvider.GetRequiredService<INoticeAudiences>();
+        (await audiences.UserIdOfAsync(subject, Ct)).Should().Be(mechanic);
+        (await audiences.UserIdOfAsync($"user:{office:D}", Ct)).Should().BeNull("an account with a sign-in is named by it alone");
+        (await audiences.UserIdOfAsync($"user:{theirs:D}", Ct)).Should().BeNull("another company's people stay hidden");
+        var access = scope.ServiceProvider.GetRequiredService<IAccessResolver>();
+        (await access.AssignmentsAsync(new TenantId(tenant), subject, Ct)).Should().ContainSingle().Which.Role.Should().Be("mechanic");
     }
 
     [Fact]

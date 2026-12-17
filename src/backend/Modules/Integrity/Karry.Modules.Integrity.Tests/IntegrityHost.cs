@@ -96,6 +96,8 @@ public sealed class IntegrityHost : IAsyncLifetime
 /// <summary>The company's office users: the administrators of the tests and those the host gives a role.</summary>
 internal sealed class KnownUsers : IUserNames, IUserRoster
 {
+    public Task<IReadOnlyDictionary<string, string>> PlannableAsync(CancellationToken cancellationToken) => EveryoneAsync(cancellationToken);
+
     public Task<IReadOnlyDictionary<string, string>> EveryoneAsync(CancellationToken cancellationToken) =>
         BySubjectAsync(["admin-1", "admin-2", IntegrityHost.SiteManager, IntegrityHost.Operator], cancellationToken);
 
