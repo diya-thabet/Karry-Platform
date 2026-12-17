@@ -6,6 +6,7 @@ import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, DataTable, Dialog, EmptyState, PageHeader, StatCard, StatusChip, TextField, useToast } from "@karry/ui";
 import { useApi } from "../app/api";
 import { looksLikeEmail } from "../text";
+import { UpgradeLeads } from "./UpgradeLeads";
 import { operatorTenantsKey, slugFrom, slugValid, statusLook, useOperatorTenants, type OperatorTenant } from "./api";
 
 /**
@@ -40,6 +41,7 @@ export function TenantsPage() {
           <StatCard key={total.currency} icon={Coins} label={t("portal.operator.mrrTotal")} value={money(total.amount, total.currency)} hint={t("portal.operator.mrrHint")} />
         ))}
       </div>
+      <UpgradeLeads />
       <DataTable<OperatorTenant>
         caption={t("portal.operator.companies")}
         rows={rows}

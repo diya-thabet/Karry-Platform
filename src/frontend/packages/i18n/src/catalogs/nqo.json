@@ -1424,6 +1424,11 @@
   "portal.outlook.dueOn": "ߊ ߥߊ߯ߕߌ {day}",
   "portal.outlook.scheduledOn": "ߊ ߟߊߓߍ߲ߣߊ {day}",
   "portal.outlook.undated": "ߡߌߣߍ߲ ߘߏ߲ ߕߍ ߡߌ߲ߣߎ ߣߊ߸ ߎ ߡߊ ߖߌߙߊ: {count}",
+  "portal.preview.figures": "ߡߊ߲ߛߌ߲ߥ: {machines}. ߣߌ߲ ߞߊߟߏ ߌ߲ ߓߊ߯ߙߊߞߍߟߍߙߍ ߛߍߜ߭ߍߛߍߜ߭ߍߟߋ߲ߥ: {hours}.",
+  "portal.preview.offer": "ߣߌ ߟߊߘߌߟߊ߲ ߓߍ ߦߋ߲߸ Karry ߓߍ ߣߌ߲ ߞߍ ߞߊ ߘߐ߲ ߡߌߣߍ߲ ߞߏߙߏߟߌߥ ߝߊߟߋ߲ ߥߊ߯ߕߌ ߣߌ ߎ ߢߌߣߌߣߌ ߥߊ߯ߕߌ.",
+  "portal.preview.ask": "ߦߌߙߌߥߊߟߌ ߢߌߣߌ",
+  "portal.preview.askAdmin": "ߊ ߝߐ ߌ ߞߊ ߛߏߛߌߦߋߕߋ ߢߍߡߐߜ߭ߐ ߦߋ ߊ ߞߊ ߦߌߙߌߥߊߟߌ ߢߌߣߌ.",
+  "portal.preview.requested": "ߦߌߙߌߥߊߟߌ ߢߌߣߌߣߊ {day}. Karry ߓߍߣߊ ߞߎߡߊ ߌ ߝߍ.",
   "portal.alerts.title": "ߡߌߣߍ߲ ߞߏߡߊ߲ߘߌߕߊߥ",
   "portal.alerts.description": "ߡߌߣߍ߲ ߛߌߜ߭ߌߟߋ߲ߥ ߡߌ߲ߣߎ ߕߌߟߋ ߕߐ ߕߍ ߕߍߡߍ ߞߎߙߊ ߛߐߙߐ ߥߊ߯ߕߌ ߞߊ߲.",
   "portal.alerts.includeFinished": "ߓߊ߲ߣߌߥ ߦߌߙߊ",
@@ -3514,5 +3519,7 @@
   "portal.operator.roi.months": "{count, plural, one {# ߡߏ߲ߕߤ} other {# ߡߏ߲ߕߤߛ}}",
   "portal.operator.roi.yearly": "{amount} ߊ ߦߋߊߙ",
   "portal.operator.roi.litresHint": "ߏ߲ {litres} ߟߌߕߙߋߛ",
-  "portal.operator.roi.note": "ߊߛߛߎߡߔߕߌߏ߲ߛ ߊߙߋ ߗߏ߲ߛߋߙߝ߭ߊߕߌߝ߭ߋ ߋߛߕߌߡߊߕߋߛ߸ ߣߏߕ ߙߋߛߎߟߕߛ ߡߋߊߛߎߙߋߘ ߊߕ ߊ ߔߌߟߏߕ: ߗߏ߲ߝߌߙߡ ߕߤߋߡ ߥߌߕߤ ߕߤߋ ߔߌߟߏߕߛ ߝߌߜ߭ߎߙߋߛ ߓߋߝߏߙߋ ߞߎߏߕߌ߲ߜ߭ ߕߤߋߡ."
+  "portal.operator.roi.note": "ߊߛߛߎߡߔߕߌߏ߲ߛ ߊߙߋ ߗߏ߲ߛߋߙߝ߭ߊߕߌߝ߭ߋ ߋߛߕߌߡߊߕߋߛ߸ ߣߏߕ ߙߋߛߎߟߕߛ ߡߋߊߛߎߙߋߘ ߊߕ ߊ ߔߌߟߏߕ: ߗߏ߲ߝߌߙߡ ߕߤߋߡ ߥߌߕߤ ߕߤߋ ߔߌߟߏߕߛ ߝߌߜ߭ߎߙߋߛ ߓߋߝߏߙߋ ߞߎߏߕߌ߲ߜ߭ ߕߤߋߡ.",
+  "portal.operator.leads": "ߦߌߙߌߥߊߟߌ ߢߌߣߌߣߌߥ",
+  "portal.operator.leadClose": "{company} ߞߊ ߢߌߣߌߣߌ ߘߊߕߎߜ߭ߎ"
 }

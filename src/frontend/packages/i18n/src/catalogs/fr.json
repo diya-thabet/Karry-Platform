@@ -1424,6 +1424,11 @@
   "portal.outlook.dueOn": "Échéance le {day}",
   "portal.outlook.scheduledOn": "Planifié le {day}",
   "portal.outlook.undated": "Pièces sans date, non affichées : {count}",
+  "portal.preview.figures": "Machines : {machines}. Heures de fonctionnement vérifiées ce mois-ci : {hours}.",
+  "portal.preview.offer": "Avec la Maintenance, Karry s’en sert pour prévoir le remplacement des pièces d’usure et leur commande.",
+  "portal.preview.ask": "Demander la mise à niveau",
+  "portal.preview.askAdmin": "Demandez à l’administrateur de votre entreprise de demander la mise à niveau.",
+  "portal.preview.requested": "Mise à niveau demandée le {day}. Karry vous contactera.",
   "portal.alerts.title": "Pièces à commander",
   "portal.alerts.description": "Pièces montées qui n’ont pas plus de jours devant elles qu’il n’en faut pour en avoir une neuve.",
   "portal.alerts.includeFinished": "Afficher les terminées",
@@ -3514,5 +3519,7 @@
   "portal.operator.roi.months": "{count, plural, one {# mois} other {# mois}}",
   "portal.operator.roi.yearly": "{amount} par an",
   "portal.operator.roi.litresHint": "Sur {litres} litres",
-  "portal.operator.roi.note": "Les hypothèses sont des estimations prudentes, pas des résultats mesurés en pilote : à confirmer avec les chiffres du pilote avant de les citer."
+  "portal.operator.roi.note": "Les hypothèses sont des estimations prudentes, pas des résultats mesurés en pilote : à confirmer avec les chiffres du pilote avant de les citer.",
+  "portal.operator.leads": "Demandes de mise à niveau",
+  "portal.operator.leadClose": "Clore la demande de {company}"
 }

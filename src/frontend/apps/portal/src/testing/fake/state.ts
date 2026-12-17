@@ -47,6 +47,7 @@ function maintenanceFigures(options: FakeApiOptions) {
     notPlaced: structuredClone(options.notPlaced ?? []),
     trajectories: structuredClone(options.trajectories ?? []),
     replacements: structuredClone(options.replacements ?? []),
+    upgradeLeads: structuredClone(options.upgradeLeads ?? []),
   };
 }
 
