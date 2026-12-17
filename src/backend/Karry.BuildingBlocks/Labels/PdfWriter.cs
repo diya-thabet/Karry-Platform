@@ -2,7 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 
-namespace Karry.Modules.Assets.Infrastructure;
+namespace Karry.BuildingBlocks.Labels;
 
 /// <summary>
 /// The least PDF the label sheets need (PDF 1.4): pages of filled rectangles and text in the standard Helvetica fonts,

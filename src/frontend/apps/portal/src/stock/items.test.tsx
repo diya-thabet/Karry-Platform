@@ -62,6 +62,18 @@ describe("items (US-P5-INV-02)", () => {
     expect(screen.getByRole("textbox", { name: /^Code/ })).toHaveValue("HYD-9");
   });
 
+  it("makes the label sheet of the items shown", async () => {
+    await renderAt("/stock/items", world(manager));
+
+    await screen.findByRole("link", { name: "GRS-002" });
+    fireEvent.click(screen.getByRole("button", { name: "Print labels" }));
+    const dialog = await screen.findByRole("dialog", { name: "Print labels" });
+    expect(within(dialog).getByText(/2 labels on A4 sheets/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the PDF" }));
+
+    expect(await within(dialog).findByRole("status")).toHaveTextContent("The labels are ready");
+  });
+
   it("says why a taken code is refused", async () => {
     await renderAt("/stock/items/new", world(manager));
 

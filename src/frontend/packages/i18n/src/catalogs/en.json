@@ -2127,6 +2127,7 @@
   "errors.inventory.item_archived": "An archived item keeps its details; restore it first.",
   "errors.inventory.item_not_found": "No such item in this company’s list.",
   "errors.inventory.item_code_taken": "Another item already has this code.",
+  "errors.inventory.label_sheet_invalid": "Print 1 to 240 labels, skipping 0 to 23 places of the first sheet.",
   "portal.nav.group.operations": "Operations",
   "portal.nav.group.administration": "Administration",
   "portal.comingSoon": "Coming soon",

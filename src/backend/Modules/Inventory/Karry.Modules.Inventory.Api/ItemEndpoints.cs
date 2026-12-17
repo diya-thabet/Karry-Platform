@@ -34,6 +34,14 @@ internal static class ItemEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
         Managing(endpoints.MapPost(One + "/archive", ArchiveAsync), "ArchiveStockItem").ProducesProblem(StatusCodes.Status404NotFound);
         Managing(endpoints.MapPost(One + "/restore", RestoreAsync), "RestoreStockItem").ProducesProblem(StatusCodes.Status404NotFound);
+
+        endpoints.MapPost(Route + "/labels/sheet", LabelSheetAsync)
+            .RequirePermission(InventoryPermissions.ItemsManage)
+            .RequiresFeature(Features.Inventory)
+            .Produces(StatusCodes.Status200OK, contentType: "application/pdf")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("PrintStockItemLabels");
     }
 
     private static RouteHandlerBuilder Reading(RouteHandlerBuilder endpoint, string name) => endpoint
@@ -64,6 +72,13 @@ internal static class ItemEndpoints
         return result.IsSuccess
             ? TypedResults.Created($"/api/v1/inventory/items/{result.Value.Id}", StockItemResponse.From(result.Value))
             : result.Error.ToProblem();
+    }
+
+    private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> LabelSheetAsync(
+        ItemLabelInput request, [FromServices] ItemLabels labels, CancellationToken cancellationToken)
+    {
+        var result = await labels.SheetAsync(request, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? TypedResults.File(result.Value, "application/pdf", "item-labels.pdf") : result.Error.ToProblem();
     }
 
     /// <summary><c>If-Match</c>: the <c>version</c> the form was filled from; a newer item is a 409.</summary>

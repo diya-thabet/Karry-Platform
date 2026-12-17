@@ -368,7 +368,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 3b** (#533): who keeps a store and when (`/warehouses/{id}/keepers`, table `inventory.warehouse_keepers`, by user ID). Each change also touches the store row, so its `xmin` guards the overlap check.
 - **Slice 4a** (#534): portal Stores screens (`apps/portal/src/stock`, `/stock/stores`). The people picker is `GET …/keeper-candidates`, from `IUserRoster.ActiveByIdAsync`. Not looked at in a browser (C-39).
 - **Slice 4b** (#535): portal item screens (`/stock/items`) and `e2e/tests/stockItems.spec.ts`. Saving with the version-conflict choice is now `app/versionedSave.ts`.
-- **Next:** slice 5, QR labels for items ([slice plan](../04-phases/phase-05-inventory-warehouses/p5.1-plan.md)).
+- **Slice 5** (#536, ADR-0056 §9): `POST /inventory/items/labels/sheet`, QR `KRI1:{item id}`. The sheet drawing moved to `Karry.BuildingBlocks/Labels` (machines use it too); the portal dialog is `app/LabelPrintDialog.tsx`. Arabic and N’Ko names print as `?` (C-43). P5.1 is built.
+- **Next:** P5.2, the stock ledger. It must forbid changing an item’s unit or tracking once it has stock.
 
 ### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
 

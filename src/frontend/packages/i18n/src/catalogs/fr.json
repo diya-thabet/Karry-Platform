@@ -2127,6 +2127,7 @@
   "errors.inventory.item_archived": "Un article archivé garde sa fiche ; restaurez-le d’abord.",
   "errors.inventory.item_not_found": "Cet article n’est pas dans la liste de la société.",
   "errors.inventory.item_code_taken": "Un autre article a déjà ce code.",
+  "errors.inventory.label_sheet_invalid": "Imprimez 1 à 240 étiquettes, en sautant 0 à 23 emplacements de la première planche.",
   "portal.nav.group.operations": "Exploitation",
   "portal.nav.group.administration": "Administration",
   "portal.comingSoon": "Bientôt disponible",

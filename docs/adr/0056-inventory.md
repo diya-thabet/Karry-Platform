@@ -46,6 +46,15 @@ leaves without a name on it. Later sub-phases (ledger, issues, transfers, counts
 10. **The store tablet is a device role, `store`**, added with offline issues (P5.4) as `weighbridge` was
     ([ADR-0045](0045-weighbridge-desk.md)).
 
+### 9. Item labels (P5.1 slice 5)
+
+An item's QR label carries `KRI1:` and the item's identifier. Not its code, which can be changed and would leave printed
+labels stale. Not a random token that can be reissued, as machines have (ADR-0026): an item's label is printed on many
+bins and packs, so replacing it would void them all. The prefix keeps the field app from reading an item as a machine
+(`KRY1:`). The identifier is not a secret: another company's gets the same "not found" as an unknown one.
+Sheets are the machines' A4 3 × 8 sheets, drawn by shared code in `Karry.BuildingBlocks/Labels`. The standard PDF
+fonts have Latin letters only, so a name in Arabic or N'Ko prints as question marks (C-43); the code and QR are unaffected.
+
 ## Consequences
 
 A central store needs a site, which is one more thing to set up for a company with a head-office store. A company that

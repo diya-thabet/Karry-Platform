@@ -1300,6 +1300,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/items/labels/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PrintStockItemLabels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -5803,6 +5819,12 @@ export interface components {
             criticality?: null | string;
             partNumbers?: null | components["schemas"]["ItemPartNumber"][];
             packs?: null | components["schemas"]["ItemPack"][];
+        };
+        /** @description Labels to print in this order on A4 sheets; a repeated item gets as many labels, `Skip` leaves places empty. */
+        ItemLabelInput: {
+            itemIds: null | string[];
+            /** Format: int32 */
+            skip: null | number | string;
         };
         /** @description A pack the item is bought or counted in: Quantity base units make one (ADR-0056 §6). */
         ItemPack: {
@@ -13109,6 +13131,46 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrintStockItemLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemLabelInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

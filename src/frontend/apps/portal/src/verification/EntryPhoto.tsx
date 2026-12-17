@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useApi } from "../app/api";
-import { blobUrl } from "../assets/api";
+import { blobUrl } from "../app/blobUrl";
 
 /**
  * A meter photo of an entry (ADR-0038 §2): fetched with the person's token, shown from a `blob:` URL, kept for the

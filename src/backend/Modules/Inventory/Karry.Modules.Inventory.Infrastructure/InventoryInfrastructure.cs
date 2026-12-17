@@ -23,6 +23,7 @@ public static class InventoryInfrastructure
         services.AddScoped<KeeperRegister>();
         services.AddScoped<IStockItemStore, StockItemStore>();
         services.AddScoped<ItemCatalog>();
+        services.AddScoped<ItemLabels>();
         services.AddScoped<IImportTarget, ItemImport>();
         return services;
     }

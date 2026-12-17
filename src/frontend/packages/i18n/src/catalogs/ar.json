@@ -2127,6 +2127,7 @@
   "errors.inventory.item_archived": "المادة المؤرشفة تحتفظ ببياناتها؛ استعدها أولًا.",
   "errors.inventory.item_not_found": "هذه المادة ليست في قائمة الشركة.",
   "errors.inventory.item_code_taken": "لدى مادة أخرى هذا الرمز.",
+  "errors.inventory.label_sheet_invalid": "اطبع من 1 إلى 240 ملصقًا، مع تخطي 0 إلى 23 موضعًا من الورقة الأولى.",
   "portal.nav.group.operations": "العمليات",
   "portal.nav.group.administration": "الإدارة",
   "portal.comingSoon": "قريبًا",

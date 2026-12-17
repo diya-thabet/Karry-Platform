@@ -6155,6 +6155,49 @@
         }
       }
     },
+    "/api/v1/inventory/items/labels/sheet": {
+      "post": {
+        "tags": [
+          "ItemEndpoints"
+        ],
+        "operationId": "PrintStockItemLabels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemLabelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/component-types": {
       "get": {
         "tags": [
@@ -24382,6 +24425,35 @@
           }
         },
         "description": "What a person gives for an item, as sent."
+      },
+      "ItemLabelInput": {
+        "required": [
+          "itemIds",
+          "skip"
+        ],
+        "type": "object",
+        "properties": {
+          "itemIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "skip": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Labels to print in this order on A4 sheets; a repeated item gets as many labels, `Skip` leaves places empty."
       },
       "ItemPack": {
         "required": [
