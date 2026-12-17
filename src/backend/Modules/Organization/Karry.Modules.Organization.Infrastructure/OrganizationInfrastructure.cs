@@ -29,6 +29,7 @@ public static class OrganizationInfrastructure
         services.TryAddSingleton<ShiftMetrics>();
         services.AddScoped<IUsageSource, ActiveSites>();
         services.AddScoped<ISiteDirectory, SiteDirectory>();
+        services.AddScoped<ISiteCurrencies, SiteDirectory>();
         services.AddScoped<IShiftCalendar, ShiftResolution>();
         services.AddScoped<ISiteHours, ShiftResolution>();
         services.AddScoped<IWorkingDays, ShiftResolution>();

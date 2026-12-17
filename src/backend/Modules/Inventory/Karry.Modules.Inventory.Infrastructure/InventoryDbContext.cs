@@ -22,12 +22,19 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<StoreKeeper> Keepers => Set<StoreKeeper>();
 
+    public DbSet<StockBalance> Balances => Set<StockBalance>();
+
+    public DbSet<StockEntry> Entries => Set<StockEntry>();
+
+    public DbSet<GoodsReceipt> Receipts => Set<GoodsReceipt>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.Entity<Warehouse>(MapWarehouse);
         modelBuilder.Entity<StockItem>(MapItem);
         modelBuilder.Entity<StoreKeeper>(MapKeeper);
+        StockMapping.Map(modelBuilder);
     }
 
     private static void MapKeeper(EntityTypeBuilder<StoreKeeper> keeper)

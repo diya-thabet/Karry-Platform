@@ -15,11 +15,33 @@ public static class InventoryPermissions
     /// <summary>The item list is the whole company's, so only a company-wide role changes it.</summary>
     public const string ItemsManage = "inventory.items.manage";
 
+    /// <summary>What a store holds and what it cost.</summary>
+    public const string StockRead = "inventory.stock.read";
+
+    public const string StockReceive = "inventory.stock.receive";
+
+    /// <summary>Prices, values and average costs of stock.</summary>
+    public static IReadOnlyList<SensitiveFieldDefinition> SensitiveFields { get; } =
+    [
+        new(Domain.StockRules.CostField, new Dictionary<string, FieldAccess>
+        {
+            [Roles.TenantAdmin] = FieldAccess.Write,
+            [Roles.Finance] = FieldAccess.Write,
+            [Roles.SiteManager] = FieldAccess.Write,
+            [Roles.Storekeeper] = FieldAccess.Write,
+            [Roles.Executive] = FieldAccess.Read,
+            [Roles.MaintenancePlanner] = FieldAccess.Read,
+        }),
+    ];
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(StoresRead, ScopeKind.Warehouse, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Storekeeper),
         new(StoresManage, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager),
+        new(StockRead, ScopeKind.Warehouse, privileged: false,
+            Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Storekeeper),
+        new(StockReceive, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
         new(ItemsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic, Roles.Storekeeper),
         new(ItemsManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.MaintenancePlanner, Roles.Storekeeper),

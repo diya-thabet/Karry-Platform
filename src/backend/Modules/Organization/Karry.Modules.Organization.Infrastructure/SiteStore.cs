@@ -79,8 +79,11 @@ internal sealed class SiteGeofence(OrganizationDbContext db) : ISiteGeofence
     }
 }
 
-internal sealed class SiteDirectory(OrganizationDbContext db) : ISiteDirectory
+internal sealed class SiteDirectory(OrganizationDbContext db) : ISiteDirectory, ISiteCurrencies
 {
+    public Task<string?> OfSiteAsync(Guid siteId, CancellationToken cancellationToken) =>
+        db.Sites.AsNoTracking().Where(s => s.Id == new SiteId(siteId)).Select(s => s.Currency).SingleOrDefaultAsync(cancellationToken);
+
     public Task<SiteSummary?> FindAsync(Guid siteId, CancellationToken cancellationToken) =>
         db.Sites.AsNoTracking().Where(s => s.Id == new SiteId(siteId))
             .Select(s => new SiteSummary(s.Id.Value, s.Code, s.Name, s.TimeZone, s.Status == SiteStatus.Archived))

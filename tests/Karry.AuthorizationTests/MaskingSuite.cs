@@ -37,6 +37,7 @@ public sealed partial class MaskingSuite : IDisposable
     /// <summary>Contract properties that look sensitive but are not (<c>Schema.property</c> → reason). Adding one is a review.</summary>
     private static readonly Dictionary<string, string> NotSensitive = new(StringComparer.Ordinal)
     {
+        ["ReceiptLineInput.unitPrice"] = "Typed by the person receiving, from the delivery note; who may receive is inventory.stock.receive, on the store's site. The answers mask it.",
         ["PlanResponse.prices"] = "Karry's own list price book of a plan (platform data, platform operators only), not a customer's commercial data.",
         ["PublishPlan.prices"] = "The same price book, sent by a platform operator when publishing a plan version.",
         ["InvoiceResponse.amount"] = "Karry's invoice to the tenant itself, not the tenant's business data; behind billing.subscription.read (admin, executive, finance) or operators.",

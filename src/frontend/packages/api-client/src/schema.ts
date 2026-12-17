@@ -1316,6 +1316,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStoreStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListGoodsReceipts"];
+        put?: never;
+        post: operations["ReceiveGoods"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/receipts/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetGoodsReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -5505,6 +5553,53 @@ export interface components {
             /** Format: date-time */
             setAt: string;
         };
+        /** @description A line as it was received, with what was counted and what it cost. */
+        GoodsReceiptLineResponse: {
+            /** Format: uuid */
+            itemId: string;
+            itemCode: string;
+            /**
+             * Format: double
+             * @description What was counted: of the item's base unit, or of string? GoodsReceiptLineResponse.Pack.
+             */
+            enteredQuantity: number | string;
+            pack?: null | string;
+            /** Format: double */
+            quantity: number | string;
+            unit: string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            unitPrice?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            value?: null | number | string;
+            maskedFields?: null | string[];
+        };
+        GoodsReceiptListResponse: {
+            items: components["schemas"]["GoodsReceiptResponse"][];
+        };
+        GoodsReceiptResponse: {
+            /** Format: uuid */
+            siteId: null | string;
+            /** Format: uuid */
+            id: string;
+            number: string;
+            header: components["schemas"]["ReceiptHeader"];
+            lines: components["schemas"]["GoodsReceiptLineResponse"][];
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            total?: null | number | string;
+            currency: string;
+            /** Format: date-time */
+            postedAt: string;
+            maskedFields?: null | string[];
+        };
         /** @description The stops that do two things or more, soonest first, and what has no date. */
         GroupingResponse: {
             formulaVersion: string;
@@ -6905,6 +7000,38 @@ export interface components {
             recordedAt: string;
             recordedBy: null | string;
         };
+        /** @description Who sent the goods, on which paper and when they arrived. */
+        ReceiptHeader: {
+            supplier: string;
+            /** @description The supplier's delivery note or order number. */
+            reference: string;
+            /** Format: date */
+            receivedOn: string;
+            note?: null | string;
+        };
+        /** @description What is asked when goods arrive. */
+        ReceiptInput: {
+            supplier?: null | string;
+            reference?: null | string;
+            /** Format: date */
+            receivedOn?: string;
+            note?: null | string;
+            lines?: null | components["schemas"]["ReceiptLineInput"][];
+        };
+        /** @description A line of a receipt as a person gives it: how many, of the item or of one of its packs, at what price each. */
+        ReceiptLineInput: {
+            /** Format: uuid */
+            itemId?: string;
+            /** Format: double */
+            quantity?: number | string;
+            /** @description One of the item's packs; null when the quantity is in the item's base unit. */
+            pack?: null | string;
+            /**
+             * Format: double
+             * @description The price of one unit, or of one pack.
+             */
+            unitPrice?: null | number | string;
+        };
         /** @description A storage's reconciliation for a period of site days (US-P3-FUEL-04 AC2). */
         ReconciliationReport: {
             /** Format: uuid */
@@ -7409,6 +7536,9 @@ export interface components {
             changedAt: string;
             version: string;
         };
+        StockListResponse: {
+            items: components["schemas"]["StockResponse"][];
+        };
         /** @description A moment the stock was measured: a dip read in litres, or the opening stock someone declared (ADR-0046 §2). */
         StockPoint: {
             /** Format: date-time */
@@ -7419,6 +7549,30 @@ export interface components {
             litres: number | string;
             /** @description `dip` or `opening-stock`. */
             source: string;
+        };
+        /** @description What a store holds of an item, with its weighted average cost. */
+        StockResponse: {
+            /** Format: uuid */
+            siteId: null | string;
+            /** Format: uuid */
+            itemId: string;
+            code: string;
+            name: string;
+            /** Format: double */
+            quantity: number | string;
+            unit: string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            averageCost?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            value?: null | number | string;
+            currency: string;
+            maskedFields?: null | string[];
         };
         /** @description A task or a part on a stop: how early it would be done, and the share of its life given up. */
         StopItemResponse: {
@@ -13167,6 +13321,153 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListStoreStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListGoodsReceipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReceiveGoods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetGoodsReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceiptResponse"];
                 };
             };
             /** @description Not Found */

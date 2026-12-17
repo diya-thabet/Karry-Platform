@@ -66,6 +66,7 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
             new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Storekeeper] = DefaultRoles.Storekeeper },
             SiteOf);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteDirectory>(Sites);
+        builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteCurrencies>(Sites);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserNames>(Users);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserRoster>(Users);
         app = builder.Build();

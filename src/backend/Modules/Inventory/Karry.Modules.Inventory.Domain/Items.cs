@@ -36,6 +36,8 @@ public sealed class StockItem : AggregateRoot<StockItemId>, ITenantOwned
 {
     public static readonly Error Archived = Error.Conflict("inventory.item_archived", "An archived item keeps its details; restore it first.");
 
+    public static readonly Error Stocked = Error.Conflict("inventory.item_stocked", "An item that has had stock keeps its unit and tracking.");
+
     private StockItem(StockItemId id, TenantId tenantId, DateTimeOffset at)
         : base(id)
     {
@@ -58,6 +60,9 @@ public sealed class StockItem : AggregateRoot<StockItemId>, ITenantOwned
     public ItemSheet Sheet { get; private set; } = null!;
 
     public bool IsArchived { get; private set; }
+
+    /// <summary>When it first had stock; its unit and tracking are fixed from then on (ADR-0057 §7).</summary>
+    public DateTimeOffset? StockedSince { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -92,11 +97,23 @@ public sealed class StockItem : AggregateRoot<StockItemId>, ITenantOwned
             return false;
         }
 
+        if (StockedSince is not null && (sheet.Unit, sheet.Tracking) != (before.Unit, before.Tracking))
+        {
+            return Stocked;
+        }
+
         Code = sheet.Code;
         Sheet = sheet;
         ChangedAt = clock.GetUtcNow();
         Raise(new StockItemChanged(Id.Value, before, sheet, actor) { OccurredAt = ChangedAt });
         return true;
+    }
+
+    /// <summary>Remembers that the item has had stock.</summary>
+    public void MarkStocked(TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        StockedSince ??= clock.GetUtcNow();
     }
 
     /// <summary>Takes the item out of the list; false when it already is.</summary>

@@ -15,6 +15,8 @@ public sealed class InventoryModule : IModule
 
     public IReadOnlyList<PermissionDefinition> Permissions => InventoryPermissions.All;
 
+    public IReadOnlyList<SensitiveFieldDefinition> SensitiveFields => InventoryPermissions.SensitiveFields;
+
     public void AddServices(IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -32,5 +34,6 @@ public sealed class InventoryModule : IModule
     {
         WarehouseEndpoints.Map(endpoints);
         ItemEndpoints.Map(endpoints);
+        StockEndpoints.Map(endpoints);
     }
 }
