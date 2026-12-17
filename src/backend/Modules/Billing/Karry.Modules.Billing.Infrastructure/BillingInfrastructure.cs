@@ -22,6 +22,8 @@ public static class BillingInfrastructure
         services.AddSingleton<IEntitlementCache>(sp => sp.GetRequiredService<EntitlementCacheGenerations>());
         services.AddScoped<BuildingBlocks.Entitlements.IEntitlementResolver, EntitlementResolver>();
         services.AddScoped<IUsageStore, UsageStore>();
+        services.AddScoped<IUpgradeRequestStore, UpgradeRequestStore>();
+        services.AddScoped<UpgradeRequests>();
         services.AddScoped<UsageMeter>();
         services.AddScoped<BuildingBlocks.Entitlements.ILimitGuard, LimitGuard>();
         services.AddMetrics();

@@ -31,6 +31,8 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
 
     public DbSet<UsageSnapshot> UsageSnapshots => Set<UsageSnapshot>();
 
+    public DbSet<UpgradeRequest> UpgradeRequests => Set<UpgradeRequest>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -94,6 +96,8 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             invoice.Ignore(i => i.AggregateKey);
         });
 
+        ConfigureUpgradeRequests(modelBuilder);
+
         modelBuilder.Entity<UsageSnapshot>(snapshot =>
         {
             snapshot.ToTable("usage_snapshots");
@@ -102,6 +106,18 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
             snapshot.Ignore(s => s.State);
         });
     }
+
+    private static void ConfigureUpgradeRequests(ModelBuilder modelBuilder) =>
+        modelBuilder.Entity<UpgradeRequest>(request =>
+        {
+            request.ToTable("upgrade_requests");
+            request.HasKey(r => r.Id);
+            request.Property(r => r.Id).HasConversion(id => id.Value, value => new UpgradeRequestId(value)).ValueGeneratedNever();
+            request.Property(r => r.Feature).HasMaxLength(UpgradeRequest.FeatureMaxLength);
+            request.HasIndex(r => new { r.TenantId, r.Feature }).IsUnique().HasFilter("closed_at IS NULL");
+            request.Ignore(r => r.DomainEvents);
+            request.Ignore(r => r.AggregateKey);
+        });
 
     /// <summary>Immutable values (a published plan version, a terms record): a change replaces the value, so references compare.</summary>
     private static ValueComparer<T> Immutable<T>()

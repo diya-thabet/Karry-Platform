@@ -68,6 +68,8 @@ public sealed class EndpointAuthorizationTests
         ["ListTenantInvoices"] = "Platform operators only (policy platform-operator): a tenant's subscription and invoices, managed by Karry staff.",
         ["RecordTenantInvoice"] = "Platform operators only (policy platform-operator): a tenant's subscription and invoices, managed by Karry staff.",
         ["PayTenantInvoice"] = "Platform operators only (policy platform-operator): a tenant's subscription and invoices, managed by Karry staff.",
+        ["ListUpgradeLeads"] = "Platform operators only (policy platform-operator): upgrade requests are Karry sales' leads (US-P4-GRW-01 AC2).",
+        ["CloseUpgradeRequest"] = "Platform operators only (policy platform-operator): upgrade requests are Karry sales' leads (US-P4-GRW-01 AC2).",
         ["ListFlags"] = "Platform operators only (policy platform-operator): flag values platform-wide and per tenant, set by Karry staff (ADR-0019).",
         ["SetPlatformFlag"] = "Platform operators only (policy platform-operator): flag values platform-wide and per tenant, set by Karry staff (ADR-0019).",
         ["ListTenantFlags"] = "Platform operators only (policy platform-operator): flag values platform-wide and per tenant, set by Karry staff (ADR-0019).",

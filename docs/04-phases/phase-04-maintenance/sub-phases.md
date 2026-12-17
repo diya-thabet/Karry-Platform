@@ -54,6 +54,7 @@ None of these blocks the Phase 4 build. Each stays open until someone does it.
 | C-35 | Criticality filter of the maintenance overview (ANA-02 AC2) | When machines carry a criticality |
 | C-34 | PM compliance % (ANA-02 AC1) | When a plan's work order carries a due date |
 | — | Owner or expert check of the golden set of `kpi-1`; mutation score of the grouping rule, at least 75 % | The pilot's planner; P4.12 |
+| C-38 | Who is told of a new upgrade request (the events are raised; nothing is sent) | Owner |
 | C-32 | Signed verification on the portal, if it needs a trust-layer decision | P4.7 slice 7 |
 | C-31 | Assigned-only mechanics on the tablet | When a company asks |
 | C-30 | A downtime event from the breakdown flag | P4.8 |

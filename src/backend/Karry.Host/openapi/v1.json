@@ -3440,6 +3440,184 @@
         }
       }
     },
+    "/api/v1/billing/upgrade-requests": {
+      "get": {
+        "tags": [
+          "UpgradeRequestEndpoints"
+        ],
+        "operationId": "ListUpgradeRequests",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeRequestList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "UpgradeRequestEndpoints"
+        ],
+        "operationId": "RequestUpgrade",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestUpgrade"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/upgrade-leads": {
+      "get": {
+        "tags": [
+          "UpgradeRequestEndpoints"
+        ],
+        "operationId": "ListUpgradeLeads",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeLeadList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/tenants/{tenantId}/upgrade-requests/{requestId}/close": {
+      "post": {
+        "tags": [
+          "UpgradeRequestEndpoints"
+        ],
+        "operationId": "CloseUpgradeRequest",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpgradeRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/billing/tenants/{tenantId}/subscription": {
       "get": {
         "tags": [
@@ -27384,6 +27562,20 @@
           }
         }
       },
+      "RequestUpgrade": {
+        "required": [
+          "feature"
+        ],
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RequestWorkInput": {
         "type": "object",
         "properties": {
@@ -30429,6 +30621,83 @@
         },
         "description": "New settings, every field given (a full replacement)."
       },
+      "UpgradeLead": {
+        "required": [
+          "tenantId",
+          "company",
+          "request"
+        ],
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/UpgradeRequestResponse"
+          }
+        }
+      },
+      "UpgradeLeadList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpgradeLead"
+            }
+          }
+        }
+      },
+      "UpgradeRequestList": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpgradeRequestResponse"
+            }
+          }
+        }
+      },
+      "UpgradeRequestResponse": {
+        "required": [
+          "id",
+          "feature",
+          "requestedAt",
+          "closedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "feature": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "UploadBatch": {
         "required": [
           "commands"
@@ -31455,6 +31724,9 @@
     },
     {
       "name": "BillingModule"
+    },
+    {
+      "name": "UpgradeRequestEndpoints"
     },
     {
       "name": "FlagsModule"

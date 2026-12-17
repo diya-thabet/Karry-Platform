@@ -253,6 +253,45 @@ public sealed class SubscriptionApiTests(BillingHost host) : IClassFixture<Billi
         (await Json(response)).GetProperty("code").GetString().Should().Be("request.if_match_invalid");
     }
 
+    [Fact]
+    [Trait("Story", "US-P4-GRW-01")]
+    [Trait("TestCase", "TC-P4-GRW-001")]
+    public async Task A_Starter_company_asks_for_maintenance_once_and_an_operator_sees_and_closes_the_request()
+    {
+        var tenant = await ProvisionAsync();
+        var token = TestTokens.ForTenant(tenant);
+        (await AskAsync(tenant, Maintenance)).StatusCode.Should().Be(HttpStatusCode.Conflict, "the Professional trial already includes it");
+        await SendAsync(HttpMethod.Put, $"/api/v1/billing/tenants/{tenant}/subscription", body: new { planCode = "starter", period = "monthly", sites = 1, extraAssets = 0 });
+
+        var first = await Json(await AskAsync(tenant, Maintenance));
+        var again = await Json(await AskAsync(tenant, Maintenance));
+
+        again.GetProperty("id").GetGuid().Should().Be(first.GetProperty("id").GetGuid(), "one open request per feature");
+        (await AskAsync(tenant, new { feature = "teleport" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await LedgerCountAsync(tenant, "billing.upgrade_requested.v1")).Should().Be(1);
+        (await LeadsOfAsync(tenant)).Should().ContainSingle();
+        (await SendAsync(HttpMethod.Get, "/api/v1/billing/upgrade-leads", token)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var close = $"/api/v1/billing/tenants/{tenant}/upgrade-requests/{first.GetProperty("id").GetGuid()}/close";
+        var closed = await SendAsync(HttpMethod.Post, close, body: new { });
+
+        closed.StatusCode.Should().Be(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync(Ct));
+        (await LeadsOfAsync(tenant)).Should().BeEmpty();
+        var mine = await Json(await SendAsync(HttpMethod.Get, "/api/v1/billing/upgrade-requests", token));
+        mine.GetProperty("items")[0].GetProperty("closedAt").ValueKind.Should().Be(JsonValueKind.String);
+        (await Json(await AskAsync(tenant, Maintenance))).GetProperty("id").GetGuid()
+            .Should().NotBe(first.GetProperty("id").GetGuid(), "a closed request does not block a new one");
+    }
+
+    private static readonly object Maintenance = new { feature = "maintenance" };
+
+    private Task<HttpResponseMessage> AskAsync(Guid tenant, object body) =>
+        SendAsync(HttpMethod.Post, "/api/v1/billing/upgrade-requests", TestTokens.ForTenant(tenant), body);
+
+    private async Task<IReadOnlyList<JsonElement>> LeadsOfAsync(Guid tenant) =>
+        [.. (await Json(await SendAsync(HttpMethod.Get, "/api/v1/billing/upgrade-leads"))).GetProperty("items").EnumerateArray()
+            .Where(lead => lead.GetProperty("tenantId").GetGuid() == tenant)];
+
     private static object Terms(int sites) => new { planCode = "business", period = "annual", sites, extraAssets = 0 };
 
     private async Task<Guid> ProvisionAsync()
