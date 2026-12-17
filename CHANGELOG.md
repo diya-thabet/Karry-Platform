@@ -12,6 +12,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- A company can keep its list of stock items through the API: code, name, unit, packs, part numbers and how each is
+  followed (#531). There is no screen for it yet.
 - A company can keep its list of stores through the API: central, site and workshop stores, each on a site, limited
   by the plan (#530). There is no screen for it yet.
 - Help articles for maintenance, in French and English: report a breakdown, do a repair from the tablet, plan and

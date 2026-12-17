@@ -18,7 +18,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | # | Sub-phase | Status | Notes |
 |---|---|---|---|
 | P5.0 | Entry, carry-overs, order | ✅ | #529 |
-| P5.1 | Warehouses and items | 🟡 | [slice plan](p5.1-plan.md), [ADR-0056](../../adr/0056-inventory.md): stores through the API (#530) |
+| P5.1 | Warehouses and items | 🟡 | [slice plan](p5.1-plan.md), [ADR-0056](../../adr/0056-inventory.md): stores (#530) and items (#531) through the API |
 | P5.2 | Stock ledger and receipts | ⬜ | |
 | P5.3 | Issues, returns, adjustments | ⬜ | |
 | P5.4 | Store tablet offline | ⬜ | |

@@ -1,8 +1,11 @@
+using System.Text.Json;
 using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.Inventory.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Karry.Modules.Inventory.Infrastructure;
 
@@ -15,11 +18,37 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<Warehouse> Warehouses => Set<Warehouse>();
 
+    public DbSet<StockItem> Items => Set<StockItem>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.Entity<Warehouse>(MapWarehouse);
+        modelBuilder.Entity<StockItem>(MapItem);
     }
+
+    private static void MapItem(EntityTypeBuilder<StockItem> item)
+    {
+        item.ToTable("items");
+        item.HasKey(i => i.Id);
+        item.Property(i => i.Id).HasConversion(id => id.Value, value => new StockItemId(value)).ValueGeneratedNever();
+        item.Property(i => i.Code).HasMaxLength(ItemSheet.CodeMaxLength);
+        item.HasIndex(i => new { i.TenantId, i.Code }).IsUnique();
+        item.Property(i => i.Sheet).HasColumnType("jsonb").HasConversion(SheetConverter, SheetComparer);
+        item.Property(i => i.Version).IsRecordVersion();
+        item.Ignore(i => i.DomainEvents);
+        item.Ignore(i => i.AggregateKey);
+    }
+
+    /// <summary>The sheet is one JSON document, read and written whole; decimals stay exact in <c>jsonb</c>.</summary>
+    private static readonly ValueConverter<ItemSheet, string> SheetConverter = new(sheet => Write(sheet), json => Read(json));
+
+    private static readonly ValueComparer<ItemSheet> SheetComparer = new(
+        (a, b) => Write(a!) == Write(b!), sheet => Write(sheet).GetHashCode(StringComparison.Ordinal), sheet => Read(Write(sheet)));
+
+    private static string Write(ItemSheet sheet) => JsonSerializer.Serialize(sheet);
+
+    private static ItemSheet Read(string json) => JsonSerializer.Deserialize<ItemSheet>(json) ?? throw new InvalidOperationException("An empty item sheet.");
 
     private static void MapWarehouse(EntityTypeBuilder<Warehouse> store)
     {
