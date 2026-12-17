@@ -3,9 +3,14 @@ using Karry.Modules.Organization.Contracts;
 namespace Karry.Modules.Inventory.Tests;
 
 /// <summary>The sites the tests declare.</summary>
-public sealed class FakeSites : ISiteDirectory
+public sealed class FakeSites : ISiteDirectory, ISiteCurrencies
 {
+    public Task<string?> OfSiteAsync(Guid siteId, CancellationToken cancellationToken) => Task.FromResult(Currencies.GetValueOrDefault(siteId));
+
     private readonly Dictionary<Guid, bool> archived = [];
+
+    /// <summary>The currency of a site that has its own.</summary>
+    public Dictionary<Guid, string> Currencies { get; } = [];
 
     public Guid Add(bool isArchived = false)
     {

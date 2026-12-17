@@ -7,7 +7,7 @@ namespace Karry.Modules.Inventory.Application;
 /// <summary>Labels to print in this order on A4 sheets; a repeated item gets as many labels, <c>Skip</c> leaves places empty.</summary>
 public sealed record ItemLabelInput(IReadOnlyList<Guid>? ItemIds, int? Skip);
 
-/// <summary>The QR labels stuck where items are kept (US-P5-INV-02 AC2, ADR-0056 §9).</summary>
+/// <summary>The QR labels stuck where items are kept (US-P5-INV-02 AC2, ADR-0056 §11).</summary>
 public sealed class ItemLabels(IStockItemStore store)
 {
     /// <summary>Says "item": a machine's label starts <c>KRY1:</c>, so neither is read as the other.</summary>

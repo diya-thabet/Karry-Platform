@@ -1,0 +1,52 @@
+---
+title: "ADR-0057: The stock ledger and weighted average cost"
+area: adr
+tags: [adr, phase-5, p5-2, inventory, stock, ledger, costing]
+source: "US-P5-INV-03, 04, 08; computational engines §10.9"
+status: proposed
+last_updated: 2026-12-17
+---
+
+# ADR-0057: The stock ledger and weighted average cost
+
+> [Docs index](../README.md) › [ADRs](README.md) · [ADR-0056](0056-inventory.md) · [P5.2 plan](../04-phases/phase-05-inventory-warehouses/p5.2-plan.md)
+
+- **Status:** Proposed (2026-12-17, P5.2)
+
+## Context
+
+Stock on hand must equal the sum of what moved (INV-08), and every movement carries a cost, so that issues, variances
+and transfers can be valued. Sites may use a currency other than the company's.
+
+## Decision
+
+1. **Every movement is an entry** in `inventory.stock_entries`: store, item, quantity (positive in, negative out),
+   base unit, value, currency, and the document that caused it. Entries are append-only: the database refuses to change
+   or delete one. A mistake is corrected by another movement.
+2. **A balance per item and store** holds quantity and value. It is changed in the same transaction as the entries, and
+   is what the entries add up to, exactly, for both.
+3. **Value is the number that is kept; average cost is value ÷ quantity**, shown to four decimals. Nothing is
+   recomputed from a rounded average, so no cent drifts. A movement out takes value in proportion to quantity, and the
+   one that empties a balance takes all the value left.
+4. **The average is per item and per store**, never company-wide: two stores may be in different currencies. A store's
+   currency is its site's, else the company's. A balance keeps the currency it started with; a receipt in another one
+   is refused. A transfer (P5.5) moves quantity and value out at the sender's average, into the receiver's.
+5. **A balance never goes below zero.** The database holds this. An offline issue that finds too little (P5.4) is
+   kept as an exception for a person to settle, and is not posted as a negative entry.
+6. **Quantities** are in the item's base unit, to three decimals. A receipt line may be given in one of the item's
+   packs; the pack's factor turns it into base units, and the value is the number of packs times the price of one.
+7. **An item's unit and tracking are fixed once it has had stock.** The item records when; changing either is then
+   refused, from the screen and from the Excel import.
+8. **Posting is one at a time per company** (a transaction lock), so two receipts cannot both start from the same balance,
+   receipt numbers (`GR-2026-0001`) stay apart and postings cannot deadlock.
+9. **Portal movements are recorded with the person's account** and their ledger entry. The signature of a person on a
+   device comes with the store tablet (P5.4, C-44), as for the other signed records.
+10. **Costs are a sensitive field** (`inventory.stock.cost`): administrators, finance, site managers and storekeepers
+    write them, executives and planners read them, anyone else sees none. The price typed on a receipt is not checked
+    against the field: the permission to receive into that store covers it.
+
+## Consequences
+
+The balance is a cache of the entries; a job compares the two and reports a difference (INV-08 AC2). Correcting a
+wrong receipt needs the adjustment of P5.3. A company that wants one average over all its stores has to compute it in a
+report.

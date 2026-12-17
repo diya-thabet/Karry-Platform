@@ -9,7 +9,7 @@ namespace Karry.Modules.Inventory.Infrastructure;
 
 public static class InventoryInfrastructure
 {
-    /// <summary>Storage and operations of the stores and items; needs Organization's <c>ISiteDirectory</c>, Identity's <c>IUserNames</c> and the plan resolver.</summary>
+    /// <summary>Storage and operations of the stores and items; needs Organization's <c>ISiteDirectory</c>, Tenancy's <c>ITenantDirectory</c>, Identity's <c>IUserNames</c> and the plan resolver.</summary>
     public static IServiceCollection AddInventoryInfrastructure(this IServiceCollection services, string connectionString)
     {
         services.TryAddSingleton(TimeProvider.System);
@@ -24,6 +24,10 @@ public static class InventoryInfrastructure
         services.AddScoped<IStockItemStore, StockItemStore>();
         services.AddScoped<ItemCatalog>();
         services.AddScoped<ItemLabels>();
+        services.AddScoped<IStockStore, StockStore>();
+        services.AddScoped<StockDirectory>();
+        services.AddScoped<StockAccess>();
+        services.AddScoped<StockReceiving>();
         services.AddScoped<IImportTarget, ItemImport>();
         return services;
     }

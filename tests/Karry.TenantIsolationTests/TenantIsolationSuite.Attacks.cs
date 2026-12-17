@@ -70,6 +70,7 @@ public sealed partial class TenantIsolationSuite
         ["warehouseId"] = host.AWarehouse.ToString(),
         ["dutyId"] = host.AKeeperDuty.ToString(),
         ["stockItemId"] = host.AStockItem.ToString(),
+        ["receiptId"] = host.AReceipt.ToString(),
         ["installationId"] = host.AInstallation.ToString(),
         ["alertId"] = host.AAlert.ToString(),
         ["workOrderId"] = host.AWorkOrder.ToString(),

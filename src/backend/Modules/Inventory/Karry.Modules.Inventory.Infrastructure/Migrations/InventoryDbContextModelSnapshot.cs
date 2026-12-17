@@ -116,6 +116,187 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("processed_messages", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.GoodsReceipt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Header")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("header");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<string>("PostedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("posted_by");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goods_receipts");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_goods_receipts_tenant_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "PostedAt")
+                        .HasDatabaseName("ix_goods_receipts_tenant_id_warehouse_id_posted_at");
+
+                    b.HasIndex("TenantId", "Year", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_goods_receipts_tenant_id_year_sequence");
+
+                    b.ToTable("goods_receipts", "inventory");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockBalance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("unit");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("value");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_balances");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_stock_balances_tenant_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_balances_tenant_id_warehouse_id_item_id");
+
+                    b.ToTable("stock_balances", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_balances_quantity", "quantity >= 0");
+
+                            t.HasCheckConstraint("ck_stock_balances_value", "value >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DocumentKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("document_kind");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("unit");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("value");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_entries");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_stock_entries_tenant_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "ItemId", "PostedAt")
+                        .HasDatabaseName("ix_stock_entries_tenant_id_warehouse_id_item_id_posted_at");
+
+                    b.ToTable("stock_entries", "inventory");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -144,6 +325,10 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("sheet");
+
+                    b.Property<DateTimeOffset?>("StockedSince")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stocked_since");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")

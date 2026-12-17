@@ -12,6 +12,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- Goods can be received into a store through the API (#537): each store then knows what it holds and what it is worth,
+  at a weighted average cost. An item that has had stock keeps its unit.
 - QR labels for stock items, printed on the same A4 sheets as the machines’, from the item list or one item (#536).
 - Stock items have their own screens in the portal: find one by code, name or part number, add it with its part numbers
   and packs, change it, archive it (#535).

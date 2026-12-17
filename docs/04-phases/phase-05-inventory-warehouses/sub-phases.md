@@ -47,7 +47,9 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-40 | KPI golden figures and drafted part lives not checked by an expert | The pilot planner |
 | C-41 | The tie-break between two items due the same day in a grouped stop is untested (#525) | A test |
 | C-42 | Any person of the company can be named a store's keeper: nothing checks that they are active or may see that store | Decide with the store tablet (P5.4) |
-| C-43 | Printed labels (machines and items) have Latin letters only: an Arabic or N’Ko name prints as question marks (ADR-0056 §9) | Embed a font in the label sheets, before an Arabic-speaking pilot prints |
+| C-43 | Printed labels (machines and items) have Latin letters only: an Arabic or N’Ko name prints as question marks (ADR-0056 §11) | Embed a font in the label sheets, before an Arabic-speaking pilot prints |
+| C-44 | Stock movements made in the portal are not signed on a device (ADR-0057 §9) | The store tablet (P5.4) |
+| C-45 | A receipt has no photos and does not close a procurement alert (INV-04 AC1, AC3) | With replenishment (P5.8) |
 
 ## 1. What already exists
 
