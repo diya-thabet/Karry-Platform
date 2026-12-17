@@ -42,6 +42,7 @@ export const recordTypes = [
   "sales_settings",
   "scale_ticket",
   "site",
+  "stock_item",
   "subscription",
   "support_consent",
   "support_session",

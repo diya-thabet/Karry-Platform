@@ -363,7 +363,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 
 - **P5.0** (#529): order and carried list. **P5.1 slice 1** (#530): new `Inventory` module, stores through the API, [ADR-0056](../adr/0056-inventory.md) (proposed).
 - **Known gap:** the one-store-per-site rule is checked before saving, not by the database, so two creates at the same moment could both pass on a Starter plan.
-- **Next:** slice 2, the item master ([slice plan](../04-phases/phase-05-inventory-warehouses/p5.1-plan.md)).
+- **Slice 2** (#531): the item list through the API. The unit and tracking can still be changed; P5.2 must forbid it once an item has stock.
+- **Next:** slice 3, import and storekeepers ([slice plan](../04-phases/phase-05-inventory-warehouses/p5.1-plan.md)).
 
 ### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
 

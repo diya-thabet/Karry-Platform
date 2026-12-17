@@ -28,5 +28,9 @@ public sealed class InventoryModule : IModule
         services.AddInventoryInfrastructure(connectionString);
     }
 
-    public void MapEndpoints(IEndpointRouteBuilder endpoints) => WarehouseEndpoints.Map(endpoints);
+    public void MapEndpoints(IEndpointRouteBuilder endpoints)
+    {
+        WarehouseEndpoints.Map(endpoints);
+        ItemEndpoints.Map(endpoints);
+    }
 }
