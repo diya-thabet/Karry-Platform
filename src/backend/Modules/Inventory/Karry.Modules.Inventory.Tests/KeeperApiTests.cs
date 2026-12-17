@@ -25,6 +25,10 @@ public sealed class KeeperApiTests(InventoryHost host) : IClassFixture<Inventory
         await OkAsync(HttpMethod.Post, store, admin, new { userId = awa, from = "2026-07-01", to = "2026-07-31" });
         var listed = (await OkAsync(HttpMethod.Get, store, admin)).GetProperty("items").EnumerateArray().ToList();
 
+        var offered = (await OkAsync(HttpMethod.Get, store.Replace("/keepers", "/keeper-candidates", StringComparison.Ordinal), admin))
+            .GetProperty("items").EnumerateArray().Select(p => p.GetProperty("name").GetString()).ToList();
+
+        offered.Should().Contain(["Awa Traoré", "Moussa Keïta"]);
         ended.GetProperty("to").GetString().Should().Be("2026-06-30");
         listed.Select(k => (k.GetProperty("name").GetString(), k.GetProperty("from").GetString())).Should().Equal(
             ("Awa Traoré", "2026-07-01"), ("Moussa Keïta", "2026-03-01"), ("Awa Traoré", "2026-01-01"));

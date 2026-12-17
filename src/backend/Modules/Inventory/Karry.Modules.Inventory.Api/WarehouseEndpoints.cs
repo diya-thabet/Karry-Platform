@@ -69,6 +69,9 @@ internal static class WarehouseEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("ListWarehouseKeepers");
 
+        Managed(endpoints.MapGet(One + "/keeper-candidates", ListCandidatesAsync), "ListWarehouseKeeperCandidates")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         Managed(endpoints.MapPost(Keepers, AssignKeeperAsync), "AssignWarehouseKeeper")
             .RequireIdempotencyKey()
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -131,6 +134,13 @@ internal static class WarehouseEndpoints
             : result.Error.ToProblem();
     }
 
+    private static async Task<Results<Ok<KeeperCandidateListResponse>, ProblemHttpResult>> ListCandidatesAsync(
+        Guid warehouseId, [FromServices] KeeperRegister register, CancellationToken cancellationToken)
+    {
+        var result = await register.CandidatesAsync(new WarehouseId(warehouseId), cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? TypedResults.Ok(new KeeperCandidateListResponse(result.Value)) : result.Error.ToProblem();
+    }
+
     private static async Task<Results<Ok<KeeperResponse>, ProblemHttpResult>> AssignKeeperAsync(
         Guid warehouseId, KeeperRequest request, [FromServices] KeeperRegister register, CancellationToken cancellationToken) =>
         Answer(await register.AssignAsync(new WarehouseId(warehouseId), request, cancellationToken).ConfigureAwait(false));
@@ -150,6 +160,8 @@ internal sealed record KeeperRoute([FromRoute] Guid WarehouseId, [FromRoute] Gui
 public sealed record DutyEndRequest(DateOnly LastDay);
 
 public sealed record KeeperListResponse(IReadOnlyList<KeeperResponse> Items);
+
+public sealed record KeeperCandidateListResponse(IReadOnlyList<KeeperCandidate> Items);
 
 public sealed record KeeperResponse
 {

@@ -30,6 +30,15 @@ internal sealed class UserNames(IdentityDbContext db) : IUserNames, IUserRoster
         return people;
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string>> ActiveByIdAsync(CancellationToken cancellationToken)
+    {
+        var people = await db.Users.AsNoTracking()
+            .Where(u => u.Status == Domain.UserStatus.Active)
+            .Select(u => new { u.Id, u.FirstName, u.LastName })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return people.ToDictionary(p => p.Id.Value, p => $"{p.FirstName} {p.LastName}");
+    }
+
     public async Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(subjects);

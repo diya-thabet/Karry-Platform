@@ -15,4 +15,10 @@ public interface IUserRoster
     /// <see cref="INoticeAudiences.UserIdOfAsync"/> and the access lookup like a sign-in subject does.
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> PlannableAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Full name by user ID of everyone still active, with a sign-in or only an employee ID: for records that name people
+    /// by user ID, such as who keeps a store.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, string>> ActiveByIdAsync(CancellationToken cancellationToken);
 }

@@ -12,6 +12,9 @@ export type ShiftPattern = components["schemas"]["ShiftPatternResponse"];
 export type NonWorkingDay = components["schemas"]["NonWorkingDayResponse"];
 export type ShiftInstance = components["schemas"]["ShiftInstanceResponse"];
 export type Material = components["schemas"]["MaterialResponse"];
+export type Store = components["schemas"]["WarehouseResponse"];
+export type Keeper = components["schemas"]["KeeperResponse"];
+export type KeeperCandidate = components["schemas"]["KeeperCandidate"];
 export type IntegrityRule = components["schemas"]["RuleResponse"];
 export type IntegrityFlag = components["schemas"]["IntegrityFlagResponse"];
 export type PolicyVersion = components["schemas"]["ReviewPolicyVersionResponse"];
@@ -139,6 +142,10 @@ export interface FakeApiOptions {
   quotes?: Record<string, PriceQuote>;
   /** Materials of `GET /materials` (default: none). */
   materials?: Material[];
+  /** Stores, who keeps each (by store ID) and the people offered as keepers. */
+  stores?: Store[];
+  keepers?: Record<string, Keeper[]>;
+  keeperCandidates?: KeeperCandidate[];
   /** Parts of the maintenance catalogue (default: none). */
   parts?: components["schemas"]["ComponentTypeResponse"][];
   /** The parts on the machines, and whether costs may be entered. */

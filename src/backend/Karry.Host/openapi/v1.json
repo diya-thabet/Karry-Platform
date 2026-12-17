@@ -5707,6 +5707,67 @@
         }
       }
     },
+    "/api/v1/inventory/warehouses/{warehouseId}/keeper-candidates": {
+      "get": {
+        "tags": [
+          "WarehouseEndpoints"
+        ],
+        "operationId": "ListWarehouseKeeperCandidates",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeeperCandidateListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inventory/warehouses/{warehouseId}/keepers/{dutyId}/end": {
       "post": {
         "tags": [
@@ -24407,6 +24468,37 @@
       "JsonNode": { },
       "JsonObject": {
         "type": "object"
+      },
+      "KeeperCandidate": {
+        "required": [
+          "userId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "A person who can be named a keeper."
+      },
+      "KeeperCandidateListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeeperCandidate"
+            }
+          }
+        }
       },
       "KeeperListResponse": {
         "required": [

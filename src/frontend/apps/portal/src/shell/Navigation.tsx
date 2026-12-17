@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ClipboardCheck, ClipboardList, FileText, Home, MapPinned, Scale, Settings, ShieldCheck, Truck, Wrench, type LucideIcon } from "lucide-react";
+import { ClipboardCheck, ClipboardList, FileText, Home, MapPinned, Scale, Settings, ShieldCheck, Truck, Warehouse, Wrench, type LucideIcon } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import { cn } from "@karry/ui";
 import { sections, type SectionKey } from "./sections";
@@ -9,6 +9,7 @@ const icons: Record<SectionKey, LucideIcon> = {
   "portal.nav.sites": MapPinned,
   "portal.nav.assets": Truck,
   "portal.nav.maintenance": Wrench,
+  "portal.nav.stock": Warehouse,
   "portal.nav.weighbridge": Scale,
   "portal.nav.orders": ClipboardList,
   "portal.nav.review": ClipboardCheck,

@@ -18,7 +18,10 @@ public interface IStoreKeeperStore
 }
 
 /// <summary>What the duties are read from and written to.</summary>
-public sealed record KeeperPorts(IStoreKeeperStore Store, IUserNames Names);
+public sealed record KeeperPorts(IStoreKeeperStore Store, IUserNames Names, IUserRoster Roster);
+
+/// <summary>A person who can be named a keeper.</summary>
+public sealed record KeeperCandidate(Guid UserId, string Name);
 
 /// <summary>A duty with the person's name; the name is empty for someone no longer among the company's people.</summary>
 public sealed record NamedKeeper(StoreKeeper Keeper, string Name);
@@ -43,6 +46,20 @@ public sealed class KeeperRegister(WarehouseRegister stores, KeeperPorts ports, 
         var names = await ports.Names.ByIdAsync([.. keepers.Select(k => k.UserId).Distinct()], cancellationToken).ConfigureAwait(false);
         return Result.Success<IReadOnlyList<NamedKeeper>>(
             [.. keepers.OrderByDescending(k => k.FromDay).Select(k => new NamedKeeper(k, names.GetValueOrDefault(k.UserId, string.Empty)))]);
+    }
+
+    /// <summary>The people offered as keepers, by name: asked by those who may name one.</summary>
+    public async Task<Result<IReadOnlyList<KeeperCandidate>>> CandidatesAsync(WarehouseId id, CancellationToken cancellationToken)
+    {
+        var store = await stores.ManagedAsync(id, cancellationToken).ConfigureAwait(false);
+        if (!store.IsSuccess)
+        {
+            return store.Error;
+        }
+
+        var people = await ports.Roster.ActiveByIdAsync(cancellationToken).ConfigureAwait(false);
+        return Result.Success<IReadOnlyList<KeeperCandidate>>(
+            [.. people.OrderBy(p => p.Value, StringComparer.OrdinalIgnoreCase).Select(p => new KeeperCandidate(p.Key, p.Value))]);
     }
 
     public async Task<Result<NamedKeeper>> AssignAsync(WarehouseId id, KeeperRequest request, CancellationToken cancellationToken)
