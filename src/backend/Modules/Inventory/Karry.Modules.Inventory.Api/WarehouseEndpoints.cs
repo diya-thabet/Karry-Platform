@@ -21,10 +21,13 @@ internal static class WarehouseEndpoints
 
     private const string One = Route + "/{warehouseId:guid}";
 
+    private const string Keepers = One + "/keepers";
+
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         MapReads(endpoints);
         MapWrites(endpoints);
+        MapKeepers(endpoints);
     }
 
     private static void MapReads(IEndpointRouteBuilder endpoints)
@@ -55,6 +58,24 @@ internal static class WarehouseEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         Managed(endpoints.MapPost(One + "/restore", RestoreAsync), "RestoreWarehouse")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    private static void MapKeepers(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet(Keepers, ListKeepersAsync)
+            .RequirePermission(InventoryPermissions.StoresRead)
+            .RequiresFeature(Features.Inventory)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("ListWarehouseKeepers");
+
+        Managed(endpoints.MapPost(Keepers, AssignKeeperAsync), "AssignWarehouseKeeper")
+            .RequireIdempotencyKey()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        Managed(endpoints.MapPost(Keepers + "/{dutyId:guid}/end", EndKeeperAsync), "EndWarehouseKeeper")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
@@ -100,6 +121,60 @@ internal static class WarehouseEndpoints
 
     private static async Task<Results<Ok<WarehouseResponse>, ProblemHttpResult>> RestoreAsync([AsParameters] WarehouseCall call) =>
         call.Answer(await call.Register.RestoreAsync(call.Id, call.Aborted).ConfigureAwait(false));
+
+    private static async Task<Results<Ok<KeeperListResponse>, ProblemHttpResult>> ListKeepersAsync(
+        Guid warehouseId, [FromServices] KeeperRegister register, CancellationToken cancellationToken)
+    {
+        var result = await register.ListAsync(new WarehouseId(warehouseId), cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess
+            ? TypedResults.Ok(new KeeperListResponse([.. result.Value.Select(KeeperResponse.Of)]))
+            : result.Error.ToProblem();
+    }
+
+    private static async Task<Results<Ok<KeeperResponse>, ProblemHttpResult>> AssignKeeperAsync(
+        Guid warehouseId, KeeperRequest request, [FromServices] KeeperRegister register, CancellationToken cancellationToken) =>
+        Answer(await register.AssignAsync(new WarehouseId(warehouseId), request, cancellationToken).ConfigureAwait(false));
+
+    private static async Task<Results<Ok<KeeperResponse>, ProblemHttpResult>> EndKeeperAsync(
+        [AsParameters] KeeperRoute duty, DutyEndRequest request, [FromServices] KeeperRegister register, CancellationToken cancellationToken) =>
+        Answer(await register.EndAsync(new WarehouseId(duty.WarehouseId), duty.DutyId, request.LastDay, cancellationToken).ConfigureAwait(false));
+
+    private static Results<Ok<KeeperResponse>, ProblemHttpResult> Answer(Result<NamedKeeper> result) =>
+        result.IsSuccess ? TypedResults.Ok(KeeperResponse.Of(result.Value)) : result.Error.ToProblem();
+}
+
+/// <summary>Which duty of which store.</summary>
+internal sealed record KeeperRoute([FromRoute] Guid WarehouseId, [FromRoute] Guid DutyId);
+
+/// <summary>The last day of a duty.</summary>
+public sealed record DutyEndRequest(DateOnly LastDay);
+
+public sealed record KeeperListResponse(IReadOnlyList<KeeperResponse> Items);
+
+public sealed record KeeperResponse
+{
+    public required Guid Id { get; init; }
+
+    public required Guid UserId { get; init; }
+
+    public required string Name { get; init; }
+
+    public required DateOnly From { get; init; }
+
+    public DateOnly? To { get; init; }
+
+    public static KeeperResponse Of(NamedKeeper named)
+    {
+        ArgumentNullException.ThrowIfNull(named);
+        return new()
+        {
+            Id = named.Keeper.Id,
+            UserId = named.Keeper.UserId,
+            Name = named.Name,
+            From = named.Keeper.FromDay,
+            To = named.Keeper.ToDay,
+        };
+    }
 }
 
 /// <summary>A call about one store.</summary>

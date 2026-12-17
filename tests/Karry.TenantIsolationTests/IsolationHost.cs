@@ -57,6 +57,7 @@ public sealed class IsolationHost : IAsyncLifetime
         AComponentType = await SeedComponentTypeAsync();
         // Inventory (P5.1): a store of A on its site, to read, change, archive or restore.
         AWarehouse = await SeedWarehouseAsync();
+        AKeeperDuty = await SeedKeeperAsync();
         AStockItem = await SeedStockItemAsync();
         // Sales (P3.1): a customer of A with a credit limit, to read, change, block or unblock.
         ACustomer = await SeedCustomerAsync();
@@ -167,6 +168,8 @@ public sealed class IsolationHost : IAsyncLifetime
     public Guid AComponentType { get; private set; }
 
     public Guid AWarehouse { get; private set; }
+
+    public Guid AKeeperDuty { get; private set; }
 
     public Guid AStockItem { get; private set; }
 
@@ -602,6 +605,12 @@ public sealed class IsolationHost : IAsyncLifetime
             INSERT INTO inventory.warehouses (id, tenant_id, site_id, name, name_key, kind, status, created_at, changed_at)
             VALUES ($1, $2, $3, 'Alphastore', 'ALPHASTORE', 'Site', 'Active', now(), now())
             """, A.Id, ASite);
+
+    private Task<Guid> SeedKeeperAsync() => InsertAsync(
+            """
+            INSERT INTO inventory.warehouse_keepers (id, tenant_id, warehouse_id, user_id, from_day)
+            VALUES ($1, $2, $3, gen_random_uuid(), current_date)
+            """, A.Id, AWarehouse);
 
     private Task<Guid> SeedStockItemAsync() => InsertAsync(
             """

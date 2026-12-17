@@ -168,6 +168,47 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("items", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.StoreKeeper", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("FromDay")
+                        .HasColumnType("date")
+                        .HasColumnName("from_day");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateOnly?>("ToDay")
+                        .HasColumnType("date")
+                        .HasColumnName("to_day");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_warehouse_keepers");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_warehouse_keepers_tenant_id");
+
+                    b.HasIndex("TenantId", "UserId")
+                        .HasDatabaseName("ix_warehouse_keepers_tenant_id_user_id");
+
+                    b.HasIndex("TenantId", "WarehouseId")
+                        .HasDatabaseName("ix_warehouse_keepers_tenant_id_warehouse_id");
+
+                    b.ToTable("warehouse_keepers", "inventory");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.Warehouse", b =>
                 {
                     b.Property<Guid>("Id")

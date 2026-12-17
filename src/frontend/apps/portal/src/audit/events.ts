@@ -88,6 +88,8 @@ export const eventTypes = [
   "inventory.warehouse_changed.v1",
   "inventory.warehouse_created.v1",
   "inventory.warehouse_restored.v1",
+  "inventory.warehouse_keeper_assigned.v1",
+  "inventory.warehouse_keeper_ended.v1",
   "maintenance.alert_changed.v1",
   "maintenance.alert_overdue.v1",
   "maintenance.alert_raised.v1",

@@ -98,7 +98,7 @@ public sealed record WarehouseRestored(Guid WarehouseId, string Name, string? Ac
 /// A store of the company (US-P5-INV-01). It stands on one site for good (ADR-0056 §2): its stock will. Tenant-owned
 /// (RLS), archived, never deleted.
 /// </summary>
-public sealed class Warehouse : AggregateRoot<WarehouseId>, ITenantOwned
+public sealed partial class Warehouse : AggregateRoot<WarehouseId>, ITenantOwned
 {
     public static readonly Error IsArchived = Error.Conflict("inventory.warehouse_archived", "An archived store keeps its details; restore it first.");
 

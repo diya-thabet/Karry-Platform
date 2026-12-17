@@ -12,6 +12,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- A store can name who is responsible for it, from which day to which, through the API (#533). A duty is ended, never
+  removed. There is no screen for it yet.
 - Stock items can be loaded from an Excel file under Imports, one row per item, matched by its code (#532).
 - A company can keep its list of stock items through the API: code, name, unit, packs, part numbers and how each is
   followed (#531). There is no screen for it yet.
