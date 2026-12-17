@@ -11,6 +11,7 @@ using Karry.Modules.Identity.Infrastructure;
 using Karry.Modules.Imports.Application;
 using Karry.Modules.Imports.Infrastructure;
 using Karry.Modules.Integrity.Infrastructure;
+using Karry.Modules.Inventory.Infrastructure;
 using Karry.Modules.Maintenance.Infrastructure;
 using Karry.Modules.Materials.Infrastructure;
 using Karry.Modules.Notifications.Infrastructure;
@@ -56,6 +57,7 @@ if (args is ["dispatch-now", ..])
     left += await DrainAsync(once.Services.GetRequiredService<OutboxDispatcher<BillingDbContext>>()).ConfigureAwait(false);
     left += await DrainAsync(once.Services.GetRequiredService<OutboxDispatcher<FlagsDbContext>>()).ConfigureAwait(false);
     left += await DrainAsync(once.Services.GetRequiredService<OutboxDispatcher<OrganizationDbContext>>()).ConfigureAwait(false);
+    left += await DrainAsync(once.Services.GetRequiredService<OutboxDispatcher<InventoryDbContext>>()).ConfigureAwait(false);
     left += await DrainAsync(once.Services.GetRequiredService<OutboxDispatcher<MaintenanceDbContext>>()).ConfigureAwait(false);
     left += await DrainAsync(once.Services.GetRequiredService<OutboxDispatcher<MaterialsDbContext>>()).ConfigureAwait(false);
     left += await DrainAsync(once.Services.GetRequiredService<OutboxDispatcher<FuelDbContext>>()).ConfigureAwait(false);
