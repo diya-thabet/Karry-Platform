@@ -20,6 +20,8 @@ import { LibraryPage } from "./maintenance/LibraryPage";
 import { PartPage } from "./maintenance/PartPage";
 import { PartsPage } from "./maintenance/PartsPage";
 import { MaterialPage, MaterialsPage } from "./materials/MaterialsPages";
+import { ItemPage } from "./stock/ItemPage";
+import { ItemsPage } from "./stock/ItemsPage";
 import { StorePage } from "./stock/StorePage";
 import { StoresPage } from "./stock/StoresPage";
 import { CustomerPage, CustomersPage, PriceListsPage, ProductPage, ProductsPage } from "./sales/SalesPages";
@@ -103,7 +105,7 @@ const operatorCompany = createRoute({
   },
 });
 const routes = sections
-  .filter((section) => !["/", "/settings", "/sites", "/assets", "/audit", "/review", "/reports", "/weighbridge", "/sales/orders", "/maintenance/parts", "/stock/stores"].includes(section.path))
+  .filter((section) => !["/", "/settings", "/sites", "/assets", "/audit", "/review", "/reports", "/weighbridge", "/sales/orders", "/maintenance/parts", "/stock/stores", "/stock/items"].includes(section.path))
   .map((section) => createRoute({ getParentRoute: () => company, path: section.path, component: () => <ComingSoon titleKey={section.key} /> }));
 
 const home = createRoute({ getParentRoute: () => company, path: "/", component: HomePage });
@@ -178,6 +180,16 @@ const oneStore = createRoute({
   component: function OneStore() {
     const { storeId } = oneStore.useParams();
     return <StorePage key={storeId} storeId={storeId} />;
+  },
+});
+const items = createRoute({ getParentRoute: () => company, path: "/stock/items", component: ItemsPage });
+const newItem = createRoute({ getParentRoute: () => company, path: "/stock/items/new", component: () => <ItemPage /> });
+const oneItem = createRoute({
+  getParentRoute: () => company,
+  path: "/stock/items/$itemId",
+  component: function OneItem() {
+    const { itemId } = oneItem.useParams();
+    return <ItemPage key={itemId} itemId={itemId} />;
   },
 });
 const materials = createRoute({ getParentRoute: () => company, path: "/settings/materials", component: MaterialsPage });
@@ -300,7 +312,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, stores, newStore, oneStore, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, alerts, overview, stops, workOrders, newWorkOrder, workOrder, servicePlans, newServicePlan, servicePlan, library, newPart, knownPart,
+        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, stores, newStore, oneStore, items, newItem, oneItem, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, alerts, overview, stops, workOrders, newWorkOrder, workOrder, servicePlans, newServicePlan, servicePlan, library, newPart, knownPart,
       ]),
       operatorArea.addChildren([companies, operatorRoi, operatorCompany]),
     ]),

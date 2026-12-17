@@ -5,10 +5,15 @@ import { useAccess, useApi } from "../app/api";
 export type Store = components["schemas"]["WarehouseResponse"];
 export type Keeper = components["schemas"]["KeeperResponse"];
 export type KeeperCandidate = components["schemas"]["KeeperCandidate"];
+export type Item = components["schemas"]["StockItemResponse"];
+export type ItemInput = components["schemas"]["ItemInput"];
 
 export const InventoryFeature = "inventory";
 export const StoresReadPermission = "inventory.stores.read";
 export const StoresManagePermission = "inventory.stores.manage";
+
+export const ItemsReadPermission = "inventory.items.read";
+export const ItemsManagePermission = "inventory.items.manage";
 
 export const storeKinds = ["site", "central", "workshop"] as const;
 
@@ -33,5 +38,28 @@ export function useRefreshStore() {
   return async (saved: Store) => {
     await queryClient.invalidateQueries({ queryKey: storesKey });
     queryClient.setQueryData(storeKey(saved.id), saved);
+  };
+}
+
+export const itemsKey = ["inventory", "items"] as const;
+export const itemKey = (id: string) => ["inventory", "items", id] as const;
+
+/** The company's items; archived ones on request. Nothing is asked without the permission. */
+export function useItems(includeArchived: boolean) {
+  const api = useApi();
+  const { can } = useAccess();
+  return useQuery({
+    queryKey: [...itemsKey, { includeArchived }],
+    queryFn: async () => (await api.GET("/api/v1/inventory/items", { params: { query: { includeArchived } } })).data?.items ?? [],
+    enabled: can(ItemsReadPermission),
+  });
+}
+
+/** Puts a saved item where the screens read it. */
+export function useRefreshItem() {
+  const queryClient = useQueryClient();
+  return async (saved: Item) => {
+    await queryClient.invalidateQueries({ queryKey: itemsKey });
+    queryClient.setQueryData(itemKey(saved.id), saved);
   };
 }
