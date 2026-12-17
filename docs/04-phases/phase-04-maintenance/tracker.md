@@ -4,7 +4,7 @@ area: phases
 tags: [phase-4, tracker, status, sub-phases, exit-gate, carry-overs]
 source: "Phase 4 execution plan (sub-phases.md)"
 status: active
-last_updated: 2026-12-14
+last_updated: 2026-12-17
 ---
 
 # Phase 4 Tracker
@@ -29,11 +29,37 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | P4.9 | Grouped stops | ✅ | [slice plan](p4.9-plan.md), [rule](../../03-domain/maintenance-grouping.md) |
 | P4.10 | Wear charts | ✅ | [slice plan](p4.10-plan.md) |
 | P4.11 | Starter preview | ✅ | [slice plan](p4.11-plan.md) |
-| P4.12 | Hardening | 🟡 | |
+| P4.12 | Hardening | ✅ | [slice plan](p4.12-plan.md): mutation testing (#525), browser tests (#526), tablet-only mechanics (#527), help articles (#528) |
 
 ## 2. Carried from Phase 3
 
 The list is in [sub-phases §0](sub-phases.md#carried-from-phase-3-and-before-into-phase-4) (C-1 to C-13).
+
+## 2b. Carried from Phase 4 into the next phase
+
+All of P4.0 to P4.12 is built. None of the items below blocks Phase 5; C-1 to C-13 also stay open. C-20, C-23, C-24,
+C-30 and C-33 were delivered during the phase.
+
+| # | Carried item | What it needs |
+|---|---|---|
+| C-14 | Default daily use per machine type, under 7 days of verified data | The pilot planner's figures |
+| C-15 | Difference between estimate and reading after a meter repair | Stored estimates |
+| C-16 | Severity of the material per site (δ is 1) | A setting per site and material |
+| C-17 | Recalculate as soon as an entry is approved, not only nightly | A fan-out contract in Verification |
+| C-18 | Purchase request as PDF | A PDF library decision |
+| C-19, C-32 | Photos, meters and signature of a report on the portal's work order, with verification | A trust-layer decision for the portal |
+| C-21 | Cost per asset for finance, the new part's cost | Phase 7 |
+| C-22 | Company default hourly rate | A setting |
+| C-25 | Plan parts kit as planned parts | Phase 5 (stock) |
+| C-26, C-27, C-31 | Separate generation lead; two-meter tasks; assigned-only mechanics | A company asking |
+| C-28 | Plan days in the site's time zone | Time zone in the site contracts |
+| C-29 | Make a preventive work order now, from the due list | A portal slice |
+| C-34, C-35 | PM compliance; criticality filter | Due date on plan work orders; criticality on machines |
+| C-36, C-37 | Grouping across a plant line; production loss of a stop | Lines and nominal rates on machines |
+| C-38 | Who is told of a new upgrade request (events raised, nothing sent) | **Owner's decision** |
+| C-39 | Phase 4 screens not looked at by a person with real data; help articles have no screenshots | A demo session |
+| C-40 | KPI golden figures and drafted part lives not checked by an expert | The pilot planner |
+| C-41 | The tie-break between two items due the same day in a grouped stop is untested (#525) | A test |
 
 ## 3. Exit gate
 

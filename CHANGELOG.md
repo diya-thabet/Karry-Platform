@@ -12,6 +12,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- Help articles for maintenance, in French and English: report a breakdown, do a repair from the tablet, plan and
+  verify a work order, fit and order parts, set up a service plan and group a stop (#528).
 - Karry now raises a procurement alert when a fitted part has no more days left than it takes to get a new one, with
   an order-by date, and follows it to its arrival (#485).
   The site's planners and storekeepers are notified, and its managers once if the date to order passes (#486).
