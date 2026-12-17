@@ -39,14 +39,14 @@ public sealed class WorkMechanics(IUserRoster roster, IAccessResolver access, Au
     /// <summary>The people of the plan, by name; a person who can no longer sign in keeps their subject.</summary>
     public async Task<IReadOnlyList<WorkPerson>> NamedAsync(IEnumerable<string> subjects, CancellationToken cancellationToken)
     {
-        var everyone = await roster.EveryoneAsync(cancellationToken).ConfigureAwait(false);
+        var everyone = await roster.PlannableAsync(cancellationToken).ConfigureAwait(false);
         return [.. subjects.Select(s => new WorkPerson(s, everyone.GetValueOrDefault(s, s)))];
     }
 
     /// <summary>Null when every one of them may do work on the site; otherwise why not.</summary>
     public async Task<Error?> RefusalAsync(IEnumerable<string> subjects, Guid siteId, CancellationToken cancellationToken)
     {
-        var everyone = await roster.EveryoneAsync(cancellationToken).ConfigureAwait(false);
+        var everyone = await roster.PlannableAsync(cancellationToken).ConfigureAwait(false);
         foreach (var subject in subjects)
         {
             if (!everyone.ContainsKey(subject) || !await MayWorkAsync(subject, siteId, cancellationToken).ConfigureAwait(false))
@@ -59,7 +59,7 @@ public sealed class WorkMechanics(IUserRoster roster, IAccessResolver access, Au
     }
 
     private async Task<IEnumerable<KeyValuePair<string, string>>> ByNameAsync(CancellationToken cancellationToken) =>
-        (await roster.EveryoneAsync(cancellationToken).ConfigureAwait(false)).OrderBy(p => p.Value, StringComparer.OrdinalIgnoreCase);
+        (await roster.PlannableAsync(cancellationToken).ConfigureAwait(false)).OrderBy(p => p.Value, StringComparer.OrdinalIgnoreCase);
 
     private async Task<bool> MayWorkAsync(string subject, Guid siteId, CancellationToken cancellationToken)
     {

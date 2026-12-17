@@ -15,6 +15,21 @@ internal sealed class UserNames(IdentityDbContext db) : IUserNames, IUserRoster
         return people.ToDictionary(p => p.Subject, p => $"{p.FirstName} {p.LastName}", StringComparer.Ordinal);
     }
 
+    public async Task<IReadOnlyDictionary<string, string>> PlannableAsync(CancellationToken cancellationToken)
+    {
+        var people = new Dictionary<string, string>(await EveryoneAsync(cancellationToken).ConfigureAwait(false), StringComparer.Ordinal);
+        var tabletOnly = await db.Users.AsNoTracking()
+            .Where(u => u.Subject == null && u.EmployeeId != null && u.Status == Domain.UserStatus.Active)
+            .Select(u => new { u.Id, u.FirstName, u.LastName })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        foreach (var person in tabletOnly)
+        {
+            people[PlanningSubjects.Of(person.Id)] = $"{person.FirstName} {person.LastName}";
+        }
+
+        return people;
+    }
+
     public async Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(subjects);

@@ -27,7 +27,7 @@ internal sealed class AccessResolver(IMemoryCache cache, AccessCacheGenerations 
             return assignments;
         }
 
-        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Subject == subject, cancellationToken).ConfigureAwait(false);
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(PlanningSubjects.Named(subject), cancellationToken).ConfigureAwait(false);
         assignments = user is null ? [] : (await directory.LoadAsync(cancellationToken).ConfigureAwait(false)).Of(user);
         cache.Set(key, assignments, TimeToLive);
         return assignments;

@@ -5,6 +5,11 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ## Unreleased
 
+### Fixed
+
+- A mechanic who only has a tablet PIN can now be planned for work, sees it as theirs on the tablet and is told of
+  it; before, the planning list did not offer them (#527).
+
 ### Added
 
 - Karry now raises a procurement alert when a fitted part has no more days left than it takes to get a new one, with

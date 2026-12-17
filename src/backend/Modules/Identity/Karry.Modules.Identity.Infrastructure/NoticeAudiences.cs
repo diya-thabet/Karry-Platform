@@ -34,5 +34,5 @@ internal sealed class NoticeAudiences(IdentityDbContext db) : INoticeAudiences
     }
 
     public async Task<Guid?> UserIdOfAsync(string subject, CancellationToken cancellationToken) =>
-        (await db.Users.AsNoTracking().Where(u => u.Subject == subject).Select(u => (UserId?)u.Id).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false))?.Value;
+        (await db.Users.AsNoTracking().Where(PlanningSubjects.Named(subject)).Select(u => (UserId?)u.Id).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false))?.Value;
 }
