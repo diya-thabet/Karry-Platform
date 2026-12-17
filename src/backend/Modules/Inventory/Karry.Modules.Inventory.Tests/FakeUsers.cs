@@ -3,7 +3,7 @@ using Karry.Modules.Identity.Contracts;
 namespace Karry.Modules.Inventory.Tests;
 
 /// <summary>The company's people by user ID; only those added are known.</summary>
-public sealed class FakeUsers : IUserNames
+public sealed class FakeUsers : IUserNames, IUserRoster
 {
     private readonly Dictionary<Guid, string> people = [];
 
@@ -13,6 +13,15 @@ public sealed class FakeUsers : IUserNames
         people[id] = name;
         return id;
     }
+
+    public Task<IReadOnlyDictionary<Guid, string>> ActiveByIdAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>(people));
+
+    public Task<IReadOnlyDictionary<string, string>> EveryoneAsync(CancellationToken cancellationToken) =>
+        BySubjectAsync([], cancellationToken);
+
+    public Task<IReadOnlyDictionary<string, string>> PlannableAsync(CancellationToken cancellationToken) =>
+        BySubjectAsync([], cancellationToken);
 
     public Task<IReadOnlyDictionary<string, string>> BySubjectAsync(IReadOnlyCollection<string> subjects, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string>());

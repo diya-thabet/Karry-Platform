@@ -20,6 +20,8 @@ import { LibraryPage } from "./maintenance/LibraryPage";
 import { PartPage } from "./maintenance/PartPage";
 import { PartsPage } from "./maintenance/PartsPage";
 import { MaterialPage, MaterialsPage } from "./materials/MaterialsPages";
+import { StorePage } from "./stock/StorePage";
+import { StoresPage } from "./stock/StoresPage";
 import { CustomerPage, CustomersPage, PriceListsPage, ProductPage, ProductsPage } from "./sales/SalesPages";
 import { HaulersPage, TruckPage, TrucksPage } from "./weighbridge/TrucksPages";
 import { FuelDashboardPage } from "./fuel/DashboardPage";
@@ -101,7 +103,7 @@ const operatorCompany = createRoute({
   },
 });
 const routes = sections
-  .filter((section) => !["/", "/settings", "/sites", "/assets", "/audit", "/review", "/reports", "/weighbridge", "/sales/orders", "/maintenance/parts"].includes(section.path))
+  .filter((section) => !["/", "/settings", "/sites", "/assets", "/audit", "/review", "/reports", "/weighbridge", "/sales/orders", "/maintenance/parts", "/stock/stores"].includes(section.path))
   .map((section) => createRoute({ getParentRoute: () => company, path: section.path, component: () => <ComingSoon titleKey={section.key} /> }));
 
 const home = createRoute({ getParentRoute: () => company, path: "/", component: HomePage });
@@ -166,6 +168,16 @@ const knownPart = createRoute({
   component: function KnownPartRoute() {
     const { partId } = knownPart.useParams();
     return <PartPage key={partId} partId={partId} />;
+  },
+});
+const stores = createRoute({ getParentRoute: () => company, path: "/stock/stores", component: StoresPage });
+const newStore = createRoute({ getParentRoute: () => company, path: "/stock/stores/new", component: () => <StorePage /> });
+const oneStore = createRoute({
+  getParentRoute: () => company,
+  path: "/stock/stores/$storeId",
+  component: function OneStore() {
+    const { storeId } = oneStore.useParams();
+    return <StorePage key={storeId} storeId={storeId} />;
   },
 });
 const materials = createRoute({ getParentRoute: () => company, path: "/settings/materials", component: MaterialsPage });
@@ -288,7 +300,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, alerts, overview, stops, workOrders, newWorkOrder, workOrder, servicePlans, newServicePlan, servicePlan, library, newPart, knownPart,
+        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, stores, newStore, oneStore, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, alerts, overview, stops, workOrders, newWorkOrder, workOrder, servicePlans, newServicePlan, servicePlan, library, newPart, knownPart,
       ]),
       operatorArea.addChildren([companies, operatorRoi, operatorCompany]),
     ]),

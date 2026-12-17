@@ -67,6 +67,7 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
             SiteOf);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteDirectory>(Sites);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserNames>(Users);
+        builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserRoster>(Users);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();

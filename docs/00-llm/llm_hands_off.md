@@ -366,7 +366,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 2** (#531): the item list through the API. The unit and tracking can still be changed; P5.2 must forbid it once an item has stock.
 - **Slice 3a** (#532): Excel import of items (`stock-items`), one pack per row.
 - **Slice 3b** (#533): who keeps a store and when (`/warehouses/{id}/keepers`, table `inventory.warehouse_keepers`, by user ID). Each change also touches the store row, so its `xmin` guards the overlap check.
-- **Next:** slice 4, portal screens for stores and items ([slice plan](../04-phases/phase-05-inventory-warehouses/p5.1-plan.md)). It needs a people picker that returns user IDs: `IUserRoster` is keyed by sign-in subject.
+- **Slice 4a** (#534): portal Stores screens (`apps/portal/src/stock`, `/stock/stores`). The people picker is `GET …/keeper-candidates`, from `IUserRoster.ActiveByIdAsync`. Not looked at in a browser (C-39).
+- **Next:** slice 4b, the items screen and one browser test ([slice plan](../04-phases/phase-05-inventory-warehouses/p5.1-plan.md)).
 
 ### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
 
