@@ -20,11 +20,25 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<StockItem> Items => Set<StockItem>();
 
+    public DbSet<StoreKeeper> Keepers => Set<StoreKeeper>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.Entity<Warehouse>(MapWarehouse);
         modelBuilder.Entity<StockItem>(MapItem);
+        modelBuilder.Entity<StoreKeeper>(MapKeeper);
+    }
+
+    private static void MapKeeper(EntityTypeBuilder<StoreKeeper> keeper)
+    {
+        keeper.ToTable("warehouse_keepers");
+        keeper.HasKey(k => k.Id);
+        keeper.Property(k => k.Id).ValueGeneratedNever();
+        keeper.Property(k => k.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        keeper.HasIndex(k => new { k.TenantId, k.WarehouseId });
+        keeper.HasIndex(k => new { k.TenantId, k.UserId });
+        keeper.Ignore(k => k.Period);
     }
 
     private static void MapItem(EntityTypeBuilder<StockItem> item)

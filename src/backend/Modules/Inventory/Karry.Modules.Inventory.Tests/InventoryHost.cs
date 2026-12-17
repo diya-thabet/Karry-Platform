@@ -41,6 +41,8 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
 
     public FakeSites Sites { get; } = new();
 
+    public FakeUsers Users { get; } = new();
+
     /// <summary>The site a subject's role is on; company-wide when absent.</summary>
     public Dictionary<string, Guid> SiteOf { get; } = [];
 
@@ -64,6 +66,7 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
             new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Storekeeper] = DefaultRoles.Storekeeper },
             SiteOf);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteDirectory>(Sites);
+        builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserNames>(Users);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();

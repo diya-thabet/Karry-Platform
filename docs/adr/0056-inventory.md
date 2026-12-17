@@ -39,6 +39,8 @@ leaves without a name on it. Later sub-phases (ledger, issues, transfers, counts
 7. **Money is decimal in the company's currency**; the weighted average cost keeps four decimals.
 8. **People are named by user id**, never by sign-in subject: a storekeeper may have only a tablet PIN. Who is
    responsible for a store, from which day to which, is Inventory's own data, apart from role assignments.
+   A duty runs over days, both included. Several people may keep a store at once; one person's duties on a store do
+   not overlap. A duty is ended, never deleted. Naming a keeper grants no permission.
 9. **The link to the maintenance catalogue points one way**, from an item to a wear part, and comes with issues to
    work orders (P5.3) through a Maintenance contract. A linked item shows the wear part's part numbers.
 10. **The store tablet is a device role, `store`**, added with offline issues (P5.4) as `weighbridge` was

@@ -365,7 +365,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Known gap:** the one-store-per-site rule is checked before saving, not by the database, so two creates at the same moment could both pass on a Starter plan.
 - **Slice 2** (#531): the item list through the API. The unit and tracking can still be changed; P5.2 must forbid it once an item has stock.
 - **Slice 3a** (#532): Excel import of items (`stock-items`), one pack per row.
-- **Next:** slice 3b, who is responsible for a store ([slice plan](../04-phases/phase-05-inventory-warehouses/p5.1-plan.md)).
+- **Slice 3b** (#533): who keeps a store and when (`/warehouses/{id}/keepers`, table `inventory.warehouse_keepers`, by user ID). Each change also touches the store row, so its `xmin` guards the overlap check.
+- **Next:** slice 4, portal screens for stores and items ([slice plan](../04-phases/phase-05-inventory-warehouses/p5.1-plan.md)). It needs a people picker that returns user IDs: `IUserRoster` is keyed by sign-in subject.
 
 ### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
 

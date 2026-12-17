@@ -132,7 +132,7 @@ public sealed class WarehouseRegister(IWarehouseStore stores, WarehouseAccess ac
         return await access.SeveralStoresAsync(cancellationToken).ConfigureAwait(false) ? given : StorePlan.CentralNotInPlan;
     }
 
-    private async Task<Result<Warehouse>> ManagedAsync(WarehouseId id, CancellationToken cancellationToken)
+    internal async Task<Result<Warehouse>> ManagedAsync(WarehouseId id, CancellationToken cancellationToken)
     {
         var store = await GetAsync(id, cancellationToken).ConfigureAwait(false);
         return !store.IsSuccess || access.Manages(store.Value) ? store : WarehouseAccess.SiteForbidden;
