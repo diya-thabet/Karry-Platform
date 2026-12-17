@@ -112,3 +112,4 @@ Added in Phase 2 sub-phase P2.0 (they shape P2.1–P2.3; proposed, accepted when
 | [0053](0053-monthly-report.md) | The monthly savings and integrity report (Phase 3, P3.13) | Proposed |
 | [0054](0054-demo-companies.md) | Demo companies: how they are made and erased (Phase 3, P3.15) | Proposed |
 | [0055](0055-maintenance.md) | Maintenance: parts, remaining life, work orders (Phase 4) | Proposed |
+| [0056](0056-inventory.md) | Inventory: stores, items, stock and movements (Phase 5) | Proposed |

@@ -1,0 +1,22 @@
+using Karry.BuildingBlocks.Outbox;
+using Karry.BuildingBlocks.Persistence;
+using Karry.Modules.Inventory.Application;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Karry.Modules.Inventory.Infrastructure;
+
+public static class InventoryInfrastructure
+{
+    /// <summary>Storage and operations of the stores; needs Organization's <c>ISiteDirectory</c> and the plan resolver.</summary>
+    public static IServiceCollection AddInventoryInfrastructure(this IServiceCollection services, string connectionString)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddModuleDbContext<InventoryDbContext>(connectionString);
+        services.AddOutboxDispatcher<InventoryDbContext>(eventAssemblies: typeof(Domain.Warehouse).Assembly);
+        services.AddScoped<IWarehouseStore, WarehouseStore>();
+        services.AddScoped<WarehouseAccess>();
+        services.AddScoped<WarehouseRegister>();
+        return services;
+    }
+}

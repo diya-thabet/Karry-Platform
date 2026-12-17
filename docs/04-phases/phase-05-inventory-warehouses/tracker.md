@@ -18,7 +18,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | # | Sub-phase | Status | Notes |
 |---|---|---|---|
 | P5.0 | Entry, carry-overs, order | ✅ | #529 |
-| P5.1 | Warehouses and items | ⬜ | |
+| P5.1 | Warehouses and items | 🟡 | [slice plan](p5.1-plan.md), [ADR-0056](../../adr/0056-inventory.md): stores through the API (#530) |
 | P5.2 | Stock ledger and receipts | ⬜ | |
 | P5.3 | Issues, returns, adjustments | ⬜ | |
 | P5.4 | Store tablet offline | ⬜ | |
@@ -46,4 +46,5 @@ From the [plan §12.9](plan.md#129-exit-gate); all wait for customers.
 
 | # | Date | Decision |
 |---|---|---|
+| 2 | 2026-12-17 | Every store stands on a site, and Starter keeps one store per site ([ADR-0056](../../adr/0056-inventory.md), proposed) |
 | 1 | 2026-12-17 | Phase 5 build may start before the Phase 3 and 4 exit gates, on the owner's delegation ([sub-phases §0](sub-phases.md#0-can-phase-5-start-entry-decision)) |

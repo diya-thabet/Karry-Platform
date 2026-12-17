@@ -8,6 +8,7 @@ using Karry.Modules.Fuel.Api;
 using Karry.Modules.Identity.Api;
 using Karry.Modules.Imports.Api;
 using Karry.Modules.Integrity.Api;
+using Karry.Modules.Inventory.Api;
 using Karry.Modules.Maintenance.Api;
 using Karry.Modules.Materials.Api;
 using Karry.Modules.Notifications.Api;
@@ -34,6 +35,7 @@ internal static class ModuleCatalog
         new BillingModule(),
         new FlagsModule(),
         new OrganizationModule(),
+        new InventoryModule(),
         new MaintenanceModule(),
         new MaterialsModule(),
         new SalesModule(),

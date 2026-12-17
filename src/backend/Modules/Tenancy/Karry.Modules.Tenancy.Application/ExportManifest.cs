@@ -104,6 +104,7 @@ public static class ExportManifest
         new("integrity.cases", "id site_id title assignee opened_at opened_by resolved_at resolved_by resolution resolution_comment"),
         new("integrity.case_comments", "id case_id at by text"),
         new("integrity.rule_settings", "id rule enabled thresholds changed_at changed_by"),
+        new("inventory.warehouses", "id site_id name kind status created_at changed_at", "name_key"),
         new("maintenance.component_types", "id name_key sheet library_key status created_at changed_at archived_at"),
         new("maintenance.installations", "id asset_id position_key part cost removal removed_at"),
         new("maintenance.plan_baselines", "id plan_task_id asset_id since"),

@@ -98,6 +98,13 @@
   <Folder Name="/src/backend/" />
   <Folder Name="/src/backend/Modules/" />
   <Folder Name="/src/backend/Modules/Assets/" />
+  <Folder Name="/src/backend/Modules/Inventory/">
+    <Project Path="src/backend/Modules/Inventory/Karry.Modules.Inventory.Api/Karry.Modules.Inventory.Api.csproj" />
+    <Project Path="src/backend/Modules/Inventory/Karry.Modules.Inventory.Application/Karry.Modules.Inventory.Application.csproj" />
+    <Project Path="src/backend/Modules/Inventory/Karry.Modules.Inventory.Domain/Karry.Modules.Inventory.Domain.csproj" />
+    <Project Path="src/backend/Modules/Inventory/Karry.Modules.Inventory.Infrastructure/Karry.Modules.Inventory.Infrastructure.csproj" />
+    <Project Path="src/backend/Modules/Inventory/Karry.Modules.Inventory.Tests/Karry.Modules.Inventory.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/backend/Modules/Maintenance/">
     <Project Path="src/backend/Modules/Maintenance/Karry.Modules.Maintenance.Api/Karry.Modules.Maintenance.Api.csproj" />
     <Project Path="src/backend/Modules/Maintenance/Karry.Modules.Maintenance.Application/Karry.Modules.Maintenance.Application.csproj" />

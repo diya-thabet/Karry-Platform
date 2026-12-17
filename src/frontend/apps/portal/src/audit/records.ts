@@ -50,6 +50,7 @@ export const recordTypes = [
   "truck",
   "upgrade_request",
   "user",
+  "warehouse",
   "work_order",
   "preventive_plan",
 ] as const;
