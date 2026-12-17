@@ -28,6 +28,7 @@ public sealed partial class TenantIsolationSuite(IsolationHost host) : IClassFix
         ["ListTenantInvoices"] = "Platform operators only (policy platform-operator); a tenant token is refused with 403 (tested in Billing).",
         ["RecordTenantInvoice"] = "Platform operators only (policy platform-operator); a tenant token is refused with 403 (tested in Billing).",
         ["PayTenantInvoice"] = "Platform operators only (policy platform-operator); a tenant token is refused with 403 (tested in Billing).",
+        ["CloseUpgradeRequest"] = "Platform operators only (policy platform-operator); a tenant token is refused with 403 (tested in the Billing module).",
         ["GetTenantBranding"] = "Public login branding: slug, name, colour and logo address of the company named in the URL, by design (threat model R-07).",
         ["GetTenantLogo"] = "Public login branding: the logo of the company named in the URL, by design (threat model R-07).",
     };

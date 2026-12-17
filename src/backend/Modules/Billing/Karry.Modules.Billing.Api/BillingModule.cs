@@ -122,6 +122,13 @@ public sealed class BillingModule : IModule
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("PayTenantInvoice");
 
+        MapCompany(endpoints);
+        UpgradeRequestEndpoints.Map(endpoints);
+    }
+
+    /// <summary>What a company reads about its own plan.</summary>
+    private static void MapCompany(IEndpointRouteBuilder endpoints)
+    {
         // What the caller's company may use: every member's app needs it to show or lock features (US-P1-BIL-03 AC2).
         // Plan code, state and feature codes only; the API enforces them on every call.
         endpoints.MapGet("/entitlements", EntitlementsAsync)

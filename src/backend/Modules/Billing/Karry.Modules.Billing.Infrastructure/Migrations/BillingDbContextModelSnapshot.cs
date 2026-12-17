@@ -268,7 +268,7 @@ namespace Karry.Modules.Billing.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("unpaid_since");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -282,6 +282,48 @@ namespace Karry.Modules.Billing.Infrastructure.Migrations
                         .HasDatabaseName("ix_subscriptions_tenant_id");
 
                     b.ToTable("subscriptions", "billing");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Billing.Domain.UpgradeRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<string>("Feature")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("feature");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("RequestedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("requested_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_upgrade_requests");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_upgrade_requests_tenant_id");
+
+                    b.HasIndex("TenantId", "Feature")
+                        .IsUnique()
+                        .HasDatabaseName("ix_upgrade_requests_tenant_id_feature")
+                        .HasFilter("closed_at IS NULL");
+
+                    b.ToTable("upgrade_requests", "billing");
                 });
 
             modelBuilder.Entity("Karry.Modules.Billing.Domain.UsageSnapshot", b =>

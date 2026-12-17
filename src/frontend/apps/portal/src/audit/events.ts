@@ -20,6 +20,8 @@ export const eventTypes = [
   "billing.subscription_started.v1",
   "billing.subscription_status_changed.v1",
   "billing.subscription_terms_changed.v1",
+  "billing.upgrade_request_closed.v1",
+  "billing.upgrade_requested.v1",
   "documents.daily_close_issued.v1",
   "documents.envelope_signed.v1",
   "documents.monthly_report_issued.v1",

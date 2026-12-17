@@ -48,6 +48,7 @@ export const recordTypes = [
   "tenant_export",
   "ticket_reversal",
   "truck",
+  "upgrade_request",
   "user",
   "work_order",
   "preventive_plan",

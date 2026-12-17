@@ -73,6 +73,7 @@ public static class ExportManifest
         new("billing.subscriptions", "id terms status status_since trial_ends_at unpaid_since created_at"),
         new("billing.invoices", "id subscription_id number amount currency issued_on due_on paid_on recorded_at"),
         new("billing.usage_snapshots", "metric day value limit taken_at"),
+        new("billing.upgrade_requests", "id feature requested_by requested_at closed_at"),
         new("documents.envelopes", "id type site_id shift_date shift_code reference subject_id content_hash pdf_hash issued_by issued_at signature signature_key_id signed_at", "token_hash"),
         new("documents.monthly_reports", "envelope_id month made_at", "pdf"),
         new("fieldops.checklist_templates", "id asset_type version required items published_at published_by"),
