@@ -17,7 +17,7 @@ namespace Karry.Modules.Maintenance.Application;
 /// include maintenance imports nothing.
 /// </summary>
 public sealed class ComponentImport(
-    IComponentStore store, IAssetTypeBook types, ICallerAccess caller, IEntitlementResolver plans, ITenantContext tenant, TimeProvider clock) : IImportTarget
+    IComponentStore store, IAssetTypeBook types, ICallerAccess caller, IEntitlementResolver plans, ITenantContext tenant, TimeProvider clock) : AddingImport<ComponentSheet>
 {
     public static readonly Error YesNoInvalid = Error.Validation("maintenance.yes_no_invalid", "Write yes or no.");
 
@@ -37,11 +37,11 @@ public sealed class ComponentImport(
         [ComponentType.Archived.Code] = "name",
     };
 
-    public string Kind => "components";
+    public override string Kind => "components";
 
-    public string Permission => MaintenancePermissions.CatalogManage;
+    public override string Permission => MaintenancePermissions.CatalogManage;
 
-    public IReadOnlyList<ImportColumn> Columns { get; } =
+    public override IReadOnlyList<ImportColumn> Columns { get; } =
     [
         new("name", "Name", "Nom", Required: true, Example: "Dents de godet"),
         new("category", "Kind of part", "Nature", Required: true, List: "categories", Example: "wear-part"),
@@ -57,7 +57,7 @@ public sealed class ComponentImport(
         new("abrasionSensitive", "Sensitive to abrasion", "Sensible à l’abrasion", Required: false, List: "yesNo", Example: "yes"),
     ];
 
-    public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>
+    public override Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<string>>>(new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             ["categories"] = ComponentRules.Categories,
@@ -65,37 +65,20 @@ public sealed class ComponentImport(
             ["yesNo"] = ["yes", "no"],
         });
 
-    public async Task<ImportValidation> ValidateAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken) =>
-        (await PrepareAsync(rows, cancellationToken).ConfigureAwait(false)).Validation;
+    protected override void Add(ComponentSheet sheet) => store.Add(ComponentType.Create(clock, Tenant, sheet, caller.Subject));
 
-    public async Task<ImportCommit> CommitAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
-    {
-        var prepared = await PrepareAsync(rows, cancellationToken).ConfigureAwait(false);
-        if (prepared.Validation.HasErrors)
-        {
-            return new ImportCommit(prepared.Validation, 0, 0, 0);
-        }
-
-        foreach (var sheet in prepared.Creates)
-        {
-            store.Add(ComponentType.Create(clock, Tenant, sheet, caller.Subject));
-        }
-
-        return await store.TrySaveAllAsync(cancellationToken).ConfigureAwait(false)
-            ? ImportCommits.Of(prepared.Validation)
-            : ImportCommits.DataChanged(prepared.Validation);
-    }
+    protected override Task<bool> TrySaveAsync(CancellationToken cancellationToken) => store.TrySaveAllAsync(cancellationToken);
 
     private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Maintenance needs a tenant.");
 
-    private async Task<(ImportValidation Validation, List<ComponentSheet> Creates)> PrepareAsync(
+    protected override async Task<ImportDraft<ComponentSheet>> PrepareAsync(
         IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
         var entitlements = await plans.ResolveAsync(Tenant, cancellationToken).ConfigureAwait(false);
         if (!entitlements.Features.Contains(Features.Maintenance))
         {
-            return (new ImportValidation([ImportIssue.ForFile(NotInPlan)], []), []);
+            return new(new ImportValidation([ImportIssue.ForFile(NotInPlan)], []), []);
         }
 
         var names = rows.Select(KeyOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
@@ -107,7 +90,7 @@ public sealed class ComponentImport(
             Plan(row, KeyOf(row) is { } key ? known.GetValueOrDefault(key) : null, planner, creates);
         }
 
-        return (planner.Validation, creates);
+        return new(planner.Validation, creates);
     }
 
     /// <summary>One row: its cells over what a known part already says, checked like a form, then added or changed.</summary>

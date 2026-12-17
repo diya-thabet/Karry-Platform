@@ -15,7 +15,7 @@ namespace Karry.Modules.Inventory.Application;
 /// whose plan does not include inventory imports nothing.
 /// </summary>
 public sealed class ItemImport(IStockItemStore store, ICallerAccess caller, IEntitlementResolver plans, ITenantContext tenant, TimeProvider clock)
-    : IImportTarget
+    : AddingImport<ItemSheet>
 {
     private static readonly Error NotInPlan = Error.Forbidden(EntitlementMiddleware.FeatureNotInPlanCode, "The plan does not include inventory.")
         .With("feature", Features.Inventory);
@@ -31,11 +31,11 @@ public sealed class ItemImport(IStockItemStore store, ICallerAccess caller, IEnt
         [StockItem.Archived.Code] = "code",
     };
 
-    public string Kind => "stock-items";
+    public override string Kind => "stock-items";
 
-    public string Permission => InventoryPermissions.ItemsManage;
+    public override string Permission => InventoryPermissions.ItemsManage;
 
-    public IReadOnlyList<ImportColumn> Columns { get; } =
+    public override IReadOnlyList<ImportColumn> Columns { get; } =
     [
         new("code", "Code", "Code", Required: true, Example: "FIL-01"),
         new("name", "Name", "Nom", Required: true, Example: "Filtre à huile"),
@@ -48,7 +48,7 @@ public sealed class ItemImport(IStockItemStore store, ICallerAccess caller, IEnt
         new("packQuantity", "Units in a pack", "Unités par conditionnement", Required: false, ImportColumnType.Number, Example: "12"),
     ];
 
-    public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>
+    public override Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<string>>>(new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             ["categories"] = ItemSheet.Categories,
@@ -57,37 +57,20 @@ public sealed class ItemImport(IStockItemStore store, ICallerAccess caller, IEnt
             ["criticalities"] = ItemSheet.Criticalities,
         });
 
-    public async Task<ImportValidation> ValidateAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken) =>
-        (await PrepareAsync(rows, cancellationToken).ConfigureAwait(false)).Validation;
+    protected override void Add(ItemSheet sheet) => store.Add(StockItem.Create(clock, Tenant, sheet, caller.Subject));
 
-    public async Task<ImportCommit> CommitAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
-    {
-        var prepared = await PrepareAsync(rows, cancellationToken).ConfigureAwait(false);
-        if (prepared.Validation.HasErrors)
-        {
-            return new ImportCommit(prepared.Validation, 0, 0, 0);
-        }
-
-        foreach (var sheet in prepared.Creates)
-        {
-            store.Add(StockItem.Create(clock, Tenant, sheet, caller.Subject));
-        }
-
-        return await store.TrySaveAllAsync(cancellationToken).ConfigureAwait(false)
-            ? ImportCommits.Of(prepared.Validation)
-            : ImportCommits.DataChanged(prepared.Validation);
-    }
+    protected override Task<bool> TrySaveAsync(CancellationToken cancellationToken) => store.TrySaveAllAsync(cancellationToken);
 
     private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Inventory needs a tenant.");
 
-    private async Task<(ImportValidation Validation, List<ItemSheet> Creates)> PrepareAsync(
+    protected override async Task<ImportDraft<ItemSheet>> PrepareAsync(
         IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
         var entitlements = await plans.ResolveAsync(Tenant, cancellationToken).ConfigureAwait(false);
         if (!entitlements.Features.Contains(Features.Inventory))
         {
-            return (new ImportValidation([ImportIssue.ForFile(NotInPlan)], []), []);
+            return new(new ImportValidation([ImportIssue.ForFile(NotInPlan)], []), []);
         }
 
         var codes = rows.Select(KeyOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
@@ -99,7 +82,7 @@ public sealed class ItemImport(IStockItemStore store, ICallerAccess caller, IEnt
             Plan(row, KeyOf(row) is { } key ? known.GetValueOrDefault(key) : null, planner, creates);
         }
 
-        return (planner.Validation, creates);
+        return new(planner.Validation, creates);
     }
 
     /// <summary>One row: its cells over what a known item already says, checked like a form, then added or changed.</summary>
