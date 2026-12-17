@@ -194,6 +194,27 @@ public sealed class AlertApiTests(MaintenanceHost host) : IClassFixture<Maintena
         (await SendAsync(HttpMethod.Get, Route($"components/{Guid.CreateVersion7()}/trajectory"), yard.Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    [Trait("Story", "US-P4-ANA-02")]
+    public async Task The_outlook_lists_what_is_replaced_within_90_days_with_its_order_day()
+    {
+        var site = Guid.CreateVersion7();
+        var yard = await YardAsync(site);
+        var soon = await FitAsync(yard, daysAgo: 90);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var response = await SendAsync(HttpMethod.Get, Route($"replacement-outlook?assetType=excavator&siteId={site}"), yard.Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var outlook = await Json(response);
+        var item = outlook.GetProperty("replacements").EnumerateArray().Should().ContainSingle().Which;
+        item.GetProperty("installationId").GetGuid().Should().Be(soon);
+        item.GetProperty("date").GetString().Should().Be(today.AddDays(10).ToString("yyyy-MM-dd"));
+        item.GetProperty("orderBy").GetString().Should().Be(today.AddDays(-7).ToString("yyyy-MM-dd"));
+        item.GetProperty("scheduled").GetBoolean().Should().BeFalse();
+        (await Json(await SendAsync(HttpMethod.Get, Route("replacement-outlook?assetType=haul-truck"), yard.Token))).GetProperty("replacements").GetArrayLength().Should().Be(0);
+    }
+
     private async Task<Yard> YardAsync(Guid? site = null)
     {
         var slug = $"m-{Guid.NewGuid():N}"[..20];

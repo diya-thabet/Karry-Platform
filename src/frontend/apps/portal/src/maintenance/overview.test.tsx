@@ -6,6 +6,7 @@ import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { asset, fakeApi } from "../testing/fakeApi";
 import { downtimeEvent } from "../testing/fake/factories";
+import { along } from "./outlook";
 
 const all = ["maintenance.installations.read", "maintenance.installations.manage", "maintenance.workorders.read", "maintenance.alerts.read", "assets.registry.read"];
 const machine = asset();
@@ -33,6 +34,18 @@ describe("the maintenance overview (US-P4-ANA-02)", () => {
     expect(within(row).getByText("97.22 %")).toBeInTheDocument();
     expect(within(row).getByText("200 h")).toBeInTheDocument();
     expect((await axe.run(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it("lays the next 90 days' replacements on a line of time, planned ones marked, and says how many have no date", async () => {
+    const replacement = { installationId: "i-1", assetId: machine.id, assetCode: machine.code, partName: "Jaw plate", position: "left", date: "2027-01-20", scheduled: true, workOrderId: null, orderBy: "2027-01-13" };
+    await renderAt(fakeApi({ permissions: all, assets: [machine], kpis, replacements: [replacement] }), "/maintenance/overview");
+
+    const list = await screen.findByRole("list", { name: "Replacements in the next 90 days" });
+
+    expect(within(list).getByRole("listitem")).toHaveTextContent(/Jaw plate.*Scheduled on.*Order by/);
+    expect(screen.getByText("Parts without a date, not shown: 1")).toBeInTheDocument();
+    expect(along("2027-01-10", "2027-02-24")).toBe(0.5);
+    expect(along("2027-01-10", "2026-12-01")).toBe(0);
   });
 
   it("shows the work waiting as the server counts it, and nothing of it to someone who may not read it", async () => {

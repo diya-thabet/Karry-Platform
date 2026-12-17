@@ -97,18 +97,41 @@ public sealed class TaskCandidates(IPlanStore plans, DueBoard board, MachineWork
     private static int? Sooner(int? a, int? b) => a is null || b < a ? b ?? a : a;
 }
 
+/// <summary>A part still on a machine, its remaining life, and the open work order replacing it, if any.</summary>
+public sealed record DatedPart(Installation Part, RemainingLife Life, WorkOrder? Replacing)
+{
+    /// <summary>Whether its replacement is already scheduled or under way.</summary>
+    public bool Planned => Replacing is not null && IsPlanned(Replacing);
+
+    public static bool IsPlanned(WorkOrder order)
+    {
+        ArgumentNullException.ThrowIfNull(order);
+        return order.Status is not (WorkOrderStatus.Requested or WorkOrderStatus.Approved);
+    }
+}
+
 /// <summary>The fitted parts that will need a stop, dated by their remaining life (<c>rul-1</c>).</summary>
 public sealed class PartCandidates(IInstallationStore installations, LifeForecaster forecaster, IWorkOrderStore orders)
 {
-    public async Task<IReadOnlyList<StopCandidate>> AllAsync(Guid assetId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StopCandidate>> AllAsync(Guid assetId, CancellationToken cancellationToken) =>
+        [.. (await DatedAsync(assetId, cancellationToken).ConfigureAwait(false))
+            .Where(p => !p.Planned)
+            .Select(p => Of(p.Part, p.Life) with { WorkOrder = p.Replacing?.Id.Value })];
+
+    /// <summary>
+    /// Every part on the machine with its remaining life and the work order replacing it: the one dating of the stops and
+    /// of the replacement outlook.
+    /// </summary>
+    public async Task<IReadOnlyList<DatedPart>> DatedAsync(Guid assetId, CancellationToken cancellationToken)
     {
         var fitted = await installations.FittedAsync(assetId, cancellationToken).ConfigureAwait(false);
         var lives = await forecaster.OfAsync(assetId, new MachineParts(null, false, fitted), cancellationToken).ConfigureAwait(false);
         var work = await orders.ListAsync(new WorkOrderFilter(null, assetId), cancellationToken).ConfigureAwait(false);
         var replacing = work.Where(o => o.Replacement is not null && o.Status is not (WorkOrderStatus.Closed or WorkOrderStatus.Cancelled))
             .ToLookup(o => o.Replacement!.InstallationId);
-        return [.. fitted.Where(i => !replacing[i.Id.Value].Any(o => o.Status is not (WorkOrderStatus.Requested or WorkOrderStatus.Approved)))
-            .Select(i => Of(i, lives[i.Id]) with { WorkOrder = replacing[i.Id.Value].FirstOrDefault()?.Id.Value })];
+
+        // A planned one, if any, comes first: it decides when the part is replaced.
+        return [.. fitted.Select(i => new DatedPart(i, lives[i.Id], replacing[i.Id.Value].OrderByDescending(DatedPart.IsPlanned).FirstOrDefault()))];
     }
 
     private static StopCandidate Of(Installation part, RemainingLife life)

@@ -61,6 +61,7 @@ public static class MaintenanceInfrastructure
         services.AddScoped<StopProposals>();
         services.AddScoped<StopAcceptance>();
         services.AddScoped<StopCheck>();
+        services.AddScoped<ReplacementOutlook>();
         services.AddScoped<OrderDates>();
         services.AddScoped<TrajectoryFacts>();
         services.AddScoped<PartTrajectories>();

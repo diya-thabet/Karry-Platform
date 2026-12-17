@@ -27,7 +27,7 @@ Legend: ⬜ not started · 🟡 in progress · ✅ done. The order and content a
 | P4.7 | Mechanic flow and breakdown request | ✅ | [slice plan](p4.7-plan.md) |
 | P4.8 | Downtime and KPIs | ✅ | [slice plan](p4.8-plan.md), [formulas](../../03-domain/maintenance-kpis.md) |
 | P4.9 | Grouped stops | ✅ | [slice plan](p4.9-plan.md), [rule](../../03-domain/maintenance-grouping.md) |
-| P4.10 | Wear charts | 🟡 | |
+| P4.10 | Wear charts | ✅ | [slice plan](p4.10-plan.md) |
 | P4.11 | Starter preview | ⬜ | |
 | P4.12 | Hardening | ⬜ | |
 
