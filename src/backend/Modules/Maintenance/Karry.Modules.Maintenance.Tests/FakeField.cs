@@ -14,6 +14,8 @@ public sealed class FakeField : IVerifiedUsage, IVerifiedSegments, IWorkingDays
     public Task<IReadOnlyList<VerifiedSegment>> OfAssetAsync(Guid assetId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<VerifiedSegment>>([.. (segments.GetValueOrDefault(assetId) ?? []).Where(s => s.EndedAt > from && s.StartedAt < to)]);
 
+    public Task<decimal> TotalSinceAsync(string meterKind, DateOnly from, CancellationToken cancellationToken) => Task.FromResult(1240m);
+
     /// <summary>Every date is a working day.</summary>
     public Task<int> CountAsync(Guid siteId, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
         Task.FromResult(Math.Max(0, to.DayNumber - from.DayNumber + 1));

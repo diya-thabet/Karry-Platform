@@ -1428,6 +1428,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMaintenancePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders": {
         parameters: {
             query?: never;
@@ -5768,6 +5784,15 @@ export interface components {
             estimatedMinutes?: null | number | string;
             /** Format: uuid */
             replaces?: null | string;
+        };
+        /** @description The machines in service and their verified operating hours since the first of the month. */
+        MaintenancePreviewResponse: {
+            /** Format: int64 */
+            machines: number | string;
+            /** Format: double */
+            operatingHours: number | string;
+            /** Format: date */
+            since: string;
         };
         MaintenanceSettingsInput: {
             /** Format: int32 */
@@ -12862,6 +12887,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutlookResponse"];
+                };
+            };
+        };
+    };
+    GetMaintenancePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenancePreviewResponse"];
                 };
             };
         };

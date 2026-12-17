@@ -6376,6 +6376,26 @@
         }
       }
     },
+    "/api/v1/maintenance/preview": {
+      "get": {
+        "tags": [
+          "PreviewEndpoints"
+        ],
+        "operationId": "GetMaintenancePreview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenancePreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders": {
       "get": {
         "tags": [
@@ -24057,6 +24077,37 @@
           }
         }
       },
+      "MaintenancePreviewResponse": {
+        "required": [
+          "machines",
+          "operatingHours",
+          "since"
+        ],
+        "type": "object",
+        "properties": {
+          "machines": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "operatingHours": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "since": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "description": "The machines in service and their verified operating hours since the first of the month."
+      },
       "MaintenanceSettingsInput": {
         "required": [
           "bufferDays"
@@ -31437,6 +31488,9 @@
     },
     {
       "name": "OutlookEndpoints"
+    },
+    {
+      "name": "PreviewEndpoints"
     },
     {
       "name": "WorkOrderEndpoints"

@@ -40,6 +40,9 @@ public sealed class VerifiedUsageTests
         days.Select(d => (d.Day, d.Amount)).Should().Equal((Monday, 9.5m), (Monday.AddDays(1), 0m));
         var latest = await new VerifiedUsage(reader, reviews).LatestAsync(Guid.CreateVersion7(), "hours", TestContext.Current.CancellationToken);
         latest!.Value.Should().Be(100m, "the last approved end, not the pending or the estimated one");
+        var total = await new VerifiedUsage(reader, reviews).TotalSinceAsync("hours", Monday.AddDays(1), TestContext.Current.CancellationToken);
+        total.Should().Be(0m, "Monday's hours are before the date asked");
+        (await new VerifiedUsage(reader, reviews).TotalSinceAsync("hours", Monday, TestContext.Current.CancellationToken)).Should().Be(9.5m);
     }
 
     private sealed class Entries(IReadOnlyList<ShiftEntryVersion> entries) : IShiftEntryReader

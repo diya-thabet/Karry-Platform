@@ -43,6 +43,7 @@ public sealed class MaintenanceModule : IModule
         GroupingEndpoints.Map(endpoints);
         TrajectoryEndpoints.Map(endpoints);
         OutlookEndpoints.Map(endpoints);
+        PreviewEndpoints.Map(endpoints);
         WorkOrderEndpoints.Map(endpoints);
         PlanEndpoints.Map(endpoints);
     }
