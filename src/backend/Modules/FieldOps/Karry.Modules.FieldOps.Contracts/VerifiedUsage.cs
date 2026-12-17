@@ -13,7 +13,7 @@ public interface IVerifiedUsage
     Task<IReadOnlyList<DayUsage>> OfAssetAsync(Guid assetId, string meterKind, CancellationToken cancellationToken);
 
     /// <summary>The verified use of every machine of the company on this kind of meter, shift dates from <paramref name="from"/> on.</summary>
-    Task<decimal> TotalSinceAsync(string meterKind, DateOnly from, CancellationToken cancellationToken) => throw new NotSupportedException();
+    Task<decimal> TotalSinceAsync(string meterKind, DateOnly from, CancellationToken cancellationToken);
 
     /// <summary>The end value of the latest approved entry of the meter kind, or null.</summary>
     Task<MeterReadingPoint?> LatestAsync(Guid assetId, string meterKind, CancellationToken cancellationToken);
