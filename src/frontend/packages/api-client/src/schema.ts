@@ -1412,6 +1412,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/replacement-outlook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetReplacementOutlook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders": {
         parameters: {
             query?: never;
@@ -6194,6 +6210,14 @@ export interface components {
             signerId: string;
             decision?: null | components["schemas"]["OtherUseDecisionResponse"];
         };
+        /** @description The replacements, soonest first; int OutlookResponse.Undated parts have no date and are not listed. */
+        OutlookResponse: {
+            /** Format: date */
+            today: string;
+            replacements: components["schemas"]["ReplacementOutlookItem"][];
+            /** Format: int32 */
+            undated: number | string;
+        };
         /** @description A part used, in words until Phase 5 has a stock. */
         PartLine: {
             name: string;
@@ -6633,6 +6657,22 @@ export interface components {
             wearMm?: null | number | string;
             /** @description `worn` (the default), `failure` or `preventive`. */
             reason?: null | string;
+        };
+        ReplacementOutlookItem: {
+            /** Format: uuid */
+            installationId: string;
+            /** Format: uuid */
+            assetId: string;
+            assetCode: string;
+            partName: string;
+            position: string;
+            /** Format: date */
+            date: string;
+            scheduled: boolean;
+            /** Format: uuid */
+            workOrderId?: null | string;
+            /** Format: date */
+            orderBy?: null | string;
         };
         /** @description A work order as asked (US-P4-MNT-08 AC2). */
         RequestWorkInput: {
@@ -12799,6 +12839,29 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetReplacementOutlook: {
+        parameters: {
+            query?: {
+                assetType?: string;
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutlookResponse"];
                 };
             };
         };

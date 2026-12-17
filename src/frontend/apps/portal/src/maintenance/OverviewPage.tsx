@@ -7,6 +7,7 @@ import { useAssetTypes } from "../assets/api";
 import { useSites } from "../sites/api";
 import { AlertsReadPermission, useAlerts } from "./alerts";
 import { useKpis, useWorkBacklog, type Kpis } from "./downtime";
+import { OutlookGantt } from "./OutlookGantt";
 import { WorkOrdersReadPermission } from "./workOrders";
 
 type Figures = Kpis["total"];
@@ -137,6 +138,7 @@ export function OverviewPage() {
       <Filters filters={filters} />
       {kpis.data && <Totals figures={kpis.data.total} />}
       <Machines rows={kpis.data?.machines ?? []} loading={kpis.isPending && filters.type !== ""} />
+      <OutlookGantt type={filters.type} site={filters.site} />
       <Waiting siteId={filters.site} />
       {can(WorkOrdersReadPermission) && (
         <div>

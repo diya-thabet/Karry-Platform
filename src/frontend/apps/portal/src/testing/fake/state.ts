@@ -37,6 +37,19 @@ function noticeState(options: FakeApiOptions) {
   };
 }
 
+/** What the maintenance figures, stops and charts answer from. */
+function maintenanceFigures(options: FakeApiOptions) {
+  return {
+    downtime: structuredClone(options.downtime ?? []),
+    kpis: structuredClone(options.kpis),
+    backlog: structuredClone(options.backlog ?? { week: 0, month: 0, older: 0 }),
+    stops: structuredClone(options.stops ?? []),
+    notPlaced: structuredClone(options.notPlaced ?? []),
+    trajectories: structuredClone(options.trajectories ?? []),
+    replacements: structuredClone(options.replacements ?? []),
+  };
+}
+
 /** The records the test gave, copied so the calls can change them. */
 function records(options: FakeApiOptions) {
   return {
@@ -51,12 +64,7 @@ function records(options: FakeApiOptions) {
     fitted: [...(options.fitted ?? [])],
     priceable: options.priceable ?? true,
     alerts: structuredClone(options.alerts ?? []),
-    downtime: structuredClone(options.downtime ?? []),
-    kpis: structuredClone(options.kpis),
-    backlog: structuredClone(options.backlog ?? { week: 0, month: 0, older: 0 }),
-    stops: structuredClone(options.stops ?? []),
-    notPlaced: structuredClone(options.notPlaced ?? []),
-    trajectories: structuredClone(options.trajectories ?? []),
+    ...maintenanceFigures(options),
     bufferDays: 7,
     workOrders: structuredClone(options.workOrders ?? []),
     plans: structuredClone(options.plans ?? []),

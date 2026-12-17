@@ -6339,6 +6339,43 @@
         }
       }
     },
+    "/api/v1/maintenance/replacement-outlook": {
+      "get": {
+        "tags": [
+          "OutlookEndpoints"
+        ],
+        "operationId": "GetReplacementOutlook",
+        "parameters": [
+          {
+            "name": "assetType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutlookResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders": {
       "get": {
         "tags": [
@@ -25600,6 +25637,35 @@
         },
         "description": "An other use with the reason it was signed with; `Decision` is null while it is pending."
       },
+      "OutlookResponse": {
+        "required": [
+          "today",
+          "replacements",
+          "undated"
+        ],
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "replacements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplacementOutlookItem"
+            }
+          },
+          "undated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "The replacements, soonest first; int OutlookResponse.Undated parts have no date and are not listed."
+      },
       "PartLine": {
         "required": [
           "name",
@@ -27214,6 +27280,58 @@
           }
         },
         "description": "What the person who verifies a replacement tells about it: the meters, the wear, the new part's serial number and why the old one came off."
+      },
+      "ReplacementOutlookItem": {
+        "required": [
+          "installationId",
+          "assetId",
+          "assetCode",
+          "partName",
+          "position",
+          "date",
+          "scheduled"
+        ],
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assetCode": {
+            "type": "string"
+          },
+          "partName": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "scheduled": {
+            "type": "boolean"
+          },
+          "workOrderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "orderBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
       },
       "RequestWorkInput": {
         "type": "object",
@@ -31316,6 +31434,9 @@
     },
     {
       "name": "TrajectoryEndpoints"
+    },
+    {
+      "name": "OutlookEndpoints"
     },
     {
       "name": "WorkOrderEndpoints"

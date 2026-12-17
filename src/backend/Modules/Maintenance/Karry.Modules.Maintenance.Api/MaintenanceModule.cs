@@ -42,6 +42,7 @@ public sealed class MaintenanceModule : IModule
         KpiEndpoints.Map(endpoints);
         GroupingEndpoints.Map(endpoints);
         TrajectoryEndpoints.Map(endpoints);
+        OutlookEndpoints.Map(endpoints);
         WorkOrderEndpoints.Map(endpoints);
         PlanEndpoints.Map(endpoints);
     }

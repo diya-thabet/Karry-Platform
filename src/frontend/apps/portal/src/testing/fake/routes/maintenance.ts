@@ -3,6 +3,7 @@ import { json, on, problem, stale, testId, versioned, type Route } from "../http
 import { fittedPart, libraryPart, part, workOrder } from "../factories";
 import { downtimeRoutes } from "./downtime";
 import { stopRoutes } from "./stops";
+import { outlookRoutes } from "./outlook";
 import { wearRoutes } from "./wear";
 import type { FakeState } from "../state";
 import { planRoutes } from "./plans";
@@ -216,5 +217,5 @@ export function maintenanceRoutes(s: FakeState): Route[] {
     return parts.add({ ...taken, libraryKey: key ?? null, sheet: { ...taken.sheet, unconfirmed: true } });
   });
 
-  return [list, create, one, archive, library, take, ...wearRoutes(s), ...fittedRoutes(s), ...alertRoutes(s), ...downtimeRoutes(s), ...stopRoutes(s), ...workOrderRoutes(s), ...planRoutes(s)];
+  return [list, create, one, archive, library, take, ...wearRoutes(s), ...outlookRoutes(s), ...fittedRoutes(s), ...alertRoutes(s), ...downtimeRoutes(s), ...stopRoutes(s), ...workOrderRoutes(s), ...planRoutes(s)];
 }
