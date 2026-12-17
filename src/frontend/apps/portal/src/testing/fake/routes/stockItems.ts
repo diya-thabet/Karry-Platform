@@ -1,7 +1,8 @@
-import { json, on, problem, stale, testId, versioned, type Route } from "../http";
+import { file, json, on, problem, stale, testId, versioned, type Route } from "../http";
 import type { FakeState } from "../state";
 import type { Item, ItemInput } from "../types";
 
+const labelsPath = /^\/api\/v1\/inventory\/items\/labels\/sheet$/;
 const itemsPath = /^\/api\/v1\/inventory\/items$/;
 const itemPath = /^\/api\/v1\/inventory\/items\/([^/]+)$/;
 const itemAction = /^\/api\/v1\/inventory\/items\/([^/]+)\/(archive|restore)$/;
@@ -43,5 +44,7 @@ export function stockItemRoutes(s: FakeState): Route[] {
   const archive = on("POST", itemAction, (_, [id = "", action]) => items.with(id, (found, save) =>
     save({ ...found, archived: action === "archive" })));
 
-  return [list, create, one, archive];
+  const labels = on("POST", labelsPath, () => file([37, 80, 68, 70], "application/pdf"));
+
+  return [labels, list, create, one, archive];
 }

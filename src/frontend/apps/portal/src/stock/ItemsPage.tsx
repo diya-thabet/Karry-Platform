@@ -4,9 +4,11 @@ import { useTranslation } from "@karry/i18n";
 import { Button, Checkbox, DataTable, EmptyState, PageHeader, TextField } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
+import { maxLabels } from "../app/LabelPrintDialog";
 import { ImportsPermission } from "../imports/api";
 import { InventoryFeature, ItemsManagePermission, useItems, type Item } from "./api";
 import { ItemStatus } from "./ItemStatus";
+import { PrintLabelsButton } from "./PrintLabelsButton";
 
 /** The company's items (US-P5-INV-02), found by code, name or part number. */
 export function ItemsPage() {
@@ -28,17 +30,18 @@ function Items() {
   const [search, setSearch] = useState("");
   const items = useItems(includeArchived);
   const wanted = search.trim().toLocaleLowerCase();
+  const shown = (items.data ?? []).filter((item) => matches(item, wanted));
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t("portal.items.title")} actions={<ItemActions />} />
+      <PageHeader title={t("portal.items.title")} actions={<ItemActions shown={shown} />} />
       <div className="flex flex-wrap items-end gap-4">
         <TextField label={t("portal.items.search")} type="search" value={search} onChange={(e) => { setSearch(e.target.value); }} />
         <Checkbox label={t("portal.items.includeArchived")} checked={includeArchived} onChange={(e) => { setIncludeArchived(e.target.checked); }} />
       </div>
       <DataTable<Item>
         caption={t("portal.items.title")}
-        rows={(items.data ?? []).filter((item) => matches(item, wanted))}
+        rows={shown}
         rowKey={(item) => item.id}
         loading={items.isPending && items.fetchStatus !== "idle"}
         empty={<EmptyState title={t("portal.items.none")} />}
@@ -62,7 +65,7 @@ function Items() {
   );
 }
 
-function ItemActions() {
+function ItemActions({ shown }: { shown: Item[] }) {
   const { t } = useTranslation();
   const { can } = useAccess();
   if (!can(ItemsManagePermission)) {
@@ -71,6 +74,7 @@ function ItemActions() {
 
   return (
     <div className="flex flex-wrap gap-3">
+      <PrintLabelsButton items={shown.slice(0, maxLabels)} />
       {can(ImportsPermission) && (
         <Button asChild variant="secondary">
           <Link to="/settings/imports">{t("portal.items.import")}</Link>

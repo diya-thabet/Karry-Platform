@@ -12,6 +12,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- QR labels for stock items, printed on the same A4 sheets as the machines’, from the item list or one item (#536).
 - Stock items have their own screens in the portal: find one by code, name or part number, add it with its part numbers
   and packs, change it, archive it (#535).
 - Stores have their own screens in the portal: the list, a store’s name and kind, and who keeps it (#534).

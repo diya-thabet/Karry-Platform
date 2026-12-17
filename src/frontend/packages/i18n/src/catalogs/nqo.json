@@ -2127,6 +2127,7 @@
   "errors.inventory.keeper_not_found": "ߣߌ߲ ߥߊ߯ߕߌ ߕߍ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
   "errors.inventory.item_not_found": "ߣߌ߲ ߡߌߣߍ߲ ߕߍ ߛߏߛߌߋߕߋ ߞߊ ߟߌߛߌ ߞߐߣߐ.",
   "errors.inventory.item_code_taken": "ߣߌ߲ ߞߏߘߋ ߓߍ ߡߌߣߍ߲ ߥߍߙߍ ߓߏߟߏ ߞߊߓߊ߲.",
+  "errors.inventory.label_sheet_invalid": "ߋߕߌߞߎߋߕߕߋ ߁ ߞߊ ߛߋ ߂߄߀ ߡߊ ߓߐ߸ ߞߊ ߦߐߙߐ ߀ ߞߊ ߛߋ ߂߃ ߡߊ ߕߏ ߝߋߎߌߟߟߋ ߝߐߟߐ ߞߊ߲.",
   "portal.nav.group.operations": "ߓߊ߯ߙߊߟߎ",
   "portal.nav.group.administration": "ߢߍߡߐ߯ߦߊ",
   "portal.comingSoon": "ߊ ߓߍ ߣߊ ߛߐߣߌ",

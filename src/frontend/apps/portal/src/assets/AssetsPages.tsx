@@ -15,11 +15,12 @@ import { LabelPanel, MetersPanel, PhotoPanel, PlacePanel } from "./AssetPanels";
 import { AssetDetails } from "./AssetDetails";
 import { AssetForm } from "./AssetForm";
 import { AssetStatusChip } from "./AssetStatusChip";
-import { LabelPrintDialog } from "./LabelPrintDialog";
+import { maxLabels } from "../app/LabelPrintDialog";
+import { AssetLabelDialog } from "./AssetLabelDialog";
 import { FuelTankPanel } from "./FuelTankPanel";
 import { DowntimePanel } from "../maintenance/DowntimePanel";
 import { FittedPartsPanel } from "../maintenance/FittedPartsPanel";
-import { assetKey, assetsKey, AssetsManagePermission, assetStatuses, maxLabels, useAssetTypes, useSiteNames, type Asset } from "./api";
+import { assetKey, assetsKey, AssetsManagePermission, assetStatuses, useAssetTypes, useSiteNames, type Asset } from "./api";
 
 /** "Any" in a filter: the select needs a value of its own. */
 const any = "any";
@@ -149,7 +150,7 @@ export function AssetsPage() {
           <Button variant="secondary" loading={assets.isFetchingNextPage} onClick={() => void assets.fetchNextPage()}>{t("portal.assets.more")}</Button>
         </div>
       )}
-      <LabelPrintDialog open={printing} onOpenChange={setPrinting} assets={rows.slice(0, maxLabels)} />
+      <AssetLabelDialog open={printing} onOpenChange={setPrinting} assets={rows.slice(0, maxLabels)} />
     </div>
   );
 }

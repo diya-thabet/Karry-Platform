@@ -5,12 +5,13 @@ import { useTranslation } from "@karry/i18n";
 import { Button, buttonVariants, DataTable, Dialog, EmptyState, SelectField, TextField, useToast } from "@karry/ui";
 import { useAccess, useApi } from "../app/api";
 import {
-  assetKey, assetsKey, AssetsManagePermission, assetStatuses, blobUrl, meterKinds, metersKey, readingsKey, readingText,
+  assetKey, assetsKey, AssetsManagePermission, assetStatuses, meterKinds, metersKey, readingsKey, readingText,
   useSiteNames, type Asset, type Meter, type Reading,
 } from "./api";
 import { useFormat } from "./format";
 import { MeterEvents } from "./MeterEvents";
-import { LabelPrintDialog } from "./LabelPrintDialog";
+import { blobUrl } from "../app/blobUrl";
+import { AssetLabelDialog } from "./AssetLabelDialog";
 import { useMeterColumns } from "./meterColumns";
 
 const photoTypes = "image/jpeg,image/png,image/webp";
@@ -201,7 +202,7 @@ export function LabelPanel({ asset }: { asset: Asset }) {
           {editable && <Button variant="secondary" onClick={() => { setConfirming(true); }}>{t("portal.assets.reissueLabel")}</Button>}
         </div>
       )}
-      <LabelPrintDialog open={printing} onOpenChange={setPrinting} assets={[asset]} />
+      <AssetLabelDialog open={printing} onOpenChange={setPrinting} assets={[asset]} />
       <Dialog
         open={confirming}
         onOpenChange={setConfirming}

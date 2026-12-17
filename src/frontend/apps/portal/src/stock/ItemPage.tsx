@@ -13,6 +13,7 @@ import { ArchiveButton } from "./ArchiveButton";
 import { itemCategories, itemCriticalities, itemTrackings, itemUnits, toDraft, toInput, type ItemDraft } from "./itemDraft";
 import { Packs, PartNumbers } from "./ItemLists";
 import { ItemStatus } from "./ItemStatus";
+import { PrintLabelsButton } from "./PrintLabelsButton";
 import { SaveRow } from "./SaveRow";
 
 /** One item of the company's list, or a new one (US-P5-INV-02). */
@@ -94,7 +95,12 @@ function ItemForm({ item }: { item: Item | null }) {
         />
       </form>
 
-      {item && can(ItemsManagePermission) && <ArchiveItem item={item} />}
+      {item && can(ItemsManagePermission) && (
+        <div className="flex flex-wrap gap-3">
+          <PrintLabelsButton items={[item]} />
+          <ArchiveItem item={item} />
+        </div>
+      )}
     </div>
   );
 }

@@ -2127,6 +2127,7 @@
   "errors.inventory.keeper_not_found": "Nin waati tɛ nin maagazɛn na.",
   "errors.inventory.item_not_found": "Nin minɛn tɛ sosiete ka lisi kɔnɔ.",
   "errors.inventory.item_code_taken": "Nin kode bɛ minɛn wɛrɛ bolo kaban.",
+  "errors.inventory.label_sheet_invalid": "Étiquette 1 ka se 240 ma bɔ, ka yɔrɔ 0 ka se 23 ma to feuille fɔlɔ kan.",
   "portal.nav.group.operations": "Baaralu",
   "portal.nav.group.administration": "Ɲɛmɔɔya",
   "portal.comingSoon": "A bɛ na sɔni",

@@ -533,7 +533,8 @@
           "OpenTelemetry.Extensions.Hosting": "[1.20.0, )",
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.20.0, )",
           "OpenTelemetry.Instrumentation.Http": "[1.20.0, )",
-          "OpenTelemetry.Instrumentation.Runtime": "[1.20.0, )"
+          "OpenTelemetry.Instrumentation.Runtime": "[1.20.0, )",
+          "QRCoder": "[1.8.1, )"
         }
       },
       "karry.host": {
@@ -599,8 +600,7 @@
         "dependencies": {
           "Karry.BuildingBlocks": "[1.0.0, )",
           "Karry.Modules.Assets.Application": "[1.0.0, )",
-          "Karry.Modules.Assets.Domain": "[1.0.0, )",
-          "QRCoder": "[1.8.1, )"
+          "Karry.Modules.Assets.Domain": "[1.0.0, )"
         }
       },
       "karry.modules.billing.api": {

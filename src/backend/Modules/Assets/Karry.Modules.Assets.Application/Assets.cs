@@ -1,5 +1,6 @@
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Entitlements;
+using Karry.BuildingBlocks.Labels;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Storage;
 using Karry.BuildingBlocks.Tenancy;
@@ -80,7 +81,7 @@ public sealed record LabelSheetInput(IReadOnlyList<Guid>? AssetIds, int? Skip);
 /// <summary>Draws the A4 label sheets (ADR-0026: 3 × 8 labels of 70 × 37 mm) as a PDF.</summary>
 public interface ILabelSheet
 {
-    public const int PerPage = 24;
+    public const int PerPage = QrLabelSheet.PerPage;
 
     byte[] Render(IReadOnlyList<Asset> assets, int skip);
 }
@@ -412,7 +413,7 @@ public sealed class AssetLabelOperations(AssetOperations assets, IAssetStore sto
         "assets.label_sheet_invalid", $"Print 1 to {MaxLabels} assets, skipping 0 to {ILabelSheet.PerPage - 1} labels of the first sheet.");
 
     /// <summary>Ten sheets per print.</summary>
-    public const int MaxLabels = 10 * ILabelSheet.PerPage;
+    public const int MaxLabels = QrLabelSheet.MaxLabels;
 
     /// <summary>
     /// The asset a scanned label points at (US-P1-AST-02 AC2, TC-P1-AST-001): only inside the caller's company (RLS) and
@@ -447,7 +448,7 @@ public sealed class AssetLabelOperations(AssetOperations assets, IAssetStore sto
     {
         ArgumentNullException.ThrowIfNull(input);
         var skip = input.Skip ?? 0;
-        if (input.AssetIds is not { Count: > 0 and <= MaxLabels } ids || skip is < 0 or >= ILabelSheet.PerPage)
+        if (input.AssetIds is not { } ids || !QrLabelSheet.Fits(ids.Count, skip))
         {
             return SheetInvalid;
         }

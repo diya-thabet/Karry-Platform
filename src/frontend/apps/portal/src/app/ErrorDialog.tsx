@@ -184,6 +184,7 @@ const explained = new Set([
   "inventory.item_part_numbers_invalid",
   "inventory.item_packs_invalid",
   "inventory.item_archived",
+  "inventory.label_sheet_invalid",
   "materials.code_invalid",
   "materials.material_code_taken",
   "materials.name_invalid",
