@@ -90,7 +90,8 @@ jobs:
   mutation:
     # Stryker.NET 5 with the Microsoft Testing Platform runner. Trust.Domain (hashing, chain verification, anchors) and
     # Trust.Application (anchoring, verification against anchors); the tests use real PostgreSQL (Docker on the runner).
-    # The units engine (P1.12) is pure: only SharedKernel's Units folder is mutated.
+    # The units engine (P1.12) is pure: only SharedKernel's Units folder is mutated. Of Maintenance, the remaining-life
+    # and grouped-stop rules are mutated against their pure tests (P4.12).
     name: mutation
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -113,6 +114,10 @@ jobs:
         if: always()
         working-directory: tests/Karry.SharedKernel.UnitTests
         run: dotnet stryker --config-file stryker-config.units.json --output "$RUNNER_TEMP/stryker/units"
+      - name: Remaining life and grouped stops (break below 75 %)
+        if: always()
+        working-directory: tests/Karry.Maintenance.UnitTests
+        run: dotnet stryker --config-file stryker-config.json --output "$RUNNER_TEMP/stryker/maintenance"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

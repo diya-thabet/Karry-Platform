@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Maintenance rules that need no database (remaining life, grouped stops): quick enough to mutate (P4.12). -->
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/backend/Modules/Maintenance/Karry.Modules.Maintenance.Domain/Karry.Modules.Maintenance.Domain.csproj" />
+  </ItemGroup>
+</Project>

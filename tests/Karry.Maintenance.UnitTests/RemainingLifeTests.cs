@@ -1,7 +1,7 @@
 using CsCheck;
 using Karry.Modules.Maintenance.Domain;
 
-namespace Karry.Modules.Maintenance.Tests;
+namespace Karry.Maintenance.UnitTests;
 
 /// <summary>Remaining useful life (engine §10.5): the worked examples, then what must hold for any figures.</summary>
 [Trait("Story", "US-P4-MNT-04")]

@@ -47,6 +47,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   A company administrator can ask for a feature their plan lacks; platform operators list and close these requests (#523).
   A company without maintenance sees its own figures and a request button on the maintenance pages, and the operator
   console lists who is asking (#524).
+  The nightly job mutation-tests the remaining-life and grouped-stop rules, 75 % at least (#525).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).
