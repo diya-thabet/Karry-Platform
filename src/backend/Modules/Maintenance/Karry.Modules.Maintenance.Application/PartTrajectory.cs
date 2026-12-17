@@ -26,6 +26,10 @@ public sealed record PartWear
 /// <summary>The lead time and the buffer a part's order date is counted with: the procurement alert's own.</summary>
 public sealed class OrderDates(IComponentStore catalog, IAlertStore settings)
 {
+    // Read once per request: the outlook asks for every fitted part.
+    private int? buffer;
+    private Dictionary<Guid, ComponentSheet>? sheets;
+
     public async Task<DateOnly?> OfAsync(Installation part, int? daysLeft, DateOnly today, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(part);
@@ -34,10 +38,10 @@ public sealed class OrderDates(IComponentStore catalog, IAlertStore settings)
             return null;
         }
 
-        var buffer = (await settings.SettingsAsync(cancellationToken).ConfigureAwait(false))?.BufferDays ?? Procurement.DefaultBufferDays;
-        var sheet = (await catalog.ListAsync(includeArchived: true, cancellationToken).ConfigureAwait(false))
-            .FirstOrDefault(t => t.Id.Value == part.Part.ComponentTypeId)?.Sheet;
-        return new Supply { DaysLeft = days, LeadTimeDays = sheet?.LeadTimeDays ?? 0, BufferDays = buffer }.OrderBy(today);
+        buffer ??= (await settings.SettingsAsync(cancellationToken).ConfigureAwait(false))?.BufferDays ?? Procurement.DefaultBufferDays;
+        sheets ??= (await catalog.ListAsync(includeArchived: true, cancellationToken).ConfigureAwait(false)).ToDictionary(t => t.Id.Value, t => t.Sheet);
+        var lead = sheets.GetValueOrDefault(part.Part.ComponentTypeId)?.LeadTimeDays ?? 0;
+        return new Supply { DaysLeft = days, LeadTimeDays = lead, BufferDays = buffer.Value }.OrderBy(today);
     }
 }
 

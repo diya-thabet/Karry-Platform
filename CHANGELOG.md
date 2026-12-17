@@ -43,6 +43,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
   The API gives a fitted part's wear over time, where it is heading and the day to order its replacement (#519).
   A machine's page shows the days each part has left, soonest first, and a part's wear chart with its order day and a table of the figures (#520).
   The maintenance overview lays out the next 90 days' part replacements, with the day to order and those already scheduled (#521).
+  A company without maintenance can read its own machine count and this month's verified operating hours, for the upgrade preview (#522).
 - Preventive maintenance plans, through the API: a plan for a machine type or for one machine, with tasks done every so many
   hours, kilometres or days (whichever comes first), their checklist, parts kit and duration; what is due is calculated
   from the verified use of the machine (#496).

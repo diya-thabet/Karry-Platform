@@ -20,6 +20,13 @@ public sealed class VerifiedUsage(IShiftEntryReader reader, IReviewOutcomes revi
             .OrderBy(day => day.Key)
             .Select(day => new DayUsage(day.Key, day.Sum(e => e.EndValue!.Value - e.StartValue)))];
 
+    public async Task<decimal> TotalSinceAsync(string meterKind, DateOnly from, CancellationToken cancellationToken)
+    {
+        var entries = await reader.SearchAsync(new EntryQuery(null, Latest), cancellationToken).ConfigureAwait(false);
+        var measured = entries.Where(e => e.MeterKind == meterKind && e.ShiftDate >= from && Measured(e)).ToList();
+        return (await OnlyApprovedAsync(measured, cancellationToken).ConfigureAwait(false)).Sum(e => e.EndValue!.Value - e.StartValue);
+    }
+
     public async Task<IReadOnlyList<VerifiedSegment>> OfAssetAsync(Guid assetId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
     {
         var entries = await reader.SearchAsync(new EntryQuery(null, Latest) { AssetId = assetId }, cancellationToken).ConfigureAwait(false);

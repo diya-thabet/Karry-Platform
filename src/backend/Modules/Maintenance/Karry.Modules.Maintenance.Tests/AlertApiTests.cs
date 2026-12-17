@@ -215,6 +215,24 @@ public sealed class AlertApiTests(MaintenanceHost host) : IClassFixture<Maintena
         (await Json(await SendAsync(HttpMethod.Get, Route("replacement-outlook?assetType=haul-truck"), yard.Token))).GetProperty("replacements").GetArrayLength().Should().Be(0);
     }
 
+    [Fact]
+    [Trait("Story", "US-P4-GRW-01")]
+    public async Task A_company_without_maintenance_gets_its_own_counts_and_nothing_else_of_the_module()
+    {
+        var yard = await YardAsync();
+        host.WithoutMaintenance.Add(yard.Tenant);
+
+        var response = await SendAsync(HttpMethod.Get, Route("preview"), yard.Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var preview = await Json(response);
+        preview.GetProperty("operatingHours").GetDecimal().Should().Be(1240m);
+        preview.GetProperty("machines").GetInt64().Should().Be(0, "the fake registry holds its own machines; the real count is the registry's");
+        preview.GetProperty("since").GetString().Should().EndWith("-01");
+        (await SendAsync(HttpMethod.Get, Route("replacement-outlook"), yard.Token)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await SendAsync(HttpMethod.Get, Route("component-types"), yard.Token)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     private async Task<Yard> YardAsync(Guid? site = null)
     {
         var slug = $"m-{Guid.NewGuid():N}"[..20];
