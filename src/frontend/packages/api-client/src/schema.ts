@@ -1332,6 +1332,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/items/{stockItemId}/serials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListItemSerials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/warehouses/{warehouseId}/receipts": {
         parameters: {
             query?: never;
@@ -5509,6 +5525,14 @@ export interface components {
             /** Format: int32 */
             count: number | string;
         };
+        /** @description A piece in stock, with the store that has it and that store's site. */
+        FoundSerial: {
+            serial: string;
+            /** Format: uuid */
+            warehouseId: string;
+            /** Format: uuid */
+            siteId: string;
+        };
         /** @description The name the company gives the part, in its own language. */
         FromLibraryInput: {
             name: null | string;
@@ -5555,6 +5579,11 @@ export interface components {
         };
         /** @description A line as it was received, with what was counted and what it cost. */
         GoodsReceiptLineResponse: {
+            /**
+             * Format: uuid
+             * @description The store's site: masking reads it on each object, not on the receipt around it.
+             */
+            siteId: null | string;
             /** Format: uuid */
             itemId: string;
             itemCode: string;
@@ -5577,6 +5606,8 @@ export interface components {
              * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
              */
             value?: null | number | string;
+            lot?: null | string;
+            serials: string[];
             maskedFields?: null | string[];
         };
         GoodsReceiptListResponse: {
@@ -6122,6 +6153,12 @@ export interface components {
             latitude: number | string;
             /** Format: double */
             longitude: number | string;
+        };
+        /** @description How much of a lot the store holds, in the item's base unit. */
+        LotResponse: {
+            lot: string;
+            /** Format: double */
+            quantity: number | string;
         };
         MachineKpiResponse: {
             /** Format: uuid */
@@ -7031,6 +7068,10 @@ export interface components {
              * @description The price of one unit, or of one pack.
              */
             unitPrice?: null | number | string;
+            /** @description For an item followed by lot. */
+            lot?: null | string;
+            /** @description For an item followed by serial number: one per piece. */
+            serials?: null | string[];
         };
         /** @description A storage's reconciliation for a period of site days (US-P3-FUEL-04 AC2). */
         ReconciliationReport: {
@@ -7345,6 +7386,9 @@ export interface components {
             module: string;
             fallback: string;
         };
+        SerialListResponse: {
+            items: components["schemas"]["FoundSerial"][];
+        };
         SetFlag: {
             enabled: null | boolean;
             userSubject: null | string;
@@ -7572,6 +7616,8 @@ export interface components {
              */
             value?: null | number | string;
             currency: string;
+            /** @description For an item followed by lot. */
+            lots: components["schemas"]["LotResponse"][];
             maskedFields?: null | string[];
         };
         /** @description A task or a part on a stop: how early it would be done, and the share of its life given up. */
@@ -13352,6 +13398,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListItemSerials: {
+        parameters: {
+            query?: {
+                number?: string;
+            };
+            header?: never;
+            path: {
+                stockItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SerialListResponse"];
                 };
             };
             /** @description Not Found */

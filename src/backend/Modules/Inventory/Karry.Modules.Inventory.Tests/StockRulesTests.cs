@@ -32,17 +32,59 @@ public sealed class StockRulesTests
     }
 
     [Fact]
-    public void An_item_followed_by_lot_waits_for_lots()
+    public void A_lot_is_given_for_items_followed_by_lot_and_no_other()
     {
-        var line = StockRules.Line(Oil("lot"), Input(1, 1, null));
+        StockRules.Line(Item("lot"), Input(2, 1, null)).Error.Should().Be(Batch.LotInvalid);
+        StockRules.Line(Item("none"), Input(2, 1, null) with { Lot = "L1" }).Error.Should().Be(Batch.LotInvalid);
+    }
 
-        line.Error.Should().Be(StockRules.ItemTracked);
+    public static TheoryData<ReceiptLineInput> WrongSerials =>
+    [
+        Input(2, 1, null) with { Serials = ["A1"] },
+        Input(2, 1, null) with { Serials = ["A1", " a1 "] },
+        Input(1.5m, 1, null) with { Serials = ["A1"] },
+    ];
+
+    [Theory]
+    [MemberData(nameof(WrongSerials))]
+    public void Serial_numbers_are_one_per_piece_each_once(ReceiptLineInput input) =>
+        StockRules.Line(Item("serial"), input).Error.Should().Be(Batch.SerialsInvalid);
+
+    [Fact]
+    public void Items_not_followed_by_serial_number_take_none() =>
+        StockRules.Line(Item("none"), Input(1, 1, null) with { Serials = ["A1"] }).Error.Should().Be(Batch.SerialsInvalid);
+
+    [Fact]
+    public void Lot_and_serial_numbers_are_kept_trimmed_and_in_capitals()
+    {
+        var lot = StockRules.Line(Item("lot"), Input(2, 1, null) with { Lot = " l-7 " }).Value;
+        var serials = StockRules.Line(Item("serial"), Input(2, 1, null) with { Serials = [" ab-1", "ab-2 "] }).Value;
+
+        lot.Lot.Should().Be("L-7");
+        serials.Serials.Should().Equal("AB-1", "AB-2");
+    }
+
+    [Fact]
+    public void A_line_posted_before_lots_were_kept_is_still_read()
+    {
+        const string Stored = """{"ItemId":"0192f0c1-0000-7000-8000-000000000701","ItemCode":"HUILE","Entered":{"ItemId":"0192f0c1-0000-7000-8000-000000000701","Quantity":2,"Pack":null,"UnitPrice":3},"Quantity":2,"Unit":"l","Value":6}""";
+
+        var line = System.Text.Json.JsonSerializer.Deserialize<ReceiptLine>(Stored)!;
+
+        (line.Lot, line.Serials.Count, line.Value).Should().Be((null, 0, 6m));
     }
 
     private static ReceiptLineInput Input(decimal quantity, decimal price, string? pack) =>
         new() { ItemId = Guid.NewGuid(), Quantity = quantity, UnitPrice = price, Pack = pack };
 
-    private static StockItem Oil(string tracking = "none")
+    /// <summary>A counted part, followed as asked.</summary>
+    private static StockItem Item(string tracking) => StockItem.Create(
+        TimeProvider.System,
+        new TenantId(Guid.NewGuid()),
+        ItemSheet.Of(new ItemInput { Code = "PIECE", Name = "Pièce", Category = "spare-part", Unit = "pcs", Tracking = tracking }).Value,
+        "test");
+
+    private static StockItem Oil()
     {
         var sheet = ItemSheet.Of(new ItemInput
         {
@@ -50,7 +92,6 @@ public sealed class StockRulesTests
             Name = "Huile",
             Category = "lubricant",
             Unit = "l",
-            Tracking = tracking,
             Packs = [new ItemPack("Fût", 208.198m)],
         }).Value;
         return StockItem.Create(TimeProvider.System, new TenantId(Guid.NewGuid()), sheet, "test");

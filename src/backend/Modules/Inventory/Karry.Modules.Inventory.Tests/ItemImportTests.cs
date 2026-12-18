@@ -80,6 +80,24 @@ public sealed class ItemImportTests(InventoryHost host) : IClassFixture<Inventor
         (await ItemsAsync(tenant)).Should().ContainSingle().Which.Criticality.Should().Be("A");
     }
 
+    [Fact]
+    public async Task An_import_cannot_change_the_unit_of_an_item_that_has_had_stock()
+    {
+        var tenant = Guid.CreateVersion7();
+        await CommitAsync(tenant, Row(Required));
+        await InCompanyAsync(tenant, async services =>
+        {
+            var store = services.GetRequiredService<IStockItemStore>();
+            var item = (await store.FindByCodesAsync(["FIL-01"], TestContext.Current.CancellationToken))[0];
+            item.MarkStocked(TimeProvider.System);
+            return await store.TrySaveAsync(item, TestContext.Current.CancellationToken);
+        });
+
+        var changed = await CommitAsync(tenant, Row(("code", "FIL-01"), ("name", "Filtre"), ("category", "filter"), ("unit", "l")));
+
+        changed.Validation.Issues.Should().ContainSingle().Which.Code.Should().Be("inventory.item_stocked");
+    }
+
     private async Task<T> InCompanyAsync<T>(Guid tenant, Func<IServiceProvider, Task<T>> act)
     {
         await using var scope = host.Services.CreateAsyncScope();

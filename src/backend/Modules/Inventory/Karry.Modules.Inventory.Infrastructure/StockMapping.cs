@@ -15,6 +15,8 @@ internal static class StockMapping
         modelBuilder.Entity<StockBalance>(MapBalance);
         modelBuilder.Entity<StockEntry>(MapEntry);
         modelBuilder.Entity<GoodsReceipt>(MapReceipt);
+        modelBuilder.Entity<StockLot>(MapLot);
+        modelBuilder.Entity<StockSerial>(MapSerial);
     }
 
     private static void MapBalance(EntityTypeBuilder<StockBalance> balance)
@@ -44,6 +46,8 @@ internal static class StockMapping
         entry.Property(e => e.Quantity).HasPrecision(18, 3);
         entry.Property(e => e.Value).HasPrecision(18, 4);
         entry.Property(e => e.DocumentKind).HasMaxLength(20);
+        entry.Property(e => e.Lot).HasMaxLength(Batch.MaxLength);
+        entry.Property(e => e.Serial).HasMaxLength(Batch.MaxLength);
         entry.HasIndex(e => new { e.TenantId, e.WarehouseId, e.ItemId, e.PostedAt });
     }
 
@@ -61,6 +65,29 @@ internal static class StockMapping
         receipt.Ignore(r => r.Total);
         receipt.Ignore(r => r.DomainEvents);
         receipt.Ignore(r => r.AggregateKey);
+    }
+
+    private static void MapLot(EntityTypeBuilder<StockLot> lot)
+    {
+        lot.ToTable("stock_lots", table => table.HasCheckConstraint("ck_stock_lots_quantity", "quantity >= 0"));
+        lot.HasKey(l => l.Id);
+        lot.Property(l => l.Id).ValueGeneratedNever();
+        lot.Property(l => l.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        lot.Property(l => l.ItemId).HasConversion(id => id.Value, value => new StockItemId(value));
+        lot.Property(l => l.Lot).HasMaxLength(Batch.MaxLength);
+        lot.Property(l => l.Quantity).HasPrecision(18, 3);
+        lot.HasIndex(l => new { l.TenantId, l.WarehouseId, l.ItemId, l.Lot }).IsUnique();
+    }
+
+    private static void MapSerial(EntityTypeBuilder<StockSerial> serial)
+    {
+        serial.ToTable("stock_serials");
+        serial.HasKey(s => s.Id);
+        serial.Property(s => s.Id).ValueGeneratedNever();
+        serial.Property(s => s.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        serial.Property(s => s.ItemId).HasConversion(id => id.Value, value => new StockItemId(value));
+        serial.Property(s => s.Serial).HasMaxLength(Batch.MaxLength);
+        serial.HasIndex(s => new { s.TenantId, s.ItemId, s.Serial }).IsUnique();
     }
 
     /// <summary>One JSON document, written once; decimals stay exact in <c>jsonb</c>.</summary>

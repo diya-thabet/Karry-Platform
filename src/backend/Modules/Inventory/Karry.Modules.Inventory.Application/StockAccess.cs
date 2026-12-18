@@ -12,6 +12,8 @@ public sealed class StockAccess(IWarehouseStore stores, ICallerAccess caller)
     /// <summary>Who is posting, for the ledger.</summary>
     public string? Subject => caller.Subject;
 
+    public bool Reads(Warehouse store) => Covers(InventoryPermissions.StockRead, store);
+
     public async Task<Result<Warehouse>> ReadingAsync(WarehouseId id, CancellationToken cancellationToken) =>
         await stores.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } store && Covers(InventoryPermissions.StockRead, store)
             ? store

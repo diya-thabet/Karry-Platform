@@ -28,6 +28,7 @@ public static class InventoryInfrastructure
         services.AddScoped<StockDirectory>();
         services.AddScoped<StockAccess>();
         services.AddScoped<StockReceiving>();
+        services.AddScoped<SerialFinder>();
         services.AddScoped<IImportTarget, ItemImport>();
         return services;
     }

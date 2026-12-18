@@ -50,6 +50,7 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-43 | Printed labels (machines and items) have Latin letters only: an Arabic or N’Ko name prints as question marks (ADR-0056 §11) | Embed a font in the label sheets, before an Arabic-speaking pilot prints |
 | C-44 | Stock movements made in the portal are not signed on a device (ADR-0057 §9) | The store tablet (P5.4) |
 | C-45 | A receipt has no photos and does not close a procurement alert (INV-04 AC1, AC3) | With replenishment (P5.8) |
+| C-46 | Once a store holds stock, a change of its site’s or the company’s currency makes every later receipt fail, with no way to fix it (ADR-0057 §4) | Revalue, or forbid the change, decided with transfers (P5.5) |
 
 ## 1. What already exists
 

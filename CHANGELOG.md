@@ -12,6 +12,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- Goods followed by lot or serial number can be received, and a serial number found again (#538).
 - Goods can be received into a store through the API (#537): each store then knows what it holds and what it is worth,
   at a weighted average cost. An item that has had stock keeps its unit.
 - QR labels for stock items, printed on the same A4 sheets as the machines’, from the item list or one item (#536).

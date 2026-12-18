@@ -370,7 +370,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 4b** (#535): portal item screens (`/stock/items`) and `e2e/tests/stockItems.spec.ts`. Saving with the version-conflict choice is now `app/versionedSave.ts`.
 - **Slice 5** (#536, ADR-0056 §11): `POST /inventory/items/labels/sheet`, QR `KRI1:{item id}`. The sheet drawing moved to `Karry.BuildingBlocks/Labels` (machines use it too); the portal dialog is `app/LabelPrintDialog.tsx`. Arabic and N’Ko names print as `?` (C-43). P5.1 is built.
 - **P5.2 slice 1** (#537, [ADR-0057](../adr/0057-stock-ledger.md), [plan](../04-phases/phase-05-inventory-warehouses/p5.2-plan.md)): goods receipts, append-only `stock_entries`, `stock_balances` (value is kept; average = value ÷ quantity, per item and store). Items followed by lot or serial are refused until slice 2.
-- **Next:** P5.2 slice 2, lots and serial numbers.
+- **P5.2 slice 2** (#538): `stock_lots`, `stock_serials`, entries carry lot or serial; `GET /items/{id}/serials`. Masking does not inherit a parent's `SiteId`: every response object with a sensitive field must be `ISiteScoped` itself, and a request body cannot be checked per site.
+- **Next:** P5.2 slice 3, opening balances approved by a second person.
 
 ### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
 

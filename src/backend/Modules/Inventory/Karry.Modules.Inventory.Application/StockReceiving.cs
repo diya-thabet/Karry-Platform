@@ -18,6 +18,12 @@ public interface IStockStore
     /// <summary>The store's balances (tracked, so that a posting changes them).</summary>
     Task<IReadOnlyList<StockBalance>> BalancesAsync(WarehouseId store, CancellationToken cancellationToken);
 
+    /// <summary>The store's lots (tracked, so that a posting changes them).</summary>
+    Task<IReadOnlyList<StockLot>> LotsAsync(WarehouseId store, CancellationToken cancellationToken);
+
+    /// <summary>The pieces of an item in stock, in every store of the company.</summary>
+    Task<IReadOnlyList<StockSerial>> SerialsAsync(StockItemId item, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<GoodsReceipt>> ReceiptsAsync(WarehouseId store, CancellationToken cancellationToken);
 
     Task<GoodsReceipt?> FindReceiptAsync(GoodsReceiptId id, CancellationToken cancellationToken);
@@ -29,6 +35,10 @@ public interface IStockStore
     void Add(StockEntry entry);
 
     void Add(StockBalance balance);
+
+    void Add(StockLot lot);
+
+    void Add(StockSerial serial);
 
     /// <summary>Saves everything tracked; false, with nothing saved, when an item changed meanwhile.</summary>
     Task<bool> TrySaveAsync(CancellationToken cancellationToken);
@@ -49,7 +59,10 @@ public sealed record ReceiptInput
 }
 
 /// <summary>A balance with the item it is of, and the site of its store.</summary>
-public sealed record StockLine(StockBalance Balance, StockItem Item, Guid SiteId);
+public sealed record StockLine(StockBalance Balance, StockItem Item, Guid SiteId)
+{
+    public IReadOnlyList<StockLot> Lots { get; init; } = [];
+}
 
 /// <summary>A receipt with the site of its store.</summary>
 public sealed record StoreReceipt(GoodsReceipt Receipt, Guid SiteId);
@@ -93,9 +106,11 @@ public sealed class StockReceiving(IStockStore stock, IStockItemStore items, Sto
         InStoreAsync<IReadOnlyList<StockLine>>(warehouse, async store =>
         {
             var balances = await stock.BalancesAsync(warehouse, cancellationToken).ConfigureAwait(false);
+            var lots = await stock.LotsAsync(warehouse, cancellationToken).ConfigureAwait(false);
             var known = (await items.ListAsync(includeArchived: true, cancellationToken).ConfigureAwait(false)).ToDictionary(item => item.Id);
             return Result.Success<IReadOnlyList<StockLine>>(
-                [.. balances.Select(balance => new StockLine(balance, known[balance.ItemId], store.SiteId)).OrderBy(line => line.Item.Code, StringComparer.Ordinal)]);
+                [.. balances.Select(balance => new StockLine(balance, known[balance.ItemId], store.SiteId) { Lots = LotsOf(balance.ItemId, lots) })
+                    .OrderBy(line => line.Item.Code, StringComparer.Ordinal)]);
         }, cancellationToken);
 
     public Task<Result<IReadOnlyList<StoreReceipt>>> ReceiptsAsync(WarehouseId warehouse, CancellationToken cancellationToken) =>
@@ -111,6 +126,9 @@ public sealed class StockReceiving(IStockStore stock, IStockItemStore items, Sto
             var receipt = await stock.FindReceiptAsync(id, cancellationToken).ConfigureAwait(false);
             return receipt is not null && receipt.WarehouseId == warehouse ? new StoreReceipt(receipt, store.SiteId) : ReceiptNotFound;
         }, cancellationToken);
+
+    private static IReadOnlyList<StockLot> LotsOf(StockItemId item, IReadOnlyList<StockLot> lots) =>
+        [.. lots.Where(lot => lot.ItemId == item && lot.Quantity > 0).OrderBy(lot => lot.Lot, StringComparer.Ordinal)];
 
     /// <summary>Reads from a store the caller sees; any other is not found.</summary>
     private async Task<Result<T>> InStoreAsync<T>(WarehouseId warehouse, Func<Warehouse, Task<Result<T>>> read, CancellationToken cancellationToken)
@@ -149,6 +167,12 @@ public sealed class StockReceiving(IStockStore stock, IStockItemStore items, Sto
         if (!added.IsSuccess)
         {
             return added.Error;
+        }
+
+        var kept = await new BatchPosting(stock, clock).AddAsync(store, receipt, cancellationToken).ConfigureAwait(false);
+        if (!kept.IsSuccess)
+        {
+            return kept.Error;
         }
 
         stock.Add(receipt);
@@ -211,7 +235,10 @@ public sealed class StockReceiving(IStockStore stock, IStockItemStore items, Sto
                 return received.Error;
             }
 
-            stock.Add(StockEntry.Received(clock, receipt, line));
+            foreach (var entry in StockEntry.Received(clock, receipt, line))
+            {
+                stock.Add(entry);
+            }
         }
 
         return true;
