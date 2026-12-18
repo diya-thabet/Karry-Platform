@@ -8,7 +8,7 @@ namespace Karry.Modules.Inventory.Application;
 public sealed record StoreOpening(OpeningBalance Opening, Guid SiteId);
 
 /// <summary>US-P5-INV-03: what a store held at the start, submitted by one person and posted when another approves.</summary>
-public sealed class OpeningBalances(IStockStore stock, IStockItemStore items, ReceiptPoster poster, StockAccess access, TimeProvider clock)
+public sealed class OpeningBalances(IStockStore stock, ReceiptPoster poster, StockAccess access, TimeProvider clock)
 {
     public async Task<Result<StoreOpening>> SubmitAsync(WarehouseId warehouse, IReadOnlyList<ReceiptLineInput>? lines, CancellationToken cancellationToken)
     {
@@ -50,7 +50,7 @@ public sealed class OpeningBalances(IStockStore stock, IStockItemStore items, Re
 
     public async Task<Result<StoreOpening>> RejectAsync(WarehouseId warehouse, OpeningBalanceId id, string? reason, CancellationToken cancellationToken)
     {
-        var store = await access.ApprovingAsync(warehouse, cancellationToken).ConfigureAwait(false);
+        var store = await access.DecidingAsync(warehouse, cancellationToken).ConfigureAwait(false);
         return store.IsSuccess
             ? await stock.PostingAsync(() => DeclineAsync(store.Value, (id, reason), cancellationToken), cancellationToken).ConfigureAwait(false)
             : store.Error;
@@ -72,6 +72,11 @@ public sealed class OpeningBalances(IStockStore stock, IStockItemStore items, Re
     public async Task<Result<OpeningBalance>> DraftAsync(Warehouse store, IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
+        if (access.Subject is null)
+        {
+            return OpeningBalance.Forbidden;
+        }
+
         if ((await stock.OpeningsAsync(store.Id, cancellationToken).ConfigureAwait(false)).Any(o => o.Status == OpeningStatus.Submitted))
         {
             return OpeningBalance.Pending;
@@ -136,16 +141,20 @@ public sealed class OpeningBalances(IStockStore stock, IStockItemStore items, Re
 
         foreach (var line in opening.Lines)
         {
-            if (await items.FindAsync(new StockItemId(line.ItemId), cancellationToken).ConfigureAwait(false) is not { IsArchived: false } item || item.Sheet.Unit != line.Unit)
+            var counted = await poster.CountAsync([line.Entered], markStocked: true, cancellationToken).ConfigureAwait(false);
+            if (!counted.IsSuccess || !SameCount(counted.Value[0], line))
             {
-                return StockRules.ItemUnusable;
+                return OpeningBalance.Changed;
             }
-
-            item.MarkStocked(clock);
         }
 
         return await HasStockAsync(store, opening.Lines, cancellationToken).ConfigureAwait(false) ? OpeningBalance.StoreHasStock : true;
     }
+
+    /// <summary>What the item says today still makes the line it made when it was submitted.</summary>
+    private static bool SameCount(ReceiptLine now, ReceiptLine submitted) =>
+        (now.Quantity, now.Unit, now.Value, now.Lot) == (submitted.Quantity, submitted.Unit, submitted.Value, submitted.Lot)
+        && now.Serials.SequenceEqual(submitted.Serials);
 
     private async Task<bool> HasStockAsync(Warehouse store, IReadOnlyList<ReceiptLine> lines, CancellationToken cancellationToken)
     {

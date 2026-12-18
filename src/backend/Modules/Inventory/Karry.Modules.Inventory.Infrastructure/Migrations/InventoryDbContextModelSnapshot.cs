@@ -241,6 +241,11 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_opening_balances_tenant_id");
 
+                    b.HasIndex("TenantId", "WarehouseId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_opening_balances_tenant_id_warehouse_id")
+                        .HasFilter("status = 1");
+
                     b.HasIndex("TenantId", "WarehouseId", "Status")
                         .HasDatabaseName("ix_opening_balances_tenant_id_warehouse_id_status");
 
