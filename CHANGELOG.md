@@ -7,6 +7,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- A store's Opening balances screen: submit lines for another person to approve or reject (the person who submitted cannot approve), and the store page lists its bins, adds and archives them (#545).
 - Stores have a Stock screen (quantity, average cost, value and where each item is put; a person who may not see costs sees a dash) and a Receive goods screen with lines for lots, serial numbers and bins. A receipt sent twice because the answer was lost is posted once (#544).
 
 ### Fixed

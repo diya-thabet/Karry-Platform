@@ -12,6 +12,7 @@ import { Trail } from "../shell/Trail";
 import { useSites } from "../sites/api";
 import { InventoryFeature, StockReadPermission, storeKey, storeKinds, StoresManagePermission, useRefreshStore, type Store } from "./api";
 import { ArchiveButton } from "./ArchiveButton";
+import { BinsPanel } from "./BinsPanel";
 import { KeepersPanel } from "./KeepersPanel";
 import { SaveRow } from "./SaveRow";
 import { StoreStatus } from "./StoreStatus";
@@ -44,6 +45,7 @@ function ExistingStore({ storeId }: { storeId: string }) {
     <div className="flex max-w-4xl flex-col gap-8">
       <StoreForm key={store.data.id} store={store.data} />
       <KeepersPanel store={store.data} />
+      <BinsPanel store={store.data} />
     </div>
   );
 }

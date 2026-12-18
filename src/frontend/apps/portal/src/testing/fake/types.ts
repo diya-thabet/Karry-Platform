@@ -18,6 +18,7 @@ export type KeeperCandidate = components["schemas"]["KeeperCandidate"];
 export type Item = components["schemas"]["StockItemResponse"];
 export type StockRow = components["schemas"]["StockResponse"];
 export type Bin = components["schemas"]["BinResponse"];
+export type Opening = components["schemas"]["OpeningResponse"];
 export type ReceiptInput = components["schemas"]["ReceiptInput"];
 export type ItemInput = components["schemas"]["ItemInput"];
 export type IntegrityRule = components["schemas"]["RuleResponse"];
@@ -156,6 +157,8 @@ export interface FakeApiOptions {
   /** What each store holds (by store ID), and the bins of each. */
   stock?: Record<string, StockRow[]>;
   bins?: Record<string, Bin[]>;
+  /** The opening balances of each store (by store ID). */
+  openings?: Record<string, Opening[]>;
   /** How many receipts are posted but their answer is lost (a timeout): the person sends the same again. */
   receiptAnswersLost?: number;
   /** Parts of the maintenance catalogue (default: none). */
