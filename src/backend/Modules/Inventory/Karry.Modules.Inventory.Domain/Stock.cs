@@ -143,8 +143,8 @@ public sealed class StockEntry : ITenantOwned
         Unit = line.Unit,
         Value = line.Value,
         Currency = receipt.Currency,
-        DocumentKind = "receipt",
-        DocumentId = receipt.Id.Value,
+        DocumentKind = receipt.OpeningId is null ? "receipt" : "opening",
+        DocumentId = receipt.OpeningId ?? receipt.Id.Value,
         Lot = line.Lot,
         PostedAt = receipt.PostedAt,
     };

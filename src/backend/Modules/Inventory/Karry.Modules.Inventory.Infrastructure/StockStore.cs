@@ -35,6 +35,14 @@ internal sealed class StockStore(InventoryDbContext db, ITenantContext tenant) :
     public async Task<IReadOnlyList<StockSerial>> SerialsAsync(StockItemId item, CancellationToken cancellationToken) =>
         await db.Serials.AsNoTracking().Where(s => s.ItemId == item).ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<OpeningBalance>> OpeningsAsync(WarehouseId store, CancellationToken cancellationToken) =>
+        await db.Openings.Where(o => o.WarehouseId == store).OrderByDescending(o => o.SubmittedAt).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public Task<OpeningBalance?> FindOpeningAsync(OpeningBalanceId id, CancellationToken cancellationToken) =>
+        db.Openings.SingleOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public void Add(OpeningBalance opening) => db.Openings.Add(opening);
+
     public void Add(StockLot lot) => db.Lots.Add(lot);
 
     public void Add(StockSerial serial) => db.Serials.Add(serial);

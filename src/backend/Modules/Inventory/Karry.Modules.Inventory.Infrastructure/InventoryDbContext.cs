@@ -28,6 +28,8 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<GoodsReceipt> Receipts => Set<GoodsReceipt>();
 
+    public DbSet<OpeningBalance> Openings => Set<OpeningBalance>();
+
     public DbSet<StockLot> Lots => Set<StockLot>();
 
     public DbSet<StockSerial> Serials => Set<StockSerial>();

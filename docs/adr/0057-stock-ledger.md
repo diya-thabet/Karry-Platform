@@ -49,6 +49,12 @@ and transfers can be valued. Sites may use a currency other than the company's.
     the item in the store. A lot is kept per store; a serial number is in stock once per item in the whole company, and
     one ledger entry is written for each. Both are trimmed and kept in capitals. A serial line has a whole number of
     pieces, one number each, and no pack.
+12. **An opening balance is approved before it counts** (US-P5-INV-03, P5.2 slice 3). A storekeeper submits what a store
+    held, line by line as for goods received; nothing moves. A second person with `inventory.stock.approve-opening`
+    (tenant administrator, finance) approves it, and only then it posts: one receipt, entries of kind `opening`. The
+    person who submitted never approves, whatever their role. Approval checks everything again (items, currency, serial
+    numbers) and refuses an item that already has stock in the store: a later correction is an adjustment (P5.3). A
+    store has one opening balance waiting at a time.
 
 ## Consequences
 
