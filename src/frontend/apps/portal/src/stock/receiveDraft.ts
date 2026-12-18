@@ -56,7 +56,10 @@ export function toLineInput(row: ReceiptLineRow, item: Item | undefined): Receip
   };
 }
 
+/** The lines of a form as the API takes them. */
+export const toLines = (rows: readonly ReceiptLineRow[], items: readonly Item[]) => rows.map((row) => toLineInput(row, items.find((item) => item.id === row.itemId)));
+
 export function toInput(draft: ReceiptDraft, items: readonly Item[]): ReceiptInput {
   const { supplier, reference, receivedOn, note, lines } = draft;
-  return { supplier, reference, receivedOn, note: note.trim() || null, lines: lines.map((row) => toLineInput(row, items.find((item) => item.id === row.itemId))) };
+  return { supplier, reference, receivedOn, note: note.trim() || null, lines: toLines(lines, items) };
 }
