@@ -61,6 +61,11 @@ and transfers can be valued. Sites may use a currency other than the company's.
     kept beside the balance; stock that arrived before the store had bins has no placement, which means "not placed".
     A bin code is trimmed, in capitals and unique in its store; a bin that holds stock or a serial number is not
     archived. Moving stock between bins, and placing stock that arrived unplaced, come with the movements (P5.3, P5.5).
+14. **A nightly check compares the stock with its ledger** (P5.2 slice 5). In the Workers, company by company, in
+    `stock-ledger-check`: a balance's quantity and value against the sum of its entries; a lot against the entries of
+    that lot; the serial numbers in stock against the entries that carry one; the quantity placed in bins against the
+    balance (placed is never more than held; unplaced stock is allowed). A difference is logged as an error and never
+    repaired by the check: a person looks into it.
 
 ## Consequences
 
