@@ -30,7 +30,7 @@ public sealed class BatchPosting(IStockStore stock, TimeProvider clock)
 
             foreach (var serial in line.Serials)
             {
-                stock.Add(StockSerial.In(clock, store, place, serial));
+                stock.Add(StockSerial.In(clock, store, place, (serial, line.BinId)));
             }
         }
 

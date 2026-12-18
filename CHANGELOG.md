@@ -14,6 +14,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- A store can have bins; goods received say which bin they go into, and a store's stock says where it is put (#542).
 - A store's opening balance can be imported from an Excel sheet; it waits for approval like one typed in (#540).
 - A store's opening balance is submitted by one person and counts only when another approves it (#539).
 - Goods followed by lot or serial number can be received, and a serial number found again (#538).

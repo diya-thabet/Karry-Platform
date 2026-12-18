@@ -44,6 +44,7 @@ export const recordTypes = [
   "site",
   "goods_receipt",
   "opening_balance",
+  "bin",
   "stock_item",
   "subscription",
   "support_consent",

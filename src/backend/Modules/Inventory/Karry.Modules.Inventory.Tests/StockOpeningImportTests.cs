@@ -71,6 +71,27 @@ public sealed class StockOpeningImportTests(InventoryHost host) : IClassFixture<
         again.EnumerateArray().Should().ContainSingle().Which.GetProperty("code").GetString().Should().Be("inventory.opening_pending");
     }
 
+    [Fact]
+    public async Task A_store_with_bins_needs_the_bin_of_every_row_by_its_code()
+    {
+        var (company, store) = await WorldAsync();
+        await CreatedAsync(At($"{Api}/warehouses/{store}/bins"), company.Admin, new { code = "A-01" });
+
+        var without = await CommitAsync(company, [Cells("Magasin", "HUILE", "1", "5")]);
+        var unknown = await CommitAsync(company, [InBin(Cells("Magasin", "HUILE", "1", "5"), "Z-99")]);
+        var placed = await CommitAsync(company, [InBin(Cells("Magasin", "HUILE", "1", "5"), " a-01 ")]);
+
+        without.EnumerateArray().Should().ContainSingle().Which.GetProperty("column").GetString().Should().Be("bin");
+        unknown.EnumerateArray().Should().ContainSingle().Which.GetProperty("code").GetString().Should().Be("inventory.bin_unknown");
+        placed.GetArrayLength().Should().Be(0);
+    }
+
+    private static Dictionary<string, string> InBin(Dictionary<string, string> cells, string bin)
+    {
+        cells["bin"] = bin;
+        return cells;
+    }
+
     private static Dictionary<string, string> Cells(string store, string item, string quantity, string price) =>
         new() { ["store"] = store, ["item"] = item, ["quantity"] = quantity, ["unitPrice"] = price };
 

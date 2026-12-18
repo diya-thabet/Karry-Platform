@@ -55,6 +55,12 @@ and transfers can be valued. Sites may use a currency other than the company's.
     person who submitted never approves, whatever their role. Approval checks everything again (items, currency, serial
     numbers) and refuses an item that already has stock in the store: a later correction is an adjustment (P5.3). A
     store has one opening balance waiting at a time.
+13. **A bin is only a place** (US-P5-INV-01 AC3, P5.2 slice 4). Value and average cost stay on the balance of the item in
+    the store; a bin says where some of the quantity is. A store with active bins needs a bin on every line it receives;
+    a store without takes none; the bin is one of that store. Placements (`stock_placements`, per item, bin and lot) are
+    kept beside the balance; stock that arrived before the store had bins has no placement, which means "not placed".
+    A bin code is trimmed, in capitals and unique in its store; a bin that holds stock or a serial number is not
+    archived. Moving stock between bins, and placing stock that arrived unplaced, come with the movements (P5.3, P5.5).
 
 ## Consequences
 

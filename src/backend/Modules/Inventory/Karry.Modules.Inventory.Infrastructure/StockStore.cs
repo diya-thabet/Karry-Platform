@@ -43,6 +43,11 @@ internal sealed class StockStore(InventoryDbContext db, ITenantContext tenant) :
 
     public void Add(OpeningBalance opening) => db.Openings.Add(opening);
 
+    public async Task<IReadOnlyList<StockPlacement>> PlacementsAsync(WarehouseId store, CancellationToken cancellationToken) =>
+        await db.Placements.Where(p => p.WarehouseId == store).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public void Add(StockPlacement placement) => db.Placements.Add(placement);
+
     public void Add(StockLot lot) => db.Lots.Add(lot);
 
     public void Add(StockSerial serial) => db.Serials.Add(serial);

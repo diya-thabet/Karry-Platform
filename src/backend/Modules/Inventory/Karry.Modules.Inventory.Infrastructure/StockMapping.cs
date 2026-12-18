@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Karry.Modules.Inventory.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,8 @@ internal static class StockMapping
         modelBuilder.Entity<StockEntry>(MapEntry);
         modelBuilder.Entity<GoodsReceipt>(MapReceipt);
         modelBuilder.Entity<OpeningBalance>(MapOpening);
+        modelBuilder.Entity<Bin>(MapBin);
+        modelBuilder.Entity<StockPlacement>(MapPlacement);
         modelBuilder.Entity<StockLot>(MapLot);
         modelBuilder.Entity<StockSerial>(MapSerial);
     }
@@ -49,6 +52,7 @@ internal static class StockMapping
         entry.Property(e => e.DocumentKind).HasMaxLength(20);
         entry.Property(e => e.Lot).HasMaxLength(Batch.MaxLength);
         entry.Property(e => e.Serial).HasMaxLength(Batch.MaxLength);
+        entry.Property(e => e.BinId);
         entry.HasIndex(e => new { e.TenantId, e.WarehouseId, e.ItemId, e.PostedAt });
     }
 
@@ -87,16 +91,48 @@ internal static class StockMapping
         opening.Ignore(o => o.AggregateKey);
     }
 
+    private static void MapBin(EntityTypeBuilder<Bin> bin)
+    {
+        bin.ToTable("bins");
+        bin.HasKey(b => b.Id);
+        bin.Property(b => b.Id).HasConversion(id => id.Value, value => new BinId(value)).ValueGeneratedNever();
+        bin.Property(b => b.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        bin.Property(b => b.Code).HasMaxLength(Bin.CodeMaxLength);
+        bin.Property(b => b.Name).HasMaxLength(Bin.NameMaxLength);
+        bin.Property(b => b.Status).HasConversion<int>();
+        bin.HasIndex(b => new { b.TenantId, b.WarehouseId, b.Code }).IsUnique();
+        bin.Ignore(b => b.DomainEvents);
+        bin.Ignore(b => b.AggregateKey);
+    }
+
+    private static void MapPlacement(EntityTypeBuilder<StockPlacement> placement)
+    {
+        Held(placement, ("stock_placements", "ck_stock_placements_quantity"), p => p.Lot, p => p.Quantity);
+        placement.HasKey(p => p.Id);
+        placement.Property(p => p.Id).ValueGeneratedNever();
+        placement.Property(p => p.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        placement.Property(p => p.ItemId).HasConversion(id => id.Value, value => new StockItemId(value));
+        placement.Property(p => p.BinId).HasConversion(id => id.Value, value => new BinId(value));
+        placement.HasIndex(p => new { p.TenantId, p.WarehouseId, p.ItemId, p.BinId, p.Lot }).IsUnique();
+    }
+
     private static void MapLot(EntityTypeBuilder<StockLot> lot)
     {
-        lot.ToTable("stock_lots", table => table.HasCheckConstraint("ck_stock_lots_quantity", "quantity >= 0"));
+        Held(lot, ("stock_lots", "ck_stock_lots_quantity"), l => l.Lot, l => l.Quantity);
         lot.HasKey(l => l.Id);
         lot.Property(l => l.Id).ValueGeneratedNever();
         lot.Property(l => l.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
         lot.Property(l => l.ItemId).HasConversion(id => id.Value, value => new StockItemId(value));
-        lot.Property(l => l.Lot).HasMaxLength(Batch.MaxLength);
-        lot.Property(l => l.Quantity).HasPrecision(18, 3);
         lot.HasIndex(l => new { l.TenantId, l.WarehouseId, l.ItemId, l.Lot }).IsUnique();
+    }
+
+    /// <summary>What a lot and a placement share: a table that never goes below zero, a lot number and a quantity.</summary>
+    private static void Held<T>(EntityTypeBuilder<T> held, (string Table, string Check) names, Expression<Func<T, string>> lot, Expression<Func<T, decimal>> quantity)
+        where T : class
+    {
+        held.ToTable(names.Table, table => table.HasCheckConstraint(names.Check, "quantity >= 0"));
+        held.Property(lot).HasMaxLength(Batch.MaxLength);
+        held.Property(quantity).HasPrecision(18, 3);
     }
 
     private static void MapSerial(EntityTypeBuilder<StockSerial> serial)

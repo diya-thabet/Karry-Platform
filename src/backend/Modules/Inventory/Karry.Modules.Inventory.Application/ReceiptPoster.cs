@@ -7,7 +7,7 @@ namespace Karry.Modules.Inventory.Application;
 /// Puts counted lines into a store: the balances, the lots and serial numbers, the ledger entries and the receipt that
 /// tells of them (ADR-0057). Saving, and the posting lock around it, are the caller's.
 /// </summary>
-public sealed class ReceiptPoster(IStockStore stock, IStockItemStore items, StockDirectory directory, StockAccess access, TimeProvider clock)
+public sealed class ReceiptPoster(IStockStore stock, IStockItemStore items, StockDirectory directory, StockAccess access, BinPosting binning, TimeProvider clock)
 {
     public async Task<Result<GoodsReceipt>> PostAsync(
         Warehouse store, ReceiptHeader header, (IReadOnlyList<ReceiptLine> Lines, Guid? OpeningId) counted, CancellationToken cancellationToken)
@@ -34,13 +34,21 @@ public sealed class ReceiptPoster(IStockStore stock, IStockItemStore items, Stoc
             return kept.Error;
         }
 
+        await binning.AddAsync(store, receipt, cancellationToken).ConfigureAwait(false);
+
         stock.Add(receipt);
         return receipt;
     }
 
     /// <summary>Each line checked against its item; a posting makes it an item that has had stock (ADR-0057 §7).</summary>
-    public async Task<Result<IReadOnlyList<ReceiptLine>>> CountAsync(IReadOnlyList<ReceiptLineInput> lines, bool markStocked, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<ReceiptLine>>> CountAsync(Warehouse store, IReadOnlyList<ReceiptLineInput> lines, bool markStocked, CancellationToken cancellationToken)
     {
+        var placed = await binning.CheckAsync(store.Id, lines, cancellationToken).ConfigureAwait(false);
+        if (!placed.IsSuccess)
+        {
+            return placed.Error;
+        }
+
         var counted = new List<ReceiptLine>(lines.Count);
         foreach (var input in lines)
         {

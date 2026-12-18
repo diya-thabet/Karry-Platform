@@ -88,6 +88,9 @@ public sealed record SerialListResponse(IReadOnlyList<FoundSerial> Items);
 /// <summary>How much of a lot the store holds, in the item's base unit.</summary>
 public sealed record LotResponse(string Lot, decimal Quantity);
 
+/// <summary>How much of an item a bin holds, in one lot or none.</summary>
+public sealed record PlacedResponse(string Bin, string? Lot, decimal Quantity);
+
 public sealed record StockListResponse(IReadOnlyList<StockResponse> Items);
 
 /// <summary>What a store holds of an item, with its weighted average cost.</summary>
@@ -116,6 +119,9 @@ public sealed record StockResponse : ISiteScoped
     /// <summary>For an item followed by lot.</summary>
     public required IReadOnlyList<LotResponse> Lots { get; init; }
 
+    /// <summary>Where it is put, when the store has bins.</summary>
+    public required IReadOnlyList<PlacedResponse> Placed { get; init; }
+
     public static StockResponse Of(StockLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -132,6 +138,7 @@ public sealed record StockResponse : ISiteScoped
             Value = balance.Value,
             Currency = balance.Currency,
             Lots = [.. line.Lots.Select(lot => new LotResponse(lot.Lot, lot.Quantity))],
+            Placed = [.. line.Placed.Select(placed => new PlacedResponse(placed.Bin, placed.Lot, placed.Quantity))],
         };
     }
 }
@@ -165,6 +172,8 @@ public sealed record GoodsReceiptLineResponse : ISiteScoped
 
     public required IReadOnlyList<string> Serials { get; init; }
 
+    public Guid? BinId { get; init; }
+
     public static GoodsReceiptLineResponse Of(ReceiptLine line, Guid siteId)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -181,6 +190,7 @@ public sealed record GoodsReceiptLineResponse : ISiteScoped
             Value = line.Value,
             Lot = line.Lot,
             Serials = line.Serials,
+            BinId = line.BinId,
         };
     }
 }
