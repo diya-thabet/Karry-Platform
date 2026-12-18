@@ -371,7 +371,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **Slice 5** (#536, ADR-0056 §11): `POST /inventory/items/labels/sheet`, QR `KRI1:{item id}`. The sheet drawing moved to `Karry.BuildingBlocks/Labels` (machines use it too); the portal dialog is `app/LabelPrintDialog.tsx`. Arabic and N’Ko names print as `?` (C-43). P5.1 is built.
 - **P5.2 slice 1** (#537, [ADR-0057](../adr/0057-stock-ledger.md), [plan](../04-phases/phase-05-inventory-warehouses/p5.2-plan.md)): goods receipts, append-only `stock_entries`, `stock_balances` (value is kept; average = value ÷ quantity, per item and store). Items followed by lot or serial are refused until slice 2.
 - **P5.2 slice 2** (#538): `stock_lots`, `stock_serials`, entries carry lot or serial; `GET /items/{id}/serials`. Masking does not inherit a parent's `SiteId`: every response object with a sensitive field must be `ISiteScoped` itself, and a request body cannot be checked per site.
-- **Next:** P5.2 slice 3, opening balances approved by a second person.
+- **P5.2 slice 3a** (#539, ADR-0057 §12): `opening_balances` (submit → approve/reject by another person; approval posts one receipt through `ReceiptPoster`, entries kind `opening`). Permission codes use `-`, not `_`. Docker Desktop must be running for any DB test (start `%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`). Carried: C-47 (serial case), C-48 (opening by bin).
+- **Next:** P5.2 slice 3b, the opening balance from an Excel sheet; then bins (4), the consistency job (5), portal screens (6).
 
 ### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
 

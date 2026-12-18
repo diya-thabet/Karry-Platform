@@ -15,6 +15,7 @@ internal static class StockMapping
         modelBuilder.Entity<StockBalance>(MapBalance);
         modelBuilder.Entity<StockEntry>(MapEntry);
         modelBuilder.Entity<GoodsReceipt>(MapReceipt);
+        modelBuilder.Entity<OpeningBalance>(MapOpening);
         modelBuilder.Entity<StockLot>(MapLot);
         modelBuilder.Entity<StockSerial>(MapSerial);
     }
@@ -60,11 +61,29 @@ internal static class StockMapping
         receipt.Property(r => r.Header).HasColumnType("jsonb").HasConversion(Converter<ReceiptHeader>(), Comparer<ReceiptHeader>());
         receipt.Property(r => r.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<ReceiptLine>>(), Comparer<IReadOnlyList<ReceiptLine>>());
         receipt.HasIndex(r => new { r.TenantId, r.Year, r.Sequence }).IsUnique();
+        receipt.Property(r => r.OpeningId);
         receipt.HasIndex(r => new { r.TenantId, r.WarehouseId, r.PostedAt });
         receipt.Ignore(r => r.Number);
         receipt.Ignore(r => r.Total);
         receipt.Ignore(r => r.DomainEvents);
         receipt.Ignore(r => r.AggregateKey);
+    }
+
+    private static void MapOpening(EntityTypeBuilder<OpeningBalance> opening)
+    {
+        opening.ToTable("opening_balances");
+        opening.HasKey(o => o.Id);
+        opening.Property(o => o.Id).HasConversion(id => id.Value, value => new OpeningBalanceId(value)).ValueGeneratedNever();
+        opening.Property(o => o.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        opening.Property(o => o.ReceiptId).HasConversion(id => id.HasValue ? id.Value.Value : (Guid?)null, value => value.HasValue ? new GoodsReceiptId(value.Value) : null);
+        opening.Property(o => o.Currency).HasMaxLength(3);
+        opening.Property(o => o.Status).HasConversion<int>();
+        opening.Property(o => o.Reason).HasMaxLength(OpeningBalance.ReasonMaxLength);
+        opening.Property(o => o.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<ReceiptLine>>(), Comparer<IReadOnlyList<ReceiptLine>>());
+        opening.HasIndex(o => new { o.TenantId, o.WarehouseId, o.Status });
+        opening.Ignore(o => o.Total);
+        opening.Ignore(o => o.DomainEvents);
+        opening.Ignore(o => o.AggregateKey);
     }
 
     private static void MapLot(EntityTypeBuilder<StockLot> lot)

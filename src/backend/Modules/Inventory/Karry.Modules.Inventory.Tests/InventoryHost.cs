@@ -28,6 +28,8 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
 
     public const string Storekeeper = "storekeeper-1";
 
+    public const string Finance = "finance-1";
+
     private PostgresServer? server;
     private WebApplication? app;
 
@@ -63,7 +65,7 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new InventoryModule(), new Trust.Api.TrustModule()]);
         builder.Services.TreatEveryoneAs(
             DefaultRoles.TenantAdmin,
-            new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Storekeeper] = DefaultRoles.Storekeeper },
+            new Dictionary<string, string> { [SiteManager] = DefaultRoles.SiteManager, [Storekeeper] = DefaultRoles.Storekeeper, [Finance] = DefaultRoles.Finance },
             SiteOf);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteDirectory>(Sites);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteCurrencies>(Sites);

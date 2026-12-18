@@ -19,6 +19,12 @@ public sealed class StockAccess(IWarehouseStore stores, ICallerAccess caller)
             ? store
             : WarehouseRegister.NotFound;
 
+    public async Task<Result<Warehouse>> ApprovingAsync(WarehouseId id, CancellationToken cancellationToken)
+    {
+        var store = await ReadingAsync(id, cancellationToken).ConfigureAwait(false);
+        return store.IsSuccess && !Covers(InventoryPermissions.StockApproveOpening, store.Value) ? OpeningBalance.Forbidden : store;
+    }
+
     public async Task<Result<Warehouse>> ReceivingAsync(WarehouseId id, CancellationToken cancellationToken)
     {
         var store = await ReadingAsync(id, cancellationToken).ConfigureAwait(false);

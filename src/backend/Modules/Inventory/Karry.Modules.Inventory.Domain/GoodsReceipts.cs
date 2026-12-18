@@ -82,6 +82,9 @@ public sealed record ReceiptContent
     public required string Currency { get; init; }
 
     public required IReadOnlyList<ReceiptLine> Lines { get; init; }
+
+    /// <summary>The approved opening balance this receipt posts, if it is one.</summary>
+    public Guid? OpeningId { get; init; }
 }
 
 [EventType("inventory.goods_received.v1")]
@@ -116,6 +119,8 @@ public sealed class GoodsReceipt : AggregateRoot<GoodsReceiptId>, ITenantOwned
 
     public IReadOnlyList<ReceiptLine> Lines { get; private set; } = [];
 
+    public Guid? OpeningId { get; private set; }
+
     public DateTimeOffset PostedAt { get; private set; }
 
     public string? PostedBy { get; private set; }
@@ -139,6 +144,7 @@ public sealed class GoodsReceipt : AggregateRoot<GoodsReceiptId>, ITenantOwned
             Currency = content.Currency,
             Header = content.Header,
             Lines = content.Lines,
+            OpeningId = content.OpeningId,
             PostedAt = at,
             PostedBy = actor,
         };

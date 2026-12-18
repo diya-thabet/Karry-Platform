@@ -30,7 +30,14 @@ public interface IStockStore
 
     Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<OpeningBalance>> OpeningsAsync(WarehouseId store, CancellationToken cancellationToken);
+
+    /// <summary>An opening balance, tracked so that a decision changes it.</summary>
+    Task<OpeningBalance?> FindOpeningAsync(OpeningBalanceId id, CancellationToken cancellationToken);
+
     void Add(GoodsReceipt receipt);
+
+    void Add(OpeningBalance opening);
 
     void Add(StockEntry entry);
 
@@ -71,7 +78,7 @@ public sealed record StoreReceipt(GoodsReceipt Receipt, Guid SiteId);
 public sealed record StockDirectory(ISiteCurrencies Sites, ITenantDirectory Tenants);
 
 /// <summary>US-P5-INV-04, 08: goods received into a store, and what the store holds.</summary>
-public sealed class StockReceiving(IStockStore stock, IStockItemStore items, StockDirectory directory, StockAccess access, TimeProvider clock)
+public sealed class StockReceiving(IStockStore stock, IStockItemStore items, ReceiptPoster poster, StockAccess access, TimeProvider clock)
 {
     public const int MaxLines = 100;
 
@@ -148,99 +155,18 @@ public sealed class StockReceiving(IStockStore stock, IStockItemStore items, Sto
     private async Task<Result<StoreReceipt>> PostAsync(
         Warehouse store, ReceiptHeader header, IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken)
     {
-        var counted = await CountAsync(lines, cancellationToken).ConfigureAwait(false);
+        var counted = await poster.CountAsync(lines, markStocked: true, cancellationToken).ConfigureAwait(false);
         if (!counted.IsSuccess)
         {
             return counted.Error;
         }
 
-        var year = header.ReceivedOn.Year;
-        var content = new ReceiptContent
+        var receipt = await poster.PostAsync(store, header, (counted.Value, null), cancellationToken).ConfigureAwait(false);
+        if (!receipt.IsSuccess)
         {
-            Header = header,
-            Number = new ReceiptNumber(year, await stock.NextSequenceAsync(year, cancellationToken).ConfigureAwait(false)),
-            Currency = await CurrencyOfAsync(store, cancellationToken).ConfigureAwait(false),
-            Lines = counted.Value,
-        };
-        var receipt = GoodsReceipt.Post(clock, store, content, access.Subject);
-        var added = await AddToBalancesAsync(store, receipt, cancellationToken).ConfigureAwait(false);
-        if (!added.IsSuccess)
-        {
-            return added.Error;
+            return receipt.Error;
         }
 
-        var kept = await new BatchPosting(stock, clock).AddAsync(store, receipt, cancellationToken).ConfigureAwait(false);
-        if (!kept.IsSuccess)
-        {
-            return kept.Error;
-        }
-
-        stock.Add(receipt);
-        return await stock.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? new StoreReceipt(receipt, store.SiteId) : RecordVersions.Conflict;
-    }
-
-    /// <summary>Each line checked against its item, which from now on has had stock (ADR-0057 §7).</summary>
-    private async Task<Result<IReadOnlyList<ReceiptLine>>> CountAsync(IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken)
-    {
-        var counted = new List<ReceiptLine>(lines.Count);
-        foreach (var input in lines)
-        {
-            if (await items.FindAsync(new StockItemId(input.ItemId), cancellationToken).ConfigureAwait(false) is not { } item)
-            {
-                return StockRules.ItemUnusable;
-            }
-
-            var line = StockRules.Line(item, input);
-            if (!line.IsSuccess)
-            {
-                return line.Error;
-            }
-
-            item.MarkStocked(clock);
-            counted.Add(line.Value);
-        }
-
-        return counted;
-    }
-
-    /// <summary>The currency of the store's site, else the company's (ADR-0057 §4).</summary>
-    private async Task<string> CurrencyOfAsync(Warehouse store, CancellationToken cancellationToken)
-    {
-        if (await directory.Sites.OfSiteAsync(store.SiteId, cancellationToken).ConfigureAwait(false) is { } own)
-        {
-            return own;
-        }
-
-        var company = await directory.Tenants.FindAsync(store.TenantId, cancellationToken).ConfigureAwait(false);
-        return company?.Currency ?? throw new InvalidOperationException("The company of the store is not known.");
-    }
-
-    private async Task<Result<bool>> AddToBalancesAsync(Warehouse store, GoodsReceipt receipt, CancellationToken cancellationToken)
-    {
-        var balances = (await stock.BalancesAsync(store.Id, cancellationToken).ConfigureAwait(false)).ToDictionary(b => b.ItemId);
-        foreach (var line in receipt.Lines)
-        {
-            var place = new StockPlace(store.Id, new StockItemId(line.ItemId));
-            var amount = new StockAmount { Quantity = line.Quantity, Unit = line.Unit, Value = line.Value, Currency = receipt.Currency };
-            if (!balances.TryGetValue(place.ItemId, out var balance))
-            {
-                balance = StockBalance.Empty(clock, store, place, amount);
-                balances.Add(place.ItemId, balance);
-                stock.Add(balance);
-            }
-
-            var received = balance.Receive(amount);
-            if (!received.IsSuccess)
-            {
-                return received.Error;
-            }
-
-            foreach (var entry in StockEntry.Received(clock, receipt, line))
-            {
-                stock.Add(entry);
-            }
-        }
-
-        return true;
+        return await stock.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? new StoreReceipt(receipt.Value, store.SiteId) : RecordVersions.Conflict;
     }
 }
