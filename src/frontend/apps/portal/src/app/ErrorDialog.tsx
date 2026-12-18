@@ -200,6 +200,7 @@ const explained = new Set([
   "inventory.opening_store_has_stock",
   "inventory.opening_reason_invalid",
   "inventory.opening_forbidden",
+  "inventory.opening_one_store",
   "inventory.receipt_supplier_invalid",
   "inventory.receipt_reference_invalid",
   "inventory.receipt_date_invalid",

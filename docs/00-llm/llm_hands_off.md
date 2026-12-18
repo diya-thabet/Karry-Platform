@@ -372,7 +372,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **P5.2 slice 1** (#537, [ADR-0057](../adr/0057-stock-ledger.md), [plan](../04-phases/phase-05-inventory-warehouses/p5.2-plan.md)): goods receipts, append-only `stock_entries`, `stock_balances` (value is kept; average = value ÷ quantity, per item and store). Items followed by lot or serial are refused until slice 2.
 - **P5.2 slice 2** (#538): `stock_lots`, `stock_serials`, entries carry lot or serial; `GET /items/{id}/serials`. Masking does not inherit a parent's `SiteId`: every response object with a sensitive field must be `ISiteScoped` itself, and a request body cannot be checked per site.
 - **P5.2 slice 3a** (#539, ADR-0057 §12): `opening_balances` (submit → approve/reject by another person; approval posts one receipt through `ReceiptPoster`, entries kind `opening`). Permission codes use `-`, not `_`. Docker Desktop must be running for any DB test (start `%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`). Carried: C-47 (serial case), C-48 (opening by bin).
-- **Next:** P5.2 slice 3b, the opening balance from an Excel sheet; then bins (4), the consistency job (5), portal screens (6).
+- **P5.2 slice 3b** (#540): import kind `opening-balances` (one store per file, one row per line or serial; submits, never posts). A test host route (`/test/opening-import`, `TenantRequired` metadata needed or the caller stays `Nobody`) drives it. Known gap: two imports at the same moment could both submit; a partial unique index (status submitted, per store) would close it.
+- **Next:** P5.2 slice 4, bins; then the consistency job (5), portal screens (6).
 
 ### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
 

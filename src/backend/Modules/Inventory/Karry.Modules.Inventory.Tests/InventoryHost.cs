@@ -1,4 +1,5 @@
 using Karry.BuildingBlocks.Api;
+using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Entitlements;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.BuildingBlocks.Modules;
@@ -76,6 +77,7 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
         app.UseKarryTenancy();
         app.UseIdempotency();
         app.MapModules();
+        app.MapPost("/test/opening-import", OpeningImportRoute.CommitAsync).WithMetadata(new Karry.BuildingBlocks.Tenancy.TenantRequired()).RequirePermission(Karry.Modules.Inventory.Application.InventoryPermissions.StockReceive);
 
         await MigrationRunner.MigrateAsync(app.Services, Database.Owner, CancellationToken.None);
         await app.StartAsync();
