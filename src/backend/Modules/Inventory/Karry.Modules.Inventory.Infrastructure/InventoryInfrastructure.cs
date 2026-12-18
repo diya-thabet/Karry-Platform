@@ -32,6 +32,8 @@ public static class InventoryInfrastructure
         services.AddScoped<BinRegister>();
         services.AddScoped<ReceiptPoster>();
         services.AddScoped<StockReceiving>();
+        services.AddScoped<IStockAudit, StockAudit>();
+        services.AddSingleton<StockLedgerCheck>();
         services.AddScoped<OpeningBalances>();
         services.AddScoped<OpeningPlan>();
         services.AddScoped<OpeningSheet>();

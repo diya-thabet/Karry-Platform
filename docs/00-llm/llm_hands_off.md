@@ -374,7 +374,8 @@ Copied from [Open Questions & Next Steps §28](../07-management/open-questions.m
 - **P5.2 slice 3a** (#539, ADR-0057 §12): `opening_balances` (submit → approve/reject by another person; approval posts one receipt through `ReceiptPoster`, entries kind `opening`). Permission codes use `-`, not `_`. Docker Desktop must be running for any DB test (start `%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`). Carried: C-47 (serial case), C-48 (opening by bin).
 - **P5.2 slice 3b** (#540): import kind `opening-balances` (one store per file, one row per line or serial; submits, never posts). A test host route (`/test/opening-import`, `TenantRequired` metadata needed or the caller stays `Nobody`) drives it. Known gap: two imports at the same moment could both submit; a partial unique index (status submitted, per store) would close it.
 - **P5.2 slice 4** (#542, ADR-0057 §13): `bins`, `stock_placements` (lot `''` for none), `bin_id` on entries and serials; lines carry an optional `BinId` (never `required`: stored lines have none). `ReceiptPoster.CountAsync(store, …)` checks bins for receipts, openings and the sheet. No backfill: no placement means not placed. Slice 5's job: placed ≤ balance, and per lot ≤ the lot. Carried: C-50.
-- **Next:** P5.2 slice 5, the consistency job in the Workers; then portal screens (6).
+- **P5.2 slice 5** (#543, ADR-0057 §14): `StockLedgerCheck` (singleton, per tenant, `IStockAudit` SQL in Infrastructure; EF `SqlQueryRaw` needs snake_case aliases) and `StockLedgerCheckJob` (02:20). Tests damage the tables as owner and expect the difference in that company only. Carried: C-51.
+- **Next:** P5.2 slice 6, portal screens (stock of a store, receive) and one browser test; then P5.3.
 
 ### 2026-12-17 — P4.12 hardening: mutation, browser tests, tablet-only mechanics (agent)
 
