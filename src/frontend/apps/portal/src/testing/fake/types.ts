@@ -16,6 +16,9 @@ export type Store = components["schemas"]["WarehouseResponse"];
 export type Keeper = components["schemas"]["KeeperResponse"];
 export type KeeperCandidate = components["schemas"]["KeeperCandidate"];
 export type Item = components["schemas"]["StockItemResponse"];
+export type StockRow = components["schemas"]["StockResponse"];
+export type Bin = components["schemas"]["BinResponse"];
+export type ReceiptInput = components["schemas"]["ReceiptInput"];
 export type ItemInput = components["schemas"]["ItemInput"];
 export type IntegrityRule = components["schemas"]["RuleResponse"];
 export type IntegrityFlag = components["schemas"]["IntegrityFlagResponse"];
@@ -150,6 +153,11 @@ export interface FakeApiOptions {
   keeperCandidates?: KeeperCandidate[];
   /** The company's list of items. */
   items?: Item[];
+  /** What each store holds (by store ID), and the bins of each. */
+  stock?: Record<string, StockRow[]>;
+  bins?: Record<string, Bin[]>;
+  /** How many receipts are posted but their answer is lost (a timeout): the person sends the same again. */
+  receiptAnswersLost?: number;
   /** Parts of the maintenance catalogue (default: none). */
   parts?: components["schemas"]["ComponentTypeResponse"][];
   /** The parts on the machines, and whether costs may be entered. */

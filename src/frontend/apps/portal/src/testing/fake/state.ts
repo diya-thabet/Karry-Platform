@@ -64,6 +64,7 @@ function records(options: FakeApiOptions) {
     keepers: structuredClone(options.keepers ?? {}),
     keeperCandidates: [...(options.keeperCandidates ?? [])],
     items: structuredClone(options.items ?? []),
+    ...stockFigures(options),
     parts: [...(options.parts ?? [])],
     library: [...(options.library ?? [])],
     fitted: [...(options.fitted ?? [])],
@@ -146,6 +147,16 @@ function company(options: FakeApiOptions): Tenant {
 }
 
 /** Everything the fake API holds for one test: what the options gave, what calls changed since, and every call it saw. */
+/** What the stores hold, their bins, and the receipts posted into them (the keys they came with, and answers lost on purpose). */
+function stockFigures(options: FakeApiOptions) {
+  return {
+    stock: structuredClone(options.stock ?? {}),
+    bins: structuredClone(options.bins ?? {}),
+    receiptKeys: [] as string[],
+    receiptAnswersLost: { count: options.receiptAnswersLost ?? 0 },
+  };
+}
+
 export function createState(options: FakeApiOptions) {
   const state = {
     ...records(options),

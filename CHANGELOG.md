@@ -5,6 +5,10 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ## Unreleased
 
+### Added
+
+- Stores have a Stock screen (quantity, average cost, value and where each item is put; a person who may not see costs sees a dash) and a Receive goods screen with lines for lots, serial numbers and bins. A receipt sent twice because the answer was lost is posted once (#544).
+
 ### Fixed
 
 - An opening balance is no longer approved when one of its items changed since it was submitted, nor into an archived
