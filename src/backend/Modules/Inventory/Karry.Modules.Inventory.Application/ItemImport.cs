@@ -17,7 +17,7 @@ namespace Karry.Modules.Inventory.Application;
 public sealed class ItemImport(IStockItemStore store, ICallerAccess caller, IEntitlementResolver plans, ITenantContext tenant, TimeProvider clock)
     : AddingImport<ItemSheet>
 {
-    private static readonly Error NotInPlan = Error.Forbidden(EntitlementMiddleware.FeatureNotInPlanCode, "The plan does not include inventory.")
+    internal static readonly Error NotInPlan = Error.Forbidden(EntitlementMiddleware.FeatureNotInPlanCode, "The plan does not include inventory.")
         .With("feature", Features.Inventory);
 
     private static readonly Dictionary<string, string> ColumnOfError = new(StringComparer.Ordinal)

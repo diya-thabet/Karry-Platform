@@ -30,6 +30,9 @@ public static class InventoryInfrastructure
         services.AddScoped<ReceiptPoster>();
         services.AddScoped<StockReceiving>();
         services.AddScoped<OpeningBalances>();
+        services.AddScoped<OpeningPlan>();
+        services.AddScoped<OpeningSheet>();
+        services.AddScoped<IImportTarget, OpeningImport>();
         services.AddScoped<SerialFinder>();
         services.AddScoped<IImportTarget, ItemImport>();
         return services;

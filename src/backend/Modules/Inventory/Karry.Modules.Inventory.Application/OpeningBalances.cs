@@ -58,6 +58,20 @@ public sealed class OpeningBalances(IStockStore stock, IStockItemStore items, Re
 
     private async Task<Result<StoreOpening>> KeepAsync(Warehouse store, IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken)
     {
+        var drafted = await DraftAsync(store, lines, cancellationToken).ConfigureAwait(false);
+        if (!drafted.IsSuccess)
+        {
+            return drafted.Error;
+        }
+
+        stock.Add(drafted.Value);
+        return await stock.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? new StoreOpening(drafted.Value, store.SiteId) : RecordVersions.Conflict;
+    }
+
+    /// <summary>The opening balance these lines make, checked and not yet kept: the caller adds it and saves.</summary>
+    public async Task<Result<OpeningBalance>> DraftAsync(Warehouse store, IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(store);
         if ((await stock.OpeningsAsync(store.Id, cancellationToken).ConfigureAwait(false)).Any(o => o.Status == OpeningStatus.Submitted))
         {
             return OpeningBalance.Pending;
@@ -75,9 +89,7 @@ public sealed class OpeningBalances(IStockStore stock, IStockItemStore items, Re
         }
 
         var currency = await poster.CurrencyOfAsync(store, cancellationToken).ConfigureAwait(false);
-        var opening = OpeningBalance.Submit(clock, store, (currency, counted.Value), access.Subject);
-        stock.Add(opening);
-        return await stock.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? new StoreOpening(opening, store.SiteId) : RecordVersions.Conflict;
+        return OpeningBalance.Submit(clock, store, (currency, counted.Value), access.Subject);
     }
 
     private async Task<Result<StoreOpening>> PostOpeningAsync(Warehouse store, OpeningBalanceId id, CancellationToken cancellationToken)
