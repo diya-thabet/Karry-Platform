@@ -2158,6 +2158,7 @@
   "errors.inventory.opening_reason_invalid": "ߛߊߓߊߓߎ ߘߊ߸ ߞߊߟߊ߲ ߅߀߀ ߢߍ.",
   "errors.inventory.opening_forbidden": "ߌ ߕߍ ߣߌ߲ ߘߎߞߍߣߍ ߘߊߡߌߣߊ ߣߐߝߍ ߛߍߡߍ.",
   "errors.inventory.opening_one_store": "ߘߏߛߌߦߋ ߞߋߟߋ߲ ߦߋ ߘߎߞߍߣߍ ߞߋߟߋ߲ ߘߊߡߌߣߊ ߣߐߝߍ ߦߋ.",
+  "errors.inventory.opening_changed": "ߣߌ߲ ߘߊߡߌߣߊ ߣߐߝߍ ߝߍ߲ ߘߐ ߦߍߟߍ߲ߣߊ ߞߊߓߌߣߌ ߊ ߘߌ: ߊ ߘߌ ߞߏߞߎߙߊ.",
   "portal.nav.group.operations": "ߓߊ߯ߙߊߟߎ",
   "portal.nav.group.administration": "ߢߍߡߐ߯ߦߊ",
   "portal.comingSoon": "ߊ ߓߍ ߣߊ ߛߐߣߌ",

@@ -2158,6 +2158,7 @@
   "errors.inventory.opening_reason_invalid": "اذكر السبب في 500 حرف على الأكثر.",
   "errors.inventory.opening_forbidden": "لا تعتمد الأرصدة الافتتاحية لهذا المخزن.",
   "errors.inventory.opening_one_store": "الملف هو الرصيد الافتتاحي لمخزن واحد.",
+  "errors.inventory.opening_changed": "تغيّرت مادة من هذا الرصيد الافتتاحي منذ تقديمه: قدّمه من جديد.",
   "portal.nav.group.operations": "العمليات",
   "portal.nav.group.administration": "الإدارة",
   "portal.comingSoon": "قريبًا",

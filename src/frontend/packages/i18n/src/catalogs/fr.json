@@ -2158,6 +2158,7 @@
   "errors.inventory.opening_reason_invalid": "Indiquez le motif, en 500 caractères au plus.",
   "errors.inventory.opening_forbidden": "Vous n'approuvez pas les soldes d'ouverture de ce magasin.",
   "errors.inventory.opening_one_store": "Un fichier est le solde d'ouverture d'un seul magasin.",
+  "errors.inventory.opening_changed": "Un article de ce solde d'ouverture a changé depuis sa soumission : soumettez-le de nouveau.",
   "portal.nav.group.operations": "Exploitation",
   "portal.nav.group.administration": "Administration",
   "portal.comingSoon": "Bientôt disponible",

@@ -51,6 +51,9 @@ public sealed class OpeningBalance : AggregateRoot<OpeningBalanceId>, ITenantOwn
 
     public static readonly Error ReasonInvalid = Error.Validation("inventory.opening_reason_invalid", "Give the reason, in at most 500 characters.");
 
+    public static readonly Error Changed = Error.Conflict(
+        "inventory.opening_changed", "An item of this opening balance changed since it was submitted: submit it again.");
+
     public static readonly Error Forbidden = Error.Forbidden("inventory.opening_forbidden", "You do not approve opening balances of this store.");
 
     private OpeningBalance(OpeningBalanceId id)
@@ -155,7 +158,7 @@ public sealed class OpeningBalance : AggregateRoot<OpeningBalanceId>, ITenantOwn
             return NotPending;
         }
 
-        // Whatever the role, the person who submitted does not decide; someone unknown does not either.
-        return actor is null || actor == SubmittedBy ? SamePerson : true;
+        // Whatever the role, the person who submitted does not decide; someone unknown does not either, nor when nobody is known to have submitted it.
+        return actor is null || SubmittedBy is null || actor == SubmittedBy ? SamePerson : true;
     }
 }

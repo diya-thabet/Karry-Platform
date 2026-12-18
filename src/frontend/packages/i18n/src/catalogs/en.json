@@ -2158,6 +2158,7 @@
   "errors.inventory.opening_reason_invalid": "Give the reason, in at most 500 characters.",
   "errors.inventory.opening_forbidden": "You do not approve opening balances of this store.",
   "errors.inventory.opening_one_store": "A file is the opening balance of one store.",
+  "errors.inventory.opening_changed": "An item of this opening balance changed since it was submitted: submit it again.",
   "portal.nav.group.operations": "Operations",
   "portal.nav.group.administration": "Administration",
   "portal.comingSoon": "Coming soon",

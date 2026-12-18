@@ -2158,6 +2158,7 @@
   "errors.inventory.opening_reason_invalid": "Sababu da, kalan 500 ɲɛ.",
   "errors.inventory.opening_forbidden": "I tɛ nin dukɛnɛ damina nɔfɛ sɛmɛ.",
   "errors.inventory.opening_one_store": "Dosiye kelen ye dukɛnɛ kelen damina nɔfɛ ye.",
+  "errors.inventory.opening_changed": "Nin damina nɔfɛ fɛn dɔ yɛlɛnna kabini a di: a di kokura.",
   "portal.nav.group.operations": "Baaralu",
   "portal.nav.group.administration": "Ɲɛmɔɔya",
   "portal.comingSoon": "A bɛ na sɔni",

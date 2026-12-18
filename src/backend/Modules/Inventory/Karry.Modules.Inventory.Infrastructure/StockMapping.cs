@@ -81,6 +81,7 @@ internal static class StockMapping
         opening.Property(o => o.Reason).HasMaxLength(OpeningBalance.ReasonMaxLength);
         opening.Property(o => o.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<ReceiptLine>>(), Comparer<IReadOnlyList<ReceiptLine>>());
         opening.HasIndex(o => new { o.TenantId, o.WarehouseId, o.Status });
+        opening.HasIndex(o => new { o.TenantId, o.WarehouseId }).IsUnique().HasFilter("status = 1");
         opening.Ignore(o => o.Total);
         opening.Ignore(o => o.DomainEvents);
         opening.Ignore(o => o.AggregateKey);
