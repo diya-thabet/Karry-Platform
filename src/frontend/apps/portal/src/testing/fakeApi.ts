@@ -16,6 +16,7 @@ import { salesRoutes } from "./fake/routes/sales";
 import { sessionRoutes } from "./fake/routes/session";
 import { stockRoutes } from "./fake/routes/stock";
 import { stockItemRoutes } from "./fake/routes/stockItems";
+import { stockLedgerRoutes } from "./fake/routes/stockLedger";
 import { tenancyRoutes } from "./fake/routes/tenancy";
 import { verificationRoutes } from "./fake/routes/verification";
 import { orderRoutes } from "./fake/routes/orders";
@@ -49,7 +50,7 @@ export function fakeApi(options: FakeApiOptions) {
   // Identity last: its routes answer any other path as unknown.
   const routes = [
     ...exportRoutes(options), ...feedbackRoutes(), ...tenancyRoutes(s, options), ...billingRoutes(s), ...organizationRoutes(s, options), ...verificationRoutes(s), ...fieldopsRoutes(s),
-    ...messageRoutes(options), ...notificationsRoutes(s, options), ...integrityRoutes(s), ...materialsRoutes(s), ...stockRoutes(s), ...stockItemRoutes(s), ...maintenanceRoutes(s), ...salesRoutes(s, options), ...weighbridgeRoutes(s), ...reversalRoutes(s), ...orderRoutes(s), ...fuelRoutes(s),
+    ...messageRoutes(options), ...notificationsRoutes(s, options), ...integrityRoutes(s), ...materialsRoutes(s), ...stockRoutes(s), ...stockItemRoutes(s), ...stockLedgerRoutes(s), ...maintenanceRoutes(s), ...salesRoutes(s, options), ...weighbridgeRoutes(s), ...reversalRoutes(s), ...orderRoutes(s), ...fuelRoutes(s),
     ...importsRoutes(s, options), ...reportRoutes(options), ...auditRoutes(s, options), ...assetsRoutes(s), ...identityRoutes(s, options),
   ];
 
@@ -114,6 +115,8 @@ export function fakeApi(options: FakeApiOptions) {
     entryCalls: s.entryCalls,
     /** Shift reports issued, with their query (site, date, shift, language). */
     shiftReportCalls: s.shiftReportCalls,
+    /** The `Idempotency-Key` of every receipt posted, in order. */
+    receiptKeys: s.receiptKeys,
     /** Every path asked, in order (reads included). */
     requested,
     /** Every ask of the review queue with its query and `If-None-Match`. */

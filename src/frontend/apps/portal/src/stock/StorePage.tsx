@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "@karry/i18n";
@@ -10,7 +10,7 @@ import { useRecordDraft } from "../app/recordDraft";
 import { useVersionedSave } from "../app/versionedSave";
 import { Trail } from "../shell/Trail";
 import { useSites } from "../sites/api";
-import { InventoryFeature, storeKey, storeKinds, StoresManagePermission, useRefreshStore, type Store } from "./api";
+import { InventoryFeature, StockReadPermission, storeKey, storeKinds, StoresManagePermission, useRefreshStore, type Store } from "./api";
 import { ArchiveButton } from "./ArchiveButton";
 import { KeepersPanel } from "./KeepersPanel";
 import { SaveRow } from "./SaveRow";
@@ -146,8 +146,20 @@ function StoreHeader({ store }: { store: Store | null }) {
       status={store && <StoreStatus store={store} />}
     >
       {store?.status === "archived" && <p className="text-text-muted">{t("portal.stores.archivedHint")}</p>}
+      {store && <StockLink storeId={store.id} />}
     </PageHeader>
   );
+}
+
+/** The way to what the store holds, for those who may read it. */
+function StockLink({ storeId }: { storeId: string }) {
+  const { t } = useTranslation();
+  const { can } = useAccess();
+  return can(StockReadPermission) ? (
+    <Link to="/stock/stores/$storeId/stock" params={{ storeId }} className="font-semibold text-primary underline-offset-4 hover:underline">
+      {t("portal.storeStock.open")}
+    </Link>
+  ) : null;
 }
 
 /** The site of a new store. */

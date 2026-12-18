@@ -35,6 +35,19 @@ public sealed class StockBinApiTests(InventoryHost host) : IClassFixture<Invento
     }
 
     [Fact]
+    public async Task A_store_that_has_bins_does_not_take_the_bin_of_another_store()
+    {
+        var world = await WorldAsync();
+        var mine = await AddBinAsync(world, world.Store, "C-03");
+        await AddBinAsync(world, world.Other, "C-03");
+
+        var theirs = await ReceiveAsync(world, world.Other, mine);
+
+        theirs.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Json(theirs)).GetProperty("code").GetString().Should().Be("inventory.bin_unknown");
+    }
+
+    [Fact]
     public async Task Stock_says_where_it_is_and_a_bin_that_holds_stock_is_not_archived()
     {
         var world = await WorldAsync();
