@@ -28,6 +28,10 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<GoodsReceipt> Receipts => Set<GoodsReceipt>();
 
+    public DbSet<StockLot> Lots => Set<StockLot>();
+
+    public DbSet<StockSerial> Serials => Set<StockSerial>();
+
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

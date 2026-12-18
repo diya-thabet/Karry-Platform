@@ -129,7 +129,10 @@ public sealed class StockApiTests(InventoryHost host) : IClassFixture<InventoryH
         var received = await ReceiveAsync(keeper, new Line(4, 5m));
 
         received.StatusCode.Should().Be(HttpStatusCode.Created);
-        (await Json(received)).GetProperty("total").GetDecimal().Should().Be(20m);
+        var receipt = await Json(received);
+        receipt.GetProperty("total").GetDecimal().Should().Be(20m);
+        receipt.GetProperty("lines")[0].GetProperty("unitPrice").GetDecimal().Should().Be(5m, "a line is of its receipt's site");
+        receipt.GetProperty("lines")[0].GetProperty("value").GetDecimal().Should().Be(20m);
         (await HeldAsync(keeper)).GetProperty("averageCost").GetDecimal().Should().Be(5m);
     }
 

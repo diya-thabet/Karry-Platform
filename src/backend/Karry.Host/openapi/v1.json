@@ -6239,6 +6239,54 @@
         }
       }
     },
+    "/api/v1/inventory/items/{stockItemId}/serials": {
+      "get": {
+        "tags": [
+          "StockEndpoints"
+        ],
+        "operationId": "ListItemSerials",
+        "parameters": [
+          {
+            "name": "stockItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SerialListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inventory/warehouses/{warehouseId}/receipts": {
       "get": {
         "tags": [
@@ -23372,6 +23420,28 @@
         },
         "description": "The open flags of one rule and severity."
       },
+      "FoundSerial": {
+        "required": [
+          "serial",
+          "warehouseId",
+          "siteId"
+        ],
+        "type": "object",
+        "properties": {
+          "serial": {
+            "type": "string"
+          },
+          "warehouseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "description": "A piece in stock, with the store that has it and that store's site."
+      },
       "FromLibraryInput": {
         "required": [
           "name"
@@ -23508,14 +23578,24 @@
       },
       "GoodsReceiptLineResponse": {
         "required": [
+          "siteId",
           "itemId",
           "itemCode",
           "enteredQuantity",
           "quantity",
-          "unit"
+          "unit",
+          "serials"
         ],
         "type": "object",
         "properties": {
+          "siteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The store's site: masking reads it on each object, not on the receipt around it.",
+            "format": "uuid"
+          },
           "itemId": {
             "type": "string",
             "format": "uuid"
@@ -23570,6 +23650,18 @@
             "description": "Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
             "format": "double",
             "x-karry-sensitive": "inventory.stock.cost"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serials": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "maskedFields": {
             "type": [
@@ -25540,6 +25632,27 @@
             "format": "double"
           }
         }
+      },
+      "LotResponse": {
+        "required": [
+          "lot",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "lot": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "How much of a lot the store holds, in the item's base unit."
       },
       "MachineKpiResponse": {
         "required": [
@@ -28864,6 +28977,23 @@
             ],
             "description": "The price of one unit, or of one pack.",
             "format": "double"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For an item followed by lot."
+          },
+          "serials": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "For an item followed by serial number: one per piece."
           }
         },
         "description": "A line of a receipt as a person gives it: how many, of the item or of one of its packs, at what price each."
@@ -29975,6 +30105,20 @@
           }
         }
       },
+      "SerialListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoundSerial"
+            }
+          }
+        }
+      },
       "SetFlag": {
         "required": [
           "enabled",
@@ -30828,7 +30972,8 @@
           "name",
           "quantity",
           "unit",
-          "currency"
+          "currency",
+          "lots"
         ],
         "type": "object",
         "properties": {
@@ -30884,6 +31029,13 @@
           },
           "currency": {
             "type": "string"
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotResponse"
+            },
+            "description": "For an item followed by lot."
           },
           "maskedFields": {
             "type": [

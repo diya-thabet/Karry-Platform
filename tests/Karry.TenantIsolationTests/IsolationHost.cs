@@ -61,6 +61,7 @@ public sealed class IsolationHost : IAsyncLifetime
         AStockItem = await SeedStockItemAsync();
         AReceipt = await SeedReceiptAsync();
         await SeedStockAsync();
+        await SeedBatchesAsync();
         // Sales (P3.1): a customer of A with a credit limit, to read, change, block or unblock.
         ACustomer = await SeedCustomerAsync();
         // Sales (P3.1): a product of A and a future price list version of A's site, to change or withdraw.
@@ -642,6 +643,20 @@ public sealed class IsolationHost : IAsyncLifetime
             """, A.Id, AWarehouse, AStockItem);
     }
 
+    private async Task SeedBatchesAsync()
+    {
+        await InsertAsync(
+            """
+            INSERT INTO inventory.stock_lots (id, tenant_id, warehouse_id, item_id, lot, quantity)
+            VALUES ($1, $2, $3, $4, 'ALPHA-LOT', 7)
+            """, A.Id, AWarehouse, AStockItem);
+        await InsertAsync(
+            """
+            INSERT INTO inventory.stock_serials (id, tenant_id, item_id, serial, warehouse_id)
+            VALUES ($1, $2, $3, 'ALPHA-STOCKSERIAL', $4)
+            """, A.Id, AStockItem, AWarehouse);
+    }
+
     private Task<Guid> SeedComponentTypeAsync() => InsertAsync(
             """
             INSERT INTO maintenance.component_types (id, tenant_id, name_key, sheet, status, created_at, changed_at)
@@ -744,7 +759,7 @@ public sealed class IsolationHost : IAsyncLifetime
         "Alphareversal", "24242", "ALPHA 4242", "ALPHA4242", "14243", AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", AMeter.ToString(),
         "4242.5", ALabelToken, AImport.ToString(), "Alphaimport.xlsx", "ALPHA-IMPORT", ADevice.ToString(), "Alphatablet", ASupportSession.ToString(),
         "Alphasupport", AEntry.ToString(), "Alphaentry", "4250.5", "Alphachecklist", AHold.ToString(), "Alphaflag", "Alphameterevent",
-        AReviewItem.ToString(), "sha256:a1a1a1a1", AFlag.ToString(), ACase.ToString(), "Alphacase", ANotification.ToString(), "/alpha-notice", AComponentType.ToString(), "Alphapart", AWarehouse.ToString(), "Alphastore", AStockItem.ToString(), "Alphaitem", "ALPHA-ITEM", AReceipt.ToString(), "Alphagoodssupplier", "ALPHA-BL", "Alphamaker", AInstallation.ToString(), AAlert.ToString(), AWorkOrder.ToString(), ADowntime.ToString(), "Alphadowntimenote", "Alphaleakdescription", "Alphasupplier", "ALPHA-PN", "Alphaposition", "ALPHA-SERIAL", "9191.91",
+        AReviewItem.ToString(), "sha256:a1a1a1a1", AFlag.ToString(), ACase.ToString(), "Alphacase", ANotification.ToString(), "/alpha-notice", AComponentType.ToString(), "Alphapart", AWarehouse.ToString(), "Alphastore", AStockItem.ToString(), "Alphaitem", "ALPHA-ITEM", AReceipt.ToString(), "Alphagoodssupplier", "ALPHA-BL", "ALPHA-LOT", "ALPHA-STOCKSERIAL", "Alphamaker", AInstallation.ToString(), AAlert.ToString(), AWorkOrder.ToString(), ADowntime.ToString(), "Alphadowntimenote", "Alphaleakdescription", "Alphasupplier", "ALPHA-PN", "Alphaposition", "ALPHA-SERIAL", "9191.91",
     ];
 
     private sealed record UserSeed(Guid Tenant, string LastName, string Email, string? Subject);

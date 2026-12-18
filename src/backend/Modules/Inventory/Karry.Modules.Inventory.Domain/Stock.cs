@@ -108,26 +108,98 @@ public sealed class StockEntry : ITenantOwned
 
     public Guid DocumentId { get; private set; }
 
+    public string? Lot { get; private set; }
+
+    public string? Serial { get; private set; }
+
     public DateTimeOffset PostedAt { get; private set; }
 
-    public static StockEntry Received(TimeProvider clock, GoodsReceipt receipt, ReceiptLine line)
+    /// <summary>A received line: one entry, or one for each serial number at the price of one.</summary>
+    public static IEnumerable<StockEntry> Received(TimeProvider clock, GoodsReceipt receipt, ReceiptLine line)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(receipt);
         ArgumentNullException.ThrowIfNull(line);
-        return new()
+        if (line.Serials.Count == 0)
         {
-            Id = Guid.CreateVersion7(clock.GetUtcNow()),
-            TenantId = receipt.TenantId,
-            WarehouseId = receipt.WarehouseId,
-            ItemId = new StockItemId(line.ItemId),
-            Quantity = line.Quantity,
-            Unit = line.Unit,
-            Value = line.Value,
-            Currency = receipt.Currency,
-            DocumentKind = "receipt",
-            DocumentId = receipt.Id.Value,
-            PostedAt = receipt.PostedAt,
-        };
+            return [Of(clock, receipt, line)];
+        }
+
+        return line.Serials.Select(serial =>
+        {
+            var piece = Of(clock, receipt, line);
+            (piece.Serial, piece.Quantity, piece.Value) = (serial, 1m, StockRules.Money(line.Value / line.Quantity));
+            return piece;
+        });
+    }
+
+    private static StockEntry Of(TimeProvider clock, GoodsReceipt receipt, ReceiptLine line) => new()
+    {
+        Id = Guid.CreateVersion7(clock.GetUtcNow()),
+        TenantId = receipt.TenantId,
+        WarehouseId = receipt.WarehouseId,
+        ItemId = new StockItemId(line.ItemId),
+        Quantity = line.Quantity,
+        Unit = line.Unit,
+        Value = line.Value,
+        Currency = receipt.Currency,
+        DocumentKind = "receipt",
+        DocumentId = receipt.Id.Value,
+        Lot = line.Lot,
+        PostedAt = receipt.PostedAt,
+    };
+}
+
+/// <summary>How much of a lot a store holds; the lots of an item add up to its balance. Tenant-owned (RLS).</summary>
+public sealed class StockLot : ITenantOwned
+{
+    private StockLot()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public TenantId TenantId { get; private set; }
+
+    public WarehouseId WarehouseId { get; private set; }
+
+    public StockItemId ItemId { get; private set; }
+
+    public string Lot { get; private set; } = null!;
+
+    public decimal Quantity { get; private set; }
+
+    public static StockLot Empty(TimeProvider clock, Warehouse store, StockPlace place, string lot)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(store);
+        return new() { Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = store.TenantId, WarehouseId = place.WarehouseId, ItemId = place.ItemId, Lot = lot };
+    }
+
+    public void Add(decimal quantity) => Quantity += quantity;
+}
+
+/// <summary>A piece followed by serial number that is in stock, and where; one of each number per item. Tenant-owned (RLS).</summary>
+public sealed class StockSerial : ITenantOwned
+{
+    private StockSerial()
+    {
+    }
+
+    public Guid Id { get; private set; }
+
+    public TenantId TenantId { get; private set; }
+
+    public StockItemId ItemId { get; private set; }
+
+    public string Serial { get; private set; } = null!;
+
+    public WarehouseId WarehouseId { get; private set; }
+
+    public static StockSerial In(TimeProvider clock, Warehouse store, StockPlace place, string serial)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(store);
+        return new() { Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = store.TenantId, WarehouseId = place.WarehouseId, ItemId = place.ItemId, Serial = serial };
     }
 }

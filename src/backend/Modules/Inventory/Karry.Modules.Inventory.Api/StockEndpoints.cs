@@ -22,6 +22,7 @@ internal static class StockEndpoints
     public static void Map(IEndpointRouteBuilder endpoints)
     {
         Reading(endpoints.MapGet(Store + "/stock", HeldAsync), "ListStoreStock");
+        Reading(endpoints.MapGet("/items/{stockItemId:guid}/serials", SerialsAsync), "ListItemSerials");
         Reading(endpoints.MapGet(Store + "/receipts", ListAsync), "ListGoodsReceipts");
         Reading(endpoints.MapGet(Store + "/receipts/{receiptId:guid}", GetAsync), "GetGoodsReceipt");
         endpoints.MapPost(Store + "/receipts", ReceiveAsync)
@@ -47,6 +48,13 @@ internal static class StockEndpoints
         return result.IsSuccess
             ? TypedResults.Ok(new StockListResponse([.. result.Value.Select(StockResponse.Of)]))
             : result.Error.ToProblem();
+    }
+
+    private static async Task<Results<Ok<SerialListResponse>, ProblemHttpResult>> SerialsAsync(
+        Guid stockItemId, [FromServices] SerialFinder serials, CancellationToken cancellationToken, string? number = null)
+    {
+        var result = await serials.FindAsync(new StockItemId(stockItemId), number, cancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? TypedResults.Ok(new SerialListResponse(result.Value)) : result.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<GoodsReceiptListResponse>, ProblemHttpResult>> ListAsync(
@@ -75,6 +83,11 @@ internal static class StockEndpoints
     }
 }
 
+public sealed record SerialListResponse(IReadOnlyList<FoundSerial> Items);
+
+/// <summary>How much of a lot the store holds, in the item's base unit.</summary>
+public sealed record LotResponse(string Lot, decimal Quantity);
+
 public sealed record StockListResponse(IReadOnlyList<StockResponse> Items);
 
 /// <summary>What a store holds of an item, with its weighted average cost.</summary>
@@ -100,6 +113,9 @@ public sealed record StockResponse : ISiteScoped
 
     public required string Currency { get; init; }
 
+    /// <summary>For an item followed by lot.</summary>
+    public required IReadOnlyList<LotResponse> Lots { get; init; }
+
     public static StockResponse Of(StockLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -115,13 +131,17 @@ public sealed record StockResponse : ISiteScoped
             AverageCost = balance.AverageCost,
             Value = balance.Value,
             Currency = balance.Currency,
+            Lots = [.. line.Lots.Select(lot => new LotResponse(lot.Lot, lot.Quantity))],
         };
     }
 }
 
 /// <summary>A line as it was received, with what was counted and what it cost.</summary>
-public sealed record GoodsReceiptLineResponse
+public sealed record GoodsReceiptLineResponse : ISiteScoped
 {
+    /// <summary>The store's site: masking reads it on each object, not on the receipt around it.</summary>
+    public required Guid? SiteId { get; init; }
+
     public required Guid ItemId { get; init; }
 
     public required string ItemCode { get; init; }
@@ -141,11 +161,16 @@ public sealed record GoodsReceiptLineResponse
     [Sensitive(StockRules.CostField)]
     public decimal? Value { get; init; }
 
-    public static GoodsReceiptLineResponse Of(ReceiptLine line)
+    public string? Lot { get; init; }
+
+    public required IReadOnlyList<string> Serials { get; init; }
+
+    public static GoodsReceiptLineResponse Of(ReceiptLine line, Guid siteId)
     {
         ArgumentNullException.ThrowIfNull(line);
         return new()
         {
+            SiteId = siteId,
             ItemId = line.ItemId,
             ItemCode = line.ItemCode,
             EnteredQuantity = line.Entered.Quantity,
@@ -154,6 +179,8 @@ public sealed record GoodsReceiptLineResponse
             Unit = line.Unit,
             UnitPrice = line.Entered.UnitPrice,
             Value = line.Value,
+            Lot = line.Lot,
+            Serials = line.Serials,
         };
     }
 }
@@ -189,7 +216,7 @@ public sealed record GoodsReceiptResponse : ISiteScoped
             Id = receipt.Id.Value,
             Number = receipt.Number.ToString(),
             Header = receipt.Header,
-            Lines = [.. receipt.Lines.Select(GoodsReceiptLineResponse.Of)],
+            Lines = [.. receipt.Lines.Select(line => GoodsReceiptLineResponse.Of(line, siteId))],
             Total = receipt.Total,
             Currency = receipt.Currency,
             PostedAt = receipt.PostedAt,

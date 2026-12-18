@@ -1,3 +1,4 @@
+using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Inventory.Application;
 using Karry.Modules.Inventory.Domain;
 using Karry.SharedKernel.Results;
@@ -5,23 +6,38 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Karry.Modules.Inventory.Infrastructure;
 
-internal sealed class StockStore(InventoryDbContext db) : IStockStore
+internal sealed class StockStore(InventoryDbContext db, ITenantContext tenant) : IStockStore
 {
     public async Task<Result<T>> PostingAsync<T>(Func<Task<Result<T>>> post, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        // Inside a transaction already (a sync upload, P5.4) the posting is part of it, and it is committed there.
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
+            : null;
 
         // One lock for the company's postings: balances and receipt numbers are read after it is held, and one lock
         // cannot deadlock with itself.
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended('inventory.stock:' || current_setting('app.tenant_id', true), 0))", cancellationToken).ConfigureAwait(false);
+        var company = tenant.Current ?? throw new InvalidOperationException("Inventory needs a tenant.");
+        var key = $"inventory.stock:{company.Value}";
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken).ConfigureAwait(false);
         var result = await post().ConfigureAwait(false);
-        if (result.IsSuccess)
+        if (result.IsSuccess && transaction is not null)
         {
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
         return result;
     }
+
+    public async Task<IReadOnlyList<StockLot>> LotsAsync(WarehouseId store, CancellationToken cancellationToken) =>
+        await db.Lots.Where(l => l.WarehouseId == store).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<StockSerial>> SerialsAsync(StockItemId item, CancellationToken cancellationToken) =>
+        await db.Serials.AsNoTracking().Where(s => s.ItemId == item).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public void Add(StockLot lot) => db.Lots.Add(lot);
+
+    public void Add(StockSerial serial) => db.Serials.Add(serial);
 
     public async Task<IReadOnlyList<StockBalance>> BalancesAsync(WarehouseId store, CancellationToken cancellationToken) =>
         await db.Balances.Where(b => b.WarehouseId == store).ToListAsync(cancellationToken).ConfigureAwait(false);

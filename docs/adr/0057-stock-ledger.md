@@ -45,6 +45,11 @@ and transfers can be valued. Sites may use a currency other than the company's.
     write them, executives and planners read them, anyone else sees none. The price typed on a receipt is not checked
     against the field: the permission to receive into that store covers it.
 
+11. **Lots and serial numbers break down the quantity only** (P5.2 slice 2). Value and the average stay on the balance of
+    the item in the store. A lot is kept per store; a serial number is in stock once per item in the whole company, and
+    one ledger entry is written for each. Both are trimmed and kept in capitals. A serial line has a whole number of
+    pieces, one number each, and no pack.
+
 ## Consequences
 
 The balance is a cache of the entries; a job compares the two and reports a difference (INV-08 AC2). Correcting a
