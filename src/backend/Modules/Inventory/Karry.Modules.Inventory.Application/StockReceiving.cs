@@ -24,6 +24,9 @@ public interface IStockStore
     /// <summary>The pieces of an item in stock, in every store of the company.</summary>
     Task<IReadOnlyList<StockSerial>> SerialsAsync(StockItemId item, CancellationToken cancellationToken);
 
+    /// <summary>The store's placements in bins (tracked, so that a posting changes them).</summary>
+    Task<IReadOnlyList<StockPlacement>> PlacementsAsync(WarehouseId store, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<GoodsReceipt>> ReceiptsAsync(WarehouseId store, CancellationToken cancellationToken);
 
     Task<GoodsReceipt?> FindReceiptAsync(GoodsReceiptId id, CancellationToken cancellationToken);
@@ -44,6 +47,8 @@ public interface IStockStore
     void Add(StockBalance balance);
 
     void Add(StockLot lot);
+
+    void Add(StockPlacement placement);
 
     void Add(StockSerial serial);
 
@@ -69,7 +74,13 @@ public sealed record ReceiptInput
 public sealed record StockLine(StockBalance Balance, StockItem Item, Guid SiteId)
 {
     public IReadOnlyList<StockLot> Lots { get; init; } = [];
+
+    /// <summary>Where it is put, when the store has bins.</summary>
+    public IReadOnlyList<PlacedQuantity> Placed { get; init; } = [];
 }
+
+/// <summary>How much of an item, in one lot or none, a bin holds.</summary>
+public sealed record PlacedQuantity(string Bin, string? Lot, decimal Quantity);
 
 /// <summary>A receipt with the site of its store.</summary>
 public sealed record StoreReceipt(GoodsReceipt Receipt, Guid SiteId);
@@ -78,7 +89,7 @@ public sealed record StoreReceipt(GoodsReceipt Receipt, Guid SiteId);
 public sealed record StockDirectory(ISiteCurrencies Sites, ITenantDirectory Tenants);
 
 /// <summary>US-P5-INV-04, 08: goods received into a store, and what the store holds.</summary>
-public sealed class StockReceiving(IStockStore stock, IStockItemStore items, ReceiptPoster poster, StockAccess access, TimeProvider clock)
+public sealed class StockReceiving(IStockStore stock, IStockItemStore items, ReceiptPoster poster, BinPosting binning, StockAccess access, TimeProvider clock)
 {
     public const int MaxLines = 100;
 
@@ -114,9 +125,10 @@ public sealed class StockReceiving(IStockStore stock, IStockItemStore items, Rec
         {
             var balances = await stock.BalancesAsync(warehouse, cancellationToken).ConfigureAwait(false);
             var lots = await stock.LotsAsync(warehouse, cancellationToken).ConfigureAwait(false);
+            var placed = await binning.PlacedAsync(warehouse, cancellationToken).ConfigureAwait(false);
             var known = (await items.ListAsync(includeArchived: true, cancellationToken).ConfigureAwait(false)).ToDictionary(item => item.Id);
             return Result.Success<IReadOnlyList<StockLine>>(
-                [.. balances.Select(balance => new StockLine(balance, known[balance.ItemId], store.SiteId) { Lots = LotsOf(balance.ItemId, lots) })
+                [.. balances.Select(balance => new StockLine(balance, known[balance.ItemId], store.SiteId) { Lots = LotsOf(balance.ItemId, lots), Placed = placed.GetValueOrDefault(balance.ItemId) ?? [] })
                     .OrderBy(line => line.Item.Code, StringComparer.Ordinal)]);
         }, cancellationToken);
 
@@ -155,7 +167,7 @@ public sealed class StockReceiving(IStockStore stock, IStockItemStore items, Rec
     private async Task<Result<StoreReceipt>> PostAsync(
         Warehouse store, ReceiptHeader header, IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken)
     {
-        var counted = await poster.CountAsync(lines, markStocked: true, cancellationToken).ConfigureAwait(false);
+        var counted = await poster.CountAsync(store, lines, markStocked: true, cancellationToken).ConfigureAwait(false);
         if (!counted.IsSuccess)
         {
             return counted.Error;

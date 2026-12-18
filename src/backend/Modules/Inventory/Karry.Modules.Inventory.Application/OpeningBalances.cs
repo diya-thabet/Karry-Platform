@@ -82,7 +82,7 @@ public sealed class OpeningBalances(IStockStore stock, ReceiptPoster poster, Sto
             return OpeningBalance.Pending;
         }
 
-        var counted = await poster.CountAsync(lines, markStocked: false, cancellationToken).ConfigureAwait(false);
+        var counted = await poster.CountAsync(store, lines, markStocked: false, cancellationToken).ConfigureAwait(false);
         if (!counted.IsSuccess)
         {
             return counted.Error;
@@ -141,7 +141,7 @@ public sealed class OpeningBalances(IStockStore stock, ReceiptPoster poster, Sto
 
         foreach (var line in opening.Lines)
         {
-            var counted = await poster.CountAsync([line.Entered], markStocked: true, cancellationToken).ConfigureAwait(false);
+            var counted = await poster.CountAsync(store, [line.Entered], markStocked: true, cancellationToken).ConfigureAwait(false);
             if (!counted.IsSuccess || !SameCount(counted.Value[0], line))
             {
                 return OpeningBalance.Changed;

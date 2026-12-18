@@ -52,7 +52,8 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-45 | A receipt has no photos and does not close a procurement alert (INV-04 AC1, AC3) | With replenishment (P5.8) |
 | C-49 | Only a tenant administrator holds `imports.files.manage`, so a storekeeper cannot use the Excel path to submit an opening balance although INV-03 has the storekeeper submit | The owner decides on the roles matrix whether storekeepers import |
 | C-47 | A serial number is kept trimmed and in capitals here, while Maintenance only trims the one of an installation: an issued piece would not match a lower-case installation serial | Make both the same, with the issue to a work order (P5.3) |
-| C-48 | Opening balances per bin (INV-03 AC1): bins are slice 4 | Opening lines take a bin with the bins (P5.2 slice 4) |
+| C-48 | Opening balances per bin (INV-03 AC1): done with the bins in P5.2 slice 4 (the sheet has a bin column) | Closed |
+| C-50 | Moving stock between bins, and placing stock that arrived before the store had bins (ADR-0057 §13) | With the movements (P5.3, P5.5) |
 | C-46 | Once a store holds stock, a change of its site’s or the company’s currency makes every later receipt fail, with no way to fix it (ADR-0057 §4) | Revalue, or forbid the change, decided with transfers (P5.5) |
 
 ## 1. What already exists

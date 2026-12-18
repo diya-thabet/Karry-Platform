@@ -112,6 +112,8 @@ public sealed class StockEntry : ITenantOwned
 
     public string? Serial { get; private set; }
 
+    public Guid? BinId { get; private set; }
+
     public DateTimeOffset PostedAt { get; private set; }
 
     /// <summary>A received line: one entry, or one for each serial number at the price of one.</summary>
@@ -146,6 +148,7 @@ public sealed class StockEntry : ITenantOwned
         DocumentKind = receipt.OpeningId is null ? "receipt" : "opening",
         DocumentId = receipt.OpeningId ?? receipt.Id.Value,
         Lot = line.Lot,
+        BinId = line.BinId,
         PostedAt = receipt.PostedAt,
     };
 }
@@ -196,10 +199,13 @@ public sealed class StockSerial : ITenantOwned
 
     public WarehouseId WarehouseId { get; private set; }
 
-    public static StockSerial In(TimeProvider clock, Warehouse store, StockPlace place, string serial)
+    /// <summary>The bin it is in, when the store has bins.</summary>
+    public Guid? BinId { get; private set; }
+
+    public static StockSerial In(TimeProvider clock, Warehouse store, StockPlace place, (string Serial, Guid? Bin) piece)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(store);
-        return new() { Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = store.TenantId, WarehouseId = place.WarehouseId, ItemId = place.ItemId, Serial = serial };
+        return new() { Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = store.TenantId, WarehouseId = place.WarehouseId, ItemId = place.ItemId, Serial = piece.Serial, BinId = piece.Bin };
     }
 }

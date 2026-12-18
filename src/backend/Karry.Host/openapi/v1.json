@@ -6757,6 +6757,186 @@
         }
       }
     },
+    "/api/v1/inventory/warehouses/{warehouseId}/bins": {
+      "get": {
+        "tags": [
+          "BinEndpoints"
+        ],
+        "operationId": "ListBins",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "BinEndpoints"
+        ],
+        "operationId": "AddBin",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BinSheet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/warehouses/{warehouseId}/bins/{binId}/archive": {
+      "post": {
+        "tags": [
+          "BinEndpoints"
+        ],
+        "operationId": "ArchiveBin",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "binId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/component-types": {
       "get": {
         "tags": [
@@ -20160,6 +20340,68 @@
         },
         "description": "The answer to a batch, in its order; long BatchReceipt.LastSequence is the device's last stored sequence number and\nDateTimeOffset BatchReceipt.ServerTime the server's clock when it answered (the tablet measures its offset from it, ADR-0031 §6)."
       },
+      "BinListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BinResponse"
+            }
+          }
+        }
+      },
+      "BinResponse": {
+        "required": [
+          "id",
+          "code",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "BinSheet": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What a person gives for a bin."
+      },
       "BlobUpload": {
         "required": [
           "exists",
@@ -23972,6 +24214,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "maskedFields": {
             "type": [
@@ -28267,6 +28516,34 @@
         },
         "description": "One message: to whom, by which channel, its words and where it stands (`pending`, `sent` or\n`failed`), with the code of the last failure."
       },
+      "PlacedResponse": {
+        "required": [
+          "bin",
+          "lot",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "bin": {
+            "type": "string"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "How much of an item a bin holds, in one lot or none."
+      },
       "PlanListResponse": {
         "required": [
           "items"
@@ -29428,6 +29705,14 @@
               "type": "string"
             },
             "description": "For an item followed by serial number: one per piece."
+          },
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bin it is put in; the store has bins or it has none.",
+            "format": "uuid"
           }
         },
         "description": "A line of a receipt as a person gives it: how many, of the item or of one of its packs, at what price each."
@@ -31421,7 +31706,8 @@
           "quantity",
           "unit",
           "currency",
-          "lots"
+          "lots",
+          "placed"
         ],
         "type": "object",
         "properties": {
@@ -31484,6 +31770,13 @@
               "$ref": "#/components/schemas/LotResponse"
             },
             "description": "For an item followed by lot."
+          },
+          "placed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacedResponse"
+            },
+            "description": "Where it is put, when the store has bins."
           },
           "maskedFields": {
             "type": [
@@ -34271,6 +34564,9 @@
     },
     {
       "name": "OpeningEndpoints"
+    },
+    {
+      "name": "BinEndpoints"
     },
     {
       "name": "ComponentEndpoints"

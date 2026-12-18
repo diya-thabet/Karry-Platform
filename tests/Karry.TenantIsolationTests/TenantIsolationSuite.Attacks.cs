@@ -72,6 +72,7 @@ public sealed partial class TenantIsolationSuite
         ["stockItemId"] = host.AStockItem.ToString(),
         ["receiptId"] = host.AReceipt.ToString(),
         ["openingId"] = host.AOpening.ToString(),
+        ["binId"] = host.ABin.ToString(),
         ["installationId"] = host.AInstallation.ToString(),
         ["alertId"] = host.AAlert.ToString(),
         ["workOrderId"] = host.AWorkOrder.ToString(),

@@ -27,6 +27,9 @@ public static class InventoryInfrastructure
         services.AddScoped<IStockStore, StockStore>();
         services.AddScoped<StockDirectory>();
         services.AddScoped<StockAccess>();
+        services.AddScoped<IBinStore, BinStore>();
+        services.AddScoped<BinPosting>();
+        services.AddScoped<BinRegister>();
         services.AddScoped<ReceiptPoster>();
         services.AddScoped<StockReceiving>();
         services.AddScoped<OpeningBalances>();

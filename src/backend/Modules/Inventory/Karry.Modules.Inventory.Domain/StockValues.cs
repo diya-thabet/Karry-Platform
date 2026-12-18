@@ -20,6 +20,9 @@ public sealed record ReceiptLineInput
 
     /// <summary>For an item followed by serial number: one per piece.</summary>
     public IReadOnlyList<string>? Serials { get; init; }
+
+    /// <summary>The bin it is put in; the store has bins or it has none.</summary>
+    public Guid? BinId { get; init; }
 }
 
 /// <summary>A line as it was received: what was counted, and what it is in the item's base unit and in money.</summary>
@@ -42,6 +45,8 @@ public sealed record ReceiptLine
     public string? Lot { get; init; }
 
     public IReadOnlyList<string> Serials { get; init; } = [];
+
+    public Guid? BinId { get; init; }
 }
 
 /// <summary>The rules of quantities and prices (ADR-0057 §6).</summary>
@@ -117,6 +122,7 @@ public static class StockRules
             Value = Money(input.Quantity * input.UnitPrice!.Value),
             Lot = batch.Lot,
             Serials = batch.Serials,
+            BinId = input.BinId,
         };
     }
 

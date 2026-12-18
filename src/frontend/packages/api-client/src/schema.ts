@@ -1444,6 +1444,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBins"];
+        put?: never;
+        post: operations["AddBin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/bins/{binId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ArchiveBin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -4606,6 +4638,21 @@ export interface components {
             /** Format: date-time */
             serverTime: string;
         };
+        BinListResponse: {
+            items: components["schemas"]["BinResponse"][];
+        };
+        BinResponse: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name?: null | string;
+            status: string;
+        };
+        /** @description What a person gives for a bin. */
+        BinSheet: {
+            code: null | string;
+            name: null | string;
+        };
         /**
          * @description The answer: bool BlobUpload.Exists when the store already holds this content (a retry; nothing to upload), else the
          *     URL to `PUT` the bytes to, the headers to send with them exactly as given, and until when the URL works.
@@ -5672,6 +5719,8 @@ export interface components {
             value?: null | number | string;
             lot?: null | string;
             serials: string[];
+            /** Format: uuid */
+            binId?: null | string;
             maskedFields?: null | string[];
         };
         GoodsReceiptListResponse: {
@@ -6855,6 +6904,13 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @description How much of an item a bin holds, in one lot or none. */
+        PlacedResponse: {
+            bin: string;
+            lot: null | string;
+            /** Format: double */
+            quantity: number | string;
+        };
         PlanListResponse: {
             items: components["schemas"]["PlanResponse"][];
         };
@@ -7167,6 +7223,11 @@ export interface components {
             lot?: null | string;
             /** @description For an item followed by serial number: one per piece. */
             serials?: null | string[];
+            /**
+             * Format: uuid
+             * @description The bin it is put in; the store has bins or it has none.
+             */
+            binId?: null | string;
         };
         /** @description A storage's reconciliation for a period of site days (US-P3-FUEL-04 AC2). */
         ReconciliationReport: {
@@ -7716,6 +7777,8 @@ export interface components {
             currency: string;
             /** @description For an item followed by lot. */
             lots: components["schemas"]["LotResponse"][];
+            /** @description Where it is put, when the store has bins. */
+            placed: components["schemas"]["PlacedResponse"][];
             maskedFields?: null | string[];
         };
         /** @description A task or a part on a stop: how early it would be done, and the share of its life given up. */
@@ -13847,6 +13910,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpeningResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListBins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddBin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BinSheet"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ArchiveBin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                binId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinResponse"];
                 };
             };
             /** @description Bad Request */

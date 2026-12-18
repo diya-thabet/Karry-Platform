@@ -36,5 +36,6 @@ public sealed class InventoryModule : IModule
         ItemEndpoints.Map(endpoints);
         StockEndpoints.Map(endpoints);
         OpeningEndpoints.Map(endpoints);
+        BinEndpoints.Map(endpoints);
     }
 }

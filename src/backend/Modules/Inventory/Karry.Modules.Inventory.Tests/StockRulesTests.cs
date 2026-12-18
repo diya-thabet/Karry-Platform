@@ -65,6 +65,16 @@ public sealed class StockRulesTests
     }
 
     [Fact]
+    public void A_line_posted_before_bins_were_kept_has_none()
+    {
+        const string Stored = """{"ItemId":"0192f0c1-0000-7000-8000-000000000701","ItemCode":"HUILE","Entered":{"ItemId":"0192f0c1-0000-7000-8000-000000000701","Quantity":2,"Pack":null,"UnitPrice":3,"Lot":"L1","Serials":null},"Quantity":2,"Unit":"l","Value":6,"Lot":"L1","Serials":[]}""";
+
+        var line = System.Text.Json.JsonSerializer.Deserialize<ReceiptLine>(Stored)!;
+
+        (line.BinId, line.Entered.BinId, line.Lot).Should().Be((null, null, "L1"));
+    }
+
+    [Fact]
     public void A_line_posted_before_lots_were_kept_is_still_read()
     {
         const string Stored = """{"ItemId":"0192f0c1-0000-7000-8000-000000000701","ItemCode":"HUILE","Entered":{"ItemId":"0192f0c1-0000-7000-8000-000000000701","Quantity":2,"Pack":null,"UnitPrice":3},"Quantity":2,"Unit":"l","Value":6}""";
