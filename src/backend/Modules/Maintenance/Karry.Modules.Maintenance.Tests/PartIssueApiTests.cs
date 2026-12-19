@@ -60,7 +60,7 @@ public sealed class PartIssueApiTests(MaintenanceHost host) : IClassFixture<Main
 
         await using var services = host.Services.CreateAsyncScope();
         services.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(yard.Tenant));
-        var summary = new StockIssueSummary(told.Issue, Guid.CreateVersion7(), told.Order, yard.Machine, "TND", told.Total, DateTimeOffset.UtcNow);
+        var summary = new StockIssueSummary(told.Issue, Guid.CreateVersion7(), told.Order, yard.Machine) { Currency = "TND", Total = told.Total, IssuedAt = DateTimeOffset.UtcNow };
         foreach (var subscriber in services.ServiceProvider.GetServices<IStockIssueSubscriber>())
         {
             await subscriber.HandleAsync(summary, connection, transaction, Ct);

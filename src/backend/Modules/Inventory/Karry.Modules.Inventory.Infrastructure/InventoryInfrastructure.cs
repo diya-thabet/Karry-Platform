@@ -32,6 +32,7 @@ public static class InventoryInfrastructure
         services.AddScoped<BinRegister>();
         services.AddScoped<ReceiptPoster>();
         services.AddScoped<StockReceiving>();
+        services.AddScoped<BatchTaking>();
         services.AddScoped<IssuePosting>();
         services.AddScoped<IssueTargets>();
         services.AddScoped<StockIssuing>();

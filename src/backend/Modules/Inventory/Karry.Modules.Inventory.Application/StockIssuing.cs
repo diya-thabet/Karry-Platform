@@ -22,7 +22,7 @@ public sealed record StockIssueRequest
 public sealed record StoreIssue(StockIssue Issue, Guid SiteId);
 
 /// <summary>What an issue needs of the receiving side: the store's currency and its bins.</summary>
-public sealed record IssuePosting(ReceiptPoster Poster, BinPosting Binning);
+public sealed record IssuePosting(ReceiptPoster Poster, BinPosting Binning, BatchTaking Batches);
 
 /// <summary>Where an issue may go: the work orders and machines of the company (other modules' answers).</summary>
 public sealed record IssueTargets(IWorkOrderDirectory WorkOrders, IAssetDirectory Assets);
@@ -108,7 +108,10 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
         var issue = StockIssue.Post(clock, store, new IssueContent(what.Target, currency, taken.Value), access.Subject);
         foreach (var line in issue.Lines)
         {
-            stock.Add(StockEntry.Issued(clock, issue, line));
+            foreach (var entry in StockEntry.Issued(clock, issue, line))
+            {
+                stock.Add(entry);
+            }
         }
 
         stock.Add(issue);
@@ -123,7 +126,7 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
         var lines = new List<IssueLine>(inputs.Count);
         foreach (var input in inputs)
         {
-            var line = await TakeOneAsync(input, (balances, placements), currency, cancellationToken).ConfigureAwait(false);
+            var line = await TakeOneAsync(store, input, (balances, placements), currency, cancellationToken).ConfigureAwait(false);
             if (!line.IsSuccess)
             {
                 return line.Error;
@@ -136,16 +139,17 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
     }
 
     private async Task<Result<IssueLine>> TakeOneAsync(
-        IssueLineInput input, (Dictionary<StockItemId, StockBalance> Balances, Dictionary<(StockItemId, BinId, string), StockPlacement> Placements) held, string currency, CancellationToken cancellationToken)
+        Warehouse store, IssueLineInput input, (Dictionary<StockItemId, StockBalance> Balances, Dictionary<(StockItemId, BinId, string), StockPlacement> Placements) held, string currency, CancellationToken cancellationToken)
     {
         if (await items.FindAsync(new StockItemId(input.ItemId), cancellationToken).ConfigureAwait(false) is not { IsArchived: false } item)
         {
             return StockRules.ItemUnusable;
         }
 
-        if (item.Sheet.Tracking != "none")
+        var batch = IssueRules.BatchOf(item.Sheet, input);
+        if (!batch.IsSuccess)
         {
-            return IssueTarget.Tracked;
+            return batch.Error;
         }
 
         var quantity = StockRules.BaseQuantity(item, input.Quantity, input.Pack);
@@ -164,9 +168,15 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
             return StockBalance.CurrencyChanged;
         }
 
+        var left = await posting.Batches.TakeAsync(store, (item.Id, batch.Value), quantity.Value, cancellationToken).ConfigureAwait(false);
+        if (!left.IsSuccess)
+        {
+            return left.Error;
+        }
+
         if (input.BinId is { } bin)
         {
-            var taken = held.Placements.TryGetValue((item.Id, new BinId(bin), string.Empty), out var placement) ? placement.Take(quantity.Value) : StockPlacement.NotEnough;
+            var taken = held.Placements.TryGetValue((item.Id, new BinId(bin), batch.Value.Lot ?? string.Empty), out var placement) ? placement.Take(quantity.Value) : StockPlacement.NotEnough;
             if (!taken.IsSuccess)
             {
                 return taken.Error;
@@ -175,7 +185,7 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
 
         var value = balance.Issue(quantity.Value);
         return value.IsSuccess
-            ? new IssueLine { ItemId = item.Id.Value, ItemCode = item.Code, Entered = input, Quantity = quantity.Value, Unit = item.Sheet.Unit, Value = value.Value, BinId = input.BinId }
+            ? new IssueLine { ItemId = item.Id.Value, ItemCode = item.Code, Entered = input, Quantity = quantity.Value, Unit = item.Sheet.Unit, Value = value.Value, BinId = input.BinId, Lot = batch.Value.Lot, Serials = batch.Value.Serials }
             : value.Error;
     }
 }

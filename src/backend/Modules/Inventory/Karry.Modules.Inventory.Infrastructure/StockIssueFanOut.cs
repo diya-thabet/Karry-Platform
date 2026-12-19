@@ -18,9 +18,12 @@ internal sealed class StockIssueFanOut(IEnumerable<IStockIssueSubscriber> subscr
         ArgumentNullException.ThrowIfNull(domainEvent);
         ArgumentNullException.ThrowIfNull(context);
         var content = domainEvent.Content;
-        var summary = new StockIssueSummary(domainEvent.IssueId, domainEvent.WarehouseId, content.Target.WorkOrderId, content.Target.AssetId, content.Currency, content.Lines.Sum(line => line.Value), domainEvent.OccurredAt)
+        var summary = new StockIssueSummary(domainEvent.IssueId, domainEvent.WarehouseId, content.Target.WorkOrderId, content.Target.AssetId)
         {
-            Lines = [.. content.Lines.Select(line => new IssuedPartLine(line.ItemCode, line.Quantity, line.Unit))],
+            Currency = content.Currency,
+            Total = content.Lines.Sum(line => line.Value),
+            IssuedAt = domainEvent.OccurredAt,
+            Lines = [.. content.Lines.Select(line => new IssuedPartLine(line.ItemCode, line.Quantity, line.Unit) { Serials = line.Serials })],
         };
         var connection = context.Db.Database.GetDbConnection();
         var transaction = context.Db.Database.CurrentTransaction?.GetDbTransaction()

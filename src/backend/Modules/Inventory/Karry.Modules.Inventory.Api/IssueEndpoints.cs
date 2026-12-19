@@ -74,10 +74,14 @@ public sealed record StockIssueLineResponse : ISiteScoped
 
     public Guid? BinId { get; init; }
 
+    public string? Lot { get; init; }
+
+    public IReadOnlyList<string> Serials { get; init; } = [];
+
     public static StockIssueLineResponse Of(IssueLine line, Guid siteId)
     {
         ArgumentNullException.ThrowIfNull(line);
-        return new() { SiteId = siteId, ItemId = line.ItemId, ItemCode = line.ItemCode, Quantity = line.Quantity, Unit = line.Unit, Value = line.Value, BinId = line.BinId };
+        return new() { SiteId = siteId, ItemId = line.ItemId, ItemCode = line.ItemCode, Quantity = line.Quantity, Unit = line.Unit, Value = line.Value, BinId = line.BinId, Lot = line.Lot, Serials = line.Serials };
     }
 }
 

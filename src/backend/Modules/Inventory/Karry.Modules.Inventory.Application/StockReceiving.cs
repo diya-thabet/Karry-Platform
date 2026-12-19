@@ -24,6 +24,9 @@ public interface IStockStore
     /// <summary>The pieces of an item in stock, in every store of the company.</summary>
     Task<IReadOnlyList<StockSerial>> SerialsAsync(StockItemId item, CancellationToken cancellationToken);
 
+    /// <summary>The pieces with these serial numbers that are in this store (tracked, so that an issue removes them).</summary>
+    Task<IReadOnlyList<StockSerial>> SerialsInAsync(WarehouseId store, IReadOnlyCollection<string> serials, CancellationToken cancellationToken);
+
     /// <summary>The store's placements in bins (tracked, so that a posting changes them).</summary>
     Task<IReadOnlyList<StockPlacement>> PlacementsAsync(WarehouseId store, CancellationToken cancellationToken);
 
@@ -56,6 +59,8 @@ public interface IStockStore
     void Add(StockPlacement placement);
 
     void Add(StockSerial serial);
+
+    void Remove(StockSerial serial);
 
     /// <summary>Saves everything tracked; false, with nothing saved, when an item changed meanwhile.</summary>
     Task<bool> TrySaveAsync(CancellationToken cancellationToken);
