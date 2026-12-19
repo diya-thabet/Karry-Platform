@@ -1,0 +1,219 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Karry.BuildingBlocks.Idempotency;
+using Karry.Testing;
+
+namespace Karry.Modules.Inventory.Tests;
+
+/// <summary>US-P5-INV-05: parts leave a store for a work order or a machine, costed at the average (ADR-0058 §1).</summary>
+[Trait("Story", "US-P5-INV-05")]
+public sealed class StockIssueApiTests(InventoryHost host) : IClassFixture<InventoryHost>
+{
+    private const string Api = "/api/v1/inventory";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private sealed record Company(Guid Id, string Token)
+    {
+        public Company As(string subject) => this with { Token = TestTokens.ForTenant(Id, subject) };
+    }
+
+    private readonly record struct Quantity(decimal Value);
+
+    private sealed record World(Company Company, Guid Store, Guid Item, Guid Order);
+
+    [Fact]
+    public async Task Parts_issued_to_a_work_order_leave_the_stock_at_its_average_cost_and_the_last_one_clears_the_value()
+    {
+        var world = await WorldAsync();
+        await ReceiveAsync(world, (1, 1m), (2, 1.0001m));
+
+        var first = await IssueAsync(world, new(1));
+        var second = await IssueAsync(world, new(1));
+        var third = await IssueAsync(world, new(1));
+
+        var values = new[] { first, second, third }.Select(issue => issue.GetProperty("total").GetDecimal()).ToArray();
+        values.Should().Equal(1.0001m, 1.0001m, 1m);
+        var held = (await GetAsync(world, At($"{Api}/warehouses/{world.Store}/stock"))).GetProperty("items")[0];
+        (held.GetProperty("quantity").GetDecimal(), held.GetProperty("value").GetDecimal()).Should().Be((0m, 0m));
+    }
+
+    [Fact]
+    public async Task More_than_the_store_holds_is_refused_and_nothing_changes()
+    {
+        var world = await WorldAsync();
+        await ReceiveAsync(world, (2, 5m));
+
+        var refused = await TryIssueAsync(world, new(3));
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("inventory.stock_short");
+        (await GetAsync(world, At($"{Api}/warehouses/{world.Store}/stock"))).GetProperty("items")[0].GetProperty("quantity").GetDecimal().Should().Be(2m);
+    }
+
+    [Fact]
+    public async Task Two_issues_of_the_last_unit_at_once_let_one_through()
+    {
+        var world = await WorldAsync();
+        await ReceiveAsync(world, (1, 5m));
+
+        var answers = await Task.WhenAll(TryIssueAsync(world, new(1)), TryIssueAsync(world, new(1)));
+
+        answers.Select(answer => answer.StatusCode).Order().Should().Equal(HttpStatusCode.Created, HttpStatusCode.Conflict);
+    }
+
+    [Theory]
+    [InlineData("neither")]
+    [InlineData("both")]
+    [InlineData("machine-without-reason")]
+    public async Task A_target_is_a_work_order_or_a_machine_with_a_reason(string wrong)
+    {
+        var world = await WorldAsync();
+        await ReceiveAsync(world, (2, 5m));
+        var machine = host.Targets.AddMachine();
+        object body = wrong switch
+        {
+            "neither" => new { reason = "x", lines = Lines(new(1), world) },
+            "both" => new { workOrderId = world.Order, assetId = machine, reason = "x", lines = Lines(new(1), world) },
+            _ => new { assetId = machine, lines = Lines(new(1), world) },
+        };
+
+        var refused = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, body);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("inventory.issue_target_invalid");
+    }
+
+    [Fact]
+    public async Task A_machine_in_service_takes_parts_with_a_reason_and_a_closed_work_order_does_not()
+    {
+        var world = await WorldAsync();
+        await ReceiveAsync(world, (4, 5m));
+        var machine = host.Targets.AddMachine();
+        var closed = host.Targets.AddWorkOrder(host.Targets.AddMachine(), open: false);
+
+        var direct = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, new { assetId = machine, reason = "Dépannage sur site", lines = Lines(new(1), world) });
+        var onClosed = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, new { workOrderId = closed, lines = Lines(new(1), world) });
+
+        direct.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await Json(direct)).GetProperty("assetId").GetGuid().Should().Be(machine);
+        onClosed.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Json(onClosed)).GetProperty("code").GetString().Should().Be("inventory.issue_work_order_unusable");
+    }
+
+    [Fact]
+    public async Task A_person_who_may_not_issue_is_refused()
+    {
+        var world = await WorldAsync();
+        await ReceiveAsync(world, (2, 5m));
+
+        var refused = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company.As(InventoryHost.Finance), new { workOrderId = world.Order, lines = Lines(new(1), world) });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task An_item_followed_by_lot_cannot_be_issued_yet()
+    {
+        var world = await WorldAsync();
+        var greased = await CreatedAsync(At($"{Api}/items"), world.Company, new { code = "GRAISSE", name = "Graisse", category = "lubricant", unit = "kg", tracking = "lot" });
+
+        var refused = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, new { workOrderId = world.Order, lines = new[] { new { itemId = greased, quantity = 1 } } });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("inventory.issue_item_tracked");
+    }
+
+    [Fact]
+    public async Task A_store_with_bins_issues_from_a_bin_and_never_more_than_it_holds()
+    {
+        var world = await WorldAsync();
+        var bin = await CreatedAsync(At($"{Api}/warehouses/{world.Store}/bins"), world.Company, new { code = "A-01" });
+        var received = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/receipts"), world.Company, new
+        {
+            supplier = "Comptoir",
+            reference = "BL-2",
+            receivedOn = "2026-12-01",
+            lines = new[] { new { itemId = world.Item, quantity = 3, unitPrice = 2, binId = bin } },
+        });
+        received.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var without = await TryIssueAsync(world, new(1));
+        var tooMuch = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, new { workOrderId = world.Order, lines = new[] { new { itemId = world.Item, quantity = 4, binId = bin } } });
+        var fine = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, new { workOrderId = world.Order, lines = new[] { new { itemId = world.Item, quantity = 2, binId = bin } } });
+
+        (await Json(without)).GetProperty("code").GetString().Should().Be("inventory.bin_required");
+        (await Json(tooMuch)).GetProperty("code").GetString().Should().Be("inventory.stock_short");
+        fine.StatusCode.Should().Be(HttpStatusCode.Created);
+        var placed = (await GetAsync(world, At($"{Api}/warehouses/{world.Store}/stock"))).GetProperty("items")[0].GetProperty("placed")[0];
+        placed.GetProperty("quantity").GetDecimal().Should().Be(1m);
+    }
+
+    private static Uri At(string path) => new(path, UriKind.Relative);
+
+    private static object[] Lines(Quantity quantity, World world) => [new { itemId = world.Item, quantity = quantity.Value }];
+
+    private Task<HttpResponseMessage> TryIssueAsync(World world, Quantity quantity) =>
+        SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, new { workOrderId = world.Order, lines = Lines(quantity, world) });
+
+    private async Task<JsonElement> IssueAsync(World world, Quantity quantity)
+    {
+        var response = await TryIssueAsync(world, quantity);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        return await Json(response);
+    }
+
+    private async Task ReceiveAsync(World world, params (decimal Quantity, decimal Price)[] lines)
+    {
+        var response = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/receipts"), world.Company, new
+        {
+            supplier = "Comptoir",
+            reference = "BL-1",
+            receivedOn = "2026-12-01",
+            lines = lines.Select(line => new { itemId = world.Item, quantity = line.Quantity, unitPrice = line.Price }).ToArray(),
+        });
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    private async Task<JsonElement> GetAsync(World world, Uri path)
+    {
+        var response = await SendAsync(HttpMethod.Get, path, world.Company);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return await Json(response);
+    }
+
+    private async Task<World> WorldAsync()
+    {
+        var slug = $"t-{Guid.NewGuid():N}"[..20];
+        var platform = new Company(Guid.Empty, TestTokens.ForPlatformOperator());
+        var id = await CreatedAsync(At("/api/v1/tenancy/tenants"), platform, new { slug, name = $"Carrière {slug}" });
+        var company = new Company(id, TestTokens.ForTenant(id));
+        var store = await CreatedAsync(At($"{Api}/warehouses"), company, new { siteId = host.Sites.Add(), name = "Magasin", kind = "site" });
+        var item = await CreatedAsync(At($"{Api}/items"), company, new { code = "HUILE", name = "Huile", category = "lubricant", unit = "l", tracking = "none" });
+        return new(company, store, item, host.Targets.AddWorkOrder(host.Targets.AddMachine()));
+    }
+
+    private async Task<Guid> CreatedAsync(Uri path, Company company, object body)
+    {
+        var response = await SendAsync(HttpMethod.Post, path, company, body);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        return (await Json(response)).GetProperty("id").GetGuid();
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, Uri path, Company company, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) };
+        if (method != HttpMethod.Get)
+        {
+            request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
+        }
+
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", company.Token);
+        return await host.Client.SendAsync(request, Ct);
+    }
+
+    private static async Task<JsonElement> Json(HttpResponseMessage response) =>
+        JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.Clone();
+}

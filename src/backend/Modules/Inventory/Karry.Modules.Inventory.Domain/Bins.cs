@@ -152,4 +152,18 @@ public sealed class StockPlacement : ITenantOwned
     }
 
     public void Add(decimal quantity) => Quantity += quantity;
+
+    public static readonly Error NotEnough = Error.Conflict("inventory.stock_short_in_bin", "This bin holds less of this item than is asked for.");
+
+    /// <summary>Takes stock out of the bin; refused when it holds less.</summary>
+    public Result<bool> Take(decimal quantity)
+    {
+        if (quantity > Quantity)
+        {
+            return NotEnough;
+        }
+
+        Quantity -= quantity;
+        return true;
+    }
 }

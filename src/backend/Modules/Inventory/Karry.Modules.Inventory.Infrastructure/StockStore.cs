@@ -65,6 +65,11 @@ internal sealed class StockStore(InventoryDbContext db, ITenantContext tenant) :
     public async Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken) =>
         (await db.Receipts.Where(r => r.Year == year).MaxAsync(r => (int?)r.Sequence, cancellationToken).ConfigureAwait(false) ?? 0) + 1;
 
+    public async Task<IReadOnlyList<StockIssue>> IssuesAsync(WarehouseId store, CancellationToken cancellationToken) =>
+        await db.Issues.AsNoTracking().Where(i => i.WarehouseId == store).OrderByDescending(i => i.IssuedAt).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public void Add(StockIssue issue) => db.Issues.Add(issue);
+
     public void Add(GoodsReceipt receipt) => db.Receipts.Add(receipt);
 
     public void Add(StockEntry entry) => db.Entries.Add(entry);

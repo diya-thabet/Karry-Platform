@@ -26,6 +26,7 @@ public static class MaintenanceInfrastructure
         services.AddScoped<InstallationOperations>();
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<IWorkOrderStore, WorkOrderStore>();
+        services.AddScoped<Contracts.IWorkOrderDirectory, WorkOrderDirectory>();
         services.AddScoped<IPlanStore, PlanStore>();
         services.AddScoped<PlanOperations>();
         services.AddScoped<PlanScopes>();
@@ -74,6 +75,12 @@ public static class MaintenanceInfrastructure
         services.AddScoped<WorkMaker>();
         services.AddScoped<PreventiveWork>();
         services.AddScoped<IImportTarget, ComponentImport>();
+        return services.AddNotices();
+    }
+
+    /// <summary>Who is told when an alert is raised or overdue, and when a work order is requested or moves.</summary>
+    private static IServiceCollection AddNotices(this IServiceCollection services)
+    {
         services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertRaised>, AlertNotices>();
         services.AddScoped<IDomainEventSubscriber<Domain.ProcurementAlertOverdue>, AlertNotices>();
         services.AddScoped<IDomainEventSubscriber<Domain.WorkOrderChanged>, WorkOrderNotices>();

@@ -114,3 +114,4 @@ Added in Phase 2 sub-phase P2.0 (they shape P2.1–P2.3; proposed, accepted when
 | [0055](0055-maintenance.md) | Maintenance: parts, remaining life, work orders (Phase 4) | Proposed |
 | [0056](0056-inventory.md) | Inventory: stores, items, stock and movements (Phase 5) | Proposed |
 | [0057](0057-stock-ledger.md) | The stock ledger and weighted average cost (Phase 5, P5.2) | Proposed |
+| [0058](0058-issues-returns-adjustments.md) | Issues, returns and adjustments of stock (Phase 5, P5.3) | Proposed |

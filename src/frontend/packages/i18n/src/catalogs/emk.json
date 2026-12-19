@@ -3728,5 +3728,15 @@
   "portal.bins.code": "Yɔrɔ kɔdi",
   "portal.bins.archive": "Yɔrɔ {code} mara",
   "portal.bins.add": "Yɔrɔ fara a kan",
-  "portal.bins.added": "Yɔrɔ farala a kan."
+  "portal.bins.added": "Yɔrɔ farala a kan.",
+  "portal.audit.eventName.inventory.stock_issued.v1": "Maagazɛn : fɛnw bɔra",
+  "portal.audit.record.stock_issue": "Maagazɛn fɛn bɔli",
+  "errors.inventory.issue_target_invalid": "A bɔ baara ɲɛfɔli la, wala masin na ni sababu ye min tɛ kɔrɔ 500 ye.",
+  "errors.inventory.issue_work_order_unusable": "Baara ɲɛfɔli sugandi min sɔnna ani min ma lajɛ fɔlɔ.",
+  "errors.inventory.issue_asset_unusable": "Masin sugandi min bɛ baara la.",
+  "errors.inventory.issue_item_tracked": "Minɛn min bɛ kɔlɔsi lot walima nimɔrɔ fɛ, o tɛ se ka bɔ yan fɔlɔ.",
+  "errors.inventory.issue_lines_invalid": "Bɔli ligɲi 1 ka se 100 ma.",
+  "errors.inventory.issue_forbidden": "I tɛ fɛnw bɔ nin maagazɛn na.",
+  "errors.inventory.stock_short": "Maagazɛn bɛ nin minɛn dɔ min bɛ a ɲini kan.",
+  "errors.inventory.stock_short_in_bin": "Nin yɔrɔ bɛ nin minɛn dɔ min bɛ a ɲini kan."
 }

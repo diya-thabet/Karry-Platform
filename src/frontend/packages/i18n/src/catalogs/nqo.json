@@ -3728,5 +3728,15 @@
   "portal.bins.code": "ߦߐߙߐ ߞߐߘߌ",
   "portal.bins.archive": "ߦߐߙߐ {code} ߡߊߙߊ",
   "portal.bins.add": "ߦߐߙߐ ߝߊߙߊ ߊ ߞߊ߲",
-  "portal.bins.added": "ߦߐߙߐ ߝߊߙߊߟߊ ߊ ߞߊ߲."
+  "portal.bins.added": "ߦߐߙߐ ߝߊߙߊߟߊ ߊ ߞߊ߲.",
+  "portal.audit.eventName.inventory.stock_issued.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ߥ ߓߐߙߊ",
+  "portal.audit.record.stock_issue": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߝߍ߲ ߓߐߟߌ",
+  "errors.inventory.issue_target_invalid": "ߊ ߓߐ ߓߊ߯ߙߊ ߢߍߝߐߟߌ ߟߊ߸ ߥߊߟߊ ߡߊߛߌ߲ ߣߊ ߣߌ ߛߊߓߊߓߎ ߦߋ min ߕߍ ߞߐߙߐ ߅߀߀ ߦߋ.",
+  "errors.inventory.issue_work_order_unusable": "ߓߊ߯ߙߊ ߢߍߝߐߟߌ ߛߎߜ߭ߊ߲ߘߌ min ߛߐ߲ߣߊ ߊߣߌ min ߡߊ ߟߊߖߍ ߝߐߟߐ.",
+  "errors.inventory.issue_asset_unusable": "ߡߊߛߌ߲ ߛߎߜ߭ߊ߲ߘߌ min ߓߍ ߓߊ߯ߙߊ ߟߊ.",
+  "errors.inventory.issue_item_tracked": "ߡߌߣߍ߲ min ߓߍ ߞߐߟߐߛߌ ߟߏߕ ߥߊߟߌߡߊ ߣߌߡߐߙߐ ߝߍ߸ ߏ ߕߍ ߛߋ ߞߊ ߓߐ ߦߊ߲ ߝߐߟߐ.",
+  "errors.inventory.issue_lines_invalid": "ߓߐߟߌ ߟߌߜ߭ߢߌ ߁ ߞߊ ߛߋ ߁߀߀ ߡߊ.",
+  "errors.inventory.issue_forbidden": "ߌ ߕߍ ߝߍ߲ߥ ߓߐ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
+  "errors.inventory.stock_short": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߓߍ ߣߌ߲ ߡߌߣߍ߲ ߘߐ min ߓߍ ߊ ߢߌߣߌ ߞߊ߲.",
+  "errors.inventory.stock_short_in_bin": "ߣߌ߲ ߦߐߙߐ ߓߍ ߣߌ߲ ߡߌߣߍ߲ ߘߐ min ߓߍ ߊ ߢߌߣߌ ߞߊ߲."
 }

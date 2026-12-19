@@ -7,18 +7,25 @@ namespace Karry.Modules.Inventory.Application;
 public sealed class BinPosting(IStockStore stock, IBinStore bins, TimeProvider clock)
 {
     /// <summary>A store with bins needs a bin on every line; a store without takes none; the bin is of the store and in use.</summary>
-    public async Task<Result<bool>> CheckAsync(WarehouseId store, IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken)
+    public Task<Result<bool>> CheckAsync(WarehouseId store, IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken) =>
+        CheckBinsAsync(store, lines.Select(line => line.BinId), cancellationToken);
+
+    /// <summary>The same rule for what is taken out of a store.</summary>
+    public Task<Result<bool>> CheckTakingAsync(WarehouseId store, IReadOnlyList<IssueLineInput> lines, CancellationToken cancellationToken) =>
+        CheckBinsAsync(store, lines.Select(line => line.BinId), cancellationToken);
+
+    private async Task<Result<bool>> CheckBinsAsync(WarehouseId store, IEnumerable<Guid?> lineBins, CancellationToken cancellationToken)
     {
         var active = (await bins.ListAsync(store, cancellationToken).ConfigureAwait(false))
             .Where(bin => bin.Status == BinStatus.Active).Select(bin => bin.Id.Value).ToHashSet();
-        foreach (var line in lines)
+        foreach (var line in lineBins)
         {
-            if (active.Count == 0 ? line.BinId is not null : line.BinId is null)
+            if (active.Count == 0 ? line is not null : line is null)
             {
-                return line.BinId is null ? Bin.Required : Bin.Unknown;
+                return line is null ? Bin.Required : Bin.Unknown;
             }
 
-            if (line.BinId is { } bin && !active.Contains(bin))
+            if (line is { } bin && !active.Contains(bin))
             {
                 return Bin.Unknown;
             }

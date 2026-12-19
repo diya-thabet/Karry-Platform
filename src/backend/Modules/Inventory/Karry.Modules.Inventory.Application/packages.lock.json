@@ -295,6 +295,12 @@
           "QRCoder": "[1.8.1, )"
         }
       },
+      "karry.modules.assets.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
       "karry.modules.identity.contracts": {
         "type": "Project",
         "dependencies": {
@@ -302,6 +308,12 @@
         }
       },
       "karry.modules.inventory.domain": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.maintenance.contracts": {
         "type": "Project",
         "dependencies": {
           "Karry.SharedKernel": "[1.0.0, )"

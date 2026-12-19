@@ -46,6 +46,8 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
 
     public FakeUsers Users { get; } = new();
 
+    public FakeIssueTargets Targets { get; } = new();
+
     /// <summary>The site a subject's role is on; company-wide when absent.</summary>
     public Dictionary<string, Guid> SiteOf { get; } = [];
 
@@ -70,6 +72,8 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
             SiteOf);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteDirectory>(Sites);
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteCurrencies>(Sites);
+        builder.Services.AddSingleton<Karry.Modules.Maintenance.Contracts.IWorkOrderDirectory>(Targets);
+        builder.Services.AddSingleton<Karry.Modules.Assets.Contracts.IAssetDirectory>(Targets);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserNames>(Users);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserRoster>(Users);
         app = builder.Build();

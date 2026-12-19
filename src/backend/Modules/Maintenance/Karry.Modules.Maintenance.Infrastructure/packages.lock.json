@@ -551,6 +551,12 @@
           "Karry.Modules.Trust.Contracts": "[1.0.0, )"
         }
       },
+      "karry.modules.maintenance.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
       "karry.modules.maintenance.domain": {
         "type": "Project",
         "dependencies": {

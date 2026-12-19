@@ -90,6 +90,19 @@ public static class StockRules
         return batch.IsSuccess ? Counted(item, (input with { UnitPrice = price }, batch.Value), factor.Value) : batch.Error;
     }
 
+    /// <summary>How many of the item's base unit a count of units or packs is, or why it is not a quantity.</summary>
+    public static Result<decimal> BaseQuantity(StockItem item, decimal quantity, string? pack)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var factor = FactorOf(item.Sheet, pack);
+        if (!factor.IsSuccess)
+        {
+            return factor.Error;
+        }
+
+        return InRange(quantity, 0.001m, 3) && InRange(quantity * factor.Value, 0.001m, 3) ? quantity * factor.Value : QuantityInvalid;
+    }
+
     /// <summary>Money to four decimals, halves away from zero.</summary>
     public static decimal Money(decimal amount) => Math.Round(amount, 4, MidpointRounding.AwayFromZero);
 

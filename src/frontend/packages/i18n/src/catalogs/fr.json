@@ -3728,5 +3728,15 @@
   "portal.bins.code": "Code de l'emplacement",
   "portal.bins.archive": "Archiver l'emplacement {code}",
   "portal.bins.add": "Ajouter un emplacement",
-  "portal.bins.added": "Emplacement ajouté."
+  "portal.bins.added": "Emplacement ajouté.",
+  "portal.audit.eventName.inventory.stock_issued.v1": "Stock : pièces sorties",
+  "portal.audit.record.stock_issue": "Sortie de stock",
+  "errors.inventory.issue_target_invalid": "Sortez vers un ordre de travail, ou vers une machine avec un motif de 500 caractères au plus.",
+  "errors.inventory.issue_work_order_unusable": "Choisissez un ordre de travail de l'entreprise, approuvé et pas encore vérifié.",
+  "errors.inventory.issue_asset_unusable": "Choisissez une machine de l'entreprise qui est en service.",
+  "errors.inventory.issue_item_tracked": "Un article suivi par lot ou par numéro de série ne peut pas encore être sorti ici.",
+  "errors.inventory.issue_lines_invalid": "Une sortie compte de 1 à 100 lignes.",
+  "errors.inventory.issue_forbidden": "Vous ne sortez pas de pièces de ce magasin.",
+  "errors.inventory.stock_short": "Le magasin détient moins de cet article que la quantité demandée.",
+  "errors.inventory.stock_short_in_bin": "Cet emplacement contient moins de cet article que la quantité demandée."
 }
