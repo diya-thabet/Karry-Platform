@@ -34627,6 +34627,25 @@
             "format": "double",
             "x-karry-sensitive": "maintenance.workorders.cost"
           },
+          "issuedPartsCost": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "issuedPartsCurrency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
           "maskedFields": {
             "type": [
               "null",

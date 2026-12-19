@@ -8571,6 +8571,13 @@ export interface components {
              * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
              */
             totalCost?: null | number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            issuedPartsCost?: null | number | string;
+            /** @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked). */
+            issuedPartsCurrency?: null | string;
             maskedFields?: null | string[];
         };
         WorkPartInput: {

@@ -313,6 +313,12 @@
           "Karry.SharedKernel": "[1.0.0, )"
         }
       },
+      "karry.modules.inventory.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
       "karry.modules.maintenance.domain": {
         "type": "Project",
         "dependencies": {

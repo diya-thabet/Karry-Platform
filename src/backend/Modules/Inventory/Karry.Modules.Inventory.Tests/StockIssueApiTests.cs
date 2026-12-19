@@ -3,7 +3,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.BuildingBlocks.Outbox;
+using Karry.Modules.Inventory.Contracts;
+using Karry.Modules.Inventory.Infrastructure;
 using Karry.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Karry.Modules.Inventory.Tests;
 
@@ -38,6 +42,20 @@ public sealed class StockIssueApiTests(InventoryHost host) : IClassFixture<Inven
         values.Should().Equal(1.0001m, 1.0001m, 1m);
         var held = (await GetAsync(world, At($"{Api}/warehouses/{world.Store}/stock"))).GetProperty("items")[0];
         (held.GetProperty("quantity").GetDecimal(), held.GetProperty("value").GetDecimal()).Should().Be((0m, 0m));
+    }
+
+    [Fact]
+    public async Task What_an_issue_cost_is_handed_on_to_the_work_order_through_the_outbox()
+    {
+        var world = await WorldAsync();
+        await ReceiveAsync(world, (3, 4m));
+        var issue = await IssueAsync(world, new(2));
+
+        await host.Services.GetRequiredService<OutboxDispatcher<InventoryDbContext>>().DispatchPendingAsync(1000, Ct);
+
+        var told = host.Targets.Told.Single(summary => summary.IssueId == issue.GetProperty("id").GetGuid());
+        (told.WorkOrderId, told.Total, told.Currency).Should().Be((world.Order, 8m, "EUR"));
+        told.Lines.Should().ContainSingle().Which.Should().Be(new IssuedPartLine("HUILE", 2m, "l"));
     }
 
     [Fact]

@@ -105,7 +105,7 @@ internal static class WorkOrderEndpoints
 
         var status = query.Status is { } name ? Enum.Parse<WorkOrderStatus>(name.Replace("_", "", StringComparison.Ordinal), ignoreCase: true) : (WorkOrderStatus?)null;
         var found = await services.Operations.ListAsync(new WorkOrderFilter(status, query.AssetId), cancellationToken).ConfigureAwait(false);
-        return TypedResults.Ok(new WorkOrderListResponse([.. found.Select(services.Respond)]));
+        return TypedResults.Ok(new WorkOrderListResponse(await services.RespondAllAsync(found, cancellationToken).ConfigureAwait(false)));
     }
 
     private static async Task<Ok<WorkPeopleResponse>> PeopleAsync([FromServices] WorkMechanics mechanics, CancellationToken cancellationToken) =>
@@ -121,37 +121,50 @@ internal static class WorkOrderEndpoints
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> GetAsync(
         Guid workOrderId, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
-        services.Reply(await services.Operations.GetAsync(new WorkOrderId(workOrderId), cancellationToken).ConfigureAwait(false));
+        await services.ReplyAsync(await services.Operations.GetAsync(new WorkOrderId(workOrderId), cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 
     private static async Task<Results<Created<WorkOrderResponse>, ProblemHttpResult>> RequestAsync(
         RequestWorkInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken)
     {
         var result = await services.Operations.RequestAsync(request, cancellationToken).ConfigureAwait(false);
         return result.IsSuccess
-            ? TypedResults.Created($"/api/v1/maintenance/work-orders/{result.Value.Id.Value}", services.Respond(result.Value))
+            ? TypedResults.Created($"/api/v1/maintenance/work-orders/{result.Value.Id.Value}", await services.RespondAsync(result.Value, cancellationToken).ConfigureAwait(false))
             : result.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> ActAsync(
         Guid workOrderId, WorkStepInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
-        services.Reply(await services.Operations.ActAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false));
+        await services.ReplyAsync(await services.Operations.ActAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> ReportAsync(
         Guid workOrderId, WorkReportInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
-        services.Reply(await services.Operations.ReportAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false));
+        await services.ReplyAsync(await services.Operations.ReportAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> CostAsync(
         Guid workOrderId, WorkCostsInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
-        services.Reply(await services.Operations.CostAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false));
+        await services.ReplyAsync(await services.Operations.CostAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 }
 
 /// <summary>What an endpoint needs: the operations, and the caller's right to see what a work order cost.</summary>
-internal sealed record WorkOrderServices([FromServices] WorkOrderOperations Operations, [FromServices] WorkOrderAccess Access)
+internal sealed record WorkOrderServices([FromServices] WorkOrderOperations Operations, [FromServices] WorkOrderView View)
 {
-    public WorkOrderResponse Respond(WorkOrder order) => WorkOrderResponse.From(order, Access.MayPrice(order));
+    public async Task<WorkOrderResponse> RespondAsync(WorkOrder order, CancellationToken cancellationToken) =>
+        (await RespondAllAsync([order], cancellationToken).ConfigureAwait(false))[0];
 
-    public Results<Ok<WorkOrderResponse>, ProblemHttpResult> Reply(Karry.SharedKernel.Results.Result<WorkOrder> result) =>
-        result.IsSuccess ? TypedResults.Ok(Respond(result.Value)) : result.Error.ToProblem();
+    public async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> ReplyAsync(Karry.SharedKernel.Results.Result<WorkOrder> result, CancellationToken cancellationToken) =>
+        result.IsSuccess ? TypedResults.Ok(await RespondAsync(result.Value, cancellationToken).ConfigureAwait(false)) : result.Error.ToProblem();
+
+    /// <summary>The work orders with what was issued to them, asked for once.</summary>
+    public async Task<IReadOnlyList<WorkOrderResponse>> RespondAllAsync(IReadOnlyList<WorkOrder> orders, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(orders);
+        var issued = await View.Issued.OfOrdersAsync([.. orders.Select(order => order.Id.Value)], cancellationToken).ConfigureAwait(false);
+        return [.. orders.Select(order => WorkOrderResponse.From(order, View.Access.MayPrice(order)) with
+        {
+            IssuedPartsCurrency = issued.GetValueOrDefault(order.Id.Value)?.Currency,
+            IssuedPartsCost = issued.GetValueOrDefault(order.Id.Value)?.Amount,
+        })];
+    }
 }
 
 internal sealed record WorkOrderListQuery([FromQuery(Name = "status")] string? Status, [FromQuery(Name = "assetId")] Guid? AssetId);
@@ -236,6 +249,13 @@ public sealed record WorkOrderResponse : ISiteScoped
 
     [Sensitive(MaintenancePermissions.WorkOrderCostField)]
     public decimal? TotalCost { get; init; }
+
+    /// <summary>What parts issued from a store to this work order cost (Inventory), apart from the costs entered by hand.</summary>
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public decimal? IssuedPartsCost { get; init; }
+
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public string? IssuedPartsCurrency { get; init; }
 
     public static WorkOrderResponse From(WorkOrder order, bool priceable)
     {

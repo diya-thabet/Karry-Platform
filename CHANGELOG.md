@@ -7,7 +7,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
-- Parts can be issued from a store to a work order, or to a machine with a reason, at the store's average cost; stock never goes below zero. Screens and the cost on the work order follow (#546).
+- Parts can be issued from a store to a work order, or to a machine with a reason, at the store's average cost; stock never goes below zero (#546). A work order shows what the parts issued to it cost (#547). Screens follow.
 - A store's Opening balances screen: submit lines for another person to approve or reject (the person who submitted cannot approve), and the store page lists its bins, adds and archives them (#545).
 - Stores have a Stock screen (quantity, average cost, value and where each item is put; a person who may not see costs sees a dash) and a Receive goods screen with lines for lots, serial numbers and bins. A receipt sent twice because the answer was lost is posted once (#544).
 
