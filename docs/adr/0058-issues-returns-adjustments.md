@@ -33,7 +33,11 @@ time stock can go wrong by going below zero or by leaving value on an empty shel
    is not restricted (any open work order of the company, whatever its site): carried as C-52.
 4. **Inventory never writes Maintenance's tables.** The issue posts its entries in Inventory's transaction and raises an
    event. Maintenance reads the work order through `IWorkOrderDirectory` (a Maintenance contract) when an issue is
-   made, and takes the cost and the installed serial from the event (P5.3 slice 2). The same bin rule as for receiving
+   made, and takes the cost and the installed serial from the event (P5.3 slice 2): `Karry.Modules.Inventory.Contracts`
+   carries `IStockIssueSubscriber`, Inventory hands each issue to it from its outbox dispatcher (as Assets does for meter
+   events), and Maintenance keeps one `part_issues` row for each issue (its id is the issue's, so a redelivery changes
+   nothing). The work order shows `issuedPartsCost` apart from the costs entered by hand; an issue in another currency
+   than the first is kept but not added (C-53). The same bin rule as for receiving
    applies: a store with bins takes from a bin, one without takes none.
 5. **Lots and serials** are issued in P5.3 slice 3; until then an item followed by lot or serial number is refused
    (`inventory.issue_item_tracked`).

@@ -24,6 +24,8 @@ public sealed partial class MaintenanceDbContext(DbContextOptions<MaintenanceDbC
 
     public DbSet<WorkOrder> WorkOrders => Set<WorkOrder>();
 
+    public DbSet<PartIssue> PartIssues => Set<PartIssue>();
+
     public DbSet<PreventivePlan> Plans => Set<PreventivePlan>();
 
     public DbSet<PlanBaseline> PlanBaselines => Set<PlanBaseline>();
@@ -46,6 +48,18 @@ public sealed partial class MaintenanceDbContext(DbContextOptions<MaintenanceDbC
         modelBuilder.Entity<DowntimeEvent>(MapDowntime);
         modelBuilder.Entity<MaintenanceSettings>(MapMaintenanceSettings);
         modelBuilder.Entity<Installation>(MapInstallation);
+        modelBuilder.Entity<PartIssue>(MapPartIssue);
+    }
+
+    private static void MapPartIssue(EntityTypeBuilder<PartIssue> issue)
+    {
+        issue.ToTable("part_issues");
+        issue.HasKey(i => i.Id);
+        issue.Property(i => i.Id).ValueGeneratedNever();
+        issue.Property(i => i.Currency).HasMaxLength(3);
+        issue.Property(i => i.Amount).HasPrecision(18, 4);
+        issue.HasIndex(i => new { i.TenantId, i.WorkOrderId }).HasFilter("work_order_id IS NOT NULL");
+        issue.HasIndex(i => new { i.TenantId, i.AssetId });
     }
 
     private static void MapComponentType(EntityTypeBuilder<ComponentType> part)

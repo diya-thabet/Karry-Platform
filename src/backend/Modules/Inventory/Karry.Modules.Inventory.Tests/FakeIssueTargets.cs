@@ -1,11 +1,23 @@
+using System.Collections.Concurrent;
+using System.Data.Common;
 using Karry.Modules.Assets.Contracts;
+using Karry.Modules.Inventory.Contracts;
 using Karry.Modules.Maintenance.Contracts;
 
 namespace Karry.Modules.Inventory.Tests;
 
 /// <summary>The work orders and machines the tests declare, for parts to be issued to.</summary>
-public sealed class FakeIssueTargets : IWorkOrderDirectory, IAssetDirectory
+public sealed class FakeIssueTargets : IWorkOrderDirectory, IAssetDirectory, IStockIssueSubscriber
 {
+    /// <summary>What Maintenance would have been told of, as the outbox dispatcher hands it on.</summary>
+    public ConcurrentBag<StockIssueSummary> Told { get; } = [];
+
+    public Task HandleAsync(StockIssueSummary issue, DbConnection connection, DbTransaction transaction, CancellationToken cancellationToken)
+    {
+        Told.Add(issue);
+        return Task.CompletedTask;
+    }
+
     private readonly Dictionary<Guid, WorkOrderSummary> orders = [];
     private readonly Dictionary<Guid, AssetSummary> machines = [];
 
