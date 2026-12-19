@@ -39,8 +39,12 @@ time stock can go wrong by going below zero or by leaving value on an empty shel
    nothing). The work order shows `issuedPartsCost` apart from the costs entered by hand; an issue in another currency
    than the first is kept but not added (C-53). The same bin rule as for receiving
    applies: a store with bins takes from a bin, one without takes none.
-5. **Lots and serials** are issued in P5.3 slice 3; until then an item followed by lot or serial number is refused
-   (`inventory.issue_item_tracked`).
+5. **Lots and serials** are named by the person issuing (no automatic first-in-first-out: which lot is a decision of
+   the storekeeper, who sees the labels). A lot line names the lot, which must hold the quantity
+   (`inventory.stock_short_in_lot`); a serial line names each piece once, tidy, without a pack, and each must be in
+   this store (`inventory.issue_serial_missing`); a wrong shape is `inventory.issue_batch_invalid`. A serial line posts
+   one ledger entry for each piece (value split equally, the last takes the rest) and the piece leaves the serial list;
+   the Contracts summary carries the serials (P5.3 slice 3).
 6. **Serial numbers are compared in one tidy form, stored data is not rewritten** (C-47). Installation records may be
    signed and signed records do not change, so Maintenance's serials are not upper-cased in a migration: both
    modules compare through the same function.

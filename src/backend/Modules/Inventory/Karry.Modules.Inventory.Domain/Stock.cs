@@ -154,45 +154,54 @@ public sealed class StockEntry : ITenantOwned
         });
     }
 
-    /// <summary>A line issued: one entry, negative, at what it cost out of the store.</summary>
-    public static StockEntry Issued(TimeProvider clock, StockIssue issue, IssueLine line)
+    /// <summary>A line issued: one entry, negative, at what it cost out of the store; one for each piece when it has serial numbers.</summary>
+    public static IEnumerable<StockEntry> Issued(TimeProvider clock, StockIssue issue, IssueLine line)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(issue);
         ArgumentNullException.ThrowIfNull(line);
-        return new()
+        if (line.Serials.Count == 0)
         {
-            Id = Guid.CreateVersion7(clock.GetUtcNow()),
-            TenantId = issue.TenantId,
-            WarehouseId = issue.WarehouseId,
-            ItemId = new StockItemId(line.ItemId),
-            Quantity = -line.Quantity,
-            Unit = line.Unit,
-            Value = -line.Value,
-            Currency = issue.Currency,
-            DocumentKind = "issue",
-            DocumentId = issue.Id.Value,
-            BinId = line.BinId,
-            PostedAt = issue.IssuedAt,
-        };
+            return [Left(clock, issue, line)];
+        }
+
+        // Each piece takes an equal share; the last takes what is left, so the pieces add up to the line.
+        var share = StockRules.Money(line.Value / line.Serials.Count);
+        return line.Serials.Select((serial, at) =>
+        {
+            var piece = Left(clock, issue, line);
+            (piece.Serial, piece.Quantity, piece.Value) = (serial, -1m, at == line.Serials.Count - 1 ? -(line.Value - (share * at)) : -share);
+            return piece;
+        });
     }
 
-    private static StockEntry Of(TimeProvider clock, GoodsReceipt receipt, ReceiptLine line) => new()
-    {
-        Id = Guid.CreateVersion7(clock.GetUtcNow()),
-        TenantId = receipt.TenantId,
-        WarehouseId = receipt.WarehouseId,
-        ItemId = new StockItemId(line.ItemId),
-        Quantity = line.Quantity,
-        Unit = line.Unit,
-        Value = line.Value,
-        Currency = receipt.Currency,
-        DocumentKind = receipt.OpeningId is null ? "receipt" : "opening",
-        DocumentId = receipt.OpeningId ?? receipt.Id.Value,
-        Lot = line.Lot,
-        BinId = line.BinId,
-        PostedAt = receipt.PostedAt,
-    };
+    private static StockEntry Left(TimeProvider clock, StockIssue issue, IssueLine line) =>
+        Entry(clock, (issue.TenantId, issue.WarehouseId, issue.Currency), ("issue", issue.Id.Value, issue.IssuedAt), (line.ItemId, line.Unit, -line.Quantity, -line.Value, line.Lot, line.BinId));
+
+    private static StockEntry Of(TimeProvider clock, GoodsReceipt receipt, ReceiptLine line) =>
+        Entry(
+            clock,
+            (receipt.TenantId, receipt.WarehouseId, receipt.Currency),
+            (receipt.OpeningId is null ? "receipt" : "opening", receipt.OpeningId ?? receipt.Id.Value, receipt.PostedAt),
+            (line.ItemId, line.Unit, line.Quantity, line.Value, line.Lot, line.BinId));
+
+    private static StockEntry Entry(
+        TimeProvider clock, (TenantId Tenant, WarehouseId Store, string Currency) books, (string Kind, Guid Id, DateTimeOffset At) document, (Guid ItemId, string Unit, decimal Quantity, decimal Value, string? Lot, Guid? Bin) line) => new()
+        {
+            Id = Guid.CreateVersion7(clock.GetUtcNow()),
+            TenantId = books.Tenant,
+            WarehouseId = books.Store,
+            ItemId = new StockItemId(line.ItemId),
+            Quantity = line.Quantity,
+            Unit = line.Unit,
+            Value = line.Value,
+            Currency = books.Currency,
+            DocumentKind = document.Kind,
+            DocumentId = document.Id,
+            Lot = line.Lot,
+            BinId = line.Bin,
+            PostedAt = document.At,
+        };
 }
 
 /// <summary>How much of a lot a store holds; the lots of an item add up to its balance. Tenant-owned (RLS).</summary>
@@ -222,6 +231,20 @@ public sealed class StockLot : ITenantOwned
     }
 
     public void Add(decimal quantity) => Quantity += quantity;
+
+    public static readonly Error NotEnough = Error.Conflict("inventory.stock_short_in_lot", "The lot holds less of this item than is asked for.");
+
+    /// <summary>Takes stock out of the lot; refused when it holds less.</summary>
+    public Result<bool> Take(decimal quantity)
+    {
+        if (Quantity < quantity)
+        {
+            return NotEnough;
+        }
+
+        Quantity -= quantity;
+        return true;
+    }
 }
 
 /// <summary>A piece followed by serial number that is in stock, and where; one of each number per item. Tenant-owned (RLS).</summary>

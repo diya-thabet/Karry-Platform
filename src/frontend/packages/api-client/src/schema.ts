@@ -6077,6 +6077,10 @@ export interface components {
              * @description The bin it is taken from; the store has bins or it has none.
              */
             binId?: null | string;
+            /** @description For an item followed by lot: the lot it is taken from. */
+            lot?: null | string;
+            /** @description For an item followed by serial number: the pieces, one number each; the quantity is how many. */
+            serials?: null | string[];
         };
         /** @description What a person gives for an item, as sent. */
         ItemInput: {
@@ -7777,6 +7781,8 @@ export interface components {
             value?: null | number | string;
             /** Format: uuid */
             binId?: null | string;
+            lot?: null | string;
+            serials?: string[];
             maskedFields?: null | string[];
         };
         StockIssueListResponse: {

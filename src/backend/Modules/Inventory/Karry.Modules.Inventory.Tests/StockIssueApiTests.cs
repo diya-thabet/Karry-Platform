@@ -55,7 +55,7 @@ public sealed class StockIssueApiTests(InventoryHost host) : IClassFixture<Inven
 
         var told = host.Targets.Told.Single(summary => summary.IssueId == issue.GetProperty("id").GetGuid());
         (told.WorkOrderId, told.Total, told.Currency).Should().Be((world.Order, 8m, "EUR"));
-        told.Lines.Should().ContainSingle().Which.Should().Be(new IssuedPartLine("HUILE", 2m, "l"));
+        told.Lines.Should().ContainSingle().Which.Should().BeEquivalentTo(new IssuedPartLine("HUILE", 2m, "l"));
     }
 
     [Fact]
@@ -133,15 +133,42 @@ public sealed class StockIssueApiTests(InventoryHost host) : IClassFixture<Inven
     }
 
     [Fact]
-    public async Task An_item_followed_by_lot_cannot_be_issued_yet()
+    public async Task An_item_followed_by_lot_is_issued_from_the_lot_named_and_never_more_than_it_holds()
     {
         var world = await WorldAsync();
-        var greased = await CreatedAsync(At($"{Api}/items"), world.Company, new { code = "GRAISSE", name = "Graisse", category = "lubricant", unit = "kg", tracking = "lot" });
+        var grease = await CreatedAsync(At($"{Api}/items"), world.Company, new { code = "GRAISSE", name = "Graisse", category = "lubricant", unit = "kg", tracking = "lot" });
+        await ReceiveBatchAsync(world, new { itemId = grease, quantity = 5, unitPrice = 2, lot = "L-1" }, new { itemId = grease, quantity = 3, unitPrice = 2, lot = "L-2" });
 
-        var refused = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, new { workOrderId = world.Order, lines = new[] { new { itemId = greased, quantity = 1 } } });
+        var unnamed = await IssueBatchAsync(world, new { itemId = grease, quantity = 1 });
+        var tooMuch = await IssueBatchAsync(world, new { itemId = grease, quantity = 6, lot = "l-1 " });
+        var fine = await IssueBatchAsync(world, new { itemId = grease, quantity = 2, lot = "l-1 " });
 
-        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Json(refused)).GetProperty("code").GetString().Should().Be("inventory.issue_item_tracked");
+        (await Json(unnamed)).GetProperty("code").GetString().Should().Be("inventory.issue_batch_invalid");
+        (await Json(tooMuch)).GetProperty("code").GetString().Should().Be("inventory.stock_short_in_lot");
+        fine.StatusCode.Should().Be(HttpStatusCode.Created);
+        var held = (await GetAsync(world, At($"{Api}/warehouses/{world.Store}/stock"))).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("itemId").GetGuid() == grease);
+        held.GetProperty("lots").EnumerateArray().Select(lot => (lot.GetProperty("lot").GetString(), lot.GetProperty("quantity").GetDecimal())).Should().BeEquivalentTo([("L-1", 3m), ("L-2", 3m)]);
+    }
+
+    [Fact]
+    public async Task Pieces_followed_by_serial_number_leave_one_by_one_and_a_piece_leaves_once()
+    {
+        var world = await WorldAsync();
+        var injector = await CreatedAsync(At($"{Api}/items"), world.Company, new { code = "INJ", name = "Injecteur", category = "spare-part", unit = "pcs", tracking = "serial" });
+        await ReceiveBatchAsync(world, new { itemId = injector, quantity = 3, unitPrice = 450, serials = These("S-1", "S-2", "S-3") });
+
+        var fewer = await IssueBatchAsync(world, new { itemId = injector, quantity = 2, serials = These("S-1") });
+        var twice = await IssueBatchAsync(world, new { itemId = injector, quantity = 2, serials = These("S-1", "s-1") });
+        var fine = await IssueBatchAsync(world, new { itemId = injector, quantity = 2, serials = These("s-1", " S-3") });
+        var again = await IssueBatchAsync(world, new { itemId = injector, quantity = 1, serials = These("S-3") });
+
+        (await Json(fewer)).GetProperty("code").GetString().Should().Be("inventory.issue_batch_invalid");
+        (await Json(twice)).GetProperty("code").GetString().Should().Be("inventory.issue_batch_invalid");
+        fine.StatusCode.Should().Be(HttpStatusCode.Created);
+        var line = (await Json(fine)).GetProperty("lines")[0];
+        line.GetProperty("serials").EnumerateArray().Select(s => s.GetString()).Should().Equal("S-1", "S-3");
+        line.GetProperty("value").GetDecimal().Should().Be(900m);
+        (await Json(again)).GetProperty("code").GetString().Should().Be("inventory.issue_serial_missing");
     }
 
     [Fact]
@@ -168,6 +195,17 @@ public sealed class StockIssueApiTests(InventoryHost host) : IClassFixture<Inven
         var placed = (await GetAsync(world, At($"{Api}/warehouses/{world.Store}/stock"))).GetProperty("items")[0].GetProperty("placed")[0];
         placed.GetProperty("quantity").GetDecimal().Should().Be(1m);
     }
+
+    private Task<HttpResponseMessage> IssueBatchAsync(World world, object line) =>
+        SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/issues"), world.Company, new { workOrderId = world.Order, lines = new[] { line } });
+
+    private async Task ReceiveBatchAsync(World world, params object[] lines)
+    {
+        var response = await SendAsync(HttpMethod.Post, At($"{Api}/warehouses/{world.Store}/receipts"), world.Company, new { supplier = "Comptoir", reference = "BL-9", receivedOn = "2026-12-01", lines });
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    private static string[] These(params string[] numbers) => numbers;
 
     private static Uri At(string path) => new(path, UriKind.Relative);
 

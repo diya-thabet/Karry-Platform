@@ -32,6 +32,9 @@ internal sealed class StockStore(InventoryDbContext db, ITenantContext tenant) :
     public async Task<IReadOnlyList<StockLot>> LotsAsync(WarehouseId store, CancellationToken cancellationToken) =>
         await db.Lots.Where(l => l.WarehouseId == store).ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<StockSerial>> SerialsInAsync(WarehouseId store, IReadOnlyCollection<string> serials, CancellationToken cancellationToken) =>
+        await db.Serials.Where(s => s.WarehouseId == store && serials.Contains(s.Serial)).ToListAsync(cancellationToken).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<StockSerial>> SerialsAsync(StockItemId item, CancellationToken cancellationToken) =>
         await db.Serials.AsNoTracking().Where(s => s.ItemId == item).ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -51,6 +54,8 @@ internal sealed class StockStore(InventoryDbContext db, ITenantContext tenant) :
     public void Add(StockLot lot) => db.Lots.Add(lot);
 
     public void Add(StockSerial serial) => db.Serials.Add(serial);
+
+    public void Remove(StockSerial serial) => db.Serials.Remove(serial);
 
     public async Task<IReadOnlyList<StockBalance>> BalancesAsync(WarehouseId store, CancellationToken cancellationToken) =>
         await db.Balances.Where(b => b.WarehouseId == store).ToListAsync(cancellationToken).ConfigureAwait(false);

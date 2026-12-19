@@ -25512,6 +25512,23 @@
             ],
             "description": "The bin it is taken from; the store has bins or it has none.",
             "format": "uuid"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For an item followed by lot: the lot it is taken from."
+          },
+          "serials": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "For an item followed by serial number: the pieces, one number each; the quantity is how many."
           }
         },
         "description": "A line of an issue as a person gives it: how many, of the item or of one of its packs, from which bin."
@@ -31800,6 +31817,18 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serials": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "maskedFields": {
             "type": [
