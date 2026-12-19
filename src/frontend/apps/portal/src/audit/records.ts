@@ -43,6 +43,7 @@ export const recordTypes = [
   "scale_ticket",
   "site",
   "goods_receipt",
+  "stock_issue",
   "opening_balance",
   "bin",
   "stock_item",

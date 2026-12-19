@@ -3728,5 +3728,15 @@
   "portal.bins.code": "رمز الموضع",
   "portal.bins.archive": "أرشفة الموضع {code}",
   "portal.bins.add": "إضافة موضع",
-  "portal.bins.added": "تمت إضافة الموضع."
+  "portal.bins.added": "تمت إضافة الموضع.",
+  "portal.audit.eventName.inventory.stock_issued.v1": "المخزون: صرف قطع",
+  "portal.audit.record.stock_issue": "صرف مخزون",
+  "errors.inventory.issue_target_invalid": "اصرف إلى أمر عمل، أو إلى آلة مع سبب لا يزيد على 500 حرف.",
+  "errors.inventory.issue_work_order_unusable": "اختر أمر عمل للشركة تمت الموافقة عليه ولم يُتحقق منه بعد.",
+  "errors.inventory.issue_asset_unusable": "اختر آلة للشركة قيد الخدمة.",
+  "errors.inventory.issue_item_tracked": "لا يمكن بعد صرف صنف يُتابَع بالدفعة أو الرقم التسلسلي هنا.",
+  "errors.inventory.issue_lines_invalid": "للصرف من سطر واحد إلى 100 سطر.",
+  "errors.inventory.issue_forbidden": "لا تصرف قطعًا من هذا المخزن.",
+  "errors.inventory.stock_short": "يحتوي المخزن على كمية أقل من هذا الصنف مما هو مطلوب.",
+  "errors.inventory.stock_short_in_bin": "يحتوي هذا الموضع على كمية أقل من هذا الصنف مما هو مطلوب."
 }

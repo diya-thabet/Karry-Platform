@@ -1,0 +1,56 @@
+---
+title: "ADR-0058: Issues, returns and adjustments of stock"
+area: adr
+tags: [adr, phase-5, p5-3, inventory, stock, issue, return, adjustment, maintenance]
+source: "US-P5-INV-05, 06, 07; ADR-0057"
+status: proposed
+last_updated: 2026-12-19
+---
+
+# ADR-0058: Issues, returns and adjustments of stock
+
+> [Docs index](../README.md) › [ADRs](README.md) · [ADR-0057](0057-stock-ledger.md) · [P5.3 plan](../04-phases/phase-05-inventory-warehouses/p5.3-plan.md)
+
+- **Status:** Proposed (2026-12-19, P5.3)
+
+## Context
+
+Stock now comes in (ADR-0057). P5.3 is where it leaves: parts to a work order or a machine, unused parts coming back,
+worn parts going to quarantine, and corrections. This is the first time Inventory and Maintenance touch, and the first
+time stock can go wrong by going below zero or by leaving value on an empty shelf.
+
+## Decision
+
+1. **An issue costs what the stock is worth, and the last unit clears the value.** The value out of a balance is
+   `value × quantity ÷ balance quantity`, rounded to four decimals; when the quantity reaches zero the entry takes
+   exactly the value that is left. So three issues of one unit out of three never leave value on zero stock, and the
+   average (value ÷ quantity) is never a division by zero.
+2. **Stock never goes below zero, at any level**: the balance, each lot, each bin placement, placement per lot, each
+   serial. All are checked under the company posting lock (ADR-0057 §8), so two issues of the last unit at once let
+   one through and refuse the other (`inventory.stock_short`, `inventory.stock_short_in_bin`).
+3. **An issue goes to a work order, or to a machine with a reason.** A work order is preferred. It must be of the
+   company and between approved and verified. A machine must be in service. Which store may serve which work order
+   is not restricted (any open work order of the company, whatever its site): carried as C-52.
+4. **Inventory never writes Maintenance's tables.** The issue posts its entries in Inventory's transaction and raises an
+   event. Maintenance reads the work order through `IWorkOrderDirectory` (a Maintenance contract) when an issue is
+   made, and takes the cost and the installed serial from the event (P5.3 slice 2). The same bin rule as for receiving
+   applies: a store with bins takes from a bin, one without takes none.
+5. **Lots and serials** are issued in P5.3 slice 3; until then an item followed by lot or serial number is refused
+   (`inventory.issue_item_tracked`).
+6. **Serial numbers are compared in one tidy form, stored data is not rewritten** (C-47). Installation records may be
+   signed and signed records do not change, so Maintenance's serials are not upper-cased in a migration: both
+   modules compare through the same function.
+7. **Returns** (slice 4): unused parts come back at the unit cost of the issue they reverse, never at today's average,
+   and never more than the net issued per work order and item. Worn parts go to a store of the new kind `quarantine`,
+   at value 0, with a condition (refurbish or scrap); that kind does not count against the one-store-per-site limit.
+8. **Adjustments** (slice 5) follow the opening-balance pattern: submitted with a reason and signed lines (plus and
+   minus), approved by a different person who holds `inventory.stock.approve-adjustment`; on approval the minus lines
+   are counted again and, if the stock moved meanwhile, it is refused (`inventory.adjustment_changed`).
+9. **Permissions** are lowercase with hyphens: `inventory.stock.issue` and `inventory.stock.adjust` (tenant
+   administrator, site manager, storekeeper), `inventory.stock.approve-adjustment` (tenant administrator, finance).
+
+## Consequences
+
+- Costs reach the work order only through an event, so a failed delivery leaves an issue without its cost on the work
+  order until it is delivered again: the handler is idempotent and the nightly check compares the two (slice 6).
+- The device signature of the receiver and the offline issue (INV-05 AC1, AC4) wait for the store tablet (P5.4, C-44).

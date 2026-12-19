@@ -3728,5 +3728,15 @@
   "portal.bins.code": "Bin code",
   "portal.bins.archive": "Archive bin {code}",
   "portal.bins.add": "Add a bin",
-  "portal.bins.added": "Bin added."
+  "portal.bins.added": "Bin added.",
+  "portal.audit.eventName.inventory.stock_issued.v1": "Stock: parts issued",
+  "portal.audit.record.stock_issue": "Stock issue",
+  "errors.inventory.issue_target_invalid": "Issue to a work order, or to a machine with a reason of at most 500 characters.",
+  "errors.inventory.issue_work_order_unusable": "Choose a work order of the company that is approved and not yet verified.",
+  "errors.inventory.issue_asset_unusable": "Choose a machine of the company that is in service.",
+  "errors.inventory.issue_item_tracked": "An item followed by lot or serial number cannot be issued here yet.",
+  "errors.inventory.issue_lines_invalid": "An issue has 1 to 100 lines.",
+  "errors.inventory.issue_forbidden": "You do not issue parts from this store.",
+  "errors.inventory.stock_short": "The store holds less of this item than is asked for.",
+  "errors.inventory.stock_short_in_bin": "This bin holds less of this item than is asked for."
 }

@@ -17,6 +17,7 @@ internal static class StockMapping
         modelBuilder.Entity<StockEntry>(MapEntry);
         modelBuilder.Entity<GoodsReceipt>(MapReceipt);
         modelBuilder.Entity<OpeningBalance>(MapOpening);
+        modelBuilder.Entity<StockIssue>(MapIssue);
         modelBuilder.Entity<Bin>(MapBin);
         modelBuilder.Entity<StockPlacement>(MapPlacement);
         modelBuilder.Entity<StockLot>(MapLot);
@@ -89,6 +90,22 @@ internal static class StockMapping
         opening.Ignore(o => o.Total);
         opening.Ignore(o => o.DomainEvents);
         opening.Ignore(o => o.AggregateKey);
+    }
+
+    private static void MapIssue(EntityTypeBuilder<StockIssue> issue)
+    {
+        issue.ToTable("stock_issues");
+        issue.HasKey(i => i.Id);
+        issue.Property(i => i.Id).HasConversion(id => id.Value, value => new StockIssueId(value)).ValueGeneratedNever();
+        issue.Property(i => i.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        issue.Property(i => i.Currency).HasMaxLength(3);
+        issue.Property(i => i.Reason).HasMaxLength(IssueTarget.ReasonMaxLength);
+        issue.Property(i => i.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<IssueLine>>(), Comparer<IReadOnlyList<IssueLine>>());
+        issue.HasIndex(i => new { i.TenantId, i.WarehouseId, i.IssuedAt });
+        issue.HasIndex(i => new { i.TenantId, i.WorkOrderId });
+        issue.Ignore(i => i.Total);
+        issue.Ignore(i => i.DomainEvents);
+        issue.Ignore(i => i.AggregateKey);
     }
 
     private static void MapBin(EntityTypeBuilder<Bin> bin)

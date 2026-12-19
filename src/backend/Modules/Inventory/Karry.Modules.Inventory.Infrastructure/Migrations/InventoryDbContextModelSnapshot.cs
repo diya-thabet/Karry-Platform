@@ -428,6 +428,67 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("stock_entries", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockIssue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issued_at");
+
+                    b.Property<string>("IssuedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("issued_by");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.Property<Guid?>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_issues");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_stock_issues_tenant_id");
+
+                    b.HasIndex("TenantId", "WorkOrderId")
+                        .HasDatabaseName("ix_stock_issues_tenant_id_work_order_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "IssuedAt")
+                        .HasDatabaseName("ix_stock_issues_tenant_id_warehouse_id_issued_at");
+
+                    b.ToTable("stock_issues", "inventory");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockItem", b =>
                 {
                     b.Property<Guid>("Id")

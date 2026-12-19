@@ -32,7 +32,16 @@ public sealed class StockAccess(IWarehouseStore stores, ICallerAccess caller)
         return store.IsSuccess && store.Value.Status == WarehouseStatus.Archived ? Warehouse.IsArchived : store;
     }
 
-    public async Task<Result<Warehouse>> ReceivingAsync(WarehouseId id, CancellationToken cancellationToken)
+    public static readonly Error IssueForbidden = Error.Forbidden("inventory.issue_forbidden", "You do not issue parts from this store.");
+
+    public Task<Result<Warehouse>> IssuingAsync(WarehouseId id, CancellationToken cancellationToken) =>
+        ActiveAsync(id, (InventoryPermissions.StockIssue, IssueForbidden), cancellationToken);
+
+    public Task<Result<Warehouse>> ReceivingAsync(WarehouseId id, CancellationToken cancellationToken) =>
+        ActiveAsync(id, (InventoryPermissions.StockReceive, ReceiveForbidden), cancellationToken);
+
+    /// <summary>A store the caller sees, may act on with <paramref name="needs"/>, and that is not archived.</summary>
+    private async Task<Result<Warehouse>> ActiveAsync(WarehouseId id, (string Permission, Error Refusal) needs, CancellationToken cancellationToken)
     {
         var store = await ReadingAsync(id, cancellationToken).ConfigureAwait(false);
         if (!store.IsSuccess)
@@ -40,9 +49,9 @@ public sealed class StockAccess(IWarehouseStore stores, ICallerAccess caller)
             return store;
         }
 
-        if (!Covers(InventoryPermissions.StockReceive, store.Value))
+        if (!Covers(needs.Permission, store.Value))
         {
-            return ReceiveForbidden;
+            return needs.Refusal;
         }
 
         return store.Value.Status == WarehouseStatus.Archived ? Warehouse.IsArchived : store;

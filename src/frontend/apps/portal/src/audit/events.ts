@@ -88,6 +88,7 @@ export const eventTypes = [
   "inventory.opening_approved.v1",
   "inventory.opening_rejected.v1",
   "inventory.opening_submitted.v1",
+  "inventory.stock_issued.v1",
   "inventory.item_created.v1",
   "inventory.item_restored.v1",
   "inventory.warehouse_archived.v1",

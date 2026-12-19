@@ -20,6 +20,9 @@ public static class InventoryPermissions
 
     public const string StockReceive = "inventory.stock.receive";
 
+    /// <summary>Parts leaving a store for a work order or a machine.</summary>
+    public const string StockIssue = "inventory.stock.issue";
+
     /// <summary>Approving what a store held at the start (a second person, whoever submitted it).</summary>
     public const string StockApproveOpening = "inventory.stock.approve-opening";
 
@@ -45,6 +48,7 @@ public static class InventoryPermissions
         new(StockRead, ScopeKind.Warehouse, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Storekeeper),
         new(StockReceive, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
+        new(StockIssue, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
         new(StockApproveOpening, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.Finance),
         new(ItemsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic, Roles.Storekeeper),

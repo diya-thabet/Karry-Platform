@@ -33,12 +33,17 @@ public interface IStockStore
 
     Task<int> NextSequenceAsync(int year, CancellationToken cancellationToken);
 
+    /// <summary>What left the store, newest first.</summary>
+    Task<IReadOnlyList<StockIssue>> IssuesAsync(WarehouseId store, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<OpeningBalance>> OpeningsAsync(WarehouseId store, CancellationToken cancellationToken);
 
     /// <summary>An opening balance, tracked so that a decision changes it.</summary>
     Task<OpeningBalance?> FindOpeningAsync(OpeningBalanceId id, CancellationToken cancellationToken);
 
     void Add(GoodsReceipt receipt);
+
+    void Add(StockIssue issue);
 
     void Add(OpeningBalance opening);
 

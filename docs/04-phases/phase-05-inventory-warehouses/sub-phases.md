@@ -53,8 +53,9 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-49 | Only a tenant administrator holds `imports.files.manage`, so a storekeeper cannot use the Excel path to submit an opening balance although INV-03 has the storekeeper submit | The owner decides on the roles matrix whether storekeepers import |
 | C-47 | A serial number is kept trimmed and in capitals here, while Maintenance only trims the one of an installation: an issued piece would not match a lower-case installation serial | Make both the same, with the issue to a work order (P5.3) |
 | C-48 | Opening balances per bin (INV-03 AC1): done with the bins in P5.2 slice 4 (the sheet has a bin column) | Closed |
-| C-51 | The nightly stock check only logs what it finds (error log); showing differences to the stock manager, or raising an alert, is not decided | With the stock screens, or when the owner asks for alerts (P5.4 or P5.6) |
-| C-50 | Moving stock between bins, and placing stock that arrived before the store had bins (ADR-0057 §13) | With the movements (P5.3, P5.5) |
+| C-51 | The nightly stock check only logs what it finds (error log); showing differences to the stock manager, or raising an alert, is not decided | When the owner asks for alerts (P5.4 or P5.6) |
+| C-52 | Parts can be issued from any store to any open work order of the company, whatever its site | The owner decides whether a site store is limited to its own site's work orders |
+| C-50 | Moving stock between bins, and placing stock that arrived before the store had bins (ADR-0057 §13); a store with bins cannot issue stock that was never placed | With the transfers (P5.5): a bin move is a transfer inside one store |
 | C-46 | Once a store holds stock, a change of its site’s or the company’s currency makes every later receipt fail, with no way to fix it (ADR-0057 §4) | Revalue, or forbid the change, decided with transfers (P5.5) |
 
 ## 1. What already exists

@@ -66,6 +66,25 @@ public sealed class StockBalance : ITenantOwned
         };
     }
 
+    public static readonly Error NotEnough = Error.Conflict("inventory.stock_short", "The store holds less of this item than is asked for.");
+
+    /// <summary>
+    /// Takes <paramref name="quantity"/> out and says what it was worth: its share of the value, and everything that is
+    /// left when the last unit goes, so that no value stays on a store with no stock (ADR-0058 §1).
+    /// </summary>
+    public Result<decimal> Issue(decimal quantity)
+    {
+        if (quantity <= 0 || quantity > Quantity)
+        {
+            return NotEnough;
+        }
+
+        var taken = quantity == Quantity ? Value : Math.Min(Value, StockRules.Money(Value * quantity / Quantity));
+        Quantity -= quantity;
+        Value -= taken;
+        return taken;
+    }
+
     public Result<bool> Receive(StockAmount amount)
     {
         ArgumentNullException.ThrowIfNull(amount);
@@ -133,6 +152,29 @@ public sealed class StockEntry : ITenantOwned
             (piece.Serial, piece.Quantity, piece.Value) = (serial, 1m, StockRules.Money(line.Value / line.Quantity));
             return piece;
         });
+    }
+
+    /// <summary>A line issued: one entry, negative, at what it cost out of the store.</summary>
+    public static StockEntry Issued(TimeProvider clock, StockIssue issue, IssueLine line)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(issue);
+        ArgumentNullException.ThrowIfNull(line);
+        return new()
+        {
+            Id = Guid.CreateVersion7(clock.GetUtcNow()),
+            TenantId = issue.TenantId,
+            WarehouseId = issue.WarehouseId,
+            ItemId = new StockItemId(line.ItemId),
+            Quantity = -line.Quantity,
+            Unit = line.Unit,
+            Value = -line.Value,
+            Currency = issue.Currency,
+            DocumentKind = "issue",
+            DocumentId = issue.Id.Value,
+            BinId = line.BinId,
+            PostedAt = issue.IssuedAt,
+        };
     }
 
     private static StockEntry Of(TimeProvider clock, GoodsReceipt receipt, ReceiptLine line) => new()

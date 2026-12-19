@@ -206,6 +206,12 @@
           "Karry.Modules.Trust.Contracts": "[1.0.0, )"
         }
       },
+      "karry.modules.maintenance.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
       "karry.modules.maintenance.domain": {
         "type": "Project",
         "dependencies": {
@@ -218,6 +224,7 @@
           "ClosedXML": "[0.105.1, )",
           "Karry.BuildingBlocks": "[1.0.0, )",
           "Karry.Modules.Maintenance.Application": "[1.0.0, )",
+          "Karry.Modules.Maintenance.Contracts": "[1.0.0, )",
           "Karry.Modules.Maintenance.Domain": "[1.0.0, )",
           "Karry.Modules.Notifications.Contracts": "[1.0.0, )"
         }

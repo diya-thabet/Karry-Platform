@@ -1476,6 +1476,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStockIssues"];
+        put?: never;
+        post: operations["IssueParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -6048,6 +6064,20 @@ export interface components {
             /** Format: date */
             paidOn: null | string;
         };
+        /** @description A line of an issue as a person gives it: how many, of the item or of one of its packs, from which bin. */
+        IssueLineInput: {
+            /** Format: uuid */
+            itemId?: string;
+            /** Format: double */
+            quantity?: number | string;
+            /** @description One of the item's packs; null when the quantity is in the item's base unit. */
+            pack?: null | string;
+            /**
+             * Format: uuid
+             * @description The bin it is taken from; the store has bins or it has none.
+             */
+            binId?: null | string;
+        };
         /** @description What a person gives for an item, as sent. */
         ItemInput: {
             code?: null | string;
@@ -7726,6 +7756,62 @@ export interface components {
         StartSupportSession: {
             code: null | string;
             reason: null | string;
+        };
+        /** @description A line as it was issued, with what it cost out of the store. */
+        StockIssueLineResponse: {
+            /**
+             * Format: uuid
+             * @description The store's site: masking reads it on each object, not on the issue around it.
+             */
+            siteId: null | string;
+            /** Format: uuid */
+            itemId: string;
+            itemCode: string;
+            /** Format: double */
+            quantity: number | string;
+            unit: string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            value?: null | number | string;
+            /** Format: uuid */
+            binId?: null | string;
+            maskedFields?: null | string[];
+        };
+        StockIssueListResponse: {
+            items: components["schemas"]["StockIssueResponse"][];
+        };
+        /** @description What is asked when parts leave a store: for a work order, or for a machine with a reason. */
+        StockIssueRequest: {
+            /** Format: uuid */
+            workOrderId?: null | string;
+            /** Format: uuid */
+            assetId?: null | string;
+            reason?: null | string;
+            lines?: null | components["schemas"]["IssueLineInput"][];
+        };
+        StockIssueResponse: {
+            /** Format: uuid */
+            siteId: null | string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workOrderId?: null | string;
+            /** Format: uuid */
+            assetId: string;
+            reason?: null | string;
+            lines: components["schemas"]["StockIssueLineResponse"][];
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            total?: null | number | string;
+            currency: string;
+            /** Format: date-time */
+            issuedAt: string;
+            issuedBy?: null | string;
+            maskedFields?: null | string[];
         };
         StockItemListResponse: {
             items: components["schemas"]["StockItemResponse"][];
@@ -14044,6 +14130,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BinResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListStockIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockIssueListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    IssueParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockIssueRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockIssueResponse"];
                 };
             };
             /** @description Bad Request */

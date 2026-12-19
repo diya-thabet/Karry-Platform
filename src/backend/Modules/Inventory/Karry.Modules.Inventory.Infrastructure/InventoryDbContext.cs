@@ -30,6 +30,8 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<OpeningBalance> Openings => Set<OpeningBalance>();
 
+    public DbSet<StockIssue> Issues => Set<StockIssue>();
+
     public DbSet<Bin> Bins => Set<Bin>();
 
     public DbSet<StockPlacement> Placements => Set<StockPlacement>();
