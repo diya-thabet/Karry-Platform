@@ -158,7 +158,6 @@ public sealed class OpeningBalance : AggregateRoot<OpeningBalanceId>, ITenantOwn
             return NotPending;
         }
 
-        // Whatever the role, the person who submitted does not decide; someone unknown does not either, nor when nobody is known to have submitted it.
-        return actor is null || SubmittedBy is null || actor == SubmittedBy ? SamePerson : true;
+        return FourEyes.MayDecide(actor, SubmittedBy) ? true : SamePerson;
     }
 }

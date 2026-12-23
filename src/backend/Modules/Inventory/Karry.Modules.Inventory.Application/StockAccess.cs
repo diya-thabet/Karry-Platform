@@ -19,16 +19,22 @@ public sealed class StockAccess(IWarehouseStore stores, ICallerAccess caller)
             ? store
             : WarehouseRegister.NotFound;
 
-    /// <summary>Whose opening balances the caller decides on; rejecting is allowed in an archived store too.</summary>
-    public async Task<Result<Warehouse>> DecidingAsync(WarehouseId id, CancellationToken cancellationToken)
+    /// <summary>Who decides on opening balances.</summary>
+    public static readonly (string Permission, Error Refusal) Openings = (InventoryPermissions.StockApproveOpening, OpeningBalance.Forbidden);
+
+    /// <summary>Who decides on adjustments.</summary>
+    public static readonly (string Permission, Error Refusal) Adjustments = (InventoryPermissions.StockApproveAdjustment, StockAdjustment.Forbidden);
+
+    /// <summary>A store whose opening balances or adjustments (<paramref name="needs"/>) the caller decides on; rejecting is allowed in an archived store too.</summary>
+    public async Task<Result<Warehouse>> DecidingAsync(WarehouseId id, (string Permission, Error Refusal) needs, CancellationToken cancellationToken)
     {
         var store = await ReadingAsync(id, cancellationToken).ConfigureAwait(false);
-        return store.IsSuccess && !Covers(InventoryPermissions.StockApproveOpening, store.Value) ? OpeningBalance.Forbidden : store;
+        return store.IsSuccess && !Covers(needs.Permission, store.Value) ? needs.Refusal : store;
     }
 
-    public async Task<Result<Warehouse>> ApprovingAsync(WarehouseId id, CancellationToken cancellationToken)
+    public async Task<Result<Warehouse>> ApprovingAsync(WarehouseId id, (string Permission, Error Refusal) needs, CancellationToken cancellationToken)
     {
-        var store = await DecidingAsync(id, cancellationToken).ConfigureAwait(false);
+        var store = await DecidingAsync(id, needs, cancellationToken).ConfigureAwait(false);
         return store.IsSuccess && store.Value.Status == WarehouseStatus.Archived ? Warehouse.IsArchived : store;
     }
 
@@ -36,6 +42,10 @@ public sealed class StockAccess(IWarehouseStore stores, ICallerAccess caller)
 
     public Task<Result<Warehouse>> IssuingAsync(WarehouseId id, CancellationToken cancellationToken) =>
         UsableAsync(id, (InventoryPermissions.StockIssue, IssueForbidden), cancellationToken);
+
+    /// <summary>Any active store, quarantine too: what is written off leaves it here.</summary>
+    public Task<Result<Warehouse>> AdjustingAsync(WarehouseId id, CancellationToken cancellationToken) =>
+        ActiveAsync(id, (InventoryPermissions.StockAdjust, StockAdjustment.Forbidden), cancellationToken);
 
     /// <summary>A quarantine store, for those who issue: they take the worn parts back.</summary>
     public async Task<Result<Warehouse>> QuarantiningAsync(WarehouseId id, CancellationToken cancellationToken)

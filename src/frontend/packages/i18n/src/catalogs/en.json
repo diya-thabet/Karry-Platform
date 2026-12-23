@@ -3754,5 +3754,17 @@
   "errors.inventory.store_is_quarantine": "A quarantine store takes worn parts only: nothing is received into it or issued from it.",
   "errors.inventory.worn_lines_invalid": "Give 1 to 100 worn parts, each to refurbish or to scrap.",
   "errors.inventory.worn_origin_invalid": "Name the work order or the machine of the company the parts came off, and a note of at most 500 characters.",
-  "errors.inventory.worn_parts_need_quarantine": "Worn parts go to a quarantine store."
+  "errors.inventory.worn_parts_need_quarantine": "Worn parts go to a quarantine store.",
+  "portal.audit.eventName.inventory.adjustment_submitted.v1": "Stock: adjustment submitted",
+  "portal.audit.eventName.inventory.adjustment_approved.v1": "Stock: adjustment approved",
+  "portal.audit.eventName.inventory.adjustment_rejected.v1": "Stock: adjustment rejected",
+  "portal.audit.record.stock_adjustment": "Stock adjustment",
+  "errors.inventory.adjustment_changed": "The stock moved since this adjustment was submitted, and it would not post what was submitted: reject it and submit it again.",
+  "errors.inventory.adjustment_cost_invalid": "Give a unit cost for an item the store holds none of; for an item it holds give none: what is found is worth the store's average.",
+  "errors.inventory.adjustment_forbidden": "You do not adjust the stock of this store, or do not approve its adjustments.",
+  "errors.inventory.adjustment_lines_invalid": "An adjustment has 1 to 100 lines, each of more or less than the store says.",
+  "errors.inventory.adjustment_not_found": "No such adjustment in this store.",
+  "errors.inventory.adjustment_not_pending": "This adjustment has already been decided.",
+  "errors.inventory.adjustment_reason_invalid": "Give the reason, in at most 500 characters.",
+  "errors.inventory.adjustment_same_person": "An adjustment is approved by someone other than the person who submitted it."
 }

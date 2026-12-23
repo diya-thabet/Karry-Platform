@@ -26,6 +26,12 @@ public static class InventoryPermissions
     /// <summary>Approving what a store held at the start (a second person, whoever submitted it).</summary>
     public const string StockApproveOpening = "inventory.stock.approve-opening";
 
+    /// <summary>Asking for a correction of what a store holds.</summary>
+    public const string StockAdjust = "inventory.stock.adjust";
+
+    /// <summary>Approving a correction (a second person, whoever submitted it).</summary>
+    public const string StockApproveAdjustment = "inventory.stock.approve-adjustment";
+
     /// <summary>Prices, values and average costs of stock.</summary>
     public static IReadOnlyList<SensitiveFieldDefinition> SensitiveFields { get; } =
     [
@@ -50,6 +56,8 @@ public static class InventoryPermissions
         new(StockReceive, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
         new(StockIssue, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
         new(StockApproveOpening, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.Finance),
+        new(StockAdjust, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
+        new(StockApproveAdjustment, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.Finance),
         new(ItemsRead, ScopeKind.Site, privileged: false,
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Mechanic, Roles.Storekeeper),
         new(ItemsManage, ScopeKind.Tenant, privileged: false, Roles.TenantAdmin, Roles.MaintenancePlanner, Roles.Storekeeper),

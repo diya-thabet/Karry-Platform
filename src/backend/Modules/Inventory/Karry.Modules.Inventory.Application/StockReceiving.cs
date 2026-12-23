@@ -50,6 +50,12 @@ public interface IStockStore
     /// <summary>The worn parts taken into the store, newest first.</summary>
     Task<IReadOnlyList<WornParts>> WornPartsAsync(WarehouseId store, CancellationToken cancellationToken);
 
+    /// <summary>The store's adjustments, newest first.</summary>
+    Task<IReadOnlyList<StockAdjustment>> AdjustmentsAsync(WarehouseId store, CancellationToken cancellationToken);
+
+    /// <summary>An adjustment, tracked so that a decision changes it.</summary>
+    Task<StockAdjustment?> FindAdjustmentAsync(StockAdjustmentId id, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<OpeningBalance>> OpeningsAsync(WarehouseId store, CancellationToken cancellationToken);
 
     /// <summary>An opening balance, tracked so that a decision changes it.</summary>
@@ -62,6 +68,8 @@ public interface IStockStore
     void Add(StockReturn returned);
 
     void Add(WornParts worn);
+
+    void Add(StockAdjustment adjustment);
 
     void Add(OpeningBalance opening);
 
@@ -76,6 +84,9 @@ public interface IStockStore
     void Add(StockSerial serial);
 
     void Remove(StockSerial serial);
+
+    /// <summary>Drops every change not saved yet: lines were only tried, to see what they make.</summary>
+    void Forget();
 
     /// <summary>Saves everything tracked; false, with nothing saved, when an item changed meanwhile.</summary>
     Task<bool> TrySaveAsync(CancellationToken cancellationToken);

@@ -1540,6 +1540,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStockAdjustments"];
+        put?: never;
+        post: operations["SubmitStockAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/adjustments/{adjustmentId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ApproveStockAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/adjustments/{adjustmentId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RejectStockAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -4452,6 +4500,30 @@ export interface components {
             region: null | string;
             postalCode: null | string;
             country: string;
+        };
+        /** @description A correction as a person gives it: how much more (above zero) or less (below zero) there is than the store says. */
+        AdjustmentLineInput: {
+            /** Format: uuid */
+            itemId?: string;
+            /**
+             * Format: double
+             * @description In the item's base unit; below zero for stock that is missing or thrown away.
+             */
+            quantity?: number | string;
+            /**
+             * Format: double
+             * @description Only for stock found of an item the store holds none of; otherwise it is worth the store's average.
+             */
+            unitCost?: null | number | string;
+            /** @description For an item followed by lot. */
+            lot?: null | string;
+            /** @description For an item followed by serial number: the pieces, one number each. */
+            serials?: null | string[];
+            /**
+             * Format: uuid
+             * @description The bin it is put in or taken from; the store has bins or it has none.
+             */
+            binId?: null | string;
         };
         /** @description `Invited` is false when the tenant already had an administrator, or on `Error`. */
         AdminInvitationResponse: {
@@ -7828,6 +7900,67 @@ export interface components {
         StartSupportSession: {
             code: null | string;
             reason: null | string;
+        };
+        /** @description A line of an adjustment; below zero for what is missing. */
+        StockAdjustmentLineResponse: {
+            /**
+             * Format: uuid
+             * @description The store's site: masking reads it on each object, not on the adjustment around it.
+             */
+            siteId: null | string;
+            /** Format: uuid */
+            itemId: string;
+            itemCode: string;
+            /**
+             * Format: double
+             * @description What the store said it held of the item when this was submitted.
+             */
+            held: number | string;
+            /** Format: double */
+            quantity: number | string;
+            unit: string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            value?: null | number | string;
+            /** Format: uuid */
+            binId?: null | string;
+            lot?: null | string;
+            serials?: string[];
+            maskedFields?: null | string[];
+        };
+        StockAdjustmentListResponse: {
+            items: components["schemas"]["StockAdjustmentResponse"][];
+        };
+        /** @description What is asked when a store's stock is corrected: why, and what is found or missing. */
+        StockAdjustmentRequest: {
+            reason?: null | string;
+            lines?: null | components["schemas"]["AdjustmentLineInput"][];
+        };
+        StockAdjustmentResponse: {
+            /** Format: uuid */
+            siteId: null | string;
+            /** Format: uuid */
+            id: string;
+            status: string;
+            reason: string;
+            lines: components["schemas"]["StockAdjustmentLineResponse"][];
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            total?: null | number | string;
+            currency: string;
+            /** Format: date-time */
+            submittedAt: string;
+            submittedBy?: null | string;
+            /** Format: date-time */
+            decidedAt?: null | string;
+            decidedBy?: null | string;
+            /** @description Why it was rejected. */
+            rejectedFor?: null | string;
+            maskedFields?: null | string[];
         };
         /** @description A line as it was issued, with what it cost out of the store. */
         StockIssueLineResponse: {
@@ -14582,6 +14715,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WornPartsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListStockAdjustments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustmentListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SubmitStockAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ApproveStockAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                adjustmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RejectStockAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                adjustmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustmentResponse"];
                 };
             };
             /** @description Bad Request */
