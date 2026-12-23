@@ -106,6 +106,7 @@ public static class ExportManifest
         new("integrity.rule_settings", "id rule enabled thresholds changed_at changed_by"),
         new("inventory.goods_receipts", "id warehouse_id year sequence currency header lines opening_id posted_at posted_by"),
         new("inventory.stock_issues", "id warehouse_id work_order_id asset_id reason currency lines issued_at issued_by"),
+        new("inventory.stock_returns", "id warehouse_id issue_id currency lines returned_at returned_by"),
         new("inventory.items", "id code sheet is_archived stocked_since created_at changed_at"),
         new("inventory.stock_balances", "id warehouse_id item_id unit currency quantity value"),
         new("inventory.stock_entries", "id warehouse_id item_id quantity unit value currency document_kind document_id posted_at lot serial bin_id"),

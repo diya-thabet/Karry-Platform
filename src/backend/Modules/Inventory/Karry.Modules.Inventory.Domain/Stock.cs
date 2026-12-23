@@ -135,73 +135,73 @@ public sealed class StockEntry : ITenantOwned
 
     public DateTimeOffset PostedAt { get; private set; }
 
-    /// <summary>A received line: one entry, or one for each serial number at the price of one.</summary>
+    /// <summary>A received line, or an opening one.</summary>
     public static IEnumerable<StockEntry> Received(TimeProvider clock, GoodsReceipt receipt, ReceiptLine line)
     {
-        ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(receipt);
-        ArgumentNullException.ThrowIfNull(line);
-        if (line.Serials.Count == 0)
-        {
-            return [Of(clock, receipt, line)];
-        }
-
-        return line.Serials.Select(serial =>
-        {
-            var piece = Of(clock, receipt, line);
-            (piece.Serial, piece.Quantity, piece.Value) = (serial, 1m, StockRules.Money(line.Value / line.Quantity));
-            return piece;
-        });
-    }
-
-    /// <summary>A line issued: one entry, negative, at what it cost out of the store; one for each piece when it has serial numbers.</summary>
-    public static IEnumerable<StockEntry> Issued(TimeProvider clock, StockIssue issue, IssueLine line)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(issue);
-        ArgumentNullException.ThrowIfNull(line);
-        if (line.Serials.Count == 0)
-        {
-            return [Left(clock, issue, line)];
-        }
-
-        // Each piece takes an equal share; the last takes what is left, so the pieces add up to the line.
-        var share = StockRules.Money(line.Value / line.Serials.Count);
-        return line.Serials.Select((serial, at) =>
-        {
-            var piece = Left(clock, issue, line);
-            (piece.Serial, piece.Quantity, piece.Value) = (serial, -1m, at == line.Serials.Count - 1 ? -(line.Value - (share * at)) : -share);
-            return piece;
-        });
-    }
-
-    private static StockEntry Left(TimeProvider clock, StockIssue issue, IssueLine line) =>
-        Entry(clock, (issue.TenantId, issue.WarehouseId, issue.Currency), ("issue", issue.Id.Value, issue.IssuedAt), (line.ItemId, line.Unit, -line.Quantity, -line.Value, line.Lot, line.BinId));
-
-    private static StockEntry Of(TimeProvider clock, GoodsReceipt receipt, ReceiptLine line) =>
-        Entry(
+        return Pieces((line, 1), () => Entry(
             clock,
             (receipt.TenantId, receipt.WarehouseId, receipt.Currency),
             (receipt.OpeningId is null ? "receipt" : "opening", receipt.OpeningId ?? receipt.Id.Value, receipt.PostedAt),
-            (line.ItemId, line.Unit, line.Quantity, line.Value, line.Lot, line.BinId));
+            (line, 1)));
+    }
+
+    /// <summary>A line issued: negative, at what it cost out of the store.</summary>
+    public static IEnumerable<StockEntry> Issued(TimeProvider clock, StockIssue issue, IssueLine line)
+    {
+        ArgumentNullException.ThrowIfNull(issue);
+        return Pieces((line, -1), () => Entry(clock, (issue.TenantId, issue.WarehouseId, issue.Currency), ("issue", issue.Id.Value, issue.IssuedAt), (line, -1)));
+    }
+
+    /// <summary>A line that came back, at what it cost when it was issued.</summary>
+    public static IEnumerable<StockEntry> Returned(TimeProvider clock, StockReturn returned, ReturnLine line)
+    {
+        ArgumentNullException.ThrowIfNull(returned);
+        return Pieces((line, 1), () => Entry(clock, (returned.TenantId, returned.WarehouseId, returned.Currency), ("return", returned.Id.Value, returned.ReturnedAt), (line, 1)));
+    }
+
+    /// <summary>One entry, or one for each piece: an equal share each, the last taking what is left, so that they add up to the line.</summary>
+    private static IEnumerable<StockEntry> Pieces((IStockLine Line, int Sign) moved, Func<StockEntry> whole)
+    {
+        var (line, sign) = moved;
+        ArgumentNullException.ThrowIfNull(line);
+        var pieces = line.Serials.Count;
+        if (pieces == 0)
+        {
+            return [whole()];
+        }
+
+        var share = StockRules.Money(line.Value / pieces);
+        return line.Serials.Select((serial, at) =>
+        {
+            var piece = whole();
+            (piece.Serial, piece.Quantity, piece.Value) = (serial, sign, sign * (at == pieces - 1 ? line.Value - (share * at) : share));
+            return piece;
+        });
+    }
 
     private static StockEntry Entry(
-        TimeProvider clock, (TenantId Tenant, WarehouseId Store, string Currency) books, (string Kind, Guid Id, DateTimeOffset At) document, (Guid ItemId, string Unit, decimal Quantity, decimal Value, string? Lot, Guid? Bin) line) => new()
+        TimeProvider clock, (TenantId Tenant, WarehouseId Store, string Currency) books, (string Kind, Guid Id, DateTimeOffset At) document, (IStockLine Line, int Sign) moved)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        var (line, sign) = moved;
+        return new()
         {
             Id = Guid.CreateVersion7(clock.GetUtcNow()),
             TenantId = books.Tenant,
             WarehouseId = books.Store,
             ItemId = new StockItemId(line.ItemId),
-            Quantity = line.Quantity,
+            Quantity = sign * line.Quantity,
             Unit = line.Unit,
-            Value = line.Value,
+            Value = sign * line.Value,
             Currency = books.Currency,
             DocumentKind = document.Kind,
             DocumentId = document.Id,
             Lot = line.Lot,
-            BinId = line.Bin,
+            BinId = line.BinId,
             PostedAt = document.At,
         };
+    }
 }
 
 /// <summary>How much of a lot a store holds; the lots of an item add up to its balance. Tenant-owned (RLS).</summary>

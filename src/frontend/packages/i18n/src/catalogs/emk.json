@@ -3740,5 +3740,11 @@
   "errors.inventory.issue_lines_invalid": "Bɔli ligɲi 1 ka se 100 ma.",
   "errors.inventory.issue_forbidden": "I tɛ fɛnw bɔ nin maagazɛn na.",
   "errors.inventory.stock_short": "Maagazɛn bɛ nin minɛn dɔ min bɛ a ɲini kan.",
-  "errors.inventory.stock_short_in_bin": "Nin yɔrɔ bɛ nin minɛn dɔ min bɛ a ɲini kan."
+  "errors.inventory.stock_short_in_bin": "Nin yɔrɔ bɛ nin minɛn dɔ min bɛ a ɲini kan.",
+  "portal.audit.eventName.inventory.stock_returned.v1": "Maagazɛn : fɛnw seginna",
+  "portal.audit.record.stock_return": "Maagazɛn fɛn seginni",
+  "errors.inventory.issue_not_found": "Nin bɔli tɛ nin maagazɛn na.",
+  "errors.inventory.return_lines_invalid": "Seginni ligɲi 1 ka se 100 ma.",
+  "errors.inventory.return_line_invalid": "Bɔli ligɲi dɔ sugandi, ani hakɛ min ka ca ni fu ye; minɛn min bɛ kɔlɔsi nimɔrɔ fɛ, o ligɲi fɛn kelen-kelen nimɔrɔ sɛbɛ siɲɛ kelen; minɛn wɛrɛw la, foyi tɛ.",
+  "errors.inventory.return_too_much": "Min bɛna segin, o ka ca ni min tolen bɛ kɛnɛma nin bɔli la ye."
 }

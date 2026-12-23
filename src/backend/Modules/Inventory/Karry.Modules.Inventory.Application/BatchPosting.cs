@@ -3,18 +3,17 @@ using Karry.SharedKernel.Results;
 
 namespace Karry.Modules.Inventory.Application;
 
-/// <summary>Keeps the lots and serial numbers of a posted receipt (ADR-0057 §11), in the posting's transaction.</summary>
+/// <summary>Keeps the lots and serial numbers that came into a store (ADR-0057 §11), in the posting's transaction.</summary>
 public sealed class BatchPosting(IStockStore stock, TimeProvider clock)
 {
     public static readonly Error SerialHeld = Error.Conflict("inventory.receipt_serial_held", "A serial number of this receipt is already in stock.");
 
-    public async Task<Result<bool>> AddAsync(Warehouse store, GoodsReceipt receipt, CancellationToken cancellationToken)
+    public async Task<Result<bool>> AddAsync(Warehouse store, IReadOnlyList<IStockLine> lines, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(receipt);
         var lots = (await stock.LotsAsync(store.Id, cancellationToken).ConfigureAwait(false)).ToDictionary(lot => (lot.ItemId, lot.Lot));
         var seen = new HashSet<(StockItemId, string)>();
-        foreach (var line in receipt.Lines)
+        foreach (var line in lines)
         {
             var place = new StockPlace(store.Id, new StockItemId(line.ItemId));
             if (line.Lot is { } number)

@@ -7047,6 +7047,127 @@
         }
       }
     },
+    "/api/v1/inventory/warehouses/{warehouseId}/returns": {
+      "get": {
+        "tags": [
+          "ReturnEndpoints"
+        ],
+        "operationId": "ListStockReturns",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockReturnListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/warehouses/{warehouseId}/issues/{issueId}/returns": {
+      "post": {
+        "tags": [
+          "ReturnEndpoints"
+        ],
+        "operationId": "ReturnParts",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "issueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockReturnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockReturnResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/component-types": {
       "get": {
         "tags": [
@@ -30410,6 +30531,48 @@
           }
         }
       },
+      "ReturnLineInput": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place of the line in the issue, the first being 0.",
+            "format": "int32"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "In the item's base unit.",
+            "format": "double"
+          },
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bin it is put in; the store has bins or it has none.",
+            "format": "uuid"
+          },
+          "serials": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "For an item followed by serial number: the pieces that come back."
+          }
+        },
+        "description": "What comes back of a line of an issue, as a person gives it."
+      },
       "ReversalDeclineInput": {
         "required": [
           "reason"
@@ -32156,6 +32319,190 @@
           }
         },
         "description": "What a store holds of an item, with its weighted average cost."
+      },
+      "StockReturnLineResponse": {
+        "required": [
+          "siteId",
+          "line",
+          "itemId",
+          "itemCode",
+          "quantity",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The store's site: masking reads it on each object, not on the return around it.",
+            "format": "uuid"
+          },
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The place of the line in the issue, the first being 0.",
+            "format": "int32"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "inventory.stock.cost"
+          },
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serials": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "maskedFields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "A line as it came back, at what it cost when it was issued."
+      },
+      "StockReturnListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockReturnResponse"
+            }
+          }
+        }
+      },
+      "StockReturnRequest": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReturnLineInput"
+            }
+          }
+        },
+        "description": "What is asked when unused parts come back."
+      },
+      "StockReturnResponse": {
+        "required": [
+          "siteId",
+          "id",
+          "issueId",
+          "lines",
+          "currency",
+          "returnedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "issueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockReturnLineResponse"
+            }
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
+            "format": "double",
+            "x-karry-sensitive": "inventory.stock.cost"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "returnedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "returnedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maskedFields": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "StopItemResponse": {
         "required": [
@@ -34956,6 +35303,9 @@
     },
     {
       "name": "IssueEndpoints"
+    },
+    {
+      "name": "ReturnEndpoints"
     },
     {
       "name": "ComponentEndpoints"

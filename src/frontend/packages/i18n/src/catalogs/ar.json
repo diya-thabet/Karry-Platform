@@ -3740,5 +3740,11 @@
   "errors.inventory.issue_lines_invalid": "للصرف من سطر واحد إلى 100 سطر.",
   "errors.inventory.issue_forbidden": "لا تصرف قطعًا من هذا المخزن.",
   "errors.inventory.stock_short": "يحتوي المخزن على كمية أقل من هذا الصنف مما هو مطلوب.",
-  "errors.inventory.stock_short_in_bin": "يحتوي هذا الموضع على كمية أقل من هذا الصنف مما هو مطلوب."
+  "errors.inventory.stock_short_in_bin": "يحتوي هذا الموضع على كمية أقل من هذا الصنف مما هو مطلوب.",
+  "portal.audit.eventName.inventory.stock_returned.v1": "المخزون: قطع أُعيدت",
+  "portal.audit.record.stock_return": "إرجاع إلى المخزون",
+  "errors.inventory.issue_not_found": "لا يوجد صرف كهذا من هذا المستودع.",
+  "errors.inventory.return_lines_invalid": "يحتوي الإرجاع على 1 إلى 100 سطر.",
+  "errors.inventory.return_line_invalid": "اختر سطرًا من الصرف وكمية أكبر من الصفر؛ وللصنف المتابَع بالرقم التسلسلي اذكر كل قطعة من ذلك السطر مرة واحدة، ولا شيء لغيره.",
+  "errors.inventory.return_too_much": "سيعود أكثر مما بقي خارج المخزون من هذا الصرف."
 }

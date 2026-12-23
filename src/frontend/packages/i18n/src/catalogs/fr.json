@@ -3740,5 +3740,11 @@
   "errors.inventory.issue_lines_invalid": "Une sortie compte de 1 à 100 lignes.",
   "errors.inventory.issue_forbidden": "Vous ne sortez pas de pièces de ce magasin.",
   "errors.inventory.stock_short": "Le magasin détient moins de cet article que la quantité demandée.",
-  "errors.inventory.stock_short_in_bin": "Cet emplacement contient moins de cet article que la quantité demandée."
+  "errors.inventory.stock_short_in_bin": "Cet emplacement contient moins de cet article que la quantité demandée.",
+  "portal.audit.eventName.inventory.stock_returned.v1": "Stock : pièces rendues",
+  "portal.audit.record.stock_return": "Retour de stock",
+  "errors.inventory.issue_not_found": "Cette sortie n'existe pas dans ce magasin.",
+  "errors.inventory.return_lines_invalid": "Un retour a de 1 à 100 lignes.",
+  "errors.inventory.return_line_invalid": "Choisissez une ligne de la sortie et une quantité supérieure à zéro ; pour un article suivi par numéro de série, nommez une fois chaque pièce de cette ligne, sinon aucune.",
+  "errors.inventory.return_too_much": "Il reviendrait plus que ce qui est encore dehors sur cette sortie."
 }

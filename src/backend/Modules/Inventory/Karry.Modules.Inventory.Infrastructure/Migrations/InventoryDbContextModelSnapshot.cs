@@ -639,6 +639,61 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockReturn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("IssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issue_id");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<DateTimeOffset>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
+                    b.Property<string>("ReturnedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("returned_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_returns");
+
+                    b.HasIndex("IssueId")
+                        .HasDatabaseName("ix_stock_returns_issue_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_stock_returns_tenant_id");
+
+                    b.HasIndex("TenantId", "IssueId")
+                        .HasDatabaseName("ix_stock_returns_tenant_id_issue_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "ReturnedAt")
+                        .HasDatabaseName("ix_stock_returns_tenant_id_warehouse_id_returned_at");
+
+                    b.ToTable("stock_returns", "inventory");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockSerial", b =>
                 {
                     b.Property<Guid>("Id")
@@ -787,6 +842,16 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .HasDatabaseName("ix_warehouses_tenant_id_site_id");
 
                     b.ToTable("warehouses", "inventory");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockReturn", b =>
+                {
+                    b.HasOne("Karry.Modules.Inventory.Domain.StockIssue", null)
+                        .WithMany()
+                        .HasForeignKey("IssueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_returns_stock_issues_issue_id");
                 });
 #pragma warning restore 612, 618
         }

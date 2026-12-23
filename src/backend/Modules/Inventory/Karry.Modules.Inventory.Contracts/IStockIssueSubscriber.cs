@@ -11,7 +11,8 @@ public sealed record IssuedPartLine(string ItemCode, decimal Quantity, string Un
 
 /// <summary>
 /// Parts issued from a store to a work order or a machine (US-P5-INV-05): what they cost out of the store, in the
-/// currency of the store.
+/// currency of the store. Parts that come back unused are told the same way, with the id of the return and with the
+/// quantities and the total below zero.
 /// </summary>
 public sealed record StockIssueSummary(Guid IssueId, Guid StoreId, Guid? WorkOrderId, Guid AssetId)
 {

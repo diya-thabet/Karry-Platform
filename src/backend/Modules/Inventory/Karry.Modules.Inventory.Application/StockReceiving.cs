@@ -39,6 +39,14 @@ public interface IStockStore
     /// <summary>What left the store, newest first.</summary>
     Task<IReadOnlyList<StockIssue>> IssuesAsync(WarehouseId store, CancellationToken cancellationToken);
 
+    Task<StockIssue?> FindIssueAsync(StockIssueId id, CancellationToken cancellationToken);
+
+    /// <summary>What came back to the store, newest first.</summary>
+    Task<IReadOnlyList<StockReturn>> ReturnsAsync(WarehouseId store, CancellationToken cancellationToken);
+
+    /// <summary>What already came back of an issue.</summary>
+    Task<IReadOnlyList<StockReturn>> ReturnsOfAsync(StockIssueId issue, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<OpeningBalance>> OpeningsAsync(WarehouseId store, CancellationToken cancellationToken);
 
     /// <summary>An opening balance, tracked so that a decision changes it.</summary>
@@ -47,6 +55,8 @@ public interface IStockStore
     void Add(GoodsReceipt receipt);
 
     void Add(StockIssue issue);
+
+    void Add(StockReturn returned);
 
     void Add(OpeningBalance opening);
 

@@ -41,16 +41,25 @@ time stock can go wrong by going below zero or by leaving value on an empty shel
    applies: a store with bins takes from a bin, one without takes none.
 5. **Lots and serials** are named by the person issuing (no automatic first-in-first-out: which lot is a decision of
    the storekeeper, who sees the labels). A lot line names the lot, which must hold the quantity
-   (`inventory.stock_short_in_lot`); a serial line names each piece once, tidy, without a pack, and each must be in
-   this store (`inventory.issue_serial_missing`); a wrong shape is `inventory.issue_batch_invalid`. A serial line posts
+   (`inventory.stock_short_in_lot`); a serial line names each piece once in the whole issue, tidy, without a pack, and
+   each must be in this store and in the bin named (`inventory.issue_serial_missing`); a wrong shape is `inventory.issue_batch_invalid`. A serial line posts
    one ledger entry for each piece (value split equally, the last takes the rest) and the piece leaves the serial list;
    the Contracts summary carries the serials (P5.3 slice 3).
 6. **Serial numbers are compared in one tidy form, stored data is not rewritten** (C-47). Installation records may be
    signed and signed records do not change, so Maintenance's serials are not upper-cased in a migration: both
    modules compare through the same function.
-7. **Returns** (slice 4): unused parts come back at the unit cost of the issue they reverse, never at today's average,
-   and never more than the net issued per work order and item. Worn parts go to a store of the new kind `quarantine`,
-   at value 0, with a condition (refurbish or scrap); that kind does not count against the one-store-per-site limit.
+7. **Returns.** Unused parts (slice 4a) come back against the issue they left on, by line, to the store they left:
+   - at what they cost then, never at today's average: the share of the value still out on that line, the last of it
+     bringing back all that is left, so that returns add up exactly to the issue;
+   - never more than is still out on the line (`inventory.return_too_much`), read under the posting lock. The cap is per
+     issue line, which is stricter than per work order and item, and also covers issues straight to a machine;
+   - a piece is named and comes back once; a store with bins says in which bin;
+   - whatever became of the work order since: leftovers often come back after the job is verified;
+   - by whoever may issue from the store (`inventory.stock.issue`; there is no permission of its own).
+   Maintenance is told through the same `IStockIssueSubscriber`, under the return's own id and below zero, so the cost of
+   the work order goes down by it. Another store than the one of the issue is a transfer (P5.5).
+   Worn parts (slice 4b) go to a store of the new kind `quarantine`, at value 0, with a condition (refurbish or scrap);
+   that kind does not count against the one-store-per-site limit.
 8. **Adjustments** (slice 5) follow the opening-balance pattern: submitted with a reason and signed lines (plus and
    minus), approved by a different person who holds `inventory.stock.approve-adjustment`; on approval the minus lines
    are counted again and, if the stock moved meanwhile, it is refused (`inventory.adjustment_changed`).
