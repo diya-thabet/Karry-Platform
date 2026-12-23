@@ -1492,6 +1492,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStockReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/issues/{issueId}/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReturnParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -7414,6 +7446,26 @@ export interface components {
             resolution: string;
             comment: string;
         };
+        /** @description What comes back of a line of an issue, as a person gives it. */
+        ReturnLineInput: {
+            /**
+             * Format: int32
+             * @description The place of the line in the issue, the first being 0.
+             */
+            line?: number | string;
+            /**
+             * Format: double
+             * @description In the item's base unit.
+             */
+            quantity?: number | string;
+            /**
+             * Format: uuid
+             * @description The bin it is put in; the store has bins or it has none.
+             */
+            binId?: null | string;
+            /** @description For an item followed by serial number: the pieces that come back. */
+            serials?: null | string[];
+        };
         /** @description What a controller says when declining a reversal. */
         ReversalDeclineInput: {
             reason: null | string;
@@ -7871,6 +7923,61 @@ export interface components {
             lots: components["schemas"]["LotResponse"][];
             /** @description Where it is put, when the store has bins. */
             placed: components["schemas"]["PlacedResponse"][];
+            maskedFields?: null | string[];
+        };
+        /** @description A line as it came back, at what it cost when it was issued. */
+        StockReturnLineResponse: {
+            /**
+             * Format: uuid
+             * @description The store's site: masking reads it on each object, not on the return around it.
+             */
+            siteId: null | string;
+            /**
+             * Format: int32
+             * @description The place of the line in the issue, the first being 0.
+             */
+            line: number | string;
+            /** Format: uuid */
+            itemId: string;
+            itemCode: string;
+            /** Format: double */
+            quantity: number | string;
+            unit: string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            value?: null | number | string;
+            /** Format: uuid */
+            binId?: null | string;
+            lot?: null | string;
+            serials?: string[];
+            maskedFields?: null | string[];
+        };
+        StockReturnListResponse: {
+            items: components["schemas"]["StockReturnResponse"][];
+        };
+        /** @description What is asked when unused parts come back. */
+        StockReturnRequest: {
+            lines?: null | components["schemas"]["ReturnLineInput"][];
+        };
+        StockReturnResponse: {
+            /** Format: uuid */
+            siteId: null | string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            issueId: string;
+            lines: components["schemas"]["StockReturnLineResponse"][];
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            total?: null | number | string;
+            currency: string;
+            /** Format: date-time */
+            returnedAt: string;
+            returnedBy?: null | string;
             maskedFields?: null | string[];
         };
         /** @description A task or a part on a stop: how early it would be done, and the share of its life given up. */
@@ -14227,6 +14334,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockIssueResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListStockReturns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReturnListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReturnParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                issueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReturnResponse"];
                 };
             };
             /** @description Bad Request */

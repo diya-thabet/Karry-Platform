@@ -92,7 +92,12 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
 
     private async Task<Result<StoreIssue>> PostAsync(Warehouse store, (IssueTarget Target, IReadOnlyList<IssueLineInput> Lines) what, CancellationToken cancellationToken)
     {
-        var placed = await posting.Binning.CheckTakingAsync(store.Id, what.Lines, cancellationToken).ConfigureAwait(false);
+        if (IssueRules.NamesAPieceTwice(what.Lines))
+        {
+            return IssueRules.BatchInvalid;
+        }
+
+        var placed = await posting.Binning.CheckAsync(store.Id, what.Lines.Select(line => line.BinId), cancellationToken).ConfigureAwait(false);
         if (!placed.IsSuccess)
         {
             return placed.Error;
@@ -168,7 +173,7 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
             return StockBalance.CurrencyChanged;
         }
 
-        var left = await posting.Batches.TakeAsync(store, (item.Id, batch.Value), quantity.Value, cancellationToken).ConfigureAwait(false);
+        var left = await posting.Batches.TakeAsync(store, (item.Id, batch.Value, input.BinId), quantity.Value, cancellationToken).ConfigureAwait(false);
         if (!left.IsSuccess)
         {
             return left.Error;

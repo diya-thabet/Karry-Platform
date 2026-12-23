@@ -4,7 +4,8 @@ namespace Karry.Modules.Maintenance.Domain;
 
 /// <summary>
 /// What parts issued from a store to a work order, or to a machine, cost (US-P5-INV-05 AC3): one row for each issue,
-/// kept as Inventory told of it and never changed. Its id is the issue's, so telling twice changes nothing.
+/// kept as Inventory told of it and never changed. Its id is the issue's, so telling twice changes nothing. Parts that
+/// came back unused are a row of their own, below zero.
 /// Tenant-owned (RLS).
 /// </summary>
 public sealed class PartIssue : ITenantOwned

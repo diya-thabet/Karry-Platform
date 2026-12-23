@@ -3,18 +3,11 @@ using Karry.SharedKernel.Results;
 
 namespace Karry.Modules.Inventory.Application;
 
-/// <summary>Which bin a receipt's lines go into: checked against the store's bins, and kept as placements (ADR-0057 §13).</summary>
+/// <summary>Which bin lines go into or come out of: checked against the store's bins, and kept as placements (ADR-0057 §13).</summary>
 public sealed class BinPosting(IStockStore stock, IBinStore bins, TimeProvider clock)
 {
     /// <summary>A store with bins needs a bin on every line; a store without takes none; the bin is of the store and in use.</summary>
-    public Task<Result<bool>> CheckAsync(WarehouseId store, IReadOnlyList<ReceiptLineInput> lines, CancellationToken cancellationToken) =>
-        CheckBinsAsync(store, lines.Select(line => line.BinId), cancellationToken);
-
-    /// <summary>The same rule for what is taken out of a store.</summary>
-    public Task<Result<bool>> CheckTakingAsync(WarehouseId store, IReadOnlyList<IssueLineInput> lines, CancellationToken cancellationToken) =>
-        CheckBinsAsync(store, lines.Select(line => line.BinId), cancellationToken);
-
-    private async Task<Result<bool>> CheckBinsAsync(WarehouseId store, IEnumerable<Guid?> lineBins, CancellationToken cancellationToken)
+    public async Task<Result<bool>> CheckAsync(WarehouseId store, IEnumerable<Guid?> lineBins, CancellationToken cancellationToken)
     {
         var active = (await bins.ListAsync(store, cancellationToken).ConfigureAwait(false))
             .Where(bin => bin.Status == BinStatus.Active).Select(bin => bin.Id.Value).ToHashSet();
@@ -48,12 +41,11 @@ public sealed class BinPosting(IStockStore stock, IBinStore bins, TimeProvider c
                     .OrderBy(placed => placed.Bin, StringComparer.Ordinal)]);
     }
 
-    public async Task AddAsync(Warehouse store, GoodsReceipt receipt, CancellationToken cancellationToken)
+    public async Task AddAsync(Warehouse store, IReadOnlyList<IStockLine> lines, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(store);
-        ArgumentNullException.ThrowIfNull(receipt);
         var known = (await stock.PlacementsAsync(store.Id, cancellationToken).ConfigureAwait(false)).ToDictionary(p => (p.ItemId, p.BinId, p.Lot));
-        foreach (var line in receipt.Lines.Where(line => line.BinId is not null))
+        foreach (var line in lines.Where(line => line.BinId is not null))
         {
             var place = new StockPlace(store.Id, new StockItemId(line.ItemId));
             var key = (place.ItemId, new BinId(line.BinId!.Value), line.Lot ?? string.Empty);

@@ -33,7 +33,7 @@ public sealed record IssueLineInput
 }
 
 /// <summary>A line as it was issued: what was counted, and what it was worth in the store at that moment (ADR-0058 §1).</summary>
-public sealed record IssueLine
+public sealed record IssueLine : IStockLine
 {
     public required Guid ItemId { get; init; }
 
@@ -97,6 +97,13 @@ public static class IssueRules
             _ => lot is null && serials.Count == 0,
         };
         return fits ? new IssueBatch(lot, serials) : BatchInvalid;
+    }
+
+    /// <summary>Whether two lines of one issue name the same piece: it would leave twice.</summary>
+    public static bool NamesAPieceTwice(IEnumerable<IssueLineInput> lines)
+    {
+        var seen = new HashSet<(Guid, string)>();
+        return !lines.SelectMany(line => (line.Serials ?? []).Select(serial => (line.ItemId, Batch.Tidy(serial)))).All(seen.Add);
     }
 
     private static bool Named(string? number) => number is { Length: > 0 and <= Batch.MaxLength };

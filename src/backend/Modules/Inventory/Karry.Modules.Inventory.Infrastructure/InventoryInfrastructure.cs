@@ -30,13 +30,16 @@ public static class InventoryInfrastructure
         services.AddScoped<IBinStore, BinStore>();
         services.AddScoped<BinPosting>();
         services.AddScoped<BinRegister>();
+        services.AddScoped<StockPutting>();
         services.AddScoped<ReceiptPoster>();
+        services.AddScoped<StockReturning>();
         services.AddScoped<StockReceiving>();
         services.AddScoped<BatchTaking>();
         services.AddScoped<IssuePosting>();
         services.AddScoped<IssueTargets>();
         services.AddScoped<StockIssuing>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockIssued>, StockIssueFanOut>();
+        services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockReturned>, StockIssueFanOut>();
         services.AddScoped<IStockAudit, StockAudit>();
         services.AddSingleton<StockLedgerCheck>();
         services.AddScoped<OpeningBalances>();

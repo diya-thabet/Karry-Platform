@@ -18,6 +18,7 @@ internal static class StockMapping
         modelBuilder.Entity<GoodsReceipt>(MapReceipt);
         modelBuilder.Entity<OpeningBalance>(MapOpening);
         modelBuilder.Entity<StockIssue>(MapIssue);
+        modelBuilder.Entity<StockReturn>(MapReturn);
         modelBuilder.Entity<Bin>(MapBin);
         modelBuilder.Entity<StockPlacement>(MapPlacement);
         modelBuilder.Entity<StockLot>(MapLot);
@@ -106,6 +107,23 @@ internal static class StockMapping
         issue.Ignore(i => i.Total);
         issue.Ignore(i => i.DomainEvents);
         issue.Ignore(i => i.AggregateKey);
+    }
+
+    private static void MapReturn(EntityTypeBuilder<StockReturn> returned)
+    {
+        returned.ToTable("stock_returns");
+        returned.HasKey(r => r.Id);
+        returned.Property(r => r.Id).HasConversion(id => id.Value, value => new StockReturnId(value)).ValueGeneratedNever();
+        returned.Property(r => r.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        returned.Property(r => r.IssueId).HasConversion(id => id.Value, value => new StockIssueId(value));
+        returned.Property(r => r.Currency).HasMaxLength(3);
+        returned.Property(r => r.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<ReturnLine>>(), Comparer<IReadOnlyList<ReturnLine>>());
+        returned.HasOne<StockIssue>().WithMany().HasForeignKey(r => r.IssueId).OnDelete(DeleteBehavior.Restrict);
+        returned.HasIndex(r => new { r.TenantId, r.WarehouseId, r.ReturnedAt });
+        returned.HasIndex(r => new { r.TenantId, r.IssueId });
+        returned.Ignore(r => r.Total);
+        returned.Ignore(r => r.DomainEvents);
+        returned.Ignore(r => r.AggregateKey);
     }
 
     private static void MapBin(EntityTypeBuilder<Bin> bin)

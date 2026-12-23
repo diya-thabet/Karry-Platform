@@ -3740,5 +3740,11 @@
   "errors.inventory.issue_lines_invalid": "An issue has 1 to 100 lines.",
   "errors.inventory.issue_forbidden": "You do not issue parts from this store.",
   "errors.inventory.stock_short": "The store holds less of this item than is asked for.",
-  "errors.inventory.stock_short_in_bin": "This bin holds less of this item than is asked for."
+  "errors.inventory.stock_short_in_bin": "This bin holds less of this item than is asked for.",
+  "portal.audit.eventName.inventory.stock_returned.v1": "Stock: parts returned",
+  "portal.audit.record.stock_return": "Stock return",
+  "errors.inventory.issue_not_found": "No such issue from this store.",
+  "errors.inventory.return_lines_invalid": "A return has 1 to 100 lines.",
+  "errors.inventory.return_line_invalid": "Choose a line of the issue and a quantity of more than zero; for an item followed by serial number name each piece of that line once, for others none.",
+  "errors.inventory.return_too_much": "More would come back than is still out on this issue."
 }

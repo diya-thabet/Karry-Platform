@@ -25,8 +25,26 @@ public sealed record ReceiptLineInput
     public Guid? BinId { get; init; }
 }
 
+/// <summary>A line of a posted document: an item, how many in its base unit, what that is worth, and which pieces of it.</summary>
+public interface IStockLine
+{
+    Guid ItemId { get; }
+
+    decimal Quantity { get; }
+
+    string Unit { get; }
+
+    decimal Value { get; }
+
+    string? Lot { get; }
+
+    IReadOnlyList<string> Serials { get; }
+
+    Guid? BinId { get; }
+}
+
 /// <summary>A line as it was received: what was counted, and what it is in the item's base unit and in money.</summary>
-public sealed record ReceiptLine
+public sealed record ReceiptLine : IStockLine
 {
     public required Guid ItemId { get; init; }
 
@@ -138,6 +156,9 @@ public static class StockRules
             BinId = input.BinId,
         };
     }
+
+    /// <summary>More than zero, to three decimals of the base unit.</summary>
+    public static bool IsQuantity(decimal quantity) => InRange(quantity, 0.001m, 3);
 
     private static bool InRange(decimal value, decimal least, int decimals) =>
         value >= least && value <= Most && decimal.Round(value, decimals) == value;

@@ -3740,5 +3740,11 @@
   "errors.inventory.issue_lines_invalid": "ߓߐߟߌ ߟߌߜ߭ߢߌ ߁ ߞߊ ߛߋ ߁߀߀ ߡߊ.",
   "errors.inventory.issue_forbidden": "ߌ ߕߍ ߝߍ߲ߥ ߓߐ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
   "errors.inventory.stock_short": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߓߍ ߣߌ߲ ߡߌߣߍ߲ ߘߐ min ߓߍ ߊ ߢߌߣߌ ߞߊ߲.",
-  "errors.inventory.stock_short_in_bin": "ߣߌ߲ ߦߐߙߐ ߓߍ ߣߌ߲ ߡߌߣߍ߲ ߘߐ min ߓߍ ߊ ߢߌߣߌ ߞߊ߲."
+  "errors.inventory.stock_short_in_bin": "ߣߌ߲ ߦߐߙߐ ߓߍ ߣߌ߲ ߡߌߣߍ߲ ߘߐ min ߓߍ ߊ ߢߌߣߌ ߞߊ߲.",
+  "portal.audit.eventName.inventory.stock_returned.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ߥ ߛߋߜ߭ߌ߲ߣߊ",
+  "portal.audit.record.stock_return": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߝߍ߲ ߛߋߜ߭ߌ߲ߣߌ",
+  "errors.inventory.issue_not_found": "ߣߌ߲ ߓߐߟߌ ߕߍ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
+  "errors.inventory.return_lines_invalid": "ߛߋߜ߭ߌ߲ߣߌ ߟߌߜ߭ߢߌ ߁ ߞߊ ߛߋ ߁߀߀ ߡߊ.",
+  "errors.inventory.return_line_invalid": "ߓߐߟߌ ߟߌߜ߭ߢߌ ߘߐ ߛߎߜ߭ߊ߲ߘߌ߸ ߊߣߌ ߤߊߞߍ min ߞߊ ߗߊ ߣߌ ߝߎ ߦߋ؛ ߡߌߣߍ߲ min ߓߍ ߞߐߟߐߛߌ ߣߌߡߐߙߐ ߝߍ߸ ߏ ߟߌߜ߭ߢߌ ߝߍ߲ kelen-kelen ߣߌߡߐߙߐ ߛߍߓߍ ߛߌߢߍ ߞߋߟߋ߲؛ ߡߌߣߍ߲ ߥߍߙߍߥ ߟߊ߸ ߝߏߦߌ ߕߍ.",
+  "errors.inventory.return_too_much": "Min ߓߍߣߊ ߛߋߜ߭ߌ߲߸ ߏ ߞߊ ߗߊ ߣߌ min ߕߏߟߋ߲ ߓߍ ߞߍߣߍߡߊ ߣߌ߲ ߓߐߟߌ ߟߊ ߦߋ."
 }

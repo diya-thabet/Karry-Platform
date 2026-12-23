@@ -73,6 +73,17 @@ internal sealed class StockStore(InventoryDbContext db, ITenantContext tenant) :
     public async Task<IReadOnlyList<StockIssue>> IssuesAsync(WarehouseId store, CancellationToken cancellationToken) =>
         await db.Issues.AsNoTracking().Where(i => i.WarehouseId == store).OrderByDescending(i => i.IssuedAt).ToListAsync(cancellationToken).ConfigureAwait(false);
 
+    public Task<StockIssue?> FindIssueAsync(StockIssueId id, CancellationToken cancellationToken) =>
+        db.Issues.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<StockReturn>> ReturnsAsync(WarehouseId store, CancellationToken cancellationToken) =>
+        await db.Returns.AsNoTracking().Where(r => r.WarehouseId == store).OrderByDescending(r => r.ReturnedAt).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<StockReturn>> ReturnsOfAsync(StockIssueId issue, CancellationToken cancellationToken) =>
+        await db.Returns.AsNoTracking().Where(r => r.IssueId == issue).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public void Add(StockReturn returned) => db.Returns.Add(returned);
+
     public void Add(StockIssue issue) => db.Issues.Add(issue);
 
     public void Add(GoodsReceipt receipt) => db.Receipts.Add(receipt);
