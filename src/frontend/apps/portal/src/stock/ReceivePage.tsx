@@ -6,7 +6,7 @@ import { Button, EmptyState, PageHeader, PageSkeleton, TextAreaField, TextField,
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
-import { InventoryFeature, StockReceivePermission, useItems, type Store } from "./api";
+import { InventoryFeature, StockReceivePermission, takesGoods, useItems, type Store } from "./api";
 import { useBins, useStore } from "./stockApi";
 import { ReceiptLines } from "./ReceiptLines";
 import { emptyDraft, toInput, type ReceiptDraft } from "./receiveDraft";
@@ -19,7 +19,7 @@ export function ReceivePage({ storeId }: { storeId: string }) {
   const store = useStore({ id: storeId });
   return (
     <FeatureGate feature={InventoryFeature}>
-      {store.isPending ? <PageSkeleton /> : !store.data || !can(StockReceivePermission) || store.data.status === "archived"
+      {store.isPending ? <PageSkeleton /> : !store.data || !can(StockReceivePermission) || !takesGoods(store.data)
         ? <EmptyState icon={SearchX} title={t("portal.notFound")} />
         : <ReceiveForm store={store.data} />}
     </FeatureGate>

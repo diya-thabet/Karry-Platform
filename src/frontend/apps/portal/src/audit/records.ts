@@ -45,6 +45,7 @@ export const recordTypes = [
   "goods_receipt",
   "stock_issue",
   "stock_return",
+  "worn_parts",
   "opening_balance",
   "bin",
   "stock_item",

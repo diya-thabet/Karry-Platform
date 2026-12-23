@@ -18,12 +18,12 @@ const grease: Item = { ...filter, id: "0192f0c1-0000-7000-8000-000000000703", sh
 const held: StockRow = { siteId: north.id, itemId: filter.id, code: "FLT-001", name: "Filtre à huile", quantity: 24, unit: "pcs", averageCost: 12.5, value: 300, currency: "MAD", lots: [], placed: [{ bin: "A-01", lot: null, quantity: 24 }] };
 const bin: Bin = { id: "0192f0c1-0000-7000-8000-000000000801", code: "A-01", name: null, status: "active" };
 
-function world(permissions: string[], more: { bins?: Bin[]; lost?: number } = {}) {
+function world(permissions: string[], more: { bins?: Bin[]; lost?: number; kind?: string } = {}) {
   return fakeApi({
     permissions,
     features: ["inventory"],
     sites: [north],
-    stores: [store],
+    stores: [{ ...store, kind: more.kind ?? store.kind }],
     items: [filter, injector, grease],
     stock: { [store.id]: [held] },
     bins: { [store.id]: more.bins ?? [] },
@@ -61,6 +61,18 @@ describe("stock of a store (US-P5-INV-08)", () => {
     expect(screen.queryByRole("link", { name: "Receive goods" })).not.toBeInTheDocument();
     const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
     expect(results.violations).toEqual([]);
+  });
+
+  it("offers neither goods nor another kind for a quarantine store", async () => {
+    const quarantine = world(["inventory.stores.read", "inventory.stores.manage", "inventory.stock.read", "inventory.stock.receive"], { kind: "quarantine" });
+    const { unmount } = await renderAt(`/stock/stores/${store.id}/stock`, quarantine);
+    await screen.findByRole("link", { name: "FLT-001 — Filtre à huile" });
+    expect(screen.queryByRole("link", { name: "Receive goods" })).not.toBeInTheDocument();
+    unmount();
+
+    await renderAt(`/stock/stores/${store.id}`, quarantine);
+    fireEvent.click(await screen.findByRole("combobox", { name: "Kind" }));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Quarantine store"]);
   });
 
   it("shows a dash where the cost is masked", async () => {

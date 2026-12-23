@@ -3746,5 +3746,13 @@
   "errors.inventory.issue_not_found": "Nin bɔli tɛ nin maagazɛn na.",
   "errors.inventory.return_lines_invalid": "Seginni ligɲi 1 ka se 100 ma.",
   "errors.inventory.return_line_invalid": "Bɔli ligɲi dɔ sugandi, ani hakɛ min ka ca ni fu ye; minɛn min bɛ kɔlɔsi nimɔrɔ fɛ, o ligɲi fɛn kelen-kelen nimɔrɔ sɛbɛ siɲɛ kelen; minɛn wɛrɛw la, foyi tɛ.",
-  "errors.inventory.return_too_much": "Min bɛna segin, o ka ca ni min tolen bɛ kɛnɛma nin bɔli la ye."
+  "errors.inventory.return_too_much": "Min bɛna segin, o ka ca ni min tolen bɛ kɛnɛma nin bɔli la ye.",
+  "portal.stores.kind.quarantine": "Fɛn tiɲɛnw maagazɛn",
+  "portal.audit.eventName.inventory.worn_parts_taken.v1": "Maagazɛn : fɛn tiɲɛnw minɛna",
+  "portal.audit.record.worn_parts": "Fɛn tiɲɛnw",
+  "errors.inventory.quarantine_kind_fixed": "Fɛn tiɲɛnw maagazɛn tɛ yɛlɛma, maagazɛn wɛrɛ tɛ kɛ o ye.",
+  "errors.inventory.store_is_quarantine": "Fɛn tiɲɛnw maagazɛn bɛ fɛn tiɲɛnw dɔrɔn minɛ: foyi tɛ don a la, foyi tɛ bɔ a la.",
+  "errors.inventory.worn_lines_invalid": "Fɛn tiɲɛnw di, 1 ka se 100 ma, kelen-kelen bɛɛ ka dilan walima ka fili.",
+  "errors.inventory.worn_origin_invalid": "Baara walima masin min na fɛnw bɔra, o fɔ, ani sɛbɛnni min tɛ tɛmɛ sɛbɛden 500 kan.",
+  "errors.inventory.worn_parts_need_quarantine": "Fɛn tiɲɛnw bɛ taa fɛn tiɲɛnw maagazɛn na."
 }

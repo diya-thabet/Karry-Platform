@@ -24,7 +24,13 @@ export const StockApproveOpeningPermission = "inventory.stock.approve-opening";
 export const ItemsReadPermission = "inventory.items.read";
 export const ItemsManagePermission = "inventory.items.manage";
 
-export const storeKinds = ["site", "central", "workshop"] as const;
+const storeKinds = ["site", "central", "workshop", "quarantine"] as const;
+
+/** The kinds a store may be given: any for a new one; a quarantine store stays one and no other becomes one. */
+export const kindsFor = (store: Store | null) => storeKinds.filter((kind) => !store || (kind === "quarantine") === (store.kind === "quarantine"));
+
+/** Whether goods and opening balances go into the store: a quarantine store takes worn parts only. */
+export const takesGoods = (store: Store) => store.status === "active" && store.kind !== "quarantine";
 
 export const storesKey = ["inventory", "stores"] as const;
 export const storeKey = (id: string) => ["inventory", "stores", id] as const;

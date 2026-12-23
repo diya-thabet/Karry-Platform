@@ -6,7 +6,7 @@ import { Button, EmptyState, PageHeader, PageSkeleton, useToast } from "@karry/u
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
-import { InventoryFeature, StockApproveOpeningPermission, StockReadPermission, StockReceivePermission, useItems, type Store } from "./api";
+import { InventoryFeature, StockApproveOpeningPermission, StockReadPermission, StockReceivePermission, takesGoods, useItems, type Store } from "./api";
 import { OpeningCard } from "./OpeningCard";
 import { ReceiptLines } from "./ReceiptLines";
 import { emptyLine, toLines, type ReceiptLineRow } from "./receiveDraft";
@@ -52,7 +52,7 @@ function Openings({ store }: { store: Store }) {
           />
         ))}
       </ul>
-      {can(StockReceivePermission) && store.status === "active" && !waiting && <SubmitOpening store={store} />}
+      {can(StockReceivePermission) && takesGoods(store) && !waiting && <SubmitOpening store={store} />}
     </div>
   );
 }

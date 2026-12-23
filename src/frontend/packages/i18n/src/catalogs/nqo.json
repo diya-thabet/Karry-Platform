@@ -3746,5 +3746,13 @@
   "errors.inventory.issue_not_found": "ߣߌ߲ ߓߐߟߌ ߕߍ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
   "errors.inventory.return_lines_invalid": "ߛߋߜ߭ߌ߲ߣߌ ߟߌߜ߭ߢߌ ߁ ߞߊ ߛߋ ߁߀߀ ߡߊ.",
   "errors.inventory.return_line_invalid": "ߓߐߟߌ ߟߌߜ߭ߢߌ ߘߐ ߛߎߜ߭ߊ߲ߘߌ߸ ߊߣߌ ߤߊߞߍ min ߞߊ ߗߊ ߣߌ ߝߎ ߦߋ؛ ߡߌߣߍ߲ min ߓߍ ߞߐߟߐߛߌ ߣߌߡߐߙߐ ߝߍ߸ ߏ ߟߌߜ߭ߢߌ ߝߍ߲ kelen-kelen ߣߌߡߐߙߐ ߛߍߓߍ ߛߌߢߍ ߞߋߟߋ߲؛ ߡߌߣߍ߲ ߥߍߙߍߥ ߟߊ߸ ߝߏߦߌ ߕߍ.",
-  "errors.inventory.return_too_much": "Min ߓߍߣߊ ߛߋߜ߭ߌ߲߸ ߏ ߞߊ ߗߊ ߣߌ min ߕߏߟߋ߲ ߓߍ ߞߍߣߍߡߊ ߣߌ߲ ߓߐߟߌ ߟߊ ߦߋ."
+  "errors.inventory.return_too_much": "Min ߓߍߣߊ ߛߋߜ߭ߌ߲߸ ߏ ߞߊ ߗߊ ߣߌ min ߕߏߟߋ߲ ߓߍ ߞߍߣߍߡߊ ߣߌ߲ ߓߐߟߌ ߟߊ ߦߋ.",
+  "portal.stores.kind.quarantine": "ߝߍ߲ ߕߌߢߍ߲ߥ ߡߊ߯ߜ߭ߊߖ߭ߍ߲",
+  "portal.audit.eventName.inventory.worn_parts_taken.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ ߕߌߢߍ߲ߥ ߡߌߣߍߣߊ",
+  "portal.audit.record.worn_parts": "ߝߍ߲ ߕߌߢߍ߲ߥ",
+  "errors.inventory.quarantine_kind_fixed": "ߝߍ߲ ߕߌߢߍ߲ߥ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߕߍ ߦߍߟߍߡߊ߸ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߥߍߙߍ ߕߍ ߞߍ ߏ ߦߋ.",
+  "errors.inventory.store_is_quarantine": "ߝߍ߲ ߕߌߢߍ߲ߥ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߓߍ ߝߍ߲ ߕߌߢߍ߲ߥ ߘߐߙߐ߲ ߡߌߣߍ: ߝߏߦߌ ߕߍ ߘߏ߲ ߊ ߟߊ߸ ߝߏߦߌ ߕߍ ߓߐ ߊ ߟߊ.",
+  "errors.inventory.worn_lines_invalid": "ߝߍ߲ ߕߌߢߍ߲ߥ ߘߌ߸ ߁ ߞߊ ߛߋ ߁߀߀ ߡߊ߸ kelen-kelen ߓߍ߯ ߞߊ ߘߌߟߊ߲ ߥߊߟߌߡߊ ߞߊ ߝߌߟߌ.",
+  "errors.inventory.worn_origin_invalid": "ߓߊ߯ߙߊ ߥߊߟߌߡߊ ߡߊߛߌ߲ min ߣߊ ߝߍ߲ߥ ߓߐߙߊ߸ ߏ ߝߐ߸ ߊߣߌ ߛߍߓߍ߲ߣߌ min ߕߍ ߕߍߡߍ ߛߍߓߍߘߋ߲ ߅߀߀ ߞߊ߲.",
+  "errors.inventory.worn_parts_need_quarantine": "ߝߍ߲ ߕߌߢߍ߲ߥ ߓߍ ߕߊ߯ ߝߍ߲ ߕߌߢߍ߲ߥ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ."
 }

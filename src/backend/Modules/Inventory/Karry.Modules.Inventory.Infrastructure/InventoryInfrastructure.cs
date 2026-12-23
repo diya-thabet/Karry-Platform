@@ -33,6 +33,7 @@ public static class InventoryInfrastructure
         services.AddScoped<StockPutting>();
         services.AddScoped<ReceiptPoster>();
         services.AddScoped<StockReturning>();
+        services.AddScoped<WornPartsTaking>();
         services.AddScoped<StockReceiving>();
         services.AddScoped<BatchTaking>();
         services.AddScoped<IssuePosting>();

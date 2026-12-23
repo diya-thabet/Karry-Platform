@@ -28,6 +28,8 @@ leaves without a name on it. Later sub-phases (ledger, issues, transfers, counts
 3. **Kinds are `central`, `site` and `workshop`.** Fuel is not a kind: fuel stays in the Fuel module's ledger, and
    there is never a second one. The "in transit", "quarantine" and "scrap" stores are made by the system, not edited
    by people, and arrive with the movements that need them (P5.3, P5.5).
+   *Changed for quarantine by ADR-0058 §7 (P5.3): it is a fourth kind, `quarantine`, that a person adds like another
+   store, because it stands on a site and has its own name, bins and keepers.*
 4. **Plans.** `inventory` (every plan) allows one store on each site, of kind `site` or `workshop`.
    `inventory.multi-store` (Professional and up) allows more than one, and the `central` kind; transfers and counts
    will need it too. After a downgrade the extra stores stay and can be read and used; no new one is added.

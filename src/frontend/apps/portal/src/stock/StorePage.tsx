@@ -10,7 +10,7 @@ import { useRecordDraft } from "../app/recordDraft";
 import { useVersionedSave } from "../app/versionedSave";
 import { Trail } from "../shell/Trail";
 import { useSites } from "../sites/api";
-import { InventoryFeature, StockReadPermission, storeKey, storeKinds, StoresManagePermission, useRefreshStore, type Store } from "./api";
+import { InventoryFeature, kindsFor, StockReadPermission, storeKey, StoresManagePermission, useRefreshStore, type Store } from "./api";
 import { ArchiveButton } from "./ArchiveButton";
 import { BinsPanel } from "./BinsPanel";
 import { KeepersPanel } from "./KeepersPanel";
@@ -102,7 +102,7 @@ function StoreForm({ store }: { store: Store | null }) {
       <StoreHeader store={store} />
 
       <form className="flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6" noValidate onSubmit={(event) => { event.preventDefault(); save.mutate(undefined); }}>
-        <StoreFields draft={draft} editable={editable} onChange={change}>
+        <StoreFields store={store} draft={draft} editable={editable} onChange={change}>
           {!store && <SiteField value={siteId} onChange={setSiteId} />}
         </StoreFields>
 
@@ -121,7 +121,7 @@ function StoreForm({ store }: { store: Store | null }) {
   );
 }
 
-function StoreFields({ draft, editable, onChange, children }: { draft: StoreDraft; editable: boolean; onChange: (values: Partial<StoreDraft>) => void; children: ReactNode }) {
+function StoreFields({ store, draft, editable, onChange, children }: { store: Store | null; draft: StoreDraft; editable: boolean; onChange: (values: Partial<StoreDraft>) => void; children: ReactNode }) {
   const { t } = useTranslation();
   return (
     <fieldset disabled={!editable} className="grid gap-4 md:grid-cols-3">
@@ -130,7 +130,7 @@ function StoreFields({ draft, editable, onChange, children }: { draft: StoreDraf
         label={t("portal.stores.kind")}
         value={draft.kind}
         onValueChange={(kind) => { onChange({ kind }); }}
-        options={storeKinds.map((value) => ({ value, label: t(`portal.stores.kind.${value}`) }))}
+        options={kindsFor(store).map((value) => ({ value, label: t(`portal.stores.kind.${value}`) }))}
         disabled={!editable}
       />
       {children}

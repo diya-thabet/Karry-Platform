@@ -160,6 +160,13 @@ public sealed class StockEntry : ITenantOwned
         return Pieces((line, 1), () => Entry(clock, (returned.TenantId, returned.WarehouseId, returned.Currency), ("return", returned.Id.Value, returned.ReturnedAt), (line, 1)));
     }
 
+    /// <summary>A worn part taken into quarantine, at no value.</summary>
+    public static IEnumerable<StockEntry> Worn(TimeProvider clock, WornParts worn, WornLine line)
+    {
+        ArgumentNullException.ThrowIfNull(worn);
+        return Pieces((line, 1), () => Entry(clock, (worn.TenantId, worn.WarehouseId, worn.Currency), ("worn", worn.Id.Value, worn.TakenAt), (line, 1)));
+    }
+
     /// <summary>One entry, or one for each piece: an equal share each, the last taking what is left, so that they add up to the line.</summary>
     private static IEnumerable<StockEntry> Pieces((IStockLine Line, int Sign) moved, Func<StockEntry> whole)
     {

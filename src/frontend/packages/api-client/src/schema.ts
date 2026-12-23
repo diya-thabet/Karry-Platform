@@ -1524,6 +1524,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/worn-parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListWornParts"];
+        put?: never;
+        post: operations["TakeWornParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -8737,6 +8753,69 @@ export interface components {
             title: string;
             done: boolean;
         };
+        /** @description A worn part as it was taken in: worth nothing (ADR-0058 §7). */
+        WornLine: {
+            /** Format: uuid */
+            itemId: string;
+            itemCode: string;
+            /** Format: double */
+            quantity: number | string;
+            unit: string;
+            condition: string;
+            lot?: null | string;
+            serials?: string[];
+            /** Format: uuid */
+            binId?: null | string;
+        };
+        /** @description A worn part as a person gives it: what came off the machine, and what is to become of it. */
+        WornLineInput: {
+            /** Format: uuid */
+            itemId?: string;
+            /**
+             * Format: double
+             * @description In the item's base unit.
+             */
+            quantity?: number | string;
+            /** @description `refurbish` or `scrap`. */
+            condition?: null | string;
+            /** @description For an item followed by lot. */
+            lot?: null | string;
+            /** @description For an item followed by serial number: the numbers of the pieces taken off, one per piece. */
+            serials?: null | string[];
+            /**
+             * Format: uuid
+             * @description The bin it is put in; the store has bins or it has none.
+             */
+            binId?: null | string;
+        };
+        WornPartsListResponse: {
+            items: components["schemas"]["WornPartsResponse"][];
+        };
+        /** @description What is asked when worn parts are put in quarantine: the work order or the machine they came off, and the parts. */
+        WornPartsRequest: {
+            /** Format: uuid */
+            workOrderId?: null | string;
+            /** Format: uuid */
+            assetId?: null | string;
+            note?: null | string;
+            lines?: null | components["schemas"]["WornLineInput"][];
+        };
+        /** @description Worn parts as they were taken in; they are worth nothing. */
+        WornPartsResponse: {
+            /** Format: uuid */
+            siteId: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workOrderId?: null | string;
+            /** Format: uuid */
+            assetId: string;
+            note?: null | string;
+            lines: components["schemas"]["WornLine"][];
+            /** Format: date-time */
+            takenAt: string;
+            takenBy?: null | string;
+        };
     };
     responses: never;
     parameters: never;
@@ -14419,6 +14498,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockReturnResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListWornParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WornPartsListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    TakeWornParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WornPartsRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WornPartsResponse"];
                 };
             };
             /** @description Bad Request */
