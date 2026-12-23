@@ -265,7 +265,7 @@
   "portal.audit.eventName.inventory.bin_added.v1": "Stock: bin added",
   "portal.audit.eventName.inventory.bin_archived.v1": "Stock: bin archived",
   "errors.inventory.warehouse_name_invalid": "A store needs a name of at most 100 characters.",
-  "errors.inventory.warehouse_kind_unknown": "A store is central, a site store or a workshop store.",
+  "errors.inventory.warehouse_kind_unknown": "A store is central, a site store, a workshop store or a quarantine store.",
   "errors.inventory.site_not_found": "Choose a site of the company that is in use.",
   "errors.inventory.site_forbidden": "You do not manage the stores of this site.",
   "errors.inventory.warehouse_name_taken": "Another store of the company already has this name.",
@@ -3746,5 +3746,13 @@
   "errors.inventory.issue_not_found": "No such issue from this store.",
   "errors.inventory.return_lines_invalid": "A return has 1 to 100 lines.",
   "errors.inventory.return_line_invalid": "Choose a line of the issue and a quantity of more than zero; for an item followed by serial number name each piece of that line once, for others none.",
-  "errors.inventory.return_too_much": "More would come back than is still out on this issue."
+  "errors.inventory.return_too_much": "More would come back than is still out on this issue.",
+  "portal.stores.kind.quarantine": "Quarantine store",
+  "portal.audit.eventName.inventory.worn_parts_taken.v1": "Stock: worn parts put in quarantine",
+  "portal.audit.record.worn_parts": "Worn parts",
+  "errors.inventory.quarantine_kind_fixed": "A quarantine store stays one, and no other store becomes one.",
+  "errors.inventory.store_is_quarantine": "A quarantine store takes worn parts only: nothing is received into it or issued from it.",
+  "errors.inventory.worn_lines_invalid": "Give 1 to 100 worn parts, each to refurbish or to scrap.",
+  "errors.inventory.worn_origin_invalid": "Name the work order or the machine of the company the parts came off, and a note of at most 500 characters.",
+  "errors.inventory.worn_parts_need_quarantine": "Worn parts go to a quarantine store."
 }

@@ -35,10 +35,24 @@ public sealed class StockAccess(IWarehouseStore stores, ICallerAccess caller)
     public static readonly Error IssueForbidden = Error.Forbidden("inventory.issue_forbidden", "You do not issue parts from this store.");
 
     public Task<Result<Warehouse>> IssuingAsync(WarehouseId id, CancellationToken cancellationToken) =>
-        ActiveAsync(id, (InventoryPermissions.StockIssue, IssueForbidden), cancellationToken);
+        UsableAsync(id, (InventoryPermissions.StockIssue, IssueForbidden), cancellationToken);
+
+    /// <summary>A quarantine store, for those who issue: they take the worn parts back.</summary>
+    public async Task<Result<Warehouse>> QuarantiningAsync(WarehouseId id, CancellationToken cancellationToken)
+    {
+        var store = await ActiveAsync(id, (InventoryPermissions.StockIssue, IssueForbidden), cancellationToken).ConfigureAwait(false);
+        return store.IsSuccess && store.Value.Kind != WarehouseKind.Quarantine ? Warehouse.NotQuarantine : store;
+    }
 
     public Task<Result<Warehouse>> ReceivingAsync(WarehouseId id, CancellationToken cancellationToken) =>
-        ActiveAsync(id, (InventoryPermissions.StockReceive, ReceiveForbidden), cancellationToken);
+        UsableAsync(id, (InventoryPermissions.StockReceive, ReceiveForbidden), cancellationToken);
+
+    /// <summary>An active store whose stock is for use: a quarantine store's is not.</summary>
+    private async Task<Result<Warehouse>> UsableAsync(WarehouseId id, (string Permission, Error Refusal) needs, CancellationToken cancellationToken)
+    {
+        var store = await ActiveAsync(id, needs, cancellationToken).ConfigureAwait(false);
+        return store.IsSuccess && store.Value.Kind == WarehouseKind.Quarantine ? Warehouse.IsQuarantine : store;
+    }
 
     /// <summary>A store the caller sees, may act on with <paramref name="needs"/>, and that is not archived.</summary>
     private async Task<Result<Warehouse>> ActiveAsync(WarehouseId id, (string Permission, Error Refusal) needs, CancellationToken cancellationToken)

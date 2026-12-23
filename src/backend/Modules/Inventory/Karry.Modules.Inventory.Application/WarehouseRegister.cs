@@ -145,6 +145,6 @@ public sealed class WarehouseRegister(IWarehouseStore stores, WarehouseAccess ac
     {
         var several = await access.SeveralStoresAsync(cancellationToken).ConfigureAwait(false);
         var active = await stores.ListAsync(includeArchived: false, cancellationToken).ConfigureAwait(false);
-        return StorePlan.Allows(several, kind, active.Any(other => other.SiteId == siteId && other.Id != except));
+        return StorePlan.Allows(several, kind, active.Any(other => other.SiteId == siteId && other.Id != except && other.Kind != WarehouseKind.Quarantine));
     }
 }

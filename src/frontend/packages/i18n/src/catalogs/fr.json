@@ -265,7 +265,7 @@
   "portal.audit.eventName.inventory.bin_added.v1": "Stock : emplacement ajouté",
   "portal.audit.eventName.inventory.bin_archived.v1": "Stock : emplacement archivé",
   "errors.inventory.warehouse_name_invalid": "Un magasin a un nom de 100 caractères au plus.",
-  "errors.inventory.warehouse_kind_unknown": "Un magasin est général, de site ou d’atelier.",
+  "errors.inventory.warehouse_kind_unknown": "Un magasin est général, de site, d’atelier ou de quarantaine.",
   "errors.inventory.site_not_found": "Choisissez un site de l’entreprise en service.",
   "errors.inventory.site_forbidden": "Vous ne gérez pas les magasins de ce site.",
   "errors.inventory.warehouse_name_taken": "Un autre magasin de l’entreprise porte déjà ce nom.",
@@ -3746,5 +3746,13 @@
   "errors.inventory.issue_not_found": "Cette sortie n'existe pas dans ce magasin.",
   "errors.inventory.return_lines_invalid": "Un retour a de 1 à 100 lignes.",
   "errors.inventory.return_line_invalid": "Choisissez une ligne de la sortie et une quantité supérieure à zéro ; pour un article suivi par numéro de série, nommez une fois chaque pièce de cette ligne, sinon aucune.",
-  "errors.inventory.return_too_much": "Il reviendrait plus que ce qui est encore dehors sur cette sortie."
+  "errors.inventory.return_too_much": "Il reviendrait plus que ce qui est encore dehors sur cette sortie.",
+  "portal.stores.kind.quarantine": "Magasin de quarantaine",
+  "portal.audit.eventName.inventory.worn_parts_taken.v1": "Stock : pièces usées mises en quarantaine",
+  "portal.audit.record.worn_parts": "Pièces usées",
+  "errors.inventory.quarantine_kind_fixed": "Un magasin de quarantaine le reste, et aucun autre ne le devient.",
+  "errors.inventory.store_is_quarantine": "Un magasin de quarantaine ne prend que des pièces usées : rien n’y est réceptionné ni sorti.",
+  "errors.inventory.worn_lines_invalid": "Donnez 1 à 100 pièces usées, chacune à remettre en état ou à mettre au rebut.",
+  "errors.inventory.worn_origin_invalid": "Indiquez l’ordre de travail ou la machine de la société d’où viennent les pièces, et une note de 500 caractères au plus.",
+  "errors.inventory.worn_parts_need_quarantine": "Les pièces usées vont dans un magasin de quarantaine."
 }

@@ -19,6 +19,7 @@ internal static class StockMapping
         modelBuilder.Entity<OpeningBalance>(MapOpening);
         modelBuilder.Entity<StockIssue>(MapIssue);
         modelBuilder.Entity<StockReturn>(MapReturn);
+        modelBuilder.Entity<WornParts>(MapWorn);
         modelBuilder.Entity<Bin>(MapBin);
         modelBuilder.Entity<StockPlacement>(MapPlacement);
         modelBuilder.Entity<StockLot>(MapLot);
@@ -124,6 +125,20 @@ internal static class StockMapping
         returned.Ignore(r => r.Total);
         returned.Ignore(r => r.DomainEvents);
         returned.Ignore(r => r.AggregateKey);
+    }
+
+    private static void MapWorn(EntityTypeBuilder<WornParts> worn)
+    {
+        worn.ToTable("worn_parts");
+        worn.HasKey(w => w.Id);
+        worn.Property(w => w.Id).HasConversion(id => id.Value, value => new WornPartsId(value)).ValueGeneratedNever();
+        worn.Property(w => w.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        worn.Property(w => w.Currency).HasMaxLength(3);
+        worn.Property(w => w.Note).HasMaxLength(WornOrigin.NoteMaxLength);
+        worn.Property(w => w.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<WornLine>>(), Comparer<IReadOnlyList<WornLine>>());
+        worn.HasIndex(w => new { w.TenantId, w.WarehouseId, w.TakenAt });
+        worn.Ignore(w => w.DomainEvents);
+        worn.Ignore(w => w.AggregateKey);
     }
 
     private static void MapBin(EntityTypeBuilder<Bin> bin)

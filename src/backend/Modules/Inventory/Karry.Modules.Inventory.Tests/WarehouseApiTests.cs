@@ -77,6 +77,33 @@ public sealed class WarehouseApiTests(InventoryHost host) : IClassFixture<Invent
     }
 
     [Fact]
+    public async Task A_quarantine_store_does_not_count_against_the_one_store_of_a_site()
+    {
+        var admin = await TenantAsync();
+        host.OneStorePlan.Add(admin.Tenant);
+        var site = host.Sites.Add();
+
+        var quarantine = await CreatedAsync(admin, New(site, "Quarantaine", "quarantine"));
+        await CreatedAsync(admin, New(site, "Magasin", "site"));
+        (await CodeAsync(admin, New(site, "Atelier", "workshop"))).Should().Be((HttpStatusCode.Forbidden, "inventory.one_store_per_site"));
+        await SendAsync(HttpMethod.Post, Store(quarantine, "/archive"), admin);
+
+        (await SendAsync(HttpMethod.Post, Store(quarantine, "/restore"), admin)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task A_quarantine_store_stays_one_and_no_other_becomes_one()
+    {
+        var admin = await TenantAsync();
+        var site = host.Sites.Add();
+        var (quarantine, store) = (await CreatedAsync(admin, New(site, "Quarantaine", "quarantine")), await CreatedAsync(admin, New(site, "Magasin", "site")));
+
+        (await ChangeAsync(admin, quarantine, new { name = "Quarantaine", kind = "site" })).Should().Be(HttpStatusCode.Conflict);
+        (await ChangeAsync(admin, store, new { name = "Magasin", kind = "quarantine" })).Should().Be(HttpStatusCode.Conflict);
+        (await ChangeAsync(admin, quarantine, new { name = "Pièces usées", kind = "quarantine" })).Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task A_site_manager_keeps_and_sees_the_stores_of_their_site_only()
     {
         var admin = await TenantAsync();

@@ -58,8 +58,16 @@ time stock can go wrong by going below zero or by leaving value on an empty shel
    - by whoever may issue from the store (`inventory.stock.issue`; there is no permission of its own).
    Maintenance is told through the same `IStockIssueSubscriber`, under the return's own id and below zero, so the cost of
    the work order goes down by it. Another store than the one of the issue is a transfer (P5.5).
-   Worn parts (slice 4b) go to a store of the new kind `quarantine`, at value 0, with a condition (refurbish or scrap);
-   that kind does not count against the one-store-per-site limit.
+   **Worn parts** (slice 4b) are not a return: what comes off the machine is the old part, not the one issued. It has
+   another serial number, it does not lower what is still out on an issue, and Maintenance is not told. So they are a
+   document of their own (`worn_parts`, append-only):
+   - of a work order or a machine of the company, whatever its state: worn parts come in late;
+   - at value 0, each line to `refurbish` or to `scrap`, its lot or serial numbers given as for goods received;
+   - into a store of the kind `quarantine` only (`inventory.worn_parts_need_quarantine`), by whoever may issue there.
+   A person adds a quarantine store like another (this changes ADR-0056 §3, where the system made it). It takes nothing
+   else: receipts, opening balances and issues are refused (`inventory.store_is_quarantine`). It does not count against
+   the one store of a site, so a store never changes to or from this kind (`inventory.quarantine_kind_fixed`): that
+   would go round the limit, and put parts worth nothing on the shelf. Nothing leaves it yet (C-55).
 8. **Adjustments** (slice 5) follow the opening-balance pattern: submitted with a reason and signed lines (plus and
    minus), approved by a different person who holds `inventory.stock.approve-adjustment`; on approval the minus lines
    are counted again and, if the stock moved meanwhile, it is refused (`inventory.adjustment_changed`).

@@ -47,6 +47,9 @@ public interface IStockStore
     /// <summary>What already came back of an issue.</summary>
     Task<IReadOnlyList<StockReturn>> ReturnsOfAsync(StockIssueId issue, CancellationToken cancellationToken);
 
+    /// <summary>The worn parts taken into the store, newest first.</summary>
+    Task<IReadOnlyList<WornParts>> WornPartsAsync(WarehouseId store, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<OpeningBalance>> OpeningsAsync(WarehouseId store, CancellationToken cancellationToken);
 
     /// <summary>An opening balance, tracked so that a decision changes it.</summary>
@@ -57,6 +60,8 @@ public interface IStockStore
     void Add(StockIssue issue);
 
     void Add(StockReturn returned);
+
+    void Add(WornParts worn);
 
     void Add(OpeningBalance opening);
 

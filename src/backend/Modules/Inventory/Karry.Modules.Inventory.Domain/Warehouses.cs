@@ -20,6 +20,9 @@ public enum WarehouseKind
     Site = 2,
 
     Workshop = 3,
+
+    /// <summary>Where worn parts wait to be refurbished or scrapped: it takes nothing else (ADR-0058 §7).</summary>
+    Quarantine = 4,
 }
 
 public enum WarehouseStatus
@@ -44,7 +47,7 @@ public sealed record WarehouseSheet
 
     public static readonly Error NameInvalid = Error.Validation("inventory.warehouse_name_invalid", "A store needs a name of at most 100 characters.");
 
-    public static readonly Error KindUnknown = Error.Validation("inventory.warehouse_kind_unknown", "A store is central, a site store or a workshop store.");
+    public static readonly Error KindUnknown = Error.Validation("inventory.warehouse_kind_unknown", "A store is central, a site store, a workshop store or a quarantine store.");
 
     public static Result<WarehouseSheet> Of(string? name, string? kind)
     {
@@ -66,6 +69,7 @@ public static class WarehouseKinds
         "central" => WarehouseKind.Central,
         "site" => WarehouseKind.Site,
         "workshop" => WarehouseKind.Workshop,
+        "quarantine" => WarehouseKind.Quarantine,
         _ => null,
     };
 
@@ -74,6 +78,7 @@ public static class WarehouseKinds
         WarehouseKind.Central => "central",
         WarehouseKind.Site => "site",
         WarehouseKind.Workshop => "workshop",
+        WarehouseKind.Quarantine => "quarantine",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown store kind."),
     };
 }
@@ -101,6 +106,12 @@ public sealed record WarehouseRestored(Guid WarehouseId, string Name, string? Ac
 public sealed partial class Warehouse : AggregateRoot<WarehouseId>, ITenantOwned
 {
     public static readonly Error IsArchived = Error.Conflict("inventory.warehouse_archived", "An archived store keeps its details; restore it first.");
+
+    public static readonly Error QuarantineFixed = Error.Conflict("inventory.quarantine_kind_fixed", "A quarantine store stays one, and no other store becomes one.");
+
+    public static readonly Error IsQuarantine = Error.Conflict("inventory.store_is_quarantine", "A quarantine store takes worn parts only: nothing is received into it or issued from it.");
+
+    public static readonly Error NotQuarantine = Error.Conflict("inventory.worn_parts_need_quarantine", "Worn parts go to a quarantine store.");
 
     private Warehouse(WarehouseId id, WarehousePlace place, DateTimeOffset at)
         : base(id)
@@ -165,6 +176,11 @@ public sealed partial class Warehouse : AggregateRoot<WarehouseId>, ITenantOwned
         if (sheet == before)
         {
             return false;
+        }
+
+        if ((sheet.Kind == WarehouseKind.Quarantine) != (before.Kind == WarehouseKind.Quarantine))
+        {
+            return QuarantineFixed;
         }
 
         Take(sheet);

@@ -265,7 +265,7 @@
   "portal.audit.eventName.inventory.bin_added.v1": "المخزون: إضافة موقع",
   "portal.audit.eventName.inventory.bin_archived.v1": "المخزون: أرشفة موقع",
   "errors.inventory.warehouse_name_invalid": "للمخزن اسم من 100 حرف على الأكثر.",
-  "errors.inventory.warehouse_kind_unknown": "المخزن إما مركزي أو مخزن موقع أو مخزن ورشة.",
+  "errors.inventory.warehouse_kind_unknown": "المخزن إما مركزي أو مخزن موقع أو مخزن ورشة أو مخزن حجر.",
   "errors.inventory.site_not_found": "اختر موقعًا قيد الاستعمال من مواقع الشركة.",
   "errors.inventory.site_forbidden": "لا تدير مخازن هذا الموقع.",
   "errors.inventory.warehouse_name_taken": "يحمل مخزن آخر في الشركة هذا الاسم.",
@@ -3746,5 +3746,13 @@
   "errors.inventory.issue_not_found": "لا يوجد صرف كهذا من هذا المستودع.",
   "errors.inventory.return_lines_invalid": "يحتوي الإرجاع على 1 إلى 100 سطر.",
   "errors.inventory.return_line_invalid": "اختر سطرًا من الصرف وكمية أكبر من الصفر؛ وللصنف المتابَع بالرقم التسلسلي اذكر كل قطعة من ذلك السطر مرة واحدة، ولا شيء لغيره.",
-  "errors.inventory.return_too_much": "سيعود أكثر مما بقي خارج المخزون من هذا الصرف."
+  "errors.inventory.return_too_much": "سيعود أكثر مما بقي خارج المخزون من هذا الصرف.",
+  "portal.stores.kind.quarantine": "مخزن الحجر",
+  "portal.audit.eventName.inventory.worn_parts_taken.v1": "المخزون: قطع مستعملة وُضعت في الحجر",
+  "portal.audit.record.worn_parts": "قطع مستعملة",
+  "errors.inventory.quarantine_kind_fixed": "مخزن الحجر يبقى كذلك، ولا يتحول إليه أي مخزن آخر.",
+  "errors.inventory.store_is_quarantine": "مخزن الحجر لا يقبل إلا القطع المستعملة: لا يُستلم فيه شيء ولا يُصرف منه.",
+  "errors.inventory.worn_lines_invalid": "أدخل من 1 إلى 100 قطعة مستعملة، كل منها للتجديد أو للإتلاف.",
+  "errors.inventory.worn_origin_invalid": "حدّد أمر العمل أو آلة الشركة التي نُزعت منها القطع، وملاحظة لا تتجاوز 500 حرف.",
+  "errors.inventory.worn_parts_need_quarantine": "تُوضع القطع المستعملة في مخزن الحجر."
 }
