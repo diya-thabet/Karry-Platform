@@ -5,7 +5,7 @@ import { Button, EmptyState, PageHeader, PageSkeleton } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
-import { InventoryFeature, StockReadPermission, StockReceivePermission, takesGoods } from "./api";
+import { InventoryFeature, StockIssuePermission, StockReadPermission, StockReceivePermission, takesGoods } from "./api";
 import { useStock, useStore } from "./stockApi";
 import { StockTable } from "./StockTable";
 
@@ -30,6 +30,14 @@ export function StoreStockPage({ storeId }: { storeId: string }) {
                   <Button asChild variant="secondary">
                     <Link to="/stock/stores/$storeId/openings" params={{ storeId }}>{t("portal.openings.open")}</Link>
                   </Button>
+                  <Button asChild variant="secondary">
+                    <Link to="/stock/stores/$storeId/issues" params={{ storeId }}>{t("portal.issues.open")}</Link>
+                  </Button>
+                  {can(StockIssuePermission) && takesGoods(store.data) && (
+                    <Button asChild variant="secondary">
+                      <Link to="/stock/stores/$storeId/issue" params={{ storeId }}>{t("portal.issues.new")}</Link>
+                    </Button>
+                  )}
                   {can(StockReceivePermission) && takesGoods(store.data) && (
                     <Button asChild>
                       <Link to="/stock/stores/$storeId/receive" params={{ storeId }}>{t("portal.receive.open")}</Link>

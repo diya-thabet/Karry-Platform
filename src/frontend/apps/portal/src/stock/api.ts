@@ -10,6 +10,10 @@ export type ItemInput = components["schemas"]["ItemInput"];
 export type StockRow = components["schemas"]["StockResponse"];
 export type Bin = components["schemas"]["BinResponse"];
 export type Opening = components["schemas"]["OpeningResponse"];
+export type Issue = components["schemas"]["StockIssueResponse"];
+export type IssueInput = components["schemas"]["StockIssueRequest"];
+export type StockReturn = components["schemas"]["StockReturnResponse"];
+export type ReturnLineInput = components["schemas"]["ReturnLineInput"];
 export type ReceiptInput = components["schemas"]["ReceiptInput"];
 export type ReceiptLineInput = components["schemas"]["ReceiptLineInput"];
 
@@ -19,6 +23,7 @@ export const StoresManagePermission = "inventory.stores.manage";
 
 export const StockReadPermission = "inventory.stock.read";
 export const StockReceivePermission = "inventory.stock.receive";
+export const StockIssuePermission = "inventory.stock.issue";
 export const StockApproveOpeningPermission = "inventory.stock.approve-opening";
 
 export const ItemsReadPermission = "inventory.items.read";
