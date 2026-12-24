@@ -13,7 +13,7 @@ using Npgsql;
 
 namespace Karry.Modules.Inventory.Tests;
 
-/// <summary>A store tablet as the app is: an issue signed by two people goes in a sync command, handled in the upload's transaction as the Sync module does.</summary>
+/// <summary>A store tablet as the app is: an issue signed by two people, or a delivery signed by one, goes in a sync command, handled in the upload's transaction as the Sync module does.</summary>
 public sealed class StoreTablet
 {
     private static long sequence;
@@ -45,6 +45,17 @@ public sealed class StoreTablet
         ["at"] = Now(),
     };
 
+    /// <summary>Goods the storekeeper signs for: no price anywhere.</summary>
+    public JsonObject Delivery(params JsonObject[] lines) => new()
+    {
+        ["deliveryId"] = Guid.CreateVersion7().ToString(),
+        ["warehouseId"] = store.Store.ToString(),
+        ["supplier"] = "Comptoir du Sud",
+        ["reference"] = "BL-77",
+        ["lines"] = new JsonArray([.. lines]),
+        ["at"] = Now(),
+    };
+
     public static JsonObject Line(Guid item, decimal quantity, params string[] serials)
     {
         var line = new JsonObject { ["itemId"] = item.ToString(), ["quantity"] = quantity };
@@ -67,6 +78,15 @@ public sealed class StoreTablet
             ["coSignature"] = new JsonObject { ["envelope"] = second, ["deviceSignature"] = device.SignEnvelope(second) },
         };
     }
+
+    /// <summary>The payload of a record one person signs.</summary>
+    public JsonObject SinglePayloadOf(JsonObject record)
+    {
+        var envelope = Envelope(record, Issuer);
+        return new JsonObject { ["record"] = record.DeepClone(), ["envelope"] = envelope, ["deviceSignature"] = device.SignEnvelope(envelope) };
+    }
+
+    public Task<HandlerOutcome> DeliverAsync(JsonObject record) => UploadAsync(SinglePayloadOf(record));
 
     public Task<HandlerOutcome> SendAsync(JsonObject record) => UploadAsync(PayloadOf(record));
 
@@ -101,13 +121,17 @@ public sealed class StoreTablet
         // A scope per command, as the Sync module has.
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(store.Company));
-        var handler = scope.ServiceProvider.GetRequiredService<RecordSignedIssue>();
+        ISyncCommandHandler handler = IsDelivery(payload["record"])
+            ? scope.ServiceProvider.GetRequiredService<RecordSignedDelivery>()
+            : scope.ServiceProvider.GetRequiredService<RecordSignedIssue>();
         using var document = JsonDocument.Parse(payload.ToJsonString());
         var now = DateTimeOffset.UtcNow;
         var command = new VerifiedCommand(
             Guid.CreateVersion7(), device.Id, device.Site, Interlocked.Increment(ref sequence), handler.Type, document.RootElement.Clone(), now, now, 0, payload.ToJsonString());
         return await handler.HandleAsync(command, transaction, TestContext.Current.CancellationToken);
     }
+
+    private static bool IsDelivery(JsonNode? record) => record is JsonObject json && json.ContainsKey("deliveryId");
 
     private JsonObject Envelope(JsonObject record, Guid signer)
     {
@@ -116,8 +140,8 @@ public sealed class StoreTablet
         {
             ["v"] = 1,
             ["envelopeId"] = Guid.CreateVersion7().ToString(),
-            ["recordType"] = SignedIssueRecord.Type,
-            ["recordId"] = record["issueId"]!.GetValue<string>(),
+            ["recordType"] = IsDelivery(record) ? SignedDeliveryRecord.Type : SignedIssueRecord.Type,
+            ["recordId"] = (record["deliveryId"] ?? record["issueId"])!.GetValue<string>(),
             ["recordVersion"] = 1,
             ["payloadHash"] = SignatureEnvelopes.PayloadHash(document.RootElement),
             ["signer"] = new JsonObject { ["userId"] = signer.ToString(), ["role"] = "storekeeper", ["deviceId"] = device.Id.ToString() },

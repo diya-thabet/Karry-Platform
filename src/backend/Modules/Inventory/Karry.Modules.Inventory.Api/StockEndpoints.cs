@@ -207,6 +207,9 @@ public sealed record GoodsReceiptResponse : ISiteScoped
 
     public required ReceiptHeader Header { get; init; }
 
+    /// <summary>The delivery signed on the store tablet that this posts; null for one typed in the portal.</summary>
+    public Guid? SignedDeliveryId { get; init; }
+
     public required IReadOnlyList<GoodsReceiptLineResponse> Lines { get; init; }
 
     [Sensitive(StockRules.CostField)]
@@ -226,6 +229,7 @@ public sealed record GoodsReceiptResponse : ISiteScoped
             Id = receipt.Id.Value,
             Number = receipt.Number.ToString(),
             Header = receipt.Header,
+            SignedDeliveryId = receipt.SignedDeliveryId?.Value,
             Lines = [.. receipt.Lines.Select(line => GoodsReceiptLineResponse.Of(line, siteId))],
             Total = receipt.Total,
             Currency = receipt.Currency,

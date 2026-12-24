@@ -7739,6 +7739,207 @@
         }
       }
     },
+    "/api/v1/inventory/warehouses/{warehouseId}/signed-deliveries": {
+      "get": {
+        "tags": [
+          "SignedDeliveryEndpoints"
+        ],
+        "operationId": "ListSignedDeliveries",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedDeliveryListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/warehouses/{warehouseId}/signed-deliveries/{signedDeliveryId}/post": {
+      "post": {
+        "tags": [
+          "SignedDeliveryEndpoints"
+        ],
+        "operationId": "PostSignedDelivery",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "signedDeliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceDeliveryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedDeliveryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/warehouses/{warehouseId}/signed-deliveries/{signedDeliveryId}/close": {
+      "post": {
+        "tags": [
+          "SignedDeliveryEndpoints"
+        ],
+        "operationId": "CloseSignedDelivery",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "signedDeliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedDeliveryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/component-types": {
       "get": {
         "tags": [
@@ -23290,6 +23491,53 @@
         },
         "description": "What a site manager decides: `approve` or `decline`, and a note (a decline needs one)."
       },
+      "DeliveryLinePrice": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The signed line's place in the delivery, from 0.",
+            "format": "int32"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "description": "The price of one unit, or of one pack, as the line was counted.",
+            "format": "double"
+          },
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serials": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "What the office says of one signed line: its price, and which pieces came and where they are, all together."
+      },
       "DeliveryListResponse": {
         "required": [
           "items"
@@ -25173,6 +25421,14 @@
           },
           "header": {
             "$ref": "#/components/schemas/ReceiptHeader"
+          },
+          "signedDeliveryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The delivery signed on the store tablet that this posts; null for one typed in the portal.",
+            "format": "uuid"
           },
           "lines": {
             "type": "array",
@@ -29780,6 +30036,21 @@
         },
         "description": "A blob the tablet wants to upload: its SHA-256 (64 lowercase hex characters), size in bytes and media type."
       },
+      "PriceDeliveryRequest": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DeliveryLinePrice"
+            }
+          }
+        },
+        "description": "The prices of a signed delivery, one for each of its lines."
+      },
       "PriceDraft": {
         "type": "object",
         "properties": {
@@ -32491,6 +32762,110 @@
           }
         },
         "description": "A shift: \"HH:mm\" on the site's clock (an end not after the start is the next day), days \"mon\"..\"sun\"."
+      },
+      "SignedDeliveryListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignedDeliveryResponse"
+            }
+          }
+        }
+      },
+      "SignedDeliveryResponse": {
+        "required": [
+          "id",
+          "status",
+          "supplier",
+          "reference",
+          "lines",
+          "flags",
+          "signedAt",
+          "signer",
+          "samePaper"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "`open` (it waits for its prices), `posted` or `closed`."
+          },
+          "supplier": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueLineInput"
+            },
+            "description": "As they were signed; a price names a line by its place here, from 0."
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "signer": {
+            "$ref": "#/components/schemas/IssueSignerResponse"
+          },
+          "samePaper": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "While it waits: the numbers of the store's receipts of the same supplier and paper, maybe the same goods."
+          },
+          "settledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "settledBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "receiptId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "closedFor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "Goods as they were signed for, and how the delivery was settled. The prices are on the receipt."
       },
       "SiteAssignmentResponse": {
         "required": [
@@ -36650,6 +37025,9 @@
     },
     {
       "name": "UnpostedIssueEndpoints"
+    },
+    {
+      "name": "SignedDeliveryEndpoints"
     },
     {
       "name": "ComponentEndpoints"

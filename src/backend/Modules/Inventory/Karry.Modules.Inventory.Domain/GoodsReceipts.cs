@@ -61,6 +61,14 @@ public sealed record ReceiptHeader
         return tidy.Note is { Length: > NoteMaxLength } ? NoteInvalid : tidy;
     }
 
+    /// <summary>Whether this is the same supplier and paper, however they are typed.</summary>
+    public bool IsSamePaperAs(DeliveryPaper paper)
+    {
+        ArgumentNullException.ThrowIfNull(paper);
+        return string.Equals(Supplier.Trim(), paper.Supplier.Trim(), StringComparison.OrdinalIgnoreCase)
+            && string.Equals(Reference.Trim(), paper.Reference.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string Trimmed(string? text) => (text ?? string.Empty).Trim();
 
     private static bool Fits(string text, int most) => text.Length > 0 && text.Length <= most;
@@ -70,6 +78,12 @@ public sealed record ReceiptHeader
 public readonly record struct ReceiptNumber(int Year, int Sequence)
 {
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"GR-{Year}-{Sequence:0000}");
+}
+
+/// <summary>What a receipt posts, when it is not one typed in the portal: an approved opening balance, or a delivery signed on the store tablet.</summary>
+public sealed record ReceiptOrigin(Guid? OpeningId = null, SignedDeliveryId? SignedDeliveryId = null)
+{
+    public static readonly ReceiptOrigin Portal = new();
 }
 
 /// <summary>What a receipt says, once its lines are checked.</summary>
@@ -85,6 +99,9 @@ public sealed record ReceiptContent
 
     /// <summary>The approved opening balance this receipt posts, if it is one.</summary>
     public Guid? OpeningId { get; init; }
+
+    /// <summary>The delivery signed on the store tablet this receipt posts, if it is one.</summary>
+    public Guid? SignedDeliveryId { get; init; }
 }
 
 [EventType("inventory.goods_received.v1")]
@@ -121,6 +138,8 @@ public sealed class GoodsReceipt : AggregateRoot<GoodsReceiptId>, ITenantOwned
 
     public Guid? OpeningId { get; private set; }
 
+    public SignedDeliveryId? SignedDeliveryId { get; private set; }
+
     public DateTimeOffset PostedAt { get; private set; }
 
     public string? PostedBy { get; private set; }
@@ -145,6 +164,7 @@ public sealed class GoodsReceipt : AggregateRoot<GoodsReceiptId>, ITenantOwned
             Header = content.Header,
             Lines = content.Lines,
             OpeningId = content.OpeningId,
+            SignedDeliveryId = content.SignedDeliveryId is { } delivery ? new SignedDeliveryId(delivery) : null,
             PostedAt = at,
             PostedBy = actor,
         };

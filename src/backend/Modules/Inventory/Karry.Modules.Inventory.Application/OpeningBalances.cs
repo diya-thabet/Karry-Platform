@@ -122,7 +122,7 @@ public sealed class OpeningBalances(IStockStore stock, ReceiptPoster poster, Sto
             Reference = $"OB-{opening.Id.Value.ToString("N")[^12..]}",
             ReceivedOn = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime),
         };
-        var receipt = await poster.PostAsync(store, header, (opening.Lines, opening.Id.Value), cancellationToken).ConfigureAwait(false);
+        var receipt = await poster.PostAsync(store, header, (opening.Lines, new ReceiptOrigin(opening.Id.Value)), cancellationToken).ConfigureAwait(false);
         if (!receipt.IsSuccess)
         {
             return receipt.Error;

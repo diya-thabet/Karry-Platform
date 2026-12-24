@@ -50,7 +50,7 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-57 | What was off about a signed issue (its flags) is on no screen once the issue is posted: only those that wait show them | With the reviews of stock (P5.6), or when the owner asks |
 | C-43 | Printed labels (machines and items) have Latin letters only: an Arabic or N’Ko name prints as question marks (ADR-0056 §11) | Embed a font in the label sheets, before an Arabic-speaking pilot prints |
 | C-44 | Stock movements made in the portal are not signed on a device (ADR-0057 §9) | The store tablet (P5.4) |
-| C-45 | A receipt has no photos and does not close a procurement alert (INV-04 AC1, AC3) | With replenishment (P5.8) |
+| C-45 | A receipt, or a delivery signed on the tablet, has no photos and does not close a procurement alert (INV-04 AC1, AC3) | With replenishment (P5.8) |
 | C-49 | Only a tenant administrator holds `imports.files.manage`, so a storekeeper cannot use the Excel path to submit an opening balance although INV-03 has the storekeeper submit | The owner decides on the roles matrix whether storekeepers import |
 | C-47 | A serial number typed in Maintenance and the same one in stock could be spelled differently: compared without blanks and in capitals (ADR-0058 §11) | Closed in P5.3 slice 7c |
 | C-48 | Opening balances per bin (INV-03 AC1): done with the bins in P5.2 slice 4 (the sheet has a bin column) | Closed |

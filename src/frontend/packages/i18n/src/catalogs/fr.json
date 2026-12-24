@@ -3907,5 +3907,15 @@
   "portal.unposted.flag.RECEIVER_IS_ISSUER": "La même personne a remis et reçu les pièces.",
   "portal.unposted.flag.STORE_NOT_ON_SITE": "La tablette appartient à un autre site que le magasin.",
   "portal.unposted.flag.WORK_ORDER_CLOSED": "L’ordre de travail était déjà clos.",
-  "portal.unposted.flag.MACHINE_OUT_OF_SERVICE": "La machine est hors service."
+  "portal.unposted.flag.MACHINE_OUT_OF_SERVICE": "La machine est hors service.",
+  "portal.audit.eventName.inventory.delivery_signed.v1": "Stock : livraison signée sur tablette",
+  "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "Stock : livraison signée chiffrée et comptabilisée",
+  "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "Stock : livraison signée clôturée sans être comptabilisée",
+  "portal.audit.record.signed_delivery": "Livraison signée",
+  "errors.inventory.waiting_delivery_not_found": "Aucune livraison signée de ce type en attente dans ce magasin.",
+  "errors.inventory.waiting_delivery_not_open": "Cette livraison signée a déjà été réglée.",
+  "errors.inventory.waiting_delivery_signer": "Une livraison signée est clôturée par quelqu'un qui ne l'a pas signée.",
+  "errors.inventory.waiting_delivery_reason_invalid": "Donnez la raison, en 500 caractères au plus.",
+  "errors.inventory.waiting_delivery_lines_invalid": "Donnez le prix de chaque ligne de cette livraison, une fois chacune.",
+  "errors.inventory.waiting_delivery_forbidden": "Vous ne clôturez pas les livraisons signées de ce magasin."
 }

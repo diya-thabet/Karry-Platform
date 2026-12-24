@@ -209,7 +209,7 @@ public sealed class StockReceiving(IStockStore stock, IStockItemStore items, Rec
             return counted.Error;
         }
 
-        var receipt = await poster.PostAsync(store, header, (counted.Value, null), cancellationToken).ConfigureAwait(false);
+        var receipt = await poster.PostAsync(store, header, (counted.Value, ReceiptOrigin.Portal), cancellationToken).ConfigureAwait(false);
         if (!receipt.IsSuccess)
         {
             return receipt.Error;

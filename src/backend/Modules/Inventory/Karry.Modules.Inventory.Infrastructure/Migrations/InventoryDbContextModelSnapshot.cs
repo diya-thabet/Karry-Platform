@@ -195,6 +195,10 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sequence");
 
+                    b.Property<Guid?>("SignedDeliveryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signed_delivery_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -210,8 +214,15 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_goods_receipts");
 
+                    b.HasIndex("SignedDeliveryId")
+                        .HasDatabaseName("ix_goods_receipts_signed_delivery_id");
+
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_goods_receipts_tenant_id");
+
+                    b.HasIndex("TenantId", "SignedDeliveryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_goods_receipts_tenant_id_signed_delivery_id");
 
                     b.HasIndex("TenantId", "WarehouseId", "PostedAt")
                         .HasDatabaseName("ix_goods_receipts_tenant_id_warehouse_id_posted_at");
@@ -292,6 +303,93 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .HasDatabaseName("ix_opening_balances_tenant_id_warehouse_id_status");
 
                     b.ToTable("opening_balances", "inventory");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.SignedDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<Guid>("EnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("envelope_id");
+
+                    b.Property<string>("Flags")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("flags");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("RecordHash")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("record_hash");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("reference");
+
+                    b.Property<DateTimeOffset>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<Guid>("SignerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signer_id");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("Supplier")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("supplier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_signed_deliveries");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_signed_deliveries_tenant_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "SignedAt")
+                        .HasDatabaseName("ix_signed_deliveries_tenant_id_warehouse_id_signed_at");
+
+                    b.ToTable("signed_deliveries", "inventory");
                 });
 
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.SignedIssue", b =>
@@ -1007,6 +1105,57 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("unposted_issues", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.WaitingDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClosedFor")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("closed_for");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<Guid?>("ReceiptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receipt_id");
+
+                    b.Property<DateTimeOffset?>("SettledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("settled_at");
+
+                    b.Property<string>("SettledBy")
+                        .HasColumnType("text")
+                        .HasColumnName("settled_by");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_waiting_deliveries");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_waiting_deliveries_tenant_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "Status")
+                        .HasDatabaseName("ix_waiting_deliveries_tenant_id_warehouse_id_status");
+
+                    b.ToTable("waiting_deliveries", "inventory");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.Warehouse", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1133,6 +1282,15 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("worn_parts", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.GoodsReceipt", b =>
+                {
+                    b.HasOne("Karry.Modules.Inventory.Domain.SignedDelivery", null)
+                        .WithMany()
+                        .HasForeignKey("SignedDeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_goods_receipts_signed_deliveries_signed_delivery_id");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockIssue", b =>
                 {
                     b.HasOne("Karry.Modules.Inventory.Domain.SignedIssue", null)
@@ -1160,6 +1318,16 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_unposted_issues_signed_issues_id");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.WaitingDelivery", b =>
+                {
+                    b.HasOne("Karry.Modules.Inventory.Domain.SignedDelivery", null)
+                        .WithOne()
+                        .HasForeignKey("Karry.Modules.Inventory.Domain.WaitingDelivery", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_waiting_deliveries_signed_deliveries_id");
                 });
 #pragma warning restore 612, 618
         }

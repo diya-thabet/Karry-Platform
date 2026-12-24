@@ -20,6 +20,8 @@ internal static class StockMapping
         modelBuilder.Entity<StockIssue>(MapIssue);
         modelBuilder.Entity<SignedIssue>(SignedIssueMapping.MapSigned);
         modelBuilder.Entity<UnpostedIssue>(SignedIssueMapping.MapUnposted);
+        modelBuilder.Entity<SignedDelivery>(SignedDeliveryMapping.MapSigned);
+        modelBuilder.Entity<WaitingDelivery>(SignedDeliveryMapping.MapWaiting);
         modelBuilder.Entity<StockReturn>(MapReturn);
         modelBuilder.Entity<WornParts>(MapWorn);
         modelBuilder.Entity<StockAdjustment>(MapAdjustment);
@@ -73,6 +75,9 @@ internal static class StockMapping
         receipt.Property(r => r.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<ReceiptLine>>(), Comparer<IReadOnlyList<ReceiptLine>>());
         receipt.HasIndex(r => new { r.TenantId, r.Year, r.Sequence }).IsUnique();
         receipt.Property(r => r.OpeningId);
+        receipt.Property(r => r.SignedDeliveryId).HasConversion(id => id!.Value.Value, value => new SignedDeliveryId(value));
+        receipt.HasIndex(r => new { r.TenantId, r.SignedDeliveryId }).IsUnique();
+        receipt.HasOne<SignedDelivery>().WithMany().HasForeignKey(r => r.SignedDeliveryId).OnDelete(DeleteBehavior.Restrict);
         receipt.HasIndex(r => new { r.TenantId, r.WarehouseId, r.PostedAt });
         receipt.Ignore(r => r.Number);
         receipt.Ignore(r => r.Total);

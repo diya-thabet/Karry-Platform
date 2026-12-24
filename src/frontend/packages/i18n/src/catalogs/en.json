@@ -3907,5 +3907,15 @@
   "portal.unposted.flag.RECEIVER_IS_ISSUER": "The same person gave and took the parts.",
   "portal.unposted.flag.STORE_NOT_ON_SITE": "The tablet belongs to another site than the store.",
   "portal.unposted.flag.WORK_ORDER_CLOSED": "The work order was already closed.",
-  "portal.unposted.flag.MACHINE_OUT_OF_SERVICE": "The machine is out of service."
+  "portal.unposted.flag.MACHINE_OUT_OF_SERVICE": "The machine is out of service.",
+  "portal.audit.eventName.inventory.delivery_signed.v1": "Stock: delivery signed on a tablet",
+  "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "Stock: signed delivery priced and posted",
+  "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "Stock: signed delivery closed without posting",
+  "portal.audit.record.signed_delivery": "Signed delivery",
+  "errors.inventory.waiting_delivery_not_found": "No such signed delivery waiting in this store.",
+  "errors.inventory.waiting_delivery_not_open": "This signed delivery has already been settled.",
+  "errors.inventory.waiting_delivery_signer": "A signed delivery is closed by someone who did not sign it.",
+  "errors.inventory.waiting_delivery_reason_invalid": "Give the reason, in at most 500 characters.",
+  "errors.inventory.waiting_delivery_lines_invalid": "Give the price of every line of this delivery, each once.",
+  "errors.inventory.waiting_delivery_forbidden": "You do not close the signed deliveries of this store."
 }

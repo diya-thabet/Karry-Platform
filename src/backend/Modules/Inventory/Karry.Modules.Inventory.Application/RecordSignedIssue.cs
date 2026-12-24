@@ -35,7 +35,7 @@ public interface ISignedIssueStore
 /// Refused for good are only a wrong shape, an envelope bound to another record or that Trust refuses, a store the
 /// company does not have, and an ID used again with other content.
 /// </summary>
-public sealed class RecordSignedIssue(ISignedIssueStore issues, IWarehouseStore stores, IStockStore stock, IssuePosting posting, IssueEvidence evidence, TimeProvider clock) : ISyncCommandHandler
+public sealed class RecordSignedIssue(ISignedIssueStore issues, IWarehouseStore stores, IStockStore stock, IssuePosting posting, TabletEvidence evidence, TimeProvider clock) : ISyncCommandHandler
 {
     public const string Name = "inventory.issue.record.v1";
 
@@ -69,7 +69,7 @@ public sealed class RecordSignedIssue(ISignedIssueStore issues, IWarehouseStore 
             return StoreUnknown;
         }
 
-        if (await evidence.RecordAsync(command, transaction, signed.Payload, cancellationToken).ConfigureAwait(false) is { } refused)
+        if (await evidence.RecordAsync(command, transaction, [signed.Payload.First, signed.Payload.Second], cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
@@ -81,7 +81,7 @@ public sealed class RecordSignedIssue(ISignedIssueStore issues, IWarehouseStore 
 
     /// <summary>The same envelope over the same content; it is answered as it was the first time.</summary>
     private static bool IsSame(SignedIssue stored, Bound signed) =>
-        stored.IssuerEnvelopeId == signed.Signers.IssuerEnvelope && stored.RecordHash == HashOf(signed.Payload.First);
+        stored.IssuerEnvelopeId == signed.Signers.IssuerEnvelope && stored.RecordHash == signed.Payload.First.RecordHash();
 
     private static HandlerOutcome OutcomeOf(SignedIssue issue) =>
         issue.Flags.Count == 0 ? new HandlerOutcome.Accepted(issue.Id.Value) : new HandlerOutcome.Conflict(issue.Id.Value, issue.Flags);
@@ -100,23 +100,12 @@ public sealed class RecordSignedIssue(ISignedIssueStore issues, IWarehouseStore 
             return (null, problem == SignedPayloadProblem.EnvelopeMismatch ? EnvelopeMismatch : Invalid);
         }
 
-        var signers = new IssueSigners(SignerOf(signed.First), SignerOf(signed.Second), EnvelopeOf(signed.First), EnvelopeOf(signed.Second));
+        var signers = new IssueSigners(signed.First.SignerId(), signed.Second.SignerId(), signed.First.EnvelopeId(), signed.Second.EnvelopeId());
         return (new Bound(record, signed, signers), null);
     }
 
     private static SignedIssueRecord? RecordIn(JsonElement payload) =>
         payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("record", out var json) ? SignedIssueRecord.Read(json) : null;
-
-    // Read before Trust has judged the envelope: what is not an ID reads as empty, and Trust then refuses the envelope.
-    private static Guid EnvelopeOf(SignedPayload payload) => IdIn(payload.Envelope, "envelopeId");
-
-    private static string? HashOf(SignedPayload payload) =>
-        payload.Envelope.TryGetProperty("payloadHash", out var hash) && hash.ValueKind == JsonValueKind.String ? hash.GetString() : null;
-
-    private static Guid SignerOf(SignedPayload payload) => payload.Envelope.TryGetProperty("signer", out var signer) ? IdIn(signer, "userId") : Guid.Empty;
-
-    private static Guid IdIn(JsonElement json, string member) =>
-        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(member, out var id) && id.ValueKind == JsonValueKind.String && Guid.TryParse(id.GetString(), out var parsed) ? parsed : Guid.Empty;
 
     /// <summary>Tries to post it, and keeps the signed issue either way; what a failed try had taken is forgotten first.</summary>
     private async Task<Result<SignedIssue>> KeepAsync(Warehouse store, Bound signed, (VerifiedCommand Command, IReadOnlyList<string> Off) arrived, CancellationToken cancellationToken)
@@ -130,7 +119,7 @@ public sealed class RecordSignedIssue(ISignedIssueStore issues, IWarehouseStore 
             flags.Add(SignedIssueFlags.NotPosted);
         }
 
-        var arrival = new SignedArrival(command.SiteId, command.DeviceId, command.CommandId, HashOf(signed.Payload.First)!);
+        var arrival = new SignedArrival(command.SiteId, command.DeviceId, command.CommandId, signed.Payload.First.RecordHash()!);
         var issue = SignedIssue.Keep(clock, (store.TenantId, id), content, new SignedEvidence(signed.Signers, arrival, flags));
         issues.Add(issue);
         if (!posted.IsSuccess)
