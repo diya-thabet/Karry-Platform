@@ -3907,5 +3907,15 @@
   "portal.unposted.flag.RECEIVER_IS_ISSUER": "Mɔgɔ kelen ye minɛnw di, ka u ta.",
   "portal.unposted.flag.STORE_NOT_ON_SITE": "Tabileti ni maagazɛn tɛ yɔrɔ kelen ta ye.",
   "portal.unposted.flag.WORK_ORDER_CLOSED": "Baara yamaruya tun datugura kaban.",
-  "portal.unposted.flag.MACHINE_OUT_OF_SERVICE": "Masin tɛ baara la tugun."
+  "portal.unposted.flag.MACHINE_OUT_OF_SERVICE": "Masin tɛ baara la tugun.",
+  "portal.audit.eventName.inventory.delivery_signed.v1": "Maagazɛn : fɛn sɔrɔli bolonɔ bilala tabilɛti kan",
+  "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "Maagazɛn : fɛn sɔrɔli bolonɔman sɔngɔ fɔra, a sɛbɛra",
+  "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "Maagazɛn : fɛn sɔrɔli bolonɔman datugura, a ma sɛbɛ",
+  "portal.audit.record.signed_delivery": "Fɛn sɔrɔli bolonɔman",
+  "errors.inventory.waiting_delivery_not_found": "Nin fɛn sɔrɔli bolonɔman tɛ nin maagazɛn na.",
+  "errors.inventory.waiting_delivery_not_open": "Nin fɛn sɔrɔli bolonɔman ɲanabɔra kaban.",
+  "errors.inventory.waiting_delivery_signer": "Mɔgɔ min ma bolonɔ bila a la, o le ye a datugu.",
+  "errors.inventory.waiting_delivery_reason_invalid": "A kun fɔ, a kana tɛmɛ sɛbɛden 500 kan.",
+  "errors.inventory.waiting_delivery_lines_invalid": "Nin fɛn sɔrɔli ligɲi bɛɛ sɔngɔ fɔ, kelen kelen siɲɛ kelen dɔrɔn.",
+  "errors.inventory.waiting_delivery_forbidden": "I tɛ se ka nin maagazɛn fɛn sɔrɔli bolonɔmanw datugu."
 }

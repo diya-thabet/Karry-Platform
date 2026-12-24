@@ -3907,5 +3907,15 @@
   "portal.unposted.flag.RECEIVER_IS_ISSUER": "الشخص نفسه سلّم القطع واستلمها.",
   "portal.unposted.flag.STORE_NOT_ON_SITE": "الجهاز اللوحي تابع لموقع غير موقع المخزن.",
   "portal.unposted.flag.WORK_ORDER_CLOSED": "كان أمر العمل مغلقًا.",
-  "portal.unposted.flag.MACHINE_OUT_OF_SERVICE": "الآلة خارج الخدمة."
+  "portal.unposted.flag.MACHINE_OUT_OF_SERVICE": "الآلة خارج الخدمة.",
+  "portal.audit.eventName.inventory.delivery_signed.v1": "المخزون: تسليم موقّع على الجهاز اللوحي",
+  "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "المخزون: تسليم موقّع حُدّدت أسعاره وسُجّل",
+  "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "المخزون: تسليم موقّع أُغلق دون تسجيل",
+  "portal.audit.record.signed_delivery": "تسليم موقّع",
+  "errors.inventory.waiting_delivery_not_found": "لا يوجد تسليم موقّع كهذا ينتظر في هذا المخزن.",
+  "errors.inventory.waiting_delivery_not_open": "سُوّي هذا التسليم الموقّع من قبل.",
+  "errors.inventory.waiting_delivery_signer": "يغلق التسليم الموقّع شخص لم يوقّعه.",
+  "errors.inventory.waiting_delivery_reason_invalid": "أدخل السبب، بما لا يتجاوز 500 حرف.",
+  "errors.inventory.waiting_delivery_lines_invalid": "أدخل سعر كل سطر من هذا التسليم، مرة واحدة لكل سطر.",
+  "errors.inventory.waiting_delivery_forbidden": "لا يحق لك إغلاق عمليات التسليم الموقّعة في هذا المخزن."
 }

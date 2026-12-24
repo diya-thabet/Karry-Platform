@@ -1636,6 +1636,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/signed-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListSignedDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/signed-deliveries/{signedDeliveryId}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PostSignedDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/signed-deliveries/{signedDeliveryId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseSignedDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -5394,6 +5442,23 @@ export interface components {
             decision: null | string;
             note: null | string;
         };
+        /** @description What the office says of one signed line: its price, and which pieces came and where they are, all together. */
+        DeliveryLinePrice: {
+            /**
+             * Format: int32
+             * @description The signed line's place in the delivery, from 0.
+             */
+            line?: number | string;
+            /**
+             * Format: double
+             * @description The price of one unit, or of one pack, as the line was counted.
+             */
+            unitPrice?: null | number | string;
+            /** Format: uuid */
+            binId?: null | string;
+            lot?: null | string;
+            serials?: null | string[];
+        };
         /** @description Newest first. */
         DeliveryListResponse: {
             items: components["schemas"]["DeliveryResponse"][];
@@ -5933,6 +5998,11 @@ export interface components {
             id: string;
             number: string;
             header: components["schemas"]["ReceiptHeader"];
+            /**
+             * Format: uuid
+             * @description The delivery signed on the store tablet that this posts; null for one typed in the portal.
+             */
+            signedDeliveryId?: null | string;
             lines: components["schemas"]["GoodsReceiptLineResponse"][];
             /**
              * Format: double
@@ -7203,6 +7273,10 @@ export interface components {
             size: number | string;
             contentType: null | string;
         };
+        /** @description The prices of a signed delivery, one for each of its lines. */
+        PriceDeliveryRequest: {
+            lines?: null | components["schemas"]["DeliveryLinePrice"][];
+        };
         /** @description A price as a person gives it: for which month, how much a litre, in what money. */
         PriceDraft: {
             /** Format: date */
@@ -7953,6 +8027,33 @@ export interface components {
             start: string;
             end: string;
             days: string[];
+        };
+        SignedDeliveryListResponse: {
+            items: components["schemas"]["SignedDeliveryResponse"][];
+        };
+        /** @description Goods as they were signed for, and how the delivery was settled. The prices are on the receipt. */
+        SignedDeliveryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @description `open` (it waits for its prices), `posted` or `closed`. */
+            status: string;
+            supplier: string;
+            reference: string;
+            note?: null | string;
+            /** @description As they were signed; a price names a line by its place here, from 0. */
+            lines: components["schemas"]["IssueLineInput"][];
+            flags: string[];
+            /** Format: date-time */
+            signedAt: string;
+            signer: components["schemas"]["IssueSignerResponse"];
+            /** @description While it waits: the numbers of the store's receipts of the same supplier and paper, maybe the same goods. */
+            samePaper: string[];
+            /** Format: date-time */
+            settledAt?: null | string;
+            settledBy?: null | string;
+            /** Format: uuid */
+            receiptId?: null | string;
+            closedFor?: null | string;
         };
         SiteAssignmentResponse: {
             /** Format: uuid */
@@ -15177,6 +15278,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnpostedIssueResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListSignedDeliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedDeliveryListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PostSignedDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                signedDeliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceDeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedDeliveryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseSignedDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                signedDeliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedDeliveryResponse"];
                 };
             };
             /** @description Bad Request */

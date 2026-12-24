@@ -42,5 +42,6 @@ public sealed class InventoryModule : IModule
         WornPartsEndpoints.Map(endpoints);
         AdjustmentEndpoints.Map(endpoints);
         UnpostedIssueEndpoints.Map(endpoints);
+        SignedDeliveryEndpoints.Map(endpoints);
     }
 }

@@ -42,7 +42,7 @@ public static class InventoryInfrastructure
         services.AddScoped<StockAdjusting>();
         services.AddScoped<IssueTargets>();
         services.AddScoped<StockIssuing>();
-        services.AddSignedIssues();
+        services.AddStoreTablet();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockIssued>, StockIssueFanOut>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockReturned>, StockIssueFanOut>();
         services.AddScoped<Contracts.IIssuedPieces, IssuedPieces>();
@@ -58,16 +58,20 @@ public static class InventoryInfrastructure
         return services;
     }
 
-    /// <summary>Issues signed on the store tablet, and those that could not be posted (ADR-0059).</summary>
-    private static void AddSignedIssues(this IServiceCollection services)
+    /// <summary>What is signed on the store tablet: issues, those that could not be posted, and deliveries that wait for a price (ADR-0059).</summary>
+    private static void AddStoreTablet(this IServiceCollection services)
     {
         services.AddScoped<IssuePosting>();
         services.AddScoped<ISyncSource, StoreTabletSync>();
         services.AddScoped<ISignedIssueStore, SignedIssueStore>();
+        services.AddScoped<SiteDays>();
         services.AddScoped<KeeperCheck>();
-        services.AddScoped<IssueEvidence>();
+        services.AddScoped<TabletEvidence>();
         services.AddScoped<SignerDirectory>();
         services.AddScoped<IssueSettling>();
         services.AddSyncCommandHandler<RecordSignedIssue>(RecordSignedIssue.Name);
+        services.AddScoped<ISignedDeliveryStore, SignedDeliveryStore>();
+        services.AddScoped<DeliverySettling>();
+        services.AddSyncCommandHandler<RecordSignedDelivery>(RecordSignedDelivery.Name);
     }
 }

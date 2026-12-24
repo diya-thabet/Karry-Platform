@@ -10,7 +10,7 @@ namespace Karry.Modules.Inventory.Application;
 public sealed class ReceiptPoster(IStockStore stock, IStockItemStore items, StockDirectory directory, StockAccess access, StockPutting putting, TimeProvider clock)
 {
     public async Task<Result<GoodsReceipt>> PostAsync(
-        Warehouse store, ReceiptHeader header, (IReadOnlyList<ReceiptLine> Lines, Guid? OpeningId) counted, CancellationToken cancellationToken)
+        Warehouse store, ReceiptHeader header, (IReadOnlyList<ReceiptLine> Lines, ReceiptOrigin Origin) counted, CancellationToken cancellationToken)
     {
         var year = header.ReceivedOn.Year;
         var content = new ReceiptContent
@@ -19,7 +19,8 @@ public sealed class ReceiptPoster(IStockStore stock, IStockItemStore items, Stoc
             Number = new ReceiptNumber(year, await stock.NextSequenceAsync(year, cancellationToken).ConfigureAwait(false)),
             Currency = await CurrencyOfAsync(store, cancellationToken).ConfigureAwait(false),
             Lines = counted.Lines,
-            OpeningId = counted.OpeningId,
+            OpeningId = counted.Origin.OpeningId,
+            SignedDeliveryId = counted.Origin.SignedDeliveryId?.Value,
         };
         var receipt = GoodsReceipt.Post(clock, store, content, access.Subject);
         var put = await putting.PutAsync(store, receipt.Lines, receipt.Currency, cancellationToken).ConfigureAwait(false);

@@ -13,8 +13,6 @@ public sealed record SignedIssueRecord
     /// <summary>The record type both envelopes name (version 1: a signed issue is never changed).</summary>
     public const string Type = "inventory.issue";
 
-    private const int PackMaxLength = 100;
-
     private static readonly JsonSerializerOptions Strict = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -42,7 +40,7 @@ public sealed record SignedIssueRecord
         try
         {
             var record = json.ValueKind == JsonValueKind.Object ? json.Deserialize<SignedIssueRecord>(Strict) : null;
-            return record is not null && record.HasTarget() && record.Lines.Count is > 0 and <= StockIssuing.MaxLines && record.Lines.All(IsLine) ? record : null;
+            return record is not null && record.HasTarget() && SignedFacts.AreLines(record.Lines) ? record : null;
         }
         catch (JsonException)
         {
@@ -56,12 +54,5 @@ public sealed record SignedIssueRecord
     private bool HasTarget() =>
         (WorkOrderId is null) != (AssetId is null)
         && (AssetId is null || !string.IsNullOrWhiteSpace(Reason))
-        && Fits(Reason, IssueTarget.ReasonMaxLength);
-
-    private static bool IsLine(IssueLineInput? line) =>
-        line is not null && StockRules.IsQuantity(line.Quantity) && line.ItemId != Guid.Empty && Fits(line.Pack, PackMaxLength) && Fits(line.Lot, Batch.MaxLength) && HasSerials(line.Serials);
-
-    private static bool HasSerials(IReadOnlyList<string>? serials) => serials is null || serials.All(serial => serial is not null && Fits(serial, Batch.MaxLength));
-
-    private static bool Fits(string? text, int longest) => text is null || text.Length <= longest;
+        && SignedFacts.Fits(Reason, IssueTarget.ReasonMaxLength);
 }

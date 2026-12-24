@@ -53,11 +53,24 @@ only if the signed issue and its posting are two things.
    serial numbers and bins, never a cost) and the site's work orders open for parts.
 10. **The tablet warns of a shortfall and does not block it.** Its figures may be old; the part is in the person's hand.
     What it shows is what it last received, less its own issues not sent yet.
+11. **Goods received on the tablet wait for their prices.** A delivery note often has none, and stock without a price
+    cannot be valued: at zero, or at today's average, it would falsify the average cost, which nothing revalues.
+    - `inventory.delivery.record.v1` keeps what one storekeeper signed: the store, the supplier, the paper, the lines and
+      the time. A record with a price is refused. It is never posted by itself, and is flagged by the rules of §3.
+    - Someone who may receive into the store gives the price of every line in the portal. It is then received as any
+      other goods, by the same rules, dated the day it was signed for on the site's clock. The item, the quantity and the
+      pack stay as signed; the lot, the serial numbers and the bin are the office's word, on the receipt.
+    - Or someone who approves adjustments, and did not sign it, closes it with a reason.
+    - One receipt for one signed delivery, unique in the database.
+    - While it waits, it names the store's receipts of the same supplier and paper: the same goods may have been typed in
+      the portal. This warns and refuses nothing, as one paper can come in two deliveries.
+    - Parts can be given from it before it is priced: that issue waits as a shortfall (§4), and is posted once the
+      delivery is.
 
 ## Consequences
 
 - A posted issue from a tablet costs its work order and offers its serial numbers exactly as one from the portal.
 - An open exception means the stock shown is not what is on the shelf. The store's stock page says how many are open.
-- Receiving on the tablet is the last slice: a delivery note often has no price, and stock without one cannot be valued.
+- Goods on the shelf that wait for a price are not in the stock shown, nor in its value, until someone prices them.
 - Roles are given for the company or a site today. When they can be given for one store, the rule for who may unlock and
   sign on a tablet must take that store's people in.
