@@ -6,13 +6,14 @@ export interface KeptKey {
   send: <Answer>(body: unknown, post: (headers: { "Idempotency-Key": string }) => Promise<Answer>) => Promise<Answer>;
 }
 
-const versionConflict = "request.version_conflict";
+/** Refusals of the platform that only come from behind the key, so the server keeps them for it as it keeps the stock's own. */
+const keptRefusals = new Set(["request.version_conflict", "auth.field_not_writable"]);
 
 /**
- * Whether the stock itself refused: nothing was posted, and the server would give this key the same answer for ever.
+ * Whether this posting itself was refused: nothing was posted, and the server would give this key the same answer for ever.
  * Any other failure (no network, too many requests, signed out) does not say what became of an earlier try.
  */
-const refused = (error: unknown) => error instanceof ApiError && (error.code.startsWith("inventory.") || error.code === versionConflict);
+const refused = (error: unknown) => error instanceof ApiError && (error.code.startsWith("inventory.") || keptRefusals.has(error.code));
 
 /**
  * The `Idempotency-Key` of a posting that cannot be taken back: one key for as long as what is sent does not change and
