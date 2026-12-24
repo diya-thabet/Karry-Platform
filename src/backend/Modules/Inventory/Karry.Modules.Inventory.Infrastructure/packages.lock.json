@@ -488,7 +488,8 @@
           "Karry.Modules.Maintenance.Contracts": "[1.0.0, )",
           "Karry.Modules.Organization.Contracts": "[1.0.0, )",
           "Karry.Modules.Tenancy.Contracts": "[1.0.0, )",
-          "Karry.Modules.Trust.Contracts": "[1.0.0, )"
+          "Karry.Modules.Trust.Contracts": "[1.0.0, )",
+          "NodaTime": "[3.3.5, )"
         }
       },
       "karry.modules.inventory.contracts": {
@@ -613,6 +614,12 @@
           "Microsoft.Extensions.Configuration.Abstractions": "10.0.13",
           "Microsoft.Extensions.Logging": "10.0.13"
         }
+      },
+      "NodaTime": {
+        "type": "CentralTransitive",
+        "requested": "[3.3.5, )",
+        "resolved": "3.3.5",
+        "contentHash": "0qtGKHOYhQGCeUItP4RN8KJktsKD9j/B4IqmoecUL+ymReq69O71qEpZY6x0aQPZa5KDLXY41aEOOHZ9T6Uqgw=="
       },
       "Npgsql": {
         "type": "CentralTransitive",

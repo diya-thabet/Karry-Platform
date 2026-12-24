@@ -18,9 +18,14 @@ export async function receiveNewItem(page: Page, { stamp, code, store, site }: {
 
   await page.getByRole("link", { name: "Voir le stock" }).click();
   await expect(page.getByRole("heading", { level: 1, name: `Stock de ${store}` })).toBeVisible();
+  await receiveFive(page, { code, store, reference: `BL-${stamp}` });
+}
+
+/** From a store's stock: receives five of the item at 12.5 each, and ends there again. */
+export async function receiveFive(page: Page, { code, store, reference }: { code: string; store: string; reference: string }) {
   await page.getByRole("link", { name: "Réceptionner des marchandises" }).click();
   await page.getByRole("textbox", { name: "Fournisseur" }).fill("Comptoir du Sud");
-  await page.getByRole("textbox", { name: /^Bon de livraison/ }).fill(`BL-${stamp}`);
+  await page.getByRole("textbox", { name: /^Bon de livraison/ }).fill(reference);
   await page.getByRole("combobox", { name: /^Article de la ligne 1/ }).click();
   await page.getByRole("option", { name: new RegExp(code) }).click();
   await page.getByRole("textbox", { name: /^Quantité de la ligne 1/ }).fill("5");

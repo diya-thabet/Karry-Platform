@@ -29,7 +29,7 @@ public sealed record NamedKeeper(StoreKeeper Keeper, string Name);
 /// <summary>US-P5-INV-01 AC2: who is responsible for a store, and when.</summary>
 public sealed class KeeperRegister(WarehouseRegister stores, KeeperPorts ports, ICallerAccess caller, TimeProvider clock)
 {
-    public static readonly Error PersonUnknown = Error.Validation("inventory.keeper_unknown_user", "Choose a person of the company.");
+    public static readonly Error PersonUnknown = Error.Validation("inventory.keeper_unknown_user", "Choose a person of the company who is still active.");
 
     public static readonly Error NotFound = Error.NotFound("inventory.keeper_not_found", "No such duty on this store.");
 
@@ -71,8 +71,9 @@ public sealed class KeeperRegister(WarehouseRegister stores, KeeperPorts ports, 
             return store.Error;
         }
 
-        var names = await ports.Names.ByIdAsync([request.UserId], cancellationToken).ConfigureAwait(false);
-        if (!names.TryGetValue(request.UserId, out var name))
+        // Someone who left keeps their past duties, and is given no new one.
+        var active = await ports.Roster.ActiveByIdAsync(cancellationToken).ConfigureAwait(false);
+        if (!active.TryGetValue(request.UserId, out var name))
         {
             return PersonUnknown;
         }

@@ -15,9 +15,9 @@ export function useOpeningMoves(store: StoreRef) {
     await queryClient.invalidateQueries({ queryKey: stockKey(store) });
   };
   const submit = useMutation({
-    mutationFn: async (lines: ReceiptLineInput[]) =>
-      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/openings", { params: { path }, headers: { "Idempotency-Key": key.of(lines) }, body: { lines } })).data,
-    onSuccess: async () => { key.posted(); await refresh(); },
+    mutationFn: (lines: ReceiptLineInput[]) => key.send(lines, async (headers) =>
+      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/openings", { params: { path }, headers, body: { lines } })).data),
+    onSuccess: refresh,
   });
   const approve = useMutation({
     mutationFn: async (openingId: string) => (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/openings/{openingId}/approve", { params: { path: { ...path, openingId } } })).data,

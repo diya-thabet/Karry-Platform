@@ -52,6 +52,20 @@ public sealed class KeeperApiTests(InventoryHost host) : IClassFixture<Inventory
     }
 
     [Fact]
+    public async Task Someone_who_left_is_given_no_duty_and_the_one_they_had_is_still_ended()
+    {
+        var (admin, store) = await StoreAsync();
+        var awa = host.Users.Add("Awa Traoré");
+        var duty = await OkAsync(HttpMethod.Post, store, admin, new { userId = awa, from = "2026-01-01" });
+        host.Users.Leave(awa);
+
+        var ended = await OkAsync(HttpMethod.Post, $"{store}/{duty.GetProperty("id").GetGuid()}/end", admin, new { lastDay = "2026-06-30" });
+
+        (ended.GetProperty("name").GetString(), ended.GetProperty("to").GetString()).Should().Be(("Awa Traoré", "2026-06-30"));
+        (await CodeAsync(store, admin, new { userId = awa, from = "2026-07-01" })).Should().Be((HttpStatusCode.BadRequest, "inventory.keeper_unknown_user"));
+    }
+
+    [Fact]
     public async Task A_storekeeper_reads_the_duties_and_does_not_change_them_and_another_company_sees_nothing()
     {
         var (admin, store) = await StoreAsync();

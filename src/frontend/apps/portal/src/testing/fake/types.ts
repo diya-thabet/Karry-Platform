@@ -20,6 +20,7 @@ export type StockRow = components["schemas"]["StockResponse"];
 export type Bin = components["schemas"]["BinResponse"];
 export type Opening = components["schemas"]["OpeningResponse"];
 export type Issue = components["schemas"]["StockIssueResponse"];
+export type Unposted = components["schemas"]["UnpostedIssueResponse"];
 export type StockReturn = components["schemas"]["StockReturnResponse"];
 export type Adjustment = components["schemas"]["StockAdjustmentResponse"];
 export type WornParts = components["schemas"]["WornPartsResponse"];
@@ -166,6 +167,10 @@ export interface FakeApiOptions {
   /** The parts issued from each store, and what came back of them (by store ID). */
   issues?: Record<string, Issue[]>;
   returns?: Record<string, StockReturn[]>;
+  /** The signed issues a store could not post, by store. */
+  unposted?: Record<string, Unposted[]>;
+  /** How many times the stock still refuses to post one. */
+  unpostedShort?: number;
   /** The corrections asked for in each store, and the worn parts put in it (by store ID). */
   adjustments?: Record<string, Adjustment[]>;
   wornParts?: Record<string, WornParts[]>;

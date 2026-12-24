@@ -33,7 +33,9 @@ only if the signed issue and its posting are two things.
 2. **Refused for good** are only a payload of the wrong shape, an envelope bound to another record or that Trust
    refuses, a store the company does not have, and an identifier used again with other content.
 3. **Posted, with flags for a person to look at:** the work order was closed meanwhile, the machine is out of
-   service, a signer may not sign on the site, the receiver is the storekeeper, the store is of another site.
+   service, a signer may not sign on the site, the receiver is the storekeeper, the store is of another site, or the
+   store had named keepers on the signed day and the person who gave the parts was not one (a store that names nobody
+   flags nothing).
 4. **Kept as an exception, not posted** (an "unposted issue" in the code and the API), when the stock cannot say where the parts came from: too little held; a bin, lot
    or serial number that is not there; an item that cannot be used; a currency that changed; a work order
    or machine the company does not have; a store archived or for quarantine. Nothing is deducted, not
@@ -55,7 +57,7 @@ only if the signed issue and its posting are two things.
 ## Consequences
 
 - A posted issue from a tablet costs its work order and offers its serial numbers exactly as one from the portal.
-- An open exception means the stock shown is not what is on the shelf. The store's page says how many are open.
+- An open exception means the stock shown is not what is on the shelf. The store's stock page says how many are open.
 - Receiving on the tablet is the last slice: a delivery note often has no price, and stock without one cannot be valued.
 - Roles are given for the company or a site today. When they can be given for one store, the rule for who may unlock and
   sign on a tablet must take that store's people in.

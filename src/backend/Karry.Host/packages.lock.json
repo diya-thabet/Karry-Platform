@@ -612,7 +612,8 @@
           "Karry.Modules.Maintenance.Contracts": "[1.0.0, )",
           "Karry.Modules.Organization.Contracts": "[1.0.0, )",
           "Karry.Modules.Tenancy.Contracts": "[1.0.0, )",
-          "Karry.Modules.Trust.Contracts": "[1.0.0, )"
+          "Karry.Modules.Trust.Contracts": "[1.0.0, )",
+          "NodaTime": "[3.3.5, )"
         }
       },
       "karry.modules.inventory.contracts": {

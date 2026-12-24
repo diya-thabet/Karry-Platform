@@ -74,7 +74,7 @@ public sealed class RecordSignedIssue(ISignedIssueStore issues, IWarehouseStore 
             return refused;
         }
 
-        var off = await evidence.FlagsAsync(signed.Signers, command.SiteId, store, cancellationToken).ConfigureAwait(false);
+        var off = await evidence.FlagsAsync(signed.Signers, new HandedOver(command.SiteId, signed.Record.At), store, cancellationToken).ConfigureAwait(false);
         var kept = await stock.PostingAsync(() => KeepAsync(store, signed, (command, off), cancellationToken), cancellationToken).ConfigureAwait(false);
         return kept.IsSuccess ? OutcomeOf(kept.Value) : throw new InvalidOperationException($"Signed issue {signed.Record.IssueId} was not kept: {kept.Error.Code}.");
     }
