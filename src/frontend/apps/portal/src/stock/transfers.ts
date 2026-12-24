@@ -3,14 +3,14 @@ import { useAccess, useApi } from "../app/api";
 import { StockReadPermission, StockTransferPermission } from "./api";
 import { today } from "./receiveDraft";
 import { stockKey, type StoreRef } from "./stockApi";
-import { transferClient, type ArrivedLine, type Transfer, type TransferInput } from "./transferApi";
+import type { ArrivedLine, Transfer, TransferInput } from "./transferApi";
 import { useKeptKey } from "./useKeptKey";
 
 const transfersKey = ["inventory", "transfers"] as const;
 
 /** The transfers in and out of a store, newest first as the API gives them. */
 export function useTransfers(store: StoreRef) {
-  const api = transferClient(useApi());
+  const api = useApi();
   const { can } = useAccess();
   return useQuery({
     queryKey: [...transfersKey, "of", store.id],
@@ -20,7 +20,7 @@ export function useTransfers(store: StoreRef) {
 }
 
 export function useTransfer(transferId: string) {
-  const api = transferClient(useApi());
+  const api = useApi();
   const { can } = useAccess();
   return useQuery({
     queryKey: [...transfersKey, "one", transferId],
@@ -31,7 +31,7 @@ export function useTransfer(transferId: string) {
 
 /** The stores this one may send to: their names and sites, never what they hold. */
 export function useDestinations(store: StoreRef) {
-  const api = transferClient(useApi());
+  const api = useApi();
   const { can } = useAccess();
   return useQuery({
     queryKey: [...transfersKey, "destinations", store.id],
@@ -47,7 +47,7 @@ export const comingTo = (store: StoreRef, transfers: readonly Transfer[]) => tra
 export const isLate = (transfer: Transfer) => transfer.status === "dispatched" && transfer.expectedOn < today();
 
 export function usePrepareTransfer() {
-  const api = transferClient(useApi());
+  const api = useApi();
   const queryClient = useQueryClient();
   const kept = useKeptKey();
   return useMutation({
@@ -58,7 +58,7 @@ export function usePrepareTransfer() {
 
 /** Moves a transfer on. A refusal refreshes too: someone else may have moved it already. */
 export function useTransferMoves(transfer: Transfer) {
-  const api = transferClient(useApi());
+  const api = useApi();
   const queryClient = useQueryClient();
   const [stepKey, receiveKey] = [useKeptKey(), useKeptKey()];
   const params = { path: { transferId: transfer.id } };
@@ -68,7 +68,7 @@ export function useTransferMoves(transfer: Transfer) {
     }
   };
   const step = useMutation({
-    mutationFn: (to: "dispatch" | "cancel") => stepKey.send(to, async (headers) => (await api.POST(`/api/v1/inventory/transfers/{transferId}/${to}`, { params, headers, body: {} })).data),
+    mutationFn: (to: "dispatch" | "cancel") => stepKey.send(to, async (headers) => (await api.POST(`/api/v1/inventory/transfers/{transferId}/${to}`, { params, headers })).data),
     onSettled,
   });
   const receive = useMutation({

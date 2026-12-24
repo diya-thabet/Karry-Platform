@@ -169,6 +169,7 @@ const explained = new Set([
   "inventory.site_forbidden",
   "inventory.warehouse_name_taken",
   "inventory.warehouse_archived",
+  "inventory.warehouse_has_open_transfer",
   "inventory.central_not_in_plan",
   "inventory.one_store_per_site",
   "inventory.keeper_dates_invalid",

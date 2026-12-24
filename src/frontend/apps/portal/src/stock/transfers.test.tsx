@@ -91,7 +91,7 @@ describe("transfers between stores in the portal (US-P5-INV-09, US-P5-INV-10, AD
     expect(api.writes().map((call) => call.body)).toEqual([
       { fromWarehouseId: central.id, toWarehouseId: north.id, carrier: null, vehicle: "142 TU 5560", driver: null, expectedOn: "2099-02-01", note: null,
         lines: [{ itemId: injector.id, quantity: "2", pack: null, binId: a1.id, lot: null, serials: ["S-1", "S-2"] }] },
-      {},
+      null,
     ]);
   });
 

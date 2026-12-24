@@ -16,14 +16,14 @@ const steps: Record<string, { from: Transfer["status"]; refusal: string; makes: 
 };
 
 /** A transfer as the server prepares it: the stores by name, and each line with its item's code and unit. */
-function prepare(s: FakeState, input: TransferInput): Transfer {
+function prepare(s: FakeState, { fromWarehouseId = "", toWarehouseId = "", expectedOn = "", lines, ...header }: TransferInput): Transfer {
   const names = new Map([...s.stores, ...s.transferDestinations].map((one) => [one.id, one.name]));
   return {
-    ...input, id: testId(970, s.transfers.length), siteId: null, number: `TR-2026-${String(s.transfers.length + 1).padStart(4, "0")}`, status: "prepared",
-    fromName: names.get(input.fromWarehouseId) ?? "", toName: names.get(input.toWarehouseId) ?? "", currency: "TND", preparedAt: at,
-    lines: input.lines.map((line) => {
-      const { code = "", unit = "pcs" } = s.items.find((item) => item.id === line.itemId)?.sheet ?? {};
-      return { siteId: null, itemId: line.itemId, itemCode: code, quantity: line.quantity, unit, binId: line.binId, lot: line.lot, serials: line.serials ?? [] };
+    ...header, fromWarehouseId, toWarehouseId, expectedOn, id: testId(970, s.transfers.length), siteId: null, number: `TR-2026-${String(s.transfers.length + 1).padStart(4, "0")}`, status: "prepared",
+    fromName: names.get(fromWarehouseId) ?? "", toName: names.get(toWarehouseId) ?? "", currency: "TND", preparedAt: at,
+    lines: (lines ?? []).map(({ itemId = "", quantity = 0, binId = null, lot = null, serials }) => {
+      const { code = "", unit = "pcs" } = s.items.find((item) => item.id === itemId)?.sheet ?? {};
+      return { siteId: null, itemId, itemCode: code, quantity, unit, binId, lot, serials: serials ?? [] };
     }),
   };
 }
