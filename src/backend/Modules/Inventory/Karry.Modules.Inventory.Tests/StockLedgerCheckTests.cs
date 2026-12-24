@@ -3,7 +3,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
+using Karry.BuildingBlocks.Outbox;
+using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Inventory.Application;
+using Karry.Modules.Inventory.Infrastructure;
+using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -41,6 +45,8 @@ public sealed class StockLedgerCheckTests(InventoryHost host) : IClassFixture<In
     [InlineData("UPDATE inventory.stock_lots SET quantity = quantity + 1", "lot")]
     [InlineData("DELETE FROM inventory.stock_serials WHERE serial = 'SN-1'", "serials")]
     [InlineData("UPDATE inventory.stock_placements SET quantity = quantity + 1", "placed")]
+    [InlineData("UPDATE inventory.stock_placements SET quantity = quantity + 1 WHERE lot = 'L-1'", "placed-lot")]
+    [InlineData("UPDATE inventory.stock_balances SET quantity = 0", "empty-value")]
     public async Task A_difference_between_the_stock_and_its_ledger_is_found_in_that_company_only(string damage, string kind)
     {
         var damaged = await StockedCompanyAsync();
@@ -51,6 +57,57 @@ public sealed class StockLedgerCheckTests(InventoryHost host) : IClassFixture<In
 
         found.Select(difference => difference.Kind).Should().Contain(kind);
         (await FoundAsync(untouched)).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("1", "returned", 1, 2)]
+    [InlineData("0.5", "returned-value", 4, 5)]
+    public async Task More_come_back_than_left_is_found(string quantity, string kind, int expected, int actual)
+    {
+        var (store, issue) = await IssuedAsync();
+        await store.ReturnAsync(issue, new { line = 0, quantity = 1 });
+        (await store.DifferencesAsync()).Should().BeEmpty();
+
+        // Posted behind the application's back: one more of the line, or a part of one worth more than was left.
+        await ExecuteAsync(new Company(store.Company), $$"""
+            INSERT INTO inventory.stock_returns (id, tenant_id, warehouse_id, issue_id, currency, lines, returned_at)
+            SELECT gen_random_uuid(), tenant_id, warehouse_id, id, currency, '[{"Line":0,"Quantity":{{quantity}},"Value":1}]', now() FROM inventory.stock_issues
+            """);
+
+        var found = (await store.DifferencesAsync()).Single(difference => difference.Kind == kind);
+        (found.SubjectId, found.Expected, found.Actual).Should().Be((issue, expected, actual));
+    }
+
+    [Fact]
+    public async Task A_cost_maintenance_was_never_told_of_is_found_once_it_had_time_to_arrive()
+    {
+        var (store, issue) = await IssuedAsync();
+        var back = (await store.ReturnAsync(issue, new { line = 0, quantity = 1 })).Id;
+
+        (await CostsAsync(store, TimeSpan.Zero)).Should().BeEmpty("it may still be on its way");
+        (await CostsAsync(store, TimeSpan.FromHours(2))).Select(found => (found.Kind, found.SubjectId, found.Expected, found.Actual))
+            .Should().BeEquivalentTo([("cost", issue, 4m, 0m), ("cost", back, -4m, 0m)]);
+
+        await host.Services.GetRequiredService<OutboxDispatcher<InventoryDbContext>>().DispatchPendingAsync(1000, Ct);
+
+        (await CostsAsync(store, TimeSpan.FromHours(2))).Should().BeEmpty();
+    }
+
+    /// <summary>A company where one part worth 4 was issued to a work order.</summary>
+    private async Task<(StoreDriver Store, Guid Issue)> IssuedAsync()
+    {
+        var store = await StoreDriver.StartAsync(host);
+        var item = await store.ItemAsync("FILTRE");
+        await store.ReceiveAsync(new { itemId = item, quantity = 3, unitPrice = 4 });
+        return (store, (await store.IssueAsync(new { itemId = item, quantity = 1 })).Id);
+    }
+
+    /// <summary>What the check of the costs finds when it runs so long from now.</summary>
+    private async Task<IReadOnlyList<StockDifference>> CostsAsync(StoreDriver store, TimeSpan later)
+    {
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(store.Company));
+        return await scope.ServiceProvider.GetRequiredService<IssuedCostCheck>().DifferencesAsync(DateTimeOffset.UtcNow + later, Ct);
     }
 
     private async Task<IReadOnlyList<StockDifference>> FoundAsync(Company company)

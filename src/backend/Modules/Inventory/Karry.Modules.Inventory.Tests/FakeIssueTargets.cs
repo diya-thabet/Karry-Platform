@@ -7,7 +7,7 @@ using Karry.Modules.Maintenance.Contracts;
 namespace Karry.Modules.Inventory.Tests;
 
 /// <summary>The work orders and machines the tests declare, for parts to be issued to.</summary>
-public sealed class FakeIssueTargets : IWorkOrderDirectory, IAssetDirectory, IStockIssueSubscriber
+public sealed class FakeIssueTargets : IWorkOrderDirectory, IAssetDirectory, IStockIssueSubscriber, IIssuedPartCosts
 {
     /// <summary>What Maintenance would have been told of, as the outbox dispatcher hands it on.</summary>
     public ConcurrentBag<StockIssueSummary> Told { get; } = [];
@@ -17,6 +17,9 @@ public sealed class FakeIssueTargets : IWorkOrderDirectory, IAssetDirectory, ISt
         Told.Add(issue);
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyDictionary<Guid, decimal>> OfIssuesAsync(IReadOnlyCollection<Guid> issueIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, decimal>>(Told.Where(told => issueIds.Contains(told.IssueId)).DistinctBy(told => told.IssueId).ToDictionary(told => told.IssueId, told => told.Total));
 
     private readonly Dictionary<Guid, WorkOrderSummary> orders = [];
     private readonly Dictionary<Guid, AssetSummary> machines = [];

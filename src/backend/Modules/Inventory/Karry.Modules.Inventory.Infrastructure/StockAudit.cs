@@ -3,13 +3,36 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Karry.Modules.Inventory.Infrastructure;
 
-/// <summary>The checks of ADR-0057 §14, in SQL: sums of the ledger against what the stock tables hold.</summary>
+/// <summary>The checks of ADR-0057 §14, in SQL: sums of the ledger against what the stock tables hold, and returns against their issues.</summary>
 internal sealed class StockAudit(InventoryDbContext db) : IStockAudit
 {
     private const string Sums = "SELECT warehouse_id, item_id, SUM(quantity) AS q, SUM(value) AS v FROM inventory.stock_entries GROUP BY warehouse_id, item_id";
 
+    /// <summary>What came back of each line of an issue, against what left on it.</summary>
+    private const string Returned = """
+        SELECT i.warehouse_id, i.id AS issue_id, (l.line ->> 'Quantity')::numeric AS issued, (l.line ->> 'Value')::numeric AS issued_value,
+               SUM((b.line ->> 'Quantity')::numeric) AS returned, SUM((b.line ->> 'Value')::numeric) AS returned_value
+          FROM inventory.stock_returns r
+          CROSS JOIN LATERAL jsonb_array_elements(r.lines) AS b(line)
+          JOIN inventory.stock_issues i ON i.id = r.issue_id
+          JOIN LATERAL jsonb_array_elements(i.lines) WITH ORDINALITY AS l(line, place) ON l.place = (b.line ->> 'Line')::int + 1
+         GROUP BY i.warehouse_id, i.id, l.place, l.line
+        """;
+
+    private const string Costs = """
+        SELECT i.id, i.warehouse_id, SUM((l.line ->> 'Value')::numeric) AS total
+          FROM inventory.stock_issues i CROSS JOIN LATERAL jsonb_array_elements(i.lines) AS l(line)
+         WHERE i.issued_at >= {0} AND i.issued_at < {1}
+         GROUP BY i.id, i.warehouse_id
+        UNION ALL
+        SELECT r.id, r.warehouse_id, -SUM((l.line ->> 'Value')::numeric)
+          FROM inventory.stock_returns r CROSS JOIN LATERAL jsonb_array_elements(r.lines) AS l(line)
+         WHERE r.returned_at >= {0} AND r.returned_at < {1}
+         GROUP BY r.id, r.warehouse_id
+        """;
+
     private const string Differences = $"""
-        SELECT 'quantity' AS kind, COALESCE(b.warehouse_id, e.warehouse_id) AS warehouse_id, COALESCE(b.item_id, e.item_id) AS item_id,
+        SELECT 'quantity' AS kind, COALESCE(b.warehouse_id, e.warehouse_id) AS warehouse_id, COALESCE(b.item_id, e.item_id) AS subject_id,
                COALESCE(e.q, 0) AS expected, COALESCE(b.quantity, 0) AS actual
           FROM inventory.stock_balances b FULL JOIN ({Sums}) e ON e.warehouse_id = b.warehouse_id AND e.item_id = b.item_id
          WHERE COALESCE(b.quantity, 0) <> COALESCE(e.q, 0)
@@ -35,8 +58,25 @@ internal sealed class StockAudit(InventoryDbContext db) : IStockAudit
           LEFT JOIN inventory.stock_balances b ON b.warehouse_id = p.warehouse_id AND b.item_id = p.item_id
          GROUP BY p.warehouse_id, p.item_id, b.quantity
         HAVING SUM(p.quantity) > COALESCE(b.quantity, 0)
+        UNION ALL
+        SELECT 'placed-lot', p.warehouse_id, p.item_id, COALESCE(l.quantity, 0), SUM(p.quantity)
+          FROM inventory.stock_placements p
+          LEFT JOIN inventory.stock_lots l ON l.warehouse_id = p.warehouse_id AND l.item_id = p.item_id AND l.lot = p.lot
+         WHERE p.lot <> ''
+         GROUP BY p.warehouse_id, p.item_id, p.lot, l.quantity
+        HAVING SUM(p.quantity) > COALESCE(l.quantity, 0)
+        UNION ALL
+        SELECT 'empty-value', warehouse_id, item_id, 0, value FROM inventory.stock_balances WHERE quantity = 0 AND value <> 0
+        UNION ALL
+        SELECT 'returned', warehouse_id, issue_id, issued, returned FROM ({Returned}) r WHERE returned > issued
+        UNION ALL
+        SELECT 'returned-value', warehouse_id, issue_id, issued_value, returned_value FROM ({Returned}) r
+         WHERE returned_value > issued_value OR (returned = issued AND returned_value <> issued_value)
         """;
 
     public async Task<IReadOnlyList<StockDifference>> DifferencesAsync(CancellationToken cancellationToken) =>
         await db.Database.SqlQueryRaw<StockDifference>(Differences).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<IReadOnlyList<PostedCost>> PostedCostsAsync(DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken) =>
+        await db.Database.SqlQueryRaw<PostedCost>(Costs, from, until).ToListAsync(cancellationToken).ConfigureAwait(false);
 }
