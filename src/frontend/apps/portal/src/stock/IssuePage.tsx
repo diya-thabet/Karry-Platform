@@ -6,14 +6,15 @@ import { Button, EmptyState, PageHeader, PageSkeleton, TextField, useToast } fro
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
-import { InventoryFeature, StockIssuePermission, takesGoods, useItems, type Store } from "./api";
+import { InventoryFeature, StockIssuePermission, takesGoods, type Store } from "./api";
 import { emptyIssue, toIssue, type IssueDraft } from "./issueDraft";
 import { IssueLine } from "./IssueLine";
 import { useIssueMoves, useIssueTargets } from "./issues";
 import { LineList } from "./LineList";
 import { emptyLine } from "./receiveDraft";
-import { useBins, useStock, useStore } from "./stockApi";
+import { useStore } from "./stockApi";
 import { TargetFields } from "./TargetFields";
+import { useHeld } from "./useHeld";
 
 /** Parts leaving a store for a work order, or for a machine with a reason (US-P5-INV-05). */
 export function IssuePage({ storeId }: { storeId: string }) {
@@ -33,14 +34,12 @@ function IssueForm({ store }: { store: Store }) {
   const { t } = useTranslation();
   const toast = useToast();
   const navigate = useNavigate();
-  const stock = (useStock(store).data ?? []).filter((row) => Number(row.quantity) > 0);
-  const items = (useItems(false).data ?? []).filter((item) => stock.some((row) => row.itemId === item.id));
-  const bins = useBins(store).data ?? [];
+  const held = useHeld(store);
   const { issue } = useIssueMoves(store);
   const [draft, setDraft] = useState<IssueDraft>(emptyIssue);
   const change = (values: Partial<IssueDraft>) => { setDraft((current) => ({ ...current, ...values })); };
   const send = () => {
-    issue.mutate(toIssue(draft, items), {
+    issue.mutate(toIssue(draft, held.items), {
       onSuccess: () => {
         toast({ status: "ok", title: t("portal.issues.done") });
         void navigate({ to: "/stock/stores/$storeId/issues", params: { storeId: store.id } });
@@ -54,7 +53,7 @@ function IssueForm({ store }: { store: Store }) {
       <form className="flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6" noValidate onSubmit={(event) => { event.preventDefault(); send(); }}>
         <Target draft={draft} onChange={change} />
         <LineList lines={draft.lines} empty={emptyLine} onChange={(lines) => { change({ lines }); }}>
-          {(line) => <IssueLine {...line} held={{ items, stock, bins }} />}
+          {(line) => <IssueLine {...line} held={held} />}
         </LineList>
         <div>
           <Button type="submit" disabled={issue.isPending}>{t("portal.issues.submit")}</Button>
