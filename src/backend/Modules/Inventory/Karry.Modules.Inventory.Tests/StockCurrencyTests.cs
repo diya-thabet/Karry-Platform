@@ -148,7 +148,13 @@ public sealed class StockCurrencyTests(InventoryHost host) : IClassFixture<Inven
         await store.ReceiveAsync(new { itemId = item, quantity = 1, unitPrice = 5 });
         Task<Answer> ChangeAsync() => store.PutAsync(new("/api/v1/tenancy/settings"), new
         {
-            legalName = "Carrières du Nord SA", primaryColour = "#1F4E79", language = "fr", currency = Other, unitSystem = "metric", timeZone = "Africa/Tunis", fiscalYearStartMonth = 1,
+            legalName = "Carrières du Nord SA",
+            primaryColour = "#1F4E79",
+            language = "fr",
+            currency = Other,
+            unitSystem = "metric",
+            timeZone = "Africa/Tunis",
+            fiscalYearStartMonth = 1,
         });
 
         (await ChangeAsync()).Code.Should().Be("tenant.currency_in_use");
