@@ -57,6 +57,10 @@ public sealed class StockAccess(IWarehouseStore stores, ICallerAccess caller)
     public Task<Result<Warehouse>> ReceivingAsync(WarehouseId id, CancellationToken cancellationToken) =>
         UsableAsync(id, (InventoryPermissions.StockReceive, ReceiveForbidden), cancellationToken);
 
+    /// <summary>The store goods are sent from.</summary>
+    public Task<Result<Warehouse>> SendingAsync(WarehouseId id, CancellationToken cancellationToken) =>
+        UsableAsync(id, (InventoryPermissions.StockTransfer, StockTransfer.Forbidden), cancellationToken);
+
     /// <summary>An active store whose stock is for use: a quarantine store's is not.</summary>
     private async Task<Result<Warehouse>> UsableAsync(WarehouseId id, (string Permission, Error Refusal) needs, CancellationToken cancellationToken)
     {

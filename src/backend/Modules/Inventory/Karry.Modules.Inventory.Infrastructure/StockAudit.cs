@@ -19,6 +19,17 @@ internal sealed class StockAudit(InventoryDbContext db) : IStockAudit
          GROUP BY i.warehouse_id, i.id, l.place, l.line
         """;
 
+    /// <summary>The two sides of every transfer: what it did to the stores, and what of it is on the road. Together they are nothing (ADR-0060 §13).</summary>
+    private const string Moved = """
+        SELECT t.id, t.from_id, t.status, m.item_id, SUM(m.stores) AS stores, SUM(m.road) AS road, SUM(m.stores_value) AS stores_value, SUM(m.road_value) AS road_value
+          FROM inventory.stock_transfers t
+          JOIN (SELECT document_id AS transfer_id, item_id, quantity AS stores, value AS stores_value, 0 AS road, 0 AS road_value
+                  FROM inventory.stock_entries WHERE document_kind = 'transfer'
+                UNION ALL
+                SELECT transfer_id, item_id, 0, 0, quantity, value FROM inventory.transit_entries) m ON m.transfer_id = t.id
+         GROUP BY t.id, t.from_id, t.status, m.item_id
+        """;
+
     private const string Costs = """
         SELECT i.id, i.warehouse_id, SUM((l.line ->> 'Value')::numeric) AS total
           FROM inventory.stock_issues i CROSS JOIN LATERAL jsonb_array_elements(i.lines) AS l(line)
@@ -72,6 +83,12 @@ internal sealed class StockAudit(InventoryDbContext db) : IStockAudit
         UNION ALL
         SELECT 'returned-value', warehouse_id, issue_id, issued_value, returned_value FROM ({Returned}) r
          WHERE returned_value > issued_value OR (returned = issued AND returned_value <> issued_value)
+        UNION ALL
+        SELECT 'transfer', from_id, id, -stores, road FROM ({Moved}) m WHERE road <> -stores
+        UNION ALL
+        SELECT 'transfer-value', from_id, id, -stores_value, road_value FROM ({Moved}) m WHERE road_value <> -stores_value
+        UNION ALL
+        SELECT 'on-road', from_id, id, 0, road FROM ({Moved}) m WHERE road < 0 OR (status <> 3 AND (road <> 0 OR road_value <> 0))
         """;
 
     public async Task<IReadOnlyList<StockDifference>> DifferencesAsync(CancellationToken cancellationToken) =>

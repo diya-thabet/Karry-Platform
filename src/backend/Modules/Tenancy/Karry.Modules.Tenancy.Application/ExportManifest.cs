@@ -113,6 +113,8 @@ public static class ExportManifest
         new("inventory.stock_returns", "id warehouse_id issue_id currency lines returned_at returned_by"),
         new("inventory.worn_parts", "id warehouse_id work_order_id asset_id note currency lines taken_at taken_by"),
         new("inventory.stock_adjustments", "id warehouse_id reason currency lines status submitted_at submitted_by decided_at decided_by rejected_for"),
+        new("inventory.stock_transfers", "id from_id to_id year sequence header currency lines status prepared_at prepared_by cancelled_at cancelled_by dispatched_at dispatched_by received_at received_by"),
+        new("inventory.transit_entries", "id transfer_id line item_id quantity unit value currency lot serial posted_at"),
         new("inventory.items", "id code sheet is_archived stocked_since created_at changed_at"),
         new("inventory.stock_balances", "id warehouse_id item_id unit currency quantity value"),
         new("inventory.stock_entries", "id warehouse_id item_id quantity unit value currency document_kind document_id posted_at lot serial bin_id"),

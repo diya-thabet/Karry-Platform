@@ -13,6 +13,9 @@ public interface IWarehouseStore
 
     Task<IReadOnlyList<Warehouse>> ListAsync(bool includeArchived, CancellationToken cancellationToken);
 
+    /// <summary>Whether a transfer to or from the store is prepared or on the road.</summary>
+    Task<bool> HasOpenTransferAsync(WarehouseId id, CancellationToken cancellationToken);
+
     /// <summary>Saves with its events; false, with nothing saved, when the name is taken or the store changed meanwhile.</summary>
     Task<bool> TrySaveAsync(Warehouse store, CancellationToken cancellationToken);
 }
@@ -98,6 +101,11 @@ public sealed class WarehouseRegister(IWarehouseStore stores, WarehouseAccess ac
     public async Task<Result<Warehouse>> ArchiveAsync(WarehouseId id, CancellationToken cancellationToken)
     {
         var store = await ManagedAsync(id, cancellationToken).ConfigureAwait(false);
+        if (store.IsSuccess && await stores.HasOpenTransferAsync(id, cancellationToken).ConfigureAwait(false))
+        {
+            return Warehouse.HasOpenTransfer;
+        }
+
         return !store.IsSuccess || !store.Value.Archive(clock, caller.Subject) ? store : await SavedAsync(store.Value, cancellationToken).ConfigureAwait(false);
     }
 

@@ -109,6 +109,9 @@ public sealed partial class Warehouse : AggregateRoot<WarehouseId>, ITenantOwned
 
     public static readonly Error QuarantineFixed = Error.Conflict("inventory.quarantine_kind_fixed", "A quarantine store stays one, and no other store becomes one.");
 
+    public static readonly Error HasOpenTransfer = Error.Conflict(
+        "inventory.warehouse_has_open_transfer", "Goods are to leave this store or to arrive: finish or cancel its transfers first.");
+
     public static readonly Error IsQuarantine = Error.Conflict("inventory.store_is_quarantine", "A quarantine store takes worn parts only: nothing is received into it or issued from it.");
 
     public static readonly Error NotQuarantine = Error.Conflict("inventory.worn_parts_need_quarantine", "Worn parts go to a quarantine store.");

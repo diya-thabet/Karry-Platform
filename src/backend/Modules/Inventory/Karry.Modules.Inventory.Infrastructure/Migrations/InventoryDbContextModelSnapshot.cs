@@ -1006,6 +1006,106 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("stock_serials", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelled_at");
+
+                    b.Property<string>("CancelledBy")
+                        .HasColumnType("text")
+                        .HasColumnName("cancelled_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateTimeOffset?>("DispatchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dispatched_at");
+
+                    b.Property<string>("DispatchedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("dispatched_by");
+
+                    b.Property<Guid>("FromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("from_id");
+
+                    b.Property<string>("Header")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("header");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<DateTimeOffset>("PreparedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("prepared_at");
+
+                    b.Property<string>("PreparedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("prepared_by");
+
+                    b.Property<DateTimeOffset?>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("ReceivedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("received_by");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("sequence");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ToId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("to_id");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_transfers");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_stock_transfers_tenant_id");
+
+                    b.HasIndex("TenantId", "FromId", "Status")
+                        .HasDatabaseName("ix_stock_transfers_tenant_id_from_id_status");
+
+                    b.HasIndex("TenantId", "ToId", "Status")
+                        .HasDatabaseName("ix_stock_transfers_tenant_id_to_id_status");
+
+                    b.HasIndex("TenantId", "Year", "Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_transfers_tenant_id_year_sequence");
+
+                    b.ToTable("stock_transfers", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_transfers_stores", "from_id <> to_id");
+                        });
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.StoreKeeper", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1045,6 +1145,80 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .HasDatabaseName("ix_warehouse_keepers_tenant_id_warehouse_id");
 
                     b.ToTable("warehouse_keepers", "inventory");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.TransitEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("Line")
+                        .HasColumnType("integer")
+                        .HasColumnName("line");
+
+                    b.Property<string>("Lot")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("lot");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Serial")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("serial");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("TransferId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transfer_id");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("unit");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_transit_entries");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_transit_entries_tenant_id");
+
+                    b.HasIndex("TransferId")
+                        .HasDatabaseName("ix_transit_entries_transfer_id");
+
+                    b.HasIndex("TenantId", "ItemId", "Serial")
+                        .HasDatabaseName("ix_transit_entries_tenant_id_item_id_serial");
+
+                    b.HasIndex("TenantId", "TransferId", "Line")
+                        .HasDatabaseName("ix_transit_entries_tenant_id_transfer_id_line");
+
+                    b.ToTable("transit_entries", "inventory");
                 });
 
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.UnpostedIssue", b =>
@@ -1308,6 +1482,16 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_returns_stock_issues_issue_id");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.TransitEntry", b =>
+                {
+                    b.HasOne("Karry.Modules.Inventory.Domain.StockTransfer", null)
+                        .WithMany()
+                        .HasForeignKey("TransferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transit_entries_stock_transfers_transfer_id");
                 });
 
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.UnpostedIssue", b =>

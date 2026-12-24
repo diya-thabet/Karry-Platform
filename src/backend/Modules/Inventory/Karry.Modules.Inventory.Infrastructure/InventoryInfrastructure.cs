@@ -42,6 +42,13 @@ public static class InventoryInfrastructure
         services.AddScoped<StockAdjusting>();
         services.AddScoped<IssueTargets>();
         services.AddScoped<StockIssuing>();
+        services.AddScoped<ITransferStore, TransferStore>();
+        services.AddScoped<TransferPreparing>();
+        services.AddScoped<TransferMoving>();
+        services.AddScoped<TransferView>();
+        services.AddScoped<TransferPorts>();
+        services.AddScoped<TransferStock>();
+        services.AddScoped<TransferParties>();
         services.AddStoreTablet();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockIssued>, StockIssueFanOut>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockReturned>, StockIssueFanOut>();
