@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -50,41 +51,46 @@ def expand(match: re.Match[str]) -> list[str]:
     return [f"TC-P1-{area}-{n}" for n in numbers]
 
 
+def threat_of(identifier: str, verified: str) -> Threat:
+    """The threat with the evidence its "Verified by" cell cites, each once."""
+    cases = [case for match in _CASE.finditer(verified) for case in expand(match)]
+    return Threat(identifier, list(dict.fromkeys(cases)), list(dict.fromkeys(_CLASS.findall(verified))))
+
+
 def claimed_threats(markdown: str) -> list[Threat] | None:
     """The threats whose last cell names Phase 1 work, with the evidence that cell cites; None without a table."""
-    threats: list[Threat] = []
-    rows = 0
-    for line in markdown.splitlines():
-        row = _ROW.match(line)
-        if not row:
-            continue
-        rows += 1
-        verified = row.group(2).split("|")[-1]
-        if not _CLAIM.search(verified):
-            continue
-        threat = Threat(row.group(1))
-        for match in _CASE.finditer(verified):
-            threat.cases.extend(c for c in expand(match) if c not in threat.cases)
-        threat.classes = list(dict.fromkeys(_CLASS.findall(verified)))
-        threats.append(threat)
-    return threats if rows else None
+    rows = [row for row in map(_ROW.match, markdown.splitlines()) if row]
+    if not rows:
+        return None
+    verified_by = [(row.group(1), row.group(2).split("|")[-1]) for row in rows]
+    return [threat_of(identifier, verified) for identifier, verified in verified_by if _CLAIM.search(verified)]
+
+
+def is_code(path: Path, parts: tuple[str, ...]) -> bool:
+    return path.is_file() and path.suffix in CODE and SKIPPED_DIRS.isdisjoint(parts)
+
+
+def is_test(path: Path, parts: tuple[str, ...]) -> bool:
+    return bool(TEST_FILE.search(path.name)) or any(TEST_DIR.search(part) for part in parts[:-1])
+
+
+def test_files(root: Path) -> Iterator[Path]:
+    for top in TEST_ROOTS:
+        for path in (root / top).rglob("*"):
+            parts = path.relative_to(root).parts
+            if is_code(path, parts) and is_test(path, parts):
+                yield path
 
 
 def evidence(root: Path) -> tuple[set[str], set[str]]:
     """The test cases named in test code, and the C# test classes."""
     cases: set[str] = set()
     classes: set[str] = set()
-    for top in TEST_ROOTS:
-        for path in (root / top).rglob("*"):
-            parts = path.relative_to(root).parts
-            if not path.is_file() or path.suffix not in CODE or SKIPPED_DIRS.intersection(parts):
-                continue
-            if not TEST_FILE.search(path.name) and not any(TEST_DIR.search(part) for part in parts[:-1]):
-                continue
-            text = path.read_text(encoding="utf-8", errors="ignore")
-            cases.update(_CASE_IN_CODE.findall(text))
-            if path.suffix == ".cs":
-                classes.update(_CLASS_IN_CODE.findall(text))
+    for path in test_files(root):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        cases.update(_CASE_IN_CODE.findall(text))
+        if path.suffix == ".cs":
+            classes.update(_CLASS_IN_CODE.findall(text))
     return cases, classes
 
 
