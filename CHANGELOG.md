@@ -7,6 +7,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- Signed issues to settle: when the stock could not post an issue signed on the store tablet, the office sees why, corrects
+  the lot, serial numbers or bin and posts it, or closes it with a reason.
 - A tablet can be added for a store. The storekeeper hands parts over with no network: they scan or find the part, choose
   the work order or the machine, and both people sign on the tablet. It warns when it counts too little, and does not block.
 - Parts can be issued from a store to a work order, or to a machine with a reason, at the store's average cost; stock never goes below zero (#546). A work order shows what the parts issued to it cost (#547). Items followed by lot or serial number are issued by naming the lot or each piece (#548). Unused parts come back to the store at what they cost, and off the work order (#549). Worn parts taken off a machine are kept in a quarantine store, at no value, to be refurbished or scrapped (#550). A store's stock can be corrected with a reason, once a second person approves (#551). The nightly stock check also compares lots in bins, returns with their issues, and the costs work orders were told of (#552). In the portal, a storekeeper issues parts and takes unused ones back, and a work order shows what its issued parts cost (#553). Adjustments are submitted and approved there too, and worn parts put in quarantine (#554). A replacement offers the serial numbers issued to its work order, and costs are shown in each currency (#555).
@@ -15,6 +17,8 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Fixed
 
+- A stock posting that was refused can be sent again unchanged once the stock is right; before, it got the old refusal back.
+- Someone who left the company is no longer named a store's keeper.
 - A weighbridge desk downloads only what changed; before, it downloaded all its data at every refresh.
 - An opening balance is no longer approved when one of its items changed since it was submitted, nor into an archived
   store, and one store has at most one waiting (#541).

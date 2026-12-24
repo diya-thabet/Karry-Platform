@@ -6,6 +6,10 @@ namespace Karry.Modules.Inventory.Tests;
 public sealed class FakeUsers : IUserNames, IUserRoster
 {
     private readonly Dictionary<Guid, string> people = [];
+    private readonly HashSet<Guid> gone = [];
+
+    /// <summary>The person left the company: still known by name, no longer active.</summary>
+    public void Leave(Guid id) => gone.Add(id);
 
     public Guid Add(string name)
     {
@@ -15,7 +19,7 @@ public sealed class FakeUsers : IUserNames, IUserRoster
     }
 
     public Task<IReadOnlyDictionary<Guid, string>> ActiveByIdAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>(people));
+        Task.FromResult<IReadOnlyDictionary<Guid, string>>(people.Where(one => !gone.Contains(one.Key)).ToDictionary());
 
     public Task<IReadOnlyDictionary<string, string>> EveryoneAsync(CancellationToken cancellationToken) =>
         BySubjectAsync([], cancellationToken);

@@ -4,6 +4,10 @@
     <InternalsVisibleTo Include="Karry.Modules.Inventory.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The site's clock: which day a signed issue was handed over. -->
+    <PackageReference Include="NodaTime" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Karry.Modules.Inventory.Domain/Karry.Modules.Inventory.Domain.csproj" />
     <ProjectReference Include="../../Assets/Karry.Modules.Assets.Contracts/Karry.Modules.Assets.Contracts.csproj" />
     <ProjectReference Include="../../Identity/Karry.Modules.Identity.Contracts/Karry.Modules.Identity.Contracts.csproj" />

@@ -33,7 +33,7 @@ export function useReturns(store: StoreRef) {
 }
 
 /** What moves with the stock: the store's figures and papers, and what the work orders cost (told a moment later). */
-function useMoved(store: StoreRef) {
+export function useMoved(store: StoreRef) {
   const queryClient = useQueryClient();
   return () => Promise.all([stockKey(store), issuesKey(store), returnsKey(store), workOrdersKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
@@ -45,16 +45,16 @@ export function useIssueMoves(store: StoreRef) {
   const issueKey = useKeptKey();
   const returnKey = useKeptKey();
   const issue = useMutation({
-    mutationFn: async (body: IssueInput) =>
-      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/issues", { params: { path: { warehouseId: store.id } }, headers: { "Idempotency-Key": issueKey.of(body) }, body })).data,
-    onSuccess: async () => { issueKey.posted(); await moved(); },
+    mutationFn: (body: IssueInput) => issueKey.send(body, async (headers) =>
+      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/issues", { params: { path: { warehouseId: store.id } }, headers, body })).data),
+    onSuccess: moved,
   });
   const giveBack = useMutation({
-    mutationFn: async (what: { issueId: string; lines: ReturnLineInput[] }) =>
+    mutationFn: (what: { issueId: string; lines: ReturnLineInput[] }) => returnKey.send(what, async (headers) =>
       (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/issues/{issueId}/returns", {
-        params: { path: { warehouseId: store.id, issueId: what.issueId } }, headers: { "Idempotency-Key": returnKey.of(what) }, body: { lines: what.lines },
-      })).data,
-    onSuccess: async () => { returnKey.posted(); await moved(); },
+        params: { path: { warehouseId: store.id, issueId: what.issueId } }, headers, body: { lines: what.lines },
+      })).data),
+    onSuccess: moved,
   });
   return { issue, giveBack };
 }

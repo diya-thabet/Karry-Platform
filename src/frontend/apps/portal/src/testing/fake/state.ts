@@ -156,6 +156,8 @@ function stockFigures(options: FakeApiOptions) {
     openings: structuredClone(options.openings ?? {}),
     issues: structuredClone(options.issues ?? {}),
     returns: structuredClone(options.returns ?? {}),
+    unposted: structuredClone(options.unposted ?? {}),
+    unpostedShort: { count: options.unpostedShort ?? 0 },
     adjustments: structuredClone(options.adjustments ?? {}),
     wornParts: structuredClone(options.wornParts ?? {}),
     issueKeys: [] as string[],

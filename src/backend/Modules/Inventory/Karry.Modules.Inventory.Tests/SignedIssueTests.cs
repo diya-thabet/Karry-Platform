@@ -240,6 +240,31 @@ public sealed class SignedIssueTests(InventoryHost host) : IClassFixture<Invento
     }
 
     [Fact]
+    public async Task An_issue_by_someone_who_does_not_keep_the_store_is_posted_and_says_so()
+    {
+        var (store, keeper, item) = await WithStockAsync(9);
+        var other = new StoreTablet(host, store);
+        FlagsOf(await other.SendAsync(other.Issue(StoreTablet.Line(item, 1)))).Should().BeEmpty("the store has named nobody");
+        await KeepsAsync(store, new { userId = keeper.Issuer, from = "2026-03-01", to = "2026-03-31" });
+
+        FlagsOf(await keeper.SendAsync(On("2026-03-31T22:59:00.000Z", keeper.Issue(StoreTablet.Line(item, 1))))).Should().BeEmpty("the duty ended since, and covered that day");
+        FlagsOf(await other.SendAsync(On("2026-03-31T22:59:00.000Z", other.Issue(StoreTablet.Line(item, 1))))).Should().Equal("SIGNER_NOT_KEEPER");
+        FlagsOf(await other.SendAsync(On("2026-03-31T23:01:00.000Z", other.Issue(StoreTablet.Line(item, 1))))).Should().BeEmpty("it is April on the site, and nobody keeps the store");
+
+        (await HeldAsync(store, item)).Should().Be(5, "all four are posted");
+        (await UnpostedAsync(store)).Should().BeEmpty();
+    }
+
+    private static JsonObject On(string at, JsonObject record)
+    {
+        record["at"] = at;
+        return record;
+    }
+
+    private static async Task KeepsAsync(StoreDriver store, object duty) =>
+        (await store.PostAsync(new($"warehouses/{store.Store}/keepers"), duty)).Status.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Created);
+
+    [Fact]
     public async Task A_command_refused_in_an_upload_leaves_nothing_behind_for_the_next()
     {
         var (store, tablet, item) = await WithStockAsync(5);
@@ -295,5 +320,7 @@ public sealed class SignedIssueTests(InventoryHost host) : IClassFixture<Invento
         (await HeldAsync(store, item)).Should().Be(5);
     }
 
-    private static IReadOnlyList<string> FlagsOf(HandlerOutcome outcome) => outcome.Should().BeOfType<HandlerOutcome.Conflict>().Which.Flags;
+    /// <summary>What the answer says is off; nothing when it is simply accepted.</summary>
+    private static IReadOnlyList<string> FlagsOf(HandlerOutcome outcome) =>
+        outcome is HandlerOutcome.Accepted ? [] : outcome.Should().BeOfType<HandlerOutcome.Conflict>().Which.Flags;
 }

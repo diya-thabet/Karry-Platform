@@ -28,9 +28,9 @@ export function useAdjustmentMoves(store: StoreRef) {
     await queryClient.invalidateQueries({ queryKey: stockKey(store) });
   };
   const submit = useMutation({
-    mutationFn: async (body: AdjustmentInput) =>
-      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/adjustments", { params: { path }, headers: { "Idempotency-Key": key.of(body) }, body })).data,
-    onSuccess: async () => { key.posted(); await refresh(); },
+    mutationFn: (body: AdjustmentInput) => key.send(body, async (headers) =>
+      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/adjustments", { params: { path }, headers, body })).data),
+    onSuccess: refresh,
   });
   const approve = useMutation({
     mutationFn: async (adjustmentId: string) => (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/adjustments/{adjustmentId}/approve", { params: { path: { ...path, adjustmentId } } })).data,

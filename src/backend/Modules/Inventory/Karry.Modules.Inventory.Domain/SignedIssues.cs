@@ -28,6 +28,9 @@ public static class SignedIssueFlags
 {
     public const string SignerNotAllowed = "SIGNER_NOT_ALLOWED";
 
+    /// <summary>The store had named keepers that day, and the person who gave the parts was not one.</summary>
+    public const string SignerNotKeeper = "SIGNER_NOT_KEEPER";
+
     public const string ReceiverNotAllowed = "RECEIVER_NOT_ALLOWED";
 
     public const string ReceiverIsIssuer = "RECEIVER_IS_ISSUER";

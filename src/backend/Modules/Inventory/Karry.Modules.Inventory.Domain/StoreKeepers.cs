@@ -53,6 +53,14 @@ public sealed class StoreKeeper : ITenantOwned
 
     public DutyPeriod Period => new(FromDay, ToDay);
 
+    /// <summary>Whether others of these keepers were on duty that day and this person was not.</summary>
+    public static bool IsOutsider(IReadOnlyList<StoreKeeper> keepers, Guid person, DateOnly day)
+    {
+        ArgumentNullException.ThrowIfNull(keepers);
+        var onDuty = keepers.Where(keeper => keeper.Period.Overlaps(new DutyPeriod(day, day))).ToList();
+        return onDuty.Count > 0 && onDuty.TrueForAll(keeper => keeper.UserId != person);
+    }
+
     internal void EndOn(DateOnly day) => ToDay = day;
 
     internal KeeperDuty Duty => new(Id, UserId, FromDay, ToDay);

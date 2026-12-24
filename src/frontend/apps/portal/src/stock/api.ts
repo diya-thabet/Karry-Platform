@@ -12,6 +12,10 @@ export type Bin = components["schemas"]["BinResponse"];
 export type Opening = components["schemas"]["OpeningResponse"];
 export type Issue = components["schemas"]["StockIssueResponse"];
 export type IssueInput = components["schemas"]["StockIssueRequest"];
+export type SignedLine = components["schemas"]["IssueLineInput"];
+export type IssueCorrection = components["schemas"]["IssueCorrection"];
+/** An issue signed on a store tablet that the stock could not post, or could not at first. */
+export type Unposted = components["schemas"]["UnpostedIssueResponse"];
 export type StockReturn = components["schemas"]["StockReturnResponse"];
 export type ReturnLineInput = components["schemas"]["ReturnLineInput"];
 export type Adjustment = components["schemas"]["StockAdjustmentResponse"];

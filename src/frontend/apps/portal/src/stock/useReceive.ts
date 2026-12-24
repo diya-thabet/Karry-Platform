@@ -10,14 +10,13 @@ export function useReceive(store: StoreRef) {
   const queryClient = useQueryClient();
   const key = useKeptKey();
   return useMutation({
-    mutationFn: async (input: ReceiptInput) =>
+    mutationFn: (input: ReceiptInput) => key.send(input, async (headers) =>
       (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/receipts", {
         params: { path: { warehouseId: store.id } },
-        headers: { "Idempotency-Key": key.of(input) },
+        headers,
         body: input,
-      })).data,
+      })).data),
     onSuccess: async () => {
-      key.posted();
       await queryClient.invalidateQueries({ queryKey: stockKey(store) });
       await queryClient.invalidateQueries({ queryKey: storeKey(store.id) });
     },

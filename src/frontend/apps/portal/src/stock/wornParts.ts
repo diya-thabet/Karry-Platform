@@ -46,10 +46,9 @@ export function useTakeWorn(store: StoreRef) {
   const queryClient = useQueryClient();
   const key = useKeptKey();
   return useMutation({
-    mutationFn: async (body: WornPartsInput) =>
-      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/worn-parts", { params: { path: { warehouseId: store.id } }, headers: { "Idempotency-Key": key.of(body) }, body })).data,
+    mutationFn: (body: WornPartsInput) => key.send(body, async (headers) =>
+      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/worn-parts", { params: { path: { warehouseId: store.id } }, headers, body })).data),
     onSuccess: async () => {
-      key.posted();
       await queryClient.invalidateQueries({ queryKey: wornKey(store) });
       await queryClient.invalidateQueries({ queryKey: stockKey(store) });
     },
