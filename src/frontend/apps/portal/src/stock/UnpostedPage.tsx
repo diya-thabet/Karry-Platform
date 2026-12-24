@@ -7,8 +7,10 @@ import { Trail } from "../shell/Trail";
 import { InventoryFeature, StockReadPermission, useItems, type Store } from "./api";
 import { useTargetName } from "./issues";
 import { useBins, useStock, useStore } from "./stockApi";
+import { useWaitingDeliveries } from "./deliveries";
 import { useUnposted } from "./unposted";
 import { UnpostedCard } from "./UnpostedCard";
+import { WaitingDeliveries } from "./WaitingDeliveries";
 
 /** The issues signed on a tablet that the stock could not post: each is settled once by a person (US-P5-INV-05 AC4, ADR-0059 §5). */
 export function UnpostedPage({ storeId }: { storeId: string }) {
@@ -24,11 +26,19 @@ export function UnpostedPage({ storeId }: { storeId: string }) {
             <PageHeader breadcrumbs={<Trail steps={[{ to: "/stock/stores", label: t("portal.stores.title") }]} />} title={t("portal.unposted.title", { store: store.data.name })} titleTranslate="no">
               <p className="text-text-muted">{t("portal.unposted.intro")}</p>
             </PageHeader>
+            <PriceFirst store={store.data} />
             <UnpostedList store={store.data} />
           </div>
         )}
     </FeatureGate>
   );
+}
+
+/** Parts can be given from goods that are not priced yet: pricing them is often all an issue waits for. */
+function PriceFirst({ store }: { store: Store }) {
+  const { t } = useTranslation();
+  const count = useWaitingDeliveries(store).length;
+  return count > 0 && <WaitingDeliveries store={store} text={t("portal.deliveries.priceFirst")} link={t("portal.deliveries.openCount", { count })} />;
 }
 
 function UnpostedList({ store }: { store: Store }) {

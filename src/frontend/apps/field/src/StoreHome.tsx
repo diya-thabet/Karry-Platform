@@ -1,12 +1,56 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { CircleCheck, FilePen, Lock, PackageMinus } from "lucide-react";
+import { CircleCheck, FilePen, Lock, PackageMinus, PackagePlus, type LucideIcon } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import { Button, LanguageSwitcher, ThemeSwitcher } from "@karry/ui";
-import { leftUnsigned } from "./issueDraft";
+import { goodsForm } from "./goodsDraft";
+import { GoodsReceiving } from "./GoodsReceiving";
+import { issueForm } from "./issueDraft";
 import { PartsIssue } from "./PartsIssue";
 import type { FormEnvironment } from "./StartShift";
+import { leftUnsigned } from "./storeDraft";
 
-/** The home of a tablet enrolled for a store (ADR-0059 §9): hand parts over, and the tablet's state. */
+type FormName = "issue" | "goods";
+
+interface FormTexts { open: string; resume: string; draft: string; saved: string; icon: LucideIcon }
+
+const forms: Record<FormName, FormTexts> = {
+  issue: { open: "field.store.issue", resume: "field.store.continue", draft: "field.store.draft", saved: "field.store.saved", icon: PackageMinus },
+  goods: { open: "field.store.receive.open", resume: "field.store.receive.continue", draft: "field.store.receive.draft", saved: "field.store.receive.saved", icon: PackagePlus },
+};
+
+/** Which forms this storekeeper left unsigned, read again each time the home shows. */
+function useDrafts({ db, session }: FormEnvironment, atHome: boolean): Record<FormName, boolean> {
+  const [drafts, setDrafts] = useState<Record<FormName, boolean>>({ issue: false, goods: false });
+  useEffect(() => {
+    if (atHome) {
+      const now = new Date();
+      void Promise.all([leftUnsigned(db, session.userId, issueForm, now), leftUnsigned(db, session.userId, goodsForm, now)]).then(([issue, goods]) => { setDrafts({ issue, goods }); });
+    }
+  }, [db, session.userId, atHome]);
+  return drafts;
+}
+
+/** The way into a form, and that one was begun and not signed. */
+function FormButton({ texts, draft, onOpen }: { texts: FormTexts; draft: boolean; onOpen: () => void }) {
+  const { t } = useTranslation();
+  const { icon: Icon } = texts;
+  return (
+    <>
+      {draft && (
+        <p role="note" className="flex items-center gap-3 rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-4 font-medium">
+          <FilePen aria-hidden className="size-6" />
+          {t(texts.draft)}
+        </p>
+      )}
+      <Button block onClick={onOpen} className="min-h-20 text-xl">
+        <Icon aria-hidden className="size-8" />
+        {t(draft ? texts.resume : texts.open)}
+      </Button>
+    </>
+  );
+}
+
+/** The home of a tablet enrolled for a store (ADR-0059 §9, §11): hand parts over, receive goods, and the tablet's state. */
 export function StoreHome({ environment, lock, status }: {
   environment: FormEnvironment;
   lock: () => void;
@@ -14,20 +58,17 @@ export function StoreHome({ environment, lock, status }: {
   status: ReactNode;
 }) {
   const { t } = useTranslation();
-  const { db, session } = environment;
-  const [issuing, setIssuing] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [draft, setDraft] = useState(false);
-  useEffect(() => {
-    if (!issuing) {
-      void leftUnsigned(db, session.userId, new Date()).then(setDraft);
-    }
-  }, [db, session.userId, issuing]);
+  const { session } = environment;
+  const [open, setOpen] = useState<FormName | null>(null);
+  const [saved, setSaved] = useState<FormName | null>(null);
+  const drafts = useDrafts(environment, open === null);
 
-  if (issuing) {
-    return <PartsIssue environment={environment} onDone={() => { setSaved(true); setIssuing(false); }} onBack={() => { setIssuing(false); }} />;
+  if (open !== null) {
+    const Form = open === "issue" ? PartsIssue : GoodsReceiving;
+    return <Form environment={environment} onDone={() => { setSaved(open); setOpen(null); }} onBack={() => { setOpen(null); }} />;
   }
 
+  const enter = (name: FormName) => { setSaved(null); setOpen(name); };
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 p-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -43,23 +84,15 @@ export function StoreHome({ environment, lock, status }: {
           </Button>
         </div>
       </header>
-      {saved && (
+      {saved !== null && (
         <p role="status" className="flex items-center gap-2 rounded-xl bg-success-soft p-4 font-medium">
           <CircleCheck aria-hidden className="size-6 text-success" />
-          {t("field.store.saved")}
+          {t(forms[saved].saved)}
         </p>
       )}
       <main className="flex flex-col gap-4">
-        {draft && (
-          <p role="note" className="flex items-center gap-3 rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-4 font-medium">
-            <FilePen aria-hidden className="size-6" />
-            {t("field.store.draft")}
-          </p>
-        )}
-        <Button block onClick={() => { setSaved(false); setIssuing(true); }} className="min-h-20 text-xl">
-          <PackageMinus aria-hidden className="size-8" />
-          {t(draft ? "field.history.continue" : "field.store.issue")}
-        </Button>
+        <FormButton texts={forms.issue} draft={drafts.issue} onOpen={() => { enter("issue"); }} />
+        <FormButton texts={forms.goods} draft={drafts.goods} onOpen={() => { enter("goods"); }} />
       </main>
       {status}
       <footer className="mt-auto grid gap-4 sm:grid-cols-2">

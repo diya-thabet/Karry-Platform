@@ -1,51 +1,21 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { Plus, Trash2, Warehouse } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import type { StockItemRow, StoreRow } from "@karry/offline";
 import { Button, TextField } from "@karry/ui";
 import { FuelHeader } from "./FuelParts";
+import { useSignedForHere } from "./goodsDraft";
 import { IssueLineEditor } from "./IssueLineEditor";
-import { issueLimits, issueRecord, type IssueLine, type IssueTarget } from "./issueRecord";
+import { issueLimits, issueRecord, type IssueTarget } from "./issueRecord";
 import { IssueTargetStep, TargetMachine } from "./IssueTargetStep";
 import { ItemFinder } from "./ItemFinder";
-import { signIssue, useHeld, useIssue, type Catalogue, type IssueDraft } from "./issueDraft";
+import { issueForm, signIssue, useHeld, type IssueDraft } from "./issueDraft";
 import { ReceiverStep } from "./ReceiverStep";
 import type { FormEnvironment } from "./StartShift";
+import { useStoreDraft, type Catalogue } from "./storeDraft";
+import { SignedLines, StoreStep, TypedLines } from "./StoreParts";
 import { nothingHeld } from "./storeStock";
 
 type Step = "lines" | "item" | "line" | "review" | "receiver";
-
-function StoreStep({ stores, onChoose }: { stores: readonly StoreRow[]; onChoose: (store: StoreRow) => void }) {
-  const { t } = useTranslation();
-  if (stores.length === 0) {
-    return <p role="note" className="rounded-xl bg-surface-muted p-4 text-lg font-medium">{t("field.store.none")}</p>;
-  }
-
-  return (
-    <>
-      <h2 className="text-2xl font-semibold">{t("field.store.choose")}</h2>
-      {stores.map((store) => (
-        <Button key={store.id} block variant="secondary" onClick={() => { onChoose(store); }} className="min-h-20 justify-start text-xl">
-          <Warehouse aria-hidden className="size-8" />
-          {store.name}
-        </Button>
-      ))}
-    </>
-  );
-}
-
-/** A line in words: how many of what, the lot or the pieces, and the bin. */
-function LineText({ line, item, store }: { line: IssueLine; item: StockItemRow | undefined; store: StoreRow }) {
-  const { t } = useTranslation();
-  const bin = store.bins.find((one) => one.id === line.binId)?.code;
-  const details = [line.lot, line.serials.join(", "), bin].filter(Boolean).join(" · ");
-  return (
-    <span className="flex flex-1 flex-col">
-      <span className="text-lg font-semibold">{line.quantity.trim()} {line.pack ?? (item && t(`portal.items.unit.${item.unit}`))} · <span className="font-mono">{item?.code}</span> {item?.name}</span>
-      {details !== "" && <span>{details}</span>}
-    </span>
-  );
-}
 
 interface Chosen { draft: IssueDraft; target: IssueTarget; store: StoreRow; items: Catalogue["items"] }
 
@@ -60,7 +30,7 @@ function Summary({ issue }: { issue: Chosen }) {
         <dt>{t("field.store.for")}</dt><dd className="font-semibold">{target.label}</dd>
         {target.kind === "machine" && <><dt>{t("field.store.reason")}</dt><dd className="font-semibold">{draft.reason.trim()}</dd></>}
       </dl>
-      <ul className="flex flex-col gap-2">{draft.lines.map((line, at) => <li key={at} className="flex"><LineText line={line} item={items.get(line.itemId)} store={store} /></li>)}</ul>
+      <SignedLines lines={draft.lines} items={items} store={store} />
     </section>
   );
 }
@@ -80,22 +50,7 @@ function LinesStep({ issue, manyStores, ready, set, onStep, onDiscard }: LinesSt
         {manyStores && <Button variant="secondary" onClick={() => { set({ warehouseId: null, lines: [] }); }}>{t("field.store.changeStore")}</Button>}
       </div>
       {target.kind === "machine" && <TextField label={t("field.store.reason")} description={t("field.store.reasonHelp")} value={draft.reason} maxLength={issueLimits.maxReason} autoComplete="off" onChange={(e) => { set({ reason: e.target.value }); }} />}
-      <h2 className="text-2xl font-semibold">{t("field.store.lines")}</h2>
-      {draft.lines.length === 0 && <p>{t("field.store.noLines")}</p>}
-      <ul className="flex flex-col gap-2">
-        {draft.lines.map((line, at) => (
-          <li key={at} className="flex items-center gap-3 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-3">
-            <LineText line={line} item={items.get(line.itemId)} store={store} />
-            <Button variant="secondary" aria-label={t("field.store.removeLine", { item: items.get(line.itemId)?.code ?? "" })} onClick={() => { set({ lines: draft.lines.filter((_, other) => other !== at) }); }}>
-              <Trash2 aria-hidden className="size-5" />
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <Button block variant="secondary" disabled={draft.lines.length >= issueLimits.maxLines} onClick={() => { onStep("item"); }} className="min-h-16 text-xl">
-        <Plus aria-hidden className="size-6" />
-        {t("field.store.addPart")}
-      </Button>
+      <TypedLines named={{ lines: draft.lines, items, store }} onChange={(lines) => { set({ lines }); }} onAdd={() => { onStep("item"); }} />
       <Button block disabled={!ready} onClick={() => { onStep("review"); }} className="min-h-16 text-xl">{t("field.store.review")}</Button>
       <Button variant="secondary" onClick={onDiscard}>{t("field.store.discard")}</Button>
     </>
@@ -123,6 +78,7 @@ function Steps({ environment, issue, catalogue, set, onDone, onDiscard }: StepsP
   const [step, setStep] = useState<Step>("lines");
   const [item, setItem] = useState<StockItemRow | null>(null);
   const { draft, store, target } = issue;
+  const signedFor = useSignedForHere(environment.db, store.id);
   const held = useHeld(environment.db, { draft, catalogue });
   const choose = useCallback((chosen: StockItemRow) => { setItem(chosen); setStep("line"); }, []);
   const now = (environment.now ?? (() => new Date()))();
@@ -141,7 +97,7 @@ function Steps({ environment, issue, catalogue, set, onDone, onDiscard }: StepsP
 
   if (step === "line" && item !== null) {
     return (
-      <IssueLineEditor item={item} store={store} held={held.get(item.id) ?? nothingHeld} others={draft.lines} onBack={() => { setStep("item"); }}
+      <IssueLineEditor item={item} store={store} held={held.get(item.id) ?? nothingHeld} signedForAt={signedFor.get(item.id)} others={draft.lines} onBack={() => { setStep("item"); }}
         onAdd={(lines) => { set({ lines: [...draft.lines, ...lines] }); setStep("lines"); }} />
     );
   }
@@ -166,7 +122,7 @@ function Steps({ environment, issue, catalogue, set, onDone, onDiscard }: StepsP
  */
 export function PartsIssue({ environment, onDone, onBack }: { environment: FormEnvironment; onDone: () => void; onBack: () => void }) {
   const { t } = useTranslation();
-  const { state, set, discard } = useIssue(environment);
+  const { state, set, discard } = useStoreDraft(environment, issueForm);
   const [finding, setFinding] = useState(false);
   if (state === null) {
     return null;
@@ -182,7 +138,7 @@ export function PartsIssue({ environment, onDone, onBack }: { environment: FormE
 
   const step = () => {
     if (store === undefined) {
-      return <StoreStep stores={catalogue.stores} onChoose={(chosen) => { set({ warehouseId: chosen.id, lines: [] }); }} />;
+      return <StoreStep title={t("field.store.choose")} stores={catalogue.stores} onChoose={(chosen) => { set({ warehouseId: chosen.id, lines: [] }); }} />;
     }
 
     return target === null

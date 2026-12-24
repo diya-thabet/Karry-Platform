@@ -7,6 +7,9 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- The storekeeper signs for goods on the store tablet with no network: the supplier, the delivery note and what came. They
+  count in the stock once the office has given their prices, on a new screen of the store in the portal. The office is
+  warned when the same delivery note was typed there too.
 - Signed issues to settle: when the stock could not post an issue signed on the store tablet, the office sees why, corrects
   the lot, serial numbers or bin and posts it, or closes it with a reason.
 - A tablet can be added for a store. The storekeeper hands parts over with no network: they scan or find the part, choose

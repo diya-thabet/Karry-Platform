@@ -1,9 +1,9 @@
 import { intlLocale, useTranslation } from "@karry/i18n";
-import type { IssueCorrection, SignedLine, Store, Unposted } from "./api";
+import type { Store, Unposted } from "./api";
 import type { Held } from "./HeldFields";
-import { useQuantity } from "./money";
 import { Settle } from "./Settle";
-import { signedSource } from "./unpostedDraft";
+import { SignedLineText } from "./SignedLineText";
+import { sourceText } from "./unpostedDraft";
 
 interface CardProps {
   unposted: Unposted;
@@ -34,7 +34,6 @@ export function UnpostedCard({ unposted, store, held, target }: CardProps) {
 
 function Lines({ unposted, held }: { unposted: Unposted; held: Held }) {
   const { t } = useTranslation();
-  const sourceText = useSourceText(held);
   const foundOf = (at: number) => unposted.corrections.find((one) => Number(one.line) === at);
   return (
     <ul className="flex flex-col gap-1">
@@ -42,31 +41,13 @@ function Lines({ unposted, held }: { unposted: Unposted; held: Held }) {
         const found = foundOf(at);
         return (
           <li key={at} translate="no">
-            <LineText line={line} held={held} /> {sourceText(line)}
-            {found && <span className="font-medium"> · {t("portal.unposted.found", { source: sourceText(found) || "—" })}</span>}
+            <SignedLineText line={line} held={held} />
+            {found && <span className="font-medium"> · {t("portal.unposted.found", { source: sourceText(found, held.bins) || "—" })}</span>}
           </li>
         );
       })}
     </ul>
   );
-}
-
-function LineText({ line, held }: { line: SignedLine; held: Held }) {
-  const { t } = useTranslation();
-  const quantity = useQuantity();
-  const sheet = held.items.find((item) => item.id === line.itemId)?.sheet;
-  const unit = line.pack ?? (sheet ? t(`portal.items.unit.${sheet.unit}`) : "");
-  return <>{sheet ? `${sheet.code} ${sheet.name}` : t("portal.unposted.unknownItem")}: {quantity(line.quantity ?? 0)} {unit}</>;
-}
-
-/** The lot, serial numbers and bin of a line, in brackets; nothing when it has none. */
-function useSourceText(held: Held) {
-  return (line: Pick<SignedLine | IssueCorrection, "binId" | "lot" | "serials">) => {
-    const { binId, lot } = signedSource(line);
-    const bin = held.bins.find((one) => one.id === binId)?.code ?? "";
-    const parts = [lot, ...(line.serials ?? []), bin].filter((part) => part !== "");
-    return parts.length > 0 ? `(${parts.join(", ")})` : "";
-  };
 }
 
 /** Why the stock did not post it, and what else was off when it came. */

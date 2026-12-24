@@ -11,6 +11,8 @@ import { useBins, useStore } from "./stockApi";
 import { ReceiptLines } from "./ReceiptLines";
 import { emptyDraft, toInput, type ReceiptDraft } from "./receiveDraft";
 import { useReceive } from "./useReceive";
+import { isSamePaper, useWaitingDeliveries } from "./deliveries";
+import { WaitingDeliveries } from "./WaitingDeliveries";
 
 /** Goods that arrived in a store (US-P5-INV-04): the supplier and paper, then a line for each item, lot or serial number. */
 export function ReceivePage({ storeId }: { storeId: string }) {
@@ -49,6 +51,7 @@ function ReceiveForm({ store }: { store: Store }) {
       <PageHeader breadcrumbs={<Trail steps={[{ to: "/stock/stores", label: t("portal.stores.title") }]} />} title={t("portal.receive.title", { store: store.name })} titleTranslate="no" />
       <form className="flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6" noValidate onSubmit={(event) => { event.preventDefault(); send(); }}>
         <Paper draft={draft} onChange={change} />
+        <AlreadySigned store={store} draft={draft} />
         <ReceiptLines lines={draft.lines} choices={{ items, bins }} onChange={(lines) => { change({ lines }); }} />
         <div>
           <Button type="submit" disabled={receive.isPending}>{t("portal.receive.submit")}</Button>
@@ -56,6 +59,13 @@ function ReceiveForm({ store }: { store: Store }) {
       </form>
     </div>
   );
+}
+
+/** Warns that the goods of this paper were signed for on a tablet: typed here too, they would count twice. */
+function AlreadySigned({ store, draft }: { store: Store; draft: ReceiptDraft }) {
+  const { t } = useTranslation();
+  const same = useWaitingDeliveries(store).some((one) => isSamePaper(one, draft));
+  return same && <WaitingDeliveries store={store} text={t("portal.deliveries.alreadySigned")} link={t("portal.deliveries.open")} />;
 }
 
 /** Who sent the goods, on which paper, and when they arrived. */

@@ -22,7 +22,7 @@ export async function receiveNewItem(page: Page, { stamp, code, store, site }: {
 }
 
 /** From a store's stock: receives five of the item at 12.5 each, and ends there again. */
-export async function receiveFive(page: Page, { code, store, reference }: { code: string; store: string; reference: string }) {
+async function receiveFive(page: Page, { code, store, reference }: { code: string; store: string; reference: string }) {
   await page.getByRole("link", { name: "Réceptionner des marchandises" }).click();
   await page.getByRole("textbox", { name: "Fournisseur" }).fill("Comptoir du Sud");
   await page.getByRole("textbox", { name: /^Bon de livraison/ }).fill(reference);
