@@ -8,7 +8,7 @@ import { useKeptKey } from "./useKeptKey";
 export function useOpeningMoves(store: StoreRef) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const keyOf = useKeptKey();
+  const key = useKeptKey();
   const path = { warehouseId: store.id };
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: openingsKey(store) });
@@ -16,8 +16,8 @@ export function useOpeningMoves(store: StoreRef) {
   };
   const submit = useMutation({
     mutationFn: async (lines: ReceiptLineInput[]) =>
-      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/openings", { params: { path }, headers: { "Idempotency-Key": keyOf(lines) }, body: { lines } })).data,
-    onSuccess: refresh,
+      (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/openings", { params: { path }, headers: { "Idempotency-Key": key.of(lines) }, body: { lines } })).data,
+    onSuccess: async () => { key.posted(); await refresh(); },
   });
   const approve = useMutation({
     mutationFn: async (openingId: string) => (await api.POST("/api/v1/inventory/warehouses/{warehouseId}/openings/{openingId}/approve", { params: { path: { ...path, openingId } } })).data,

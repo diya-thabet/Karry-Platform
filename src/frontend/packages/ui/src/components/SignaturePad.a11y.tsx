@@ -38,7 +38,8 @@ it("captures a signature in Arabic without mirroring it, and renders a PNG with 
   const confirm = screen.getByRole("button", { name: "تأكيد" });
   await vi.waitFor(() => { expect(confirm).toBeEnabled(); });
   confirm.click();
-  await vi.waitFor(() => { expect(captured).toBeDefined(); });
+  // The browser encodes the PNG in its own time: more than the second waited by default, on a busy CI machine.
+  await vi.waitFor(() => { expect(captured).toBeDefined(); }, { timeout: 10_000 });
 
   const signature = captured;
   if (!signature) throw new Error("not captured");

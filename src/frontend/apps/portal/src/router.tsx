@@ -20,6 +20,8 @@ import { LibraryPage } from "./maintenance/LibraryPage";
 import { PartPage } from "./maintenance/PartPage";
 import { PartsPage } from "./maintenance/PartsPage";
 import { MaterialPage, MaterialsPage } from "./materials/MaterialsPages";
+import { IssuePage } from "./stock/IssuePage";
+import { IssuesPage } from "./stock/IssuesPage";
 import { ItemPage } from "./stock/ItemPage";
 import { ItemsPage } from "./stock/ItemsPage";
 import { OpeningsPage } from "./stock/OpeningsPage";
@@ -209,6 +211,22 @@ const openings = createRoute({
     return <OpeningsPage key={storeId} storeId={storeId} />;
   },
 });
+const issues = createRoute({
+  getParentRoute: () => company,
+  path: "/stock/stores/$storeId/issues",
+  component: function Issues() {
+    const { storeId } = issues.useParams();
+    return <IssuesPage key={storeId} storeId={storeId} />;
+  },
+});
+const issue = createRoute({
+  getParentRoute: () => company,
+  path: "/stock/stores/$storeId/issue",
+  component: function Issue() {
+    const { storeId } = issue.useParams();
+    return <IssuePage key={storeId} storeId={storeId} />;
+  },
+});
 const items = createRoute({ getParentRoute: () => company, path: "/stock/items", component: ItemsPage });
 const newItem = createRoute({ getParentRoute: () => company, path: "/stock/items/new", component: () => <ItemPage /> });
 const oneItem = createRoute({
@@ -339,7 +357,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, stores, newStore, oneStore, storeStock, receive, openings, items, newItem, oneItem, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, alerts, overview, stops, workOrders, newWorkOrder, workOrder, servicePlans, newServicePlan, servicePlan, library, newPart, knownPart,
+        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, stores, newStore, oneStore, storeStock, receive, openings, issues, issue, items, newItem, oneItem, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, alerts, overview, stops, workOrders, newWorkOrder, workOrder, servicePlans, newServicePlan, servicePlan, library, newPart, knownPart,
       ]),
       operatorArea.addChildren([companies, operatorRoi, operatorCompany]),
     ]),

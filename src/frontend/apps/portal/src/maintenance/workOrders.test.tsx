@@ -151,6 +151,13 @@ describe("work orders (US-P4-MNT-08)", () => {
     expect(await screen.findByText("Total")).toBeInTheDocument();
   });
 
+  it("shows what parts issued from stores cost, apart from the total and in their own currency", async () => {
+    const issued = workOrder({ status: "in_progress", issuedPartsCost: 25, issuedPartsCurrency: "MAD" });
+    await renderAt(fakeApi({ permissions: reader, workOrders: [issued] }), detail);
+
+    expect(await screen.findByText(/^Parts issued from stores: MAD\s25\.00, not counted in the total$/)).toBeInTheDocument();
+  });
+
   it("draws no cost, not even a zero, when the server sends none", async () => {
     await renderAt(fakeApi({ permissions: reader, workOrders: [workOrder({ status: "completed", priceable: false })] }), detail);
     await heading("OT-2026-0001");

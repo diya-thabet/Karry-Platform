@@ -8,23 +8,29 @@ import { amountText, useSaveCosts } from "./workReports";
 /** The states in which costs are entered: from the start of the work to its verification. */
 const entering = new Set(["in_progress", "completed", "verified"]);
 
+const given = (amount: number | string | null | undefined) => amount !== null && amount !== undefined;
+
 /**
  * What the work cost (US-P4-MNT-10): shown to those who may see costs, entered by those who may write them. Whoever may
  * not gets no figure at all from the server, so nothing is drawn.
  */
 export function WorkCostsPanel({ order }: { order: WorkOrder }) {
   const { t } = useTranslation();
-  const seen = order.totalCost !== null && order.totalCost !== undefined;
-  const entry = order.priceable && entering.has(order.status);
-  if (!seen && !entry) {
+  const shown = {
+    figures: given(order.totalCost),
+    issued: given(order.issuedPartsCost),
+    entry: order.priceable && entering.has(order.status),
+  };
+  if (!Object.values(shown).includes(true)) {
     return null;
   }
 
   return (
     <section aria-label={t("portal.workOrders.costs")} className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t("portal.workOrders.costs")}</h2>
-      {seen && <CostFigures order={order} />}
-      {entry && <CostsForm order={order} />}
+      {shown.figures && <CostFigures order={order} />}
+      {shown.issued && <IssuedParts order={order} />}
+      {shown.entry && <CostsForm order={order} />}
     </section>
   );
 }
@@ -50,6 +56,13 @@ function CostFigures({ order }: { order: WorkOrder }) {
       ))}
     </dl>
   );
+}
+
+/** What the parts issued from stores cost, in the currency of the store: apart from the total, which is what was entered by hand. */
+function IssuedParts({ order }: { order: WorkOrder }) {
+  const { t, i18n } = useTranslation();
+  const cost = new Intl.NumberFormat(intlLocale(i18n.language), { style: "currency", currency: order.issuedPartsCurrency ?? "EUR" }).format(Number(order.issuedPartsCost));
+  return <p>{t("portal.workOrders.issuedParts", { cost })}</p>;
 }
 
 /** The three amounts as typed, and the request they make when each is right; null while one is wrong. */
