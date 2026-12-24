@@ -310,4 +310,7 @@ public sealed class StockSerial : ITenantOwned
         ArgumentNullException.ThrowIfNull(store);
         return new() { Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = store.TenantId, WarehouseId = place.WarehouseId, ItemId = place.ItemId, Serial = piece.Serial, BinId = piece.Bin };
     }
+
+    /// <summary>The piece lies in another bin of its store now.</summary>
+    public void PutIn(BinId bin) => BinId = bin.Value;
 }

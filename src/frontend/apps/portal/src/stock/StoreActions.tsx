@@ -4,6 +4,7 @@ import { Button } from "@karry/ui";
 import { useAccess, useEntitlement } from "../app/api";
 import { useWaitingDeliveries } from "./deliveries";
 import { comingTo, useTransfers } from "./transfers";
+import { useBins } from "./stockApi";
 import { useUnposted } from "./unposted";
 import { MultiStoreFeature, StockIssuePermission, StockReceivePermission, takesGoods, type Store } from "./api";
 
@@ -22,12 +23,14 @@ export function StoreActions({ store }: { store: Store }) {
   const { can } = useAccess();
   const goods = takesGoods(store);
   const waiting = (useUnposted(store).data ?? []).filter((one) => one.status === "open").length;
+  const hasBins = (useBins(store).data ?? []).some((bin) => bin.status === "active");
   const toPrice = useWaitingDeliveries(store).length;
   const transfers = useTransfersLink(store);
   const links = [
     { to: "/stock/stores/$storeId/worn-parts", label: t("portal.worn.open"), shown: store.kind === "quarantine" },
     { to: "/stock/stores/$storeId/openings", label: t("portal.openings.open"), shown: store.kind !== "quarantine" },
     { to: "/stock/stores/$storeId/adjustments", label: t("portal.adjustments.open"), shown: true },
+    { to: "/stock/stores/$storeId/bin-moves", label: t("portal.binMoves.open"), shown: hasBins },
     { to: "/stock/stores/$storeId/issues", label: t("portal.issues.open"), shown: store.kind !== "quarantine" },
     { to: "/stock/stores/$storeId/transfers", ...transfers },
     { to: "/stock/stores/$storeId/signed-deliveries", label: toPrice > 0 ? t("portal.deliveries.openCount", { count: toPrice }) : t("portal.deliveries.open"), shown: goods || toPrice > 0 },

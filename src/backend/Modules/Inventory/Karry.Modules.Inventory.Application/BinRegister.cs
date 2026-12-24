@@ -17,6 +17,11 @@ public interface IBinStore
 
     void Add(Bin bin);
 
+    /// <summary>What was moved between the store's bins, newest first.</summary>
+    Task<IReadOnlyList<BinMove>> MovesAsync(WarehouseId store, CancellationToken cancellationToken);
+
+    void Add(BinMove move);
+
     /// <summary>Saves with its events; false, with nothing saved, when the code is taken or the bin changed meanwhile.</summary>
     Task<bool> TrySaveAsync(CancellationToken cancellationToken);
 }

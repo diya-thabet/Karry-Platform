@@ -28,6 +28,7 @@ internal static class StockMapping
         modelBuilder.Entity<StockTransfer>(TransferMapping.MapTransfer);
         modelBuilder.Entity<TransitEntry>(TransferMapping.MapTransit);
         modelBuilder.Entity<Bin>(MapBin);
+        modelBuilder.Entity<BinMove>(MapBinMove);
         modelBuilder.Entity<StockPlacement>(MapPlacement);
         modelBuilder.Entity<StockLot>(MapLot);
         modelBuilder.Entity<StockSerial>(MapSerial);
@@ -184,6 +185,18 @@ internal static class StockMapping
         bin.HasIndex(b => new { b.TenantId, b.WarehouseId, b.Code }).IsUnique();
         bin.Ignore(b => b.DomainEvents);
         bin.Ignore(b => b.AggregateKey);
+    }
+
+    private static void MapBinMove(EntityTypeBuilder<BinMove> move)
+    {
+        move.ToTable("bin_moves");
+        move.HasKey(m => m.Id);
+        move.Property(m => m.Id).HasConversion(id => id.Value, value => new BinMoveId(value)).ValueGeneratedNever();
+        move.Property(m => m.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        move.Property(m => m.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<BinMoveLine>>(), Comparer<IReadOnlyList<BinMoveLine>>());
+        move.HasIndex(m => new { m.TenantId, m.WarehouseId, m.MovedAt });
+        move.Ignore(m => m.DomainEvents);
+        move.Ignore(m => m.AggregateKey);
     }
 
     private static void MapPlacement(EntityTypeBuilder<StockPlacement> placement)

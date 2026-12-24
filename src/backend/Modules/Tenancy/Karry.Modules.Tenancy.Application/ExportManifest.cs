@@ -112,6 +112,7 @@ public static class ExportManifest
         new("inventory.waiting_deliveries", "id warehouse_id status opened_at settled_at settled_by receipt_id closed_for"),
         new("inventory.stock_returns", "id warehouse_id issue_id currency lines returned_at returned_by"),
         new("inventory.worn_parts", "id warehouse_id work_order_id asset_id note currency lines taken_at taken_by"),
+        new("inventory.bin_moves", "id warehouse_id lines moved_at moved_by"),
         new("inventory.stock_adjustments", "id warehouse_id reason currency lines status submitted_at submitted_by decided_at decided_by rejected_for"),
         new("inventory.stock_transfers", "id from_id to_id year sequence header currency lines status prepared_at prepared_by cancelled_at cancelled_by dispatched_at dispatched_by received_at received_by arrival settlements"),
         new("inventory.transit_entries", "id transfer_id line item_id quantity unit value currency lot serial posted_at"),

@@ -212,6 +212,8 @@ const explained = new Set([
   "inventory.bin_holds_stock",
   "inventory.bin_required",
   "inventory.bin_unknown",
+  "inventory.bin_move_lines_invalid",
+  "inventory.stock_short_unplaced",
   "inventory.issue_target_invalid",
   "inventory.issue_work_order_unusable",
   "inventory.issue_asset_unusable",
