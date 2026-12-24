@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "@karry/i18n";
 import { useAccess, useApi } from "../app/api";
 import { useMachines } from "../maintenance/machines";
-import { useWorkOrders, workOrdersKey } from "../maintenance/workOrders";
+import { useWorkOrders, workOrdersKey, type WorkOrder } from "../maintenance/workOrders";
 import { StockReadPermission, type IssueInput, type ReturnLineInput } from "./api";
 import { stockKey, type StoreRef } from "./stockApi";
 import { useKeptKey } from "./useKeptKey";
@@ -65,10 +66,21 @@ const takesParts = new Set(["approved", "scheduled", "in_progress", "completed"]
 export function useIssueTargets() {
   const orders = useWorkOrders({ status: "", assetId: "" }).data ?? [];
   const machines = useMachines().data ?? [];
+  const choice = (order: WorkOrder) => ({ value: order.id, label: `${order.number} — ${order.assetCode} — ${order.description}` });
   return {
-    open: orders.filter((order) => takesParts.has(order.status)).map((order) => ({ value: order.id, label: `${order.number} — ${order.assetCode} — ${order.description}` })),
+    open: orders.filter((order) => takesParts.has(order.status)).map(choice),
+    /** In any state: worn parts come in late. */
+    orders: orders.map(choice),
     machines: machines.map((machine) => ({ value: machine.id, label: `${machine.code} ${machine.name}`.trim() })),
     orderOf: (id: string) => orders.find((order) => order.id === id)?.number,
     machineOf: (id: string) => machines.find((machine) => machine.id === id)?.code,
   };
+}
+
+/** The number of the work order, or the code of the machine; one the person may not see is only called what it is. */
+export function useTargetName() {
+  const { t } = useTranslation();
+  const targets = useIssueTargets();
+  return ({ workOrderId, assetId }: { workOrderId?: string | null; assetId: string }) =>
+    workOrderId ? targets.orderOf(workOrderId) ?? t("portal.issues.for.order") : targets.machineOf(assetId) ?? t("portal.issues.for.machine");
 }

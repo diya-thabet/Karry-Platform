@@ -21,6 +21,8 @@ export type Bin = components["schemas"]["BinResponse"];
 export type Opening = components["schemas"]["OpeningResponse"];
 export type Issue = components["schemas"]["StockIssueResponse"];
 export type StockReturn = components["schemas"]["StockReturnResponse"];
+export type Adjustment = components["schemas"]["StockAdjustmentResponse"];
+export type WornParts = components["schemas"]["WornPartsResponse"];
 export type ReceiptInput = components["schemas"]["ReceiptInput"];
 export type ItemInput = components["schemas"]["ItemInput"];
 export type IntegrityRule = components["schemas"]["RuleResponse"];
@@ -164,6 +166,9 @@ export interface FakeApiOptions {
   /** The parts issued from each store, and what came back of them (by store ID). */
   issues?: Record<string, Issue[]>;
   returns?: Record<string, StockReturn[]>;
+  /** The corrections asked for in each store, and the worn parts put in it (by store ID). */
+  adjustments?: Record<string, Adjustment[]>;
+  wornParts?: Record<string, WornParts[]>;
   /** How many receipts are posted but their answer is lost (a timeout): the person sends the same again. */
   receiptAnswersLost?: number;
   /** Parts of the maintenance catalogue (default: none). */

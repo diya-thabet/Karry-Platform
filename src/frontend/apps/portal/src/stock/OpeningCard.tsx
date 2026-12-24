@@ -1,16 +1,12 @@
-import { useState } from "react";
 import { intlLocale, useTranslation } from "@karry/i18n";
-import { Button, TextAreaField } from "@karry/ui";
 import type { Opening } from "./api";
+import { Decision, type DecisionProps } from "./Decision";
 import { useMoney, useQuantity } from "./money";
 
-interface CardProps {
+interface CardProps extends DecisionProps {
   opening: Opening;
   /** Whether this person may decide it: allowed to, and not the person who submitted it. */
   decidable: boolean;
-  busy: boolean;
-  onApprove: () => void;
-  onReject: (reason: string) => void;
 }
 
 /** One opening balance: its lines, who submitted it, and for the one waiting, the way to approve or reject it. */
@@ -34,19 +30,5 @@ export function OpeningCard({ opening, decidable, busy, onApprove, onReject }: C
       {opening.reason && <p className="text-text-muted">{t("portal.openings.reason", { reason: opening.reason })}</p>}
       {opening.status === "submitted" && decidable && <Decision busy={busy} onApprove={onApprove} onReject={onReject} />}
     </li>
-  );
-}
-
-function Decision({ busy, onApprove, onReject }: Pick<CardProps, "busy" | "onApprove" | "onReject">) {
-  const { t } = useTranslation();
-  const [reason, setReason] = useState("");
-  return (
-    <div className="flex flex-col gap-3">
-      <TextAreaField label={t("portal.openings.rejectReason")} value={reason} onChange={(e) => { setReason(e.target.value); }} />
-      <div className="flex flex-wrap gap-3">
-        <Button type="button" disabled={busy} onClick={onApprove}>{t("portal.openings.approve")}</Button>
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => { onReject(reason); }}>{t("portal.openings.reject")}</Button>
-      </div>
-    </div>
   );
 }

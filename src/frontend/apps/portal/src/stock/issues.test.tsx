@@ -98,8 +98,7 @@ describe("parts issued from a store (US-P5-INV-05)", () => {
     await choose(/^Item of line 1/, "GRS-01 — Graisse");
     await choose(/^Lot of line 1/, "L-1 (9)");
     type(/^Quantity of line 1/, "2");
-    expect(await optionsOf(/^Bin of line 1/)).toEqual(["Not in a bin", "A-01"]);
-    fireEvent.click(screen.getByRole("option", { name: "A-01" }));
+    expect(screen.getByRole("combobox", { name: /^Bin of line 1/ })).toHaveTextContent("A-01");
     await press("Post the issue");
 
     await waitFor(() => { expect(api.writes()).toHaveLength(1); });

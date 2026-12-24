@@ -5,9 +5,9 @@ import { Button, EmptyState, PageHeader, PageSkeleton } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
-import { InventoryFeature, StockIssuePermission, StockReadPermission, takesGoods, type Issue, type Store } from "./api";
+import { InventoryFeature, StockIssuePermission, StockReadPermission, takesGoods, type Store } from "./api";
 import { IssueCard } from "./IssueCard";
-import { useIssues, useIssueTargets, useReturns } from "./issues";
+import { useIssues, useReturns, useTargetName } from "./issues";
 import { useStore } from "./stockApi";
 
 /** The parts that left a store, and what came back of them unused (US-P5-INV-05, US-P5-INV-06). */
@@ -56,12 +56,4 @@ function IssueList({ store, mayMove }: { store: Store; mayMove: boolean }) {
       {issues.map((issue) => <IssueCard key={issue.id} issue={issue} returns={returns} target={nameOf(issue)} store={mayMove ? store : null} />)}
     </ul>
   );
-}
-
-/** The number of the work order, or the code of the machine; one the person may not see is only called what it is. */
-function useTargetName() {
-  const { t } = useTranslation();
-  const targets = useIssueTargets();
-  return ({ workOrderId, assetId }: Issue) =>
-    workOrderId ? targets.orderOf(workOrderId) ?? t("portal.issues.for.order") : targets.machineOf(assetId) ?? t("portal.issues.for.machine");
 }

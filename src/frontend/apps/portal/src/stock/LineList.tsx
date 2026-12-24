@@ -2,20 +2,21 @@ import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Button } from "@karry/ui";
-import type { LineFieldProps } from "./LineFields";
-import { emptyLine, MaxLines, type ReceiptLineRow } from "./receiveDraft";
+import { MaxLines, type ReceiptLineRow } from "./receiveDraft";
 
-interface ListProps {
-  lines: ReceiptLineRow[];
-  onChange: (lines: ReceiptLineRow[]) => void;
+interface ListProps<Row extends ReceiptLineRow> {
+  lines: Row[];
+  /** A new line, with the key it is told apart by. */
+  empty: (key: number) => Row;
+  onChange: (lines: Row[]) => void;
   /** The fields of one line. */
-  children: (line: LineFieldProps) => ReactNode;
+  children: (line: { index: number; row: Row; onChange: (values: Partial<Row>) => void }) => ReactNode;
 }
 
 /** The lines of a stock document, whatever fields each has: one more, or one less, but never none. */
-export function LineList({ lines, onChange, children }: ListProps) {
+export function LineList<Row extends ReceiptLineRow>({ lines, empty, onChange, children }: ListProps<Row>) {
   const { t } = useTranslation();
-  const change = (key: number, values: Partial<ReceiptLineRow>) => { onChange(lines.map((row) => (row.key === key ? { ...row, ...values } : row))); };
+  const change = (key: number, values: Partial<Row>) => { onChange(lines.map((row) => (row.key === key ? { ...row, ...values } : row))); };
   const nextKey = lines.reduce((high, row) => Math.max(high, row.key + 1), 0);
   return (
     <>
@@ -32,7 +33,7 @@ export function LineList({ lines, onChange, children }: ListProps) {
         ))}
       </ul>
       <div>
-        <Button type="button" variant="secondary" disabled={lines.length >= MaxLines} onClick={() => { onChange([...lines, emptyLine(nextKey)]); }}>
+        <Button type="button" variant="secondary" disabled={lines.length >= MaxLines} onClick={() => { onChange([...lines, empty(nextKey)]); }}>
           {t("portal.receive.addLine")}
         </Button>
       </div>

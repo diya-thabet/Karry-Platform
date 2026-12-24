@@ -1,7 +1,7 @@
 import type { Bin, Item } from "./api";
 import { LineList } from "./LineList";
 import { ReceiveLine } from "./ReceiveLine";
-import type { ReceiptLineRow } from "./receiveDraft";
+import { emptyLine, type ReceiptLineRow } from "./receiveDraft";
 
 interface LinesProps {
   lines: ReceiptLineRow[];
@@ -11,5 +11,5 @@ interface LinesProps {
 
 /** The lines of a receipt or an opening balance: the same form for both, since both send the same lines. */
 export function ReceiptLines({ lines, choices, onChange }: LinesProps) {
-  return <LineList lines={lines} onChange={onChange}>{(line) => <ReceiveLine {...line} choices={choices} />}</LineList>;
+  return <LineList lines={lines} empty={emptyLine} onChange={onChange}>{(line) => <ReceiveLine {...line} choices={choices} />}</LineList>;
 }
