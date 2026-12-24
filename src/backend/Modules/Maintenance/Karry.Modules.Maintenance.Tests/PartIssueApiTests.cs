@@ -5,6 +5,7 @@ using System.Text.Json;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Inventory.Contracts;
+using Karry.Modules.Maintenance.Contracts;
 using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,6 +47,24 @@ public sealed class PartIssueApiTests(MaintenanceHost host) : IClassFixture<Main
         var order = await GetAsync(yard);
 
         order.GetProperty("issuedPartsCost").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task What_was_kept_of_an_issue_can_be_asked_by_its_company_only()
+    {
+        var (yard, other) = (await YardAsync(), await YardAsync());
+        var (told, never) = (new Told(Guid.CreateVersion7(), yard.Order, 30.5m), Guid.CreateVersion7());
+        await TellAsync(yard, told);
+
+        (await KeptAsync(yard, told.Issue, never)).Should().BeEquivalentTo(new Dictionary<Guid, decimal> { [told.Issue] = 30.5m });
+        (await KeptAsync(other, told.Issue)).Should().BeEmpty();
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, decimal>> KeptAsync(Yard yard, params Guid[] issues)
+    {
+        await using var services = host.Services.CreateAsyncScope();
+        services.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(yard.Tenant));
+        return await services.ServiceProvider.GetRequiredService<IIssuedPartCosts>().OfIssuesAsync(issues, Ct);
     }
 
     private async Task TellAsync(Yard yard, Told told)

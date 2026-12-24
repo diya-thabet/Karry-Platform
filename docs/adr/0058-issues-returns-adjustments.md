@@ -67,7 +67,8 @@ time stock can go wrong by going below zero or by leaving value on an empty shel
    A person adds a quarantine store like another (this changes ADR-0056 §3, where the system made it). It takes nothing
    else: receipts, opening balances and issues are refused (`inventory.store_is_quarantine`). It does not count against
    the one store of a site, so a store never changes to or from this kind (`inventory.quarantine_kind_fixed`): that
-   would go round the limit, and put parts worth nothing on the shelf. Nothing leaves it yet (C-55).
+   would go round the limit, and put parts worth nothing on the shelf. Scrapped parts leave
+   it by an adjustment (§8); a refurbished one cannot go back to use yet (C-55).
 8. **Adjustments** (slice 5) follow the opening-balance pattern: submitted with a reason and signed lines (plus and
    minus), approved by a different person who holds `inventory.stock.approve-adjustment`.
    - Submitting tries the lines and forgets the result: nothing moves and no entry is written before the approval.
@@ -83,9 +84,18 @@ time stock can go wrong by going below zero or by leaving value on an empty shel
      scrapped parts leave it, and what is put in goes through the worn parts, which have a condition.
 9. **Permissions** are lowercase with hyphens: `inventory.stock.issue` and `inventory.stock.adjust` (tenant
    administrator, site manager, storekeeper), `inventory.stock.approve-adjustment` (tenant administrator, finance).
+10. **The nightly check covers this too** (slice 6, extends ADR-0057 §14):
+    - the quantity of a lot placed in bins is never more than the store holds of that lot (`placed-lot`);
+    - a balance of nothing is worth nothing (`empty-value`);
+    - no more came back of an issue line than left on it, nor for more, and a line that came back whole came back at
+      its whole value (`returned`, `returned-value`);
+    - Maintenance keeps the same amount for every issue and return (`cost`), asked through its contract
+      `IIssuedPartCosts`. What was posted in the last hour is left out, as it may still be on its way, and so is what is
+      older than 35 days: a missing cost is reported every night for a month, not for ever.
+    It only reports, as before (C-51).
 
 ## Consequences
 
 - Costs reach the work order only through an event, so a failed delivery leaves an issue without its cost on the work
-  order until it is delivered again: the handler is idempotent and the nightly check compares the two (slice 6).
+  order until it is delivered again: the handler is idempotent and the nightly check compares the two (§10).
 - The device signature of the receiver and the offline issue (INV-05 AC1, AC4) wait for the store tablet (P5.4, C-44).

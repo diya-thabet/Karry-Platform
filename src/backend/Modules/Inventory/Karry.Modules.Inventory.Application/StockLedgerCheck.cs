@@ -8,23 +8,30 @@ using Microsoft.Extensions.Logging;
 
 namespace Karry.Modules.Inventory.Application;
 
-/// <summary>Where the stock of one item in one store does not match the ledger it is the sum of (ADR-0057 §14).</summary>
-public sealed record StockDifference(string Kind, Guid WarehouseId, Guid ItemId, decimal Expected, decimal Actual);
+/// <summary>
+/// Where the stock of a store does not match the ledger it is the sum of (ADR-0057 §14). <paramref name="SubjectId"/> is
+/// the item, or for the kinds <c>returned</c>, <c>returned-value</c> and <c>cost</c> the issue (or return).
+/// </summary>
+public sealed record StockDifference(string Kind, Guid WarehouseId, Guid SubjectId, decimal Expected, decimal Actual);
 
 /// <summary>Reads what a company's stock says against its entries; nothing is written.</summary>
 public interface IStockAudit
 {
     Task<IReadOnlyList<StockDifference>> DifferencesAsync(CancellationToken cancellationToken);
+
+    /// <summary>What was issued, and what came back below zero, between two moments.</summary>
+    Task<IReadOnlyList<PostedCost>> PostedCostsAsync(DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken);
 }
 
 /// <summary>What a check found, company by company, and for how many it could not be run.</summary>
 public sealed record StockCheckRun(IReadOnlyDictionary<Guid, IReadOnlyList<StockDifference>> Found, int Failed);
 
 /// <summary>
-/// Every night, company by company: balances, lots, serial numbers and placements against the entries of the ledger.
+/// Every night, company by company: balances, lots, serial numbers and placements against the entries of the ledger,
+/// returns against their issues, and the costs Maintenance was told of against what was posted.
 /// A difference is logged as an error; it is for a person to look into, never repaired here.
 /// </summary>
-public sealed partial class StockLedgerCheck(IServiceScopeFactory scopes, ILogger<StockLedgerCheck> logger)
+public sealed partial class StockLedgerCheck(IServiceScopeFactory scopes, TimeProvider clock, ILogger<StockLedgerCheck> logger)
 {
     public async Task<StockCheckRun> RunAsync(CancellationToken cancellationToken)
     {
@@ -65,17 +72,21 @@ public sealed partial class StockLedgerCheck(IServiceScopeFactory scopes, ILogge
             return [];
         }
 
-        var differences = await scope.ServiceProvider.GetRequiredService<IStockAudit>().DifferencesAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<StockDifference> differences =
+        [
+            .. await scope.ServiceProvider.GetRequiredService<IStockAudit>().DifferencesAsync(cancellationToken).ConfigureAwait(false),
+            .. await scope.ServiceProvider.GetRequiredService<IssuedCostCheck>().DifferencesAsync(clock.GetUtcNow(), cancellationToken).ConfigureAwait(false),
+        ];
         foreach (var difference in differences)
         {
-            LogDifference(logger, tenant.Value, difference.Kind, (difference.WarehouseId, difference.ItemId), (difference.Expected, difference.Actual));
+            LogDifference(logger, tenant.Value, difference.Kind, (difference.WarehouseId, difference.SubjectId), (difference.Expected, difference.Actual));
         }
 
         return differences;
     }
 
     [LoggerMessage(EventId = 5701, Level = LogLevel.Error, Message = "Stock of tenant {Tenant} differs from its ledger ({Kind}) in {Place}: expected {Figures}")]
-    private static partial void LogDifference(ILogger logger, Guid tenant, string kind, (Guid Warehouse, Guid Item) place, (decimal Expected, decimal Actual) figures);
+    private static partial void LogDifference(ILogger logger, Guid tenant, string kind, (Guid Warehouse, Guid Subject) place, (decimal Expected, decimal Actual) figures);
 
     [LoggerMessage(EventId = 5702, Level = LogLevel.Error, Message = "Checking the stock of tenant {Tenant} against its ledger failed")]
     private static partial void LogFailed(ILogger logger, Exception exception, Guid tenant);
