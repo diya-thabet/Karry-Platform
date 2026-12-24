@@ -41,9 +41,9 @@ export async function signIn(page: Page, username: string) {
 
 /**
  * An enrollment code for company B's quarry CAR-KAK (with the excavator PEL-01), made by its site manager: for a field
- * tablet, or for the weighbridge desk (`Pont-bascule`, ADR-0045 §4).
+ * tablet, for the weighbridge desk (`Pont-bascule`, ADR-0045 §4) or for a store (`Tablette de magasin`, ADR-0059 §9).
  */
-export async function enrollmentCode(page: Page, use: "Tablette de terrain" | "Pont-bascule" = "Tablette de terrain"): Promise<string> {
+export async function enrollmentCode(page: Page, use: "Tablette de terrain" | "Pont-bascule" | "Tablette de magasin" = "Tablette de terrain"): Promise<string> {
   await page.goto(`${portal("demo-carriere-b")}/settings/tablets`);
   await signIn(page, "site-manager@demo-carriere-b.karry.test");
   await page.getByRole("button", { name: "Ajouter une tablette" }).click();

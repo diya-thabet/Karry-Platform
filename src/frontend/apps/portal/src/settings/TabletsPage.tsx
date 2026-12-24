@@ -13,8 +13,8 @@ type Enrollment = components["schemas"]["EnrollmentCreated"];
 
 const devicesKey = ["identity", "devices"] as const;
 
-/** What a device is for (ADR-0045 §1): the field screens, or the weighbridge desk. */
-const deviceRoles = ["field", "weighbridge"] as const;
+/** What a device is for (ADR-0045 §1, ADR-0059 §9): the field screens, the weighbridge desk or a store. */
+const deviceRoles = ["field", "weighbridge", "store"] as const;
 type DeviceRole = (typeof deviceRoles)[number];
 
 /**

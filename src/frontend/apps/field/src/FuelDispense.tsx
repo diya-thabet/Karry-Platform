@@ -164,7 +164,8 @@ function Steps({ screen, draft, set }: { screen: Screen; draft: Draft; set: (nex
     return <ReviewStep machine={machine} fields={fields} signer={{ name: environment.session.name, at: now() }} onBack={() => { set({ step: "form" }); }} onNext={() => { set({ step: "receiver" }); }} />;
   }
 
-  return <ReceiverStep environment={environment} summary={<Summary machine={machine} fields={fields} />} onReceiver={receive} onBack={() => { set({ step: "review" }); }} />;
+  const texts = { intro: t("field.fuel.receiver.intro"), samePerson: t("field.fuel.receiver.samePerson"), failed: t("field.fuel.dispense.failed") };
+  return <ReceiverStep environment={environment} texts={texts} summary={<Summary machine={machine} fields={fields} />} onReceiver={receive} onBack={() => { set({ step: "review" }); }} />;
 }
 
 /** The refuel of a chosen machine: the header, the storage and machine, and the step the refuel is at. */

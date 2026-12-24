@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ScanLine, X } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import type { StoredAsset } from "@karry/offline";
 import { Button, TextField } from "@karry/ui";
+import { LabelScanner } from "./LabelScanner";
 import type { MachineLookup, QrScanner } from "./machines";
 
 function MachineCard({ machine }: { machine: StoredAsset }) {
@@ -14,6 +15,32 @@ function MachineCard({ machine }: { machine: StoredAsset }) {
       <p className="text-lg font-semibold">{machine.name}</p>
       {details && <p className="text-text-muted">{details}</p>}
     </section>
+  );
+}
+
+/** What the tablet answers to a scan or to typed text, until a machine is selected. */
+function Answer({ lookup, onSelect }: { lookup: MachineLookup | null; onSelect: (machine: StoredAsset) => void }) {
+  const { t } = useTranslation();
+  switch (lookup?.kind) {
+    case "unknown-label": return <p role="alert" className="font-medium text-danger">{t("field.machines.unknownLabel")}</p>;
+    case "search": return <Results machines={lookup.machines} onSelect={onSelect} />;
+    default: return null;
+  }
+}
+
+function Results({ machines, onSelect }: { machines: readonly StoredAsset[]; onSelect: (machine: StoredAsset) => void }) {
+  const { t } = useTranslation();
+  return machines.length === 0 ? <p>{t("field.machines.none")}</p> : (
+    <ul aria-label={t("field.machines.results")} className="flex flex-col gap-2">
+      {machines.map((machine) => (
+        <li key={machine.id}>
+          <Button block variant="secondary" onClick={() => { onSelect(machine); }} className="justify-start text-start">
+            <span className="font-mono font-bold">{machine.code}</span>
+            <span>{machine.name}</span>
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -37,9 +64,6 @@ export function MachineFinder({ find, scanner, onBack, onChoose, title, who }: {
   const [text, setText] = useState("");
   const [lookup, setLookup] = useState<MachineLookup | null>(null);
   const [selected, setSelected] = useState<StoredAsset | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const [cameraFailed, setCameraFailed] = useState(false);
-  const video = useRef<HTMLVideoElement>(null);
 
   // Each keystroke looks up again: only the answer to the latest one is shown, whatever order they come back in.
   const latest = useRef(0);
@@ -55,37 +79,10 @@ export function MachineFinder({ find, scanner, onBack, onChoose, title, who }: {
   // The site's machines are listed before anything is typed: on most sites they are few, and a tap is quicker.
   useEffect(() => { void look(""); }, [look]);
 
-  useEffect(() => {
-    const element = video.current;
-    if (!scanning || !scanner || !element) {
-      return;
-    }
-
-    let stop: (() => void) | null = null;
-    let active = true;
-    scanner.start(element, (code) => {
-      if (active) {
-        setScanning(false);
-        setText(code.trim());
-        void look(code);
-      }
-    }).then((stopper) => {
-      if (active) {
-        stop = stopper;
-      } else {
-        stopper();
-      }
-    }).catch(() => {
-      if (active) {
-        setScanning(false);
-        setCameraFailed(true);
-      }
-    });
-    return () => {
-      active = false;
-      stop?.();
-    };
-  }, [scanning, scanner, look]);
+  const scanned = useCallback((code: string) => {
+    setText(code.trim());
+    void look(code);
+  }, [look]);
 
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 p-4">
@@ -96,22 +93,7 @@ export function MachineFinder({ find, scanner, onBack, onChoose, title, who }: {
         <h1 className="flex-1 text-3xl font-bold">{title ?? t("field.machines.title")}</h1>
         <p className="font-semibold">{who}</p>
       </header>
-      {scanner && !scanning && (
-        <Button block onClick={() => { setCameraFailed(false); setScanning(true); }} className="min-h-20 text-xl">
-          <ScanLine aria-hidden className="size-8" />
-          {t("field.machines.scan")}
-        </Button>
-      )}
-      {scanning && (
-        <div className="flex flex-col gap-3">
-          <video ref={video} muted playsInline aria-label={t("field.machines.camera")} className="aspect-video w-full rounded-xl bg-black object-cover" />
-          <Button variant="secondary" onClick={() => { setScanning(false); }}>
-            <X aria-hidden className="size-5" />
-            {t("field.machines.stop")}
-          </Button>
-        </div>
-      )}
-      {cameraFailed && <p role="alert" className="font-medium text-danger">{t("field.machines.cameraFailed")}</p>}
+      {scanner && <LabelScanner scanner={scanner} camera={t("field.machines.camera")} failed={t("field.machines.cameraFailed")} onCode={scanned} />}
       <TextField label={t("field.machines.search")} description={t(scanner ? "field.machines.searchHelp" : "field.machines.searchHelpNoCamera")}
         value={text} onChange={(e) => { setText(e.target.value); void look(e.target.value); }}
         autoCapitalize="characters" autoComplete="off" spellCheck={false} />
@@ -122,23 +104,7 @@ export function MachineFinder({ find, scanner, onBack, onChoose, title, who }: {
           {t("field.machines.choose")}
         </Button>
       )}
-      {lookup?.kind === "unknown-label" && <p role="alert" className="font-medium text-danger">{t("field.machines.unknownLabel")}</p>}
-      {lookup?.kind === "search" && !selected && (
-        lookup.machines.length === 0
-          ? <p>{t("field.machines.none")}</p>
-          : (
-              <ul aria-label={t("field.machines.results")} className="flex flex-col gap-2">
-                {lookup.machines.map((machine) => (
-                  <li key={machine.id}>
-                    <Button block variant="secondary" onClick={() => { setSelected(machine); }} className="justify-start text-start">
-                      <span className="font-mono font-bold">{machine.code}</span>
-                      <span>{machine.name}</span>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )
-      )}
+      {!selected && <Answer lookup={lookup} onSelect={setSelected} />}
     </div>
   );
 }

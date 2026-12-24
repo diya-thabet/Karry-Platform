@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CircleCheck, Download, Droplets, FilePen, HardDriveDownload, History as HistoryIcon, Lock, Play, ScanLine, Square, Wrench } from "lucide-react";
 import { I18nProvider, useTranslation, type I18n } from "@karry/i18n";
 import type { DeviceRecord, KarryOfflineDb, SettingsRecord } from "@karry/offline";
 import { Button, LanguageDirection, LanguageSwitcher, ThemeProvider, ThemeSwitcher } from "@karry/ui";
-import { Desk } from "./Desk";
 import { Enroll } from "./Enroll";
 import { MachineFinder } from "./MachineFinder";
 import type { Camera, Photo } from "./camera";
@@ -24,7 +23,8 @@ import type { PullOutcome } from "./sync";
 import type { EnrollFailure, EnrollInput } from "./tablet";
 import { useAutoLock } from "./autoLock";
 import { purgeDrafts, readDraft } from "./drafts";
-import { preloadParts } from "./lazyParts";
+import { Desk, preloadParts, StoreHome } from "./lazyParts";
+import { PartBoundary } from "./PartBoundary";
 import { Unlock } from "./UnlockScreen";
 import type { Session, UnlockFailure } from "./unlock";
 import { useUpdateAvailable, type AppUpdates } from "./updates";
@@ -190,6 +190,14 @@ function FormScreen({ form, forms, active, leave, open }: FormScreenProps) {
   }
 }
 
+/** What the forms need, from the app's environment, the tablet and who unlocked it. */
+function formsOf(environment: FieldEnvironment, device: DeviceRecord, session: Session): FormEnvironment {
+  return {
+    db: environment.db, device, session, scanner: environment.scanner, camera: environment.camera, appVersion: environment.appVersion,
+    take: (video) => environment.take(video, device.deviceId), position: environment.position,
+  };
+}
+
 /**
  * Field home (US-P1-OFF-01 shell): who has the tablet and a button to lock it, large actions for gloves, the state of
  * the tablet's offline data. It locks itself after the server's idle time (US-P1-OFF-04 AC3).
@@ -221,10 +229,7 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
     return <MachineFinder find={find} scanner={environment.scanner} onBack={() => { setFinding(false); }} who={who} />;
   }
 
-  const forms: FormEnvironment = {
-    db: environment.db, device, session, scanner: environment.scanner, camera: environment.camera, appVersion: environment.appVersion,
-    take: (video) => environment.take(video, device.deviceId), position: environment.position,
-  };
+  const forms = formsOf(environment, device, session);
   if (form !== null) {
     return <FormScreen form={form} forms={forms} active={active} open={setForm} leave={(done) => { setForm(null); setSaved(done ?? null); }} />;
   }
@@ -262,31 +267,48 @@ function Home({ environment, device, session, autoLockMinutes, lock }: {
   );
 }
 
+interface RoleHomeProps { environment: FieldEnvironment; device: DeviceRecord; session: Session; autoLockMinutes: number; lock: () => void }
+
+/** The tablet's state, on the home of a tablet with a role of its own. */
+function TabletState({ environment, device }: Pick<RoleHomeProps, "environment" | "device">) {
+  return (
+    <>
+      <UpdateOffer updates={environment.updates} />
+      <StorageWarning persisted={environment.persisted} />
+      <ReferenceStatus db={environment.db} device={device} pull={environment.pull} />
+      <OutboxStatus db={environment.db} />
+    </>
+  );
+}
+
+/** The screens of one role, loaded once the tablet is unlocked; they say so when they could not be. */
+function RoleScreens({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  useEffect(() => { preloadParts(); }, []);
+  return (
+    <PartBoundary fallback={<p role="alert" className="p-4 font-medium text-danger">{t("field.start.partMissing")}</p>}>
+      <Suspense fallback={<p className="p-4">{t("field.start.loading")}</p>}>{children}</Suspense>
+    </PartBoundary>
+  );
+}
+
+/** The home of a tablet enrolled for a store (ADR-0059 §9), with the tablet's state below it. */
+function StoreTabletHome({ environment, device, session, autoLockMinutes, lock }: RoleHomeProps) {
+  useAutoLock(autoLockMinutes, lock);
+  const forms = useMemo(() => formsOf(environment, device, session), [environment, device, session]);
+  return <RoleScreens><StoreHome environment={forms} lock={lock} status={<TabletState environment={environment} device={device} />} /></RoleScreens>;
+}
+
 /** The home of a device enrolled as a weighbridge desk (ADR-0045 §1): the desk, with the tablet's state beside it. */
-function DeskHome({ environment, device, session, autoLockMinutes, lock }: {
-  environment: FieldEnvironment; device: DeviceRecord; session: Session; autoLockMinutes: number; lock: () => void;
-}) {
+function DeskHome({ environment, device, session, autoLockMinutes, lock }: RoleHomeProps) {
   const { t } = useTranslation();
   useAutoLock(autoLockMinutes, lock);
+  const who = t("field.unlock.user", { name: session.name, employeeId: session.employeeId });
   const desk = useMemo(() => ({
     db: environment.db, camera: environment.camera, take: (video: HTMLVideoElement) => environment.take(video, device.deviceId), userId: session.userId,
-    appVersion: environment.appVersion, weighmaster: t("field.unlock.user", { name: session.name, employeeId: session.employeeId }),
-  }), [environment, device.deviceId, session, t]);
-  return (
-    <Desk
-      who={t("field.unlock.user", { name: session.name, employeeId: session.employeeId })}
-      lock={lock}
-      environment={desk}
-      status={(
-        <>
-          <UpdateOffer updates={environment.updates} />
-          <StorageWarning persisted={environment.persisted} />
-          <ReferenceStatus db={environment.db} device={device} pull={environment.pull} />
-          <OutboxStatus db={environment.db} />
-        </>
-      )}
-    />
-  );
+    appVersion: environment.appVersion, weighmaster: who,
+  }), [environment, device.deviceId, session, who]);
+  return <RoleScreens><Desk who={who} lock={lock} environment={desk} status={<TabletState environment={environment} device={device} />} /></RoleScreens>;
 }
 
 /** Enrolment until this tablet has a device key, then the lock screen until someone unlocks it, then the home screen. */
@@ -324,7 +346,11 @@ function Tablet({ environment }: { environment: FieldEnvironment }) {
   }
 
   const home = { environment, device, session, autoLockMinutes: settings?.autoLockMinutes ?? 5, lock };
-  return device.role === "weighbridge" ? <DeskHome {...home} /> : <Home {...home} />;
+  switch (device.role) {
+    case "weighbridge": return <DeskHome {...home} />;
+    case "store": return <StoreTabletHome {...home} />;
+    default: return <Home {...home} />;
+  }
 }
 
 /** Field app: outdoor high-contrast theme by default, field density (≥ 48 px targets, ≥ 16 px text). */
