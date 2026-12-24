@@ -11,6 +11,13 @@ export interface Source {
 export const signedSource = (line: Pick<SignedLine, "binId" | "lot" | "serials">): Source =>
   ({ binId: line.binId ?? "", lot: line.lot ?? "", serials: (line.serials ?? []).join("\n") });
 
+/** The lot, serial numbers and bin of a line, in brackets; nothing when it has none. */
+export function sourceText(line: Pick<SignedLine, "binId" | "lot" | "serials">, bins: readonly Bin[]): string {
+  const bin = bins.find((one) => one.id === line.binId)?.code;
+  const parts = [line.lot, ...(line.serials ?? []), bin].filter(Boolean);
+  return parts.length > 0 ? `(${parts.join(", ")})` : "";
+}
+
 /** The whole of where a line came from: the server replaces the bin, the lot and the serial numbers together. */
 function correctionOf(line: number, source: Source): IssueCorrection {
   const serials = serialsOf(source.serials);

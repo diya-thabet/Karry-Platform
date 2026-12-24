@@ -16,6 +16,9 @@ export type SignedLine = components["schemas"]["IssueLineInput"];
 export type IssueCorrection = components["schemas"]["IssueCorrection"];
 /** An issue signed on a store tablet that the stock could not post, or could not at first. */
 export type Unposted = components["schemas"]["UnpostedIssueResponse"];
+/** Goods signed for on a store tablet: they wait for their prices, or did. */
+export type SignedDelivery = components["schemas"]["SignedDeliveryResponse"];
+export type DeliveryLinePrice = components["schemas"]["DeliveryLinePrice"];
 export type StockReturn = components["schemas"]["StockReturnResponse"];
 export type ReturnLineInput = components["schemas"]["ReturnLineInput"];
 export type Adjustment = components["schemas"]["StockAdjustmentResponse"];
