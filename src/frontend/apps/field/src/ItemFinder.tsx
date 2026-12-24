@@ -7,7 +7,7 @@ import type { FormEnvironment } from "./StartShift";
 import { findStockItem, type ItemLookup } from "./stockItems";
 import { shown, type Held } from "./storeStock";
 
-function Results({ items, held, onChoose }: { items: readonly StockItemRow[]; held: ReadonlyMap<string, Held>; onChoose: (item: StockItemRow) => void }) {
+function Results({ items, held, onChoose }: { items: readonly StockItemRow[]; held: ReadonlyMap<string, Held> | null; onChoose: (item: StockItemRow) => void }) {
   const { t } = useTranslation();
   if (items.length === 0) {
     return <p>{t("field.store.item.none")}</p>;
@@ -20,7 +20,7 @@ function Results({ items, held, onChoose }: { items: readonly StockItemRow[]; he
           <Button block variant="secondary" onClick={() => { onChoose(item); }} className="min-h-16 justify-start text-start">
             <span className="font-mono font-bold">{item.code}</span>
             <span className="flex-1">{item.name}</span>
-            <span>{t("field.store.held", { quantity: shown(held.get(item.id)?.units ?? 0n), unit: t(`portal.items.unit.${item.unit}`) })}</span>
+            {held !== null && <span>{t("field.store.held", { quantity: shown(held.get(item.id)?.units ?? 0n), unit: t(`portal.items.unit.${item.unit}`) })}</span>}
           </Button>
         </li>
       ))}
@@ -29,7 +29,7 @@ function Results({ items, held, onChoose }: { items: readonly StockItemRow[]; he
 }
 
 /** What the tablet answers to a scan or to typed text. */
-function Answer({ lookup, held, onChoose }: { lookup: ItemLookup | null; held: ReadonlyMap<string, Held>; onChoose: (item: StockItemRow) => void }) {
+function Answer({ lookup, held, onChoose }: { lookup: ItemLookup | null; held: ReadonlyMap<string, Held> | null; onChoose: (item: StockItemRow) => void }) {
   const { t } = useTranslation();
   switch (lookup?.kind) {
     case "unknown-label": return <p role="alert" className="font-medium text-danger">{t("field.store.item.unknownLabel")}</p>;
@@ -39,9 +39,9 @@ function Answer({ lookup, held, onChoose }: { lookup: ItemLookup | null; held: R
   }
 }
 
-/** Finds the part handed over: its QR label, or words of its code and name. One the store does not hold can be chosen too (ADR-0059 §10). */
+/** Finds a part: its QR label, or words of its code and name. `held` is what the store holds, null when that is not the question; one it does not hold can be chosen too (ADR-0059 §10). */
 export function ItemFinder({ environment, held, onChoose, onBack }: {
-  environment: FormEnvironment; held: ReadonlyMap<string, Held>; onChoose: (item: StockItemRow) => void; onBack: () => void;
+  environment: FormEnvironment; held: ReadonlyMap<string, Held> | null; onChoose: (item: StockItemRow) => void; onBack: () => void;
 }) {
   const { t } = useTranslation();
   const { db, scanner } = environment;

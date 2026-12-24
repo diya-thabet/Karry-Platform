@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import { openOfflineDb, type KarryOfflineDb, type OutboxRecord } from "@karry/offline";
 import { issueCommand, type IssueLine } from "./issueRecord";
 import { findStockItem } from "./stockItems";
-import { afterLines, isShort, nothingHeld, shown, storeStock, wasSigned } from "./storeStock";
+import { afterLines, isShort, nothingHeld, shown, storeStock } from "./storeStock";
+import { wasSigned } from "./storeDraft";
 
 const itemId = "0197abcd-0000-7000-8000-00000000b001";
 const oil = { id: itemId, code: "OIL-01", name: "Huile moteur", unit: "l", tracking: "lot", packs: [{ name: "Bidon", quantity: "5" }] };
@@ -68,7 +69,7 @@ describe("what a store tablet counts (ADR-0059 §10)", () => {
     const pump = "0197abcd-0000-7000-8000-00000000b002";
     await db.stockItems.put({ ...oil, id: pump, tracking: "serial", packs: [] });
     await db.stock.put({ id: "s2", warehouseId: "w1", itemId: pump, quantity: "2", lots: [], serials: [{ serial: "P1", binId: null }, { serial: "P2", binId: null }], placed: [] });
-    await signedHere(db, { payload: { record: { issueId: "pumps", warehouseId: "w1", lines: [{ itemId: pump, quantity: 1, serials: ["P1"] }] } } });
+    await signedHere(db, { payload: { envelope: { recordId: "pumps" }, record: { issueId: "pumps", warehouseId: "w1", lines: [{ itemId: pump, quantity: 1, serials: ["P1"] }] } } });
     expect((await storeStock(db, "w1")).get(pump)?.serials.map((piece) => piece.serial)).toEqual(["P2"]);
     expect([await wasSigned(db, "pumps"), await wasSigned(db, "other")]).toEqual([true, false]);
   });

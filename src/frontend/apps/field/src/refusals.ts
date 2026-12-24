@@ -12,7 +12,9 @@ export const refusalReasons: Record<string, string> = {
   "weighbridge.close_day_future": "field.outbox.reason.closeDayFuture",
   "weighbridge.close_invalid": "field.outbox.reason.closeInvalid",
   "inventory.issue_record_invalid": "field.outbox.reason.issueInvalid",
-  "inventory.envelope_mismatch": "field.outbox.reason.issueInvalid",
+  "inventory.envelope_mismatch": "field.outbox.reason.storeRecordInvalid",
   "inventory.issue_record_exists": "field.outbox.reason.issueExists",
+  "inventory.delivery_record_invalid": "field.outbox.reason.goodsInvalid",
+  "inventory.delivery_record_exists": "field.outbox.reason.goodsExists",
   "inventory.store_unknown": "field.outbox.reason.storeUnknown",
 };

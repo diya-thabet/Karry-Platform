@@ -1,0 +1,63 @@
+{
+  "description": "The goods a store tablet signs for (P5.4 slice 5, ADR-0059 §11): `form` is what the storekeeper typed, `record` the record built from it, member for member as the server's strict reader takes it. The field app's goodsRecord.test.ts builds `record` from `form`; Inventory DeliveryRecordVectorsTests reads each `record` with the strict reader, and refuses each of `invalidRecords`. Hand-curated: change it with the record's shape, on both sides.",
+  "at": "2026-12-24T09:15:30.250Z",
+  "cases": [
+    {
+      "name": "a fraction, and a pack of a lot, with a note",
+      "form": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e101", "warehouseId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": " Comptoir du Sud ", "reference": "BL-778 ", "note": " Un carton ouvert ",
+        "lines": [
+          { "itemId": "0197abcd-0000-7000-8000-00000000b001", "quantity": "2,125", "pack": null, "lot": null, "serials": [], "binId": "0197abcd-0000-7000-8000-00000000f001" },
+          { "itemId": "0197abcd-0000-7000-8000-00000000b002", "quantity": "3", "pack": "Fût", "lot": "L-24A", "serials": [], "binId": "0197abcd-0000-7000-8000-00000000f001" }
+        ]
+      },
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e101", "warehouseId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "Comptoir du Sud", "reference": "BL-778", "note": "Un carton ouvert",
+        "lines": [
+          { "itemId": "0197abcd-0000-7000-8000-00000000b001", "quantity": 2.125, "binId": "0197abcd-0000-7000-8000-00000000f001" },
+          { "itemId": "0197abcd-0000-7000-8000-00000000b002", "quantity": 3, "pack": "Fût", "lot": "L-24A", "binId": "0197abcd-0000-7000-8000-00000000f001" }
+        ],
+        "at": "2026-12-24T09:15:30.250Z"
+      }
+    },
+    {
+      "name": "two pieces of which one plate cannot be read, no note and no bin",
+      "form": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e102", "warehouseId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "Comptoir du Sud", "reference": "BL-779", "note": "  ",
+        "lines": [{ "itemId": "0197abcd-0000-7000-8000-00000000b003", "quantity": "2", "pack": null, "lot": null, "serials": ["SN-1"], "binId": null }]
+      },
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e102", "warehouseId": "0197abcd-0000-7000-8000-00000000a001",
+        "supplier": "Comptoir du Sud", "reference": "BL-779",
+        "lines": [{ "itemId": "0197abcd-0000-7000-8000-00000000b003", "quantity": 2, "serials": ["SN-1"] }],
+        "at": "2026-12-24T09:15:30.250Z"
+      }
+    }
+  ],
+  "invalidRecords": [
+    {
+      "name": "a price on a line",
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e103", "warehouseId": "0197abcd-0000-7000-8000-00000000a001", "supplier": "Comptoir du Sud", "reference": "BL-780",
+        "lines": [{ "itemId": "0197abcd-0000-7000-8000-00000000b001", "quantity": 2, "unitPrice": 12.5 }], "at": "2026-12-24T09:15:30.250Z"
+      }
+    },
+    {
+      "name": "a quantity written as text",
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e104", "warehouseId": "0197abcd-0000-7000-8000-00000000a001", "supplier": "Comptoir du Sud", "reference": "BL-780",
+        "lines": [{ "itemId": "0197abcd-0000-7000-8000-00000000b001", "quantity": "2" }], "at": "2026-12-24T09:15:30.250Z"
+      }
+    },
+    {
+      "name": "a blank supplier",
+      "record": {
+        "deliveryId": "0197abcd-0000-7000-8000-00000000e105", "warehouseId": "0197abcd-0000-7000-8000-00000000a001", "supplier": " ", "reference": "BL-780",
+        "lines": [{ "itemId": "0197abcd-0000-7000-8000-00000000b001", "quantity": 2 }], "at": "2026-12-24T09:15:30.250Z"
+      }
+    }
+  ]
+}
