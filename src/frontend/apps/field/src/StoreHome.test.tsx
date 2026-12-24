@@ -37,8 +37,8 @@ async function tablet(scanner: QrScanner | null = null): Promise<FormEnvironment
   await knownReceiver(db, device);
   await db.stores.put(store);
   await db.stockItems.bulkPut([
-    { id: filter, code: "FIL-01", name: "Filtre à huile", unit: "pièce", tracking: "none", packs: [] },
-    { id: pump, code: "POM-01", name: "Pompe", unit: "pièce", tracking: "serial", packs: [] },
+    { id: filter, code: "FIL-01", name: "Filtre à huile", unit: "pcs", tracking: "none", packs: [] },
+    { id: pump, code: "POM-01", name: "Pompe", unit: "pcs", tracking: "serial", packs: [] },
   ]);
   const bin = store.bins[0]?.id ?? "";
   await db.stock.bulkPut([
@@ -110,8 +110,8 @@ describe("the store tablet (US-P5-INV-05 AC1, AC4; ADR-0059)", () => {
     await press("Remettre des pièces");
     await press(/OT-0007/);
     await press("Ajouter une pièce");
-    expect(await screen.findByRole("button", { name: /FIL-01.*3 pièce/ })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /POM-01.*0 pièce/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /FIL-01.*3 pièces/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /POM-01.*0 pièces/ })).toBeInTheDocument();
   });
 
   it("without a work order, asks for the machine and why", async () => {

@@ -36,11 +36,12 @@ function StoreStep({ stores, onChoose }: { stores: readonly StoreRow[]; onChoose
 
 /** A line in words: how many of what, the lot or the pieces, and the bin. */
 function LineText({ line, item, store }: { line: IssueLine; item: StockItemRow | undefined; store: StoreRow }) {
+  const { t } = useTranslation();
   const bin = store.bins.find((one) => one.id === line.binId)?.code;
   const details = [line.lot, line.serials.join(", "), bin].filter(Boolean).join(" · ");
   return (
     <span className="flex flex-1 flex-col">
-      <span className="text-lg font-semibold">{line.quantity.trim()} {line.pack ?? item?.unit} · <span className="font-mono">{item?.code}</span> {item?.name}</span>
+      <span className="text-lg font-semibold">{line.quantity.trim()} {line.pack ?? (item && t(`portal.items.unit.${item.unit}`))} · <span className="font-mono">{item?.code}</span> {item?.name}</span>
       {details !== "" && <span>{details}</span>}
     </span>
   );

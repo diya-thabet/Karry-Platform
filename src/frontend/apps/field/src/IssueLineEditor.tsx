@@ -20,7 +20,7 @@ function QuantityFields({ item, draft, refused, set }: Shared) {
       {item.packs.length > 0 && (
         <SelectField label={t("field.store.line.countedIn")} value={draft.pack === null ? unitOption : packOption(draft.pack)}
           onValueChange={(value) => { set({ pack: value === unitOption ? null : value.slice(packOption("").length) }); }}
-          options={[{ value: unitOption, label: item.unit }, ...item.packs.map((pack) => ({ value: packOption(pack.name), label: `${pack.name} (${pack.quantity} ${item.unit})` }))]} />
+          options={[{ value: unitOption, label: t(`portal.items.unit.${item.unit}`) }, ...item.packs.map((pack) => ({ value: packOption(pack.name), label: `${pack.name} (${pack.quantity} ${t(`portal.items.unit.${item.unit}`)})` }))]} />
       )}
     </>
   );
@@ -34,7 +34,7 @@ function LotFields({ item, held, draft, refused, set }: Shared) {
         onChange={(e) => { set({ lot: e.target.value }); }} />
       <div className="flex flex-wrap gap-2">
         {held.lots.filter((one) => one.units > 0n).map((one) => (
-          <Button key={one.lot} variant="secondary" onClick={() => { set({ lot: one.lot }); }}>{one.lot} · {t("field.store.held", { quantity: shown(one.units), unit: item.unit })}</Button>
+          <Button key={one.lot} variant="secondary" onClick={() => { set({ lot: one.lot }); }}>{one.lot} · {t("field.store.held", { quantity: shown(one.units), unit: t(`portal.items.unit.${item.unit}`) })}</Button>
         ))}
       </div>
     </>
@@ -94,7 +94,7 @@ export function IssueLineEditor({ item, store, held, others, onAdd, onBack }: {
   return (
     <>
       <h2 className="text-2xl font-semibold"><span className="font-mono">{item.code}</span> {item.name}</h2>
-      <p>{t("field.store.held", { quantity: shown(held.units), unit: item.unit })}</p>
+      <p>{t("field.store.held", { quantity: shown(held.units), unit: t(`portal.items.unit.${item.unit}`) })}</p>
       {item.tracking === "serial" ? <PieceFields {...shared} store={store} /> : <QuantityFields {...shared} />}
       {item.tracking === "lot" && <LotFields {...shared} />}
       {store.bins.length > 0 && asksForABin(item, draft, held) && <BinField {...shared} store={store} />}

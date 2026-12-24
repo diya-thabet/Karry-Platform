@@ -52,9 +52,20 @@ export function baseUnits(item: StockItemRow, line: Pick<IssueLine, "quantity" |
   return units > 0n && units <= issueLimits.maxUnits && product % 1000n === 0n ? units : undefined;
 }
 
+/** Whether the pieces of a line are named, each once. */
+function namesPieces(serials: readonly string[]): boolean {
+  return serials.length > 0 && serials.every(named) && !repeats(serials);
+}
+
+/** Whether a line says which pieces, or which lot, leave: what the item's tracking asks for. */
+const identified: Record<"serials" | "lot", (item: StockItemRow, line: IssueLine) => boolean> = {
+  serials: (item, line) => item.tracking !== "serial" || namesPieces(line.serials),
+  lot: (item, line) => item.tracking !== "lot" || named(line.lot),
+};
+
 /** The field of a line the server could never post, or null. What the stock holds is not asked: it is a warning, never a refusal (ADR-0059 §10). */
 export function lineRefused(item: StockItemRow, line: IssueLine, storeHasBins: boolean): "quantity" | "lot" | "serials" | "binId" | null {
-  if (item.tracking === "serial" && (line.serials.length === 0 || !line.serials.every(named) || repeats(line.serials))) {
+  if (!identified.serials(item, line)) {
     return "serials";
   }
 
@@ -62,7 +73,7 @@ export function lineRefused(item: StockItemRow, line: IssueLine, storeHasBins: b
     return "quantity";
   }
 
-  if (item.tracking === "lot" && !named(line.lot)) {
+  if (!identified.lot(item, line)) {
     return "lot";
   }
 

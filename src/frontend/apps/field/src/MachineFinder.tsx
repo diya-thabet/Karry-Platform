@@ -18,6 +18,32 @@ function MachineCard({ machine }: { machine: StoredAsset }) {
   );
 }
 
+/** What the tablet answers to a scan or to typed text, until a machine is selected. */
+function Answer({ lookup, onSelect }: { lookup: MachineLookup | null; onSelect: (machine: StoredAsset) => void }) {
+  const { t } = useTranslation();
+  switch (lookup?.kind) {
+    case "unknown-label": return <p role="alert" className="font-medium text-danger">{t("field.machines.unknownLabel")}</p>;
+    case "search": return <Results machines={lookup.machines} onSelect={onSelect} />;
+    default: return null;
+  }
+}
+
+function Results({ machines, onSelect }: { machines: readonly StoredAsset[]; onSelect: (machine: StoredAsset) => void }) {
+  const { t } = useTranslation();
+  return machines.length === 0 ? <p>{t("field.machines.none")}</p> : (
+    <ul aria-label={t("field.machines.results")} className="flex flex-col gap-2">
+      {machines.map((machine) => (
+        <li key={machine.id}>
+          <Button block variant="secondary" onClick={() => { onSelect(machine); }} className="justify-start text-start">
+            <span className="font-mono font-bold">{machine.code}</span>
+            <span>{machine.name}</span>
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * "Find a machine" (P1.15, ADR-0028 §5): scan its QR label with the back camera, or type its code, name or label; the
  * answer comes from the tablet's reference data, with or without network. Phase 2 forms open this to pick a machine.
@@ -78,23 +104,7 @@ export function MachineFinder({ find, scanner, onBack, onChoose, title, who }: {
           {t("field.machines.choose")}
         </Button>
       )}
-      {lookup?.kind === "unknown-label" && <p role="alert" className="font-medium text-danger">{t("field.machines.unknownLabel")}</p>}
-      {lookup?.kind === "search" && !selected && (
-        lookup.machines.length === 0
-          ? <p>{t("field.machines.none")}</p>
-          : (
-              <ul aria-label={t("field.machines.results")} className="flex flex-col gap-2">
-                {lookup.machines.map((machine) => (
-                  <li key={machine.id}>
-                    <Button block variant="secondary" onClick={() => { setSelected(machine); }} className="justify-start text-start">
-                      <span className="font-mono font-bold">{machine.code}</span>
-                      <span>{machine.name}</span>
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )
-      )}
+      {!selected && <Answer lookup={lookup} onSelect={setSelected} />}
     </div>
   );
 }

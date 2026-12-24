@@ -20,7 +20,7 @@ function Results({ items, held, onChoose }: { items: readonly StockItemRow[]; he
           <Button block variant="secondary" onClick={() => { onChoose(item); }} className="min-h-16 justify-start text-start">
             <span className="font-mono font-bold">{item.code}</span>
             <span className="flex-1">{item.name}</span>
-            <span>{t("field.store.held", { quantity: shown(held.get(item.id)?.units ?? 0n), unit: item.unit })}</span>
+            <span>{t("field.store.held", { quantity: shown(held.get(item.id)?.units ?? 0n), unit: t(`portal.items.unit.${item.unit}`) })}</span>
           </Button>
         </li>
       ))}
