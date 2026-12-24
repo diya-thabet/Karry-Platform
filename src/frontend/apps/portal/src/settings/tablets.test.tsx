@@ -54,6 +54,20 @@ describe("site tablets (US-P1-OFF-02)", () => {
     expect(api.writes()).toEqual([{ method: "POST", path: "/devices/enrollments", body: { siteId: north.id, role: "weighbridge" } }]);
   });
 
+  it("makes a code for a store tablet (ADR-0059 §9)", async () => {
+    const api = fakeApi({ permissions: manager, sites: [north], devices: [] });
+    await renderAt("/settings/tablets", api);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add a tablet" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("combobox", { name: /^Used as/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Store tablet" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create the code" }));
+
+    expect(await within(dialog).findByText("7KQ2-M9XD-4RTA-0PZB")).toBeInTheDocument();
+    expect(api.writes()).toEqual([{ method: "POST", path: "/devices/enrollments", body: { siteId: north.id, role: "store" } }]);
+  });
+
   it("hides the screen from people without the permission", async () => {
     await renderAt("/settings", fakeApi({ permissions: ["organization.sites.read"] }));
 

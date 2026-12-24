@@ -57,6 +57,21 @@ async function renderHome(env: FieldEnvironment, options: { pseudo?: boolean } =
   return i18n;
 }
 
+describe("a tablet enrolled for a store (ADR-0059 §9)", () => {
+  it("opens on handing parts over, with the tablet's state and no shift or fuel", async () => {
+    const env = await enrolled();
+    await env.db.device.update("this", { role: "store" });
+    await renderField(env);
+    await screen.findByLabelText(/Matricule/);
+    unlockAs("OP-1", "804613");
+
+    expect(await screen.findByRole("button", { name: "Remettre des pièces" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Synchronisation" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Commencer mon poste" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Carburant" })).not.toBeInTheDocument();
+  });
+});
+
 describe("enrollment screen (US-P1-OFF-02 AC1)", () => {
   it("opens on a tablet without a device key, with the code of the scanned link filled in", async () => {
     await renderField(environment({ code: "K7QM-2XRA-9D4T-WB3N" }));

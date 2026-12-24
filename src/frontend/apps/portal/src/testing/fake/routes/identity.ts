@@ -171,7 +171,7 @@ function deviceRoutes(s: FakeState): Route[] {
     if (!sites.some((site) => site.id === siteId)) {
       return problem(400, "devices.site_invalid");
     }
-    if (role !== "field" && role !== "weighbridge") {
+    if (!["field", "weighbridge", "store"].includes(role)) {
       return problem(400, "devices.role_invalid");
     }
 

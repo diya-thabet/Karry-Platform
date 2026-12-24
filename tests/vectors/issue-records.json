@@ -1,0 +1,47 @@
+{
+  "description": "The issues of parts a store tablet signs (P5.4 slice 3, ADR-0059): `form` is what the storekeeper typed, `record` the record built from it, member for member as the server's strict reader takes it. The field app's issueRecord.test.ts builds `record` from `form`; Inventory IssueRecordVectorsTests reads each `record` with the strict reader, and refuses each of `invalidRecords`. Hand-curated: change it with the record's shape, on both sides.",
+  "at": "2026-12-24T09:15:30.250Z",
+  "cases": [
+    {
+      "name": "a fraction, a pack and a lot from a bin, for a work order",
+      "form": {
+        "issueId": "0197abcd-0000-7000-8000-00000000e001", "warehouseId": "0197abcd-0000-7000-8000-00000000a001",
+        "target": { "kind": "order", "id": "0197abcd-0000-7000-8000-00000000c001", "label": "OT-1 · PEL-01" }, "reason": "",
+        "lines": [
+          { "itemId": "0197abcd-0000-7000-8000-00000000b001", "quantity": "2,125", "pack": null, "lot": null, "serials": [], "binId": "0197abcd-0000-7000-8000-00000000f001" },
+          { "itemId": "0197abcd-0000-7000-8000-00000000b002", "quantity": "1", "pack": "Fût", "lot": " l-24a ", "serials": [], "binId": "0197abcd-0000-7000-8000-00000000f001" }
+        ]
+      },
+      "record": {
+        "issueId": "0197abcd-0000-7000-8000-00000000e001", "warehouseId": "0197abcd-0000-7000-8000-00000000a001", "workOrderId": "0197abcd-0000-7000-8000-00000000c001",
+        "lines": [
+          { "itemId": "0197abcd-0000-7000-8000-00000000b001", "quantity": 2.125, "binId": "0197abcd-0000-7000-8000-00000000f001" },
+          { "itemId": "0197abcd-0000-7000-8000-00000000b002", "quantity": 1, "pack": "Fût", "lot": "L-24A", "binId": "0197abcd-0000-7000-8000-00000000f001" }
+        ],
+        "at": "2026-12-24T09:15:30.250Z"
+      }
+    },
+    {
+      "name": "two pieces by serial number, for a machine with a reason",
+      "form": {
+        "issueId": "0197abcd-0000-7000-8000-00000000e002", "warehouseId": "0197abcd-0000-7000-8000-00000000a001",
+        "target": { "kind": "machine", "id": "0197abcd-0000-7000-8000-00000000c002", "label": "PEL-01 Pelle" }, "reason": " Panne de nuit ",
+        "lines": [{ "itemId": "0197abcd-0000-7000-8000-00000000b003", "quantity": "2", "pack": null, "lot": null, "serials": ["sn-1", "SN-2"], "binId": null }]
+      },
+      "record": {
+        "issueId": "0197abcd-0000-7000-8000-00000000e002", "warehouseId": "0197abcd-0000-7000-8000-00000000a001", "assetId": "0197abcd-0000-7000-8000-00000000c002", "reason": "Panne de nuit",
+        "lines": [{ "itemId": "0197abcd-0000-7000-8000-00000000b003", "quantity": 2, "serials": ["SN-1", "SN-2"] }],
+        "at": "2026-12-24T09:15:30.250Z"
+      }
+    }
+  ],
+  "invalidRecords": [
+    {
+      "name": "a quantity written as text",
+      "record": {
+        "issueId": "0197abcd-0000-7000-8000-00000000e003", "warehouseId": "0197abcd-0000-7000-8000-00000000a001", "workOrderId": "0197abcd-0000-7000-8000-00000000c001",
+        "lines": [{ "itemId": "0197abcd-0000-7000-8000-00000000b001", "quantity": "2.125" }], "at": "2026-12-24T09:15:30.250Z"
+      }
+    }
+  ]
+}
