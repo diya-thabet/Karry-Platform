@@ -22,6 +22,9 @@ public sealed class NotoFonts : IFontResolver
     public byte[]? GetFont(string faceName) => File.ReadAllBytes(Path.Combine(Directory, $"{faceName}.ttf"));
 }
 
+/// <summary>What the report's title and second line say.</summary>
+public sealed record ReportHeading(string Site, string Shift, string Company);
+
 /// <summary>One entry of a shift as the report prints it.</summary>
 public sealed record ReportEntry(string Machine, string Operator, decimal Start, decimal End, string Unit, string Controller, string Status, string Flags, byte[] Signature);
 
@@ -29,6 +32,8 @@ public sealed record ReportEntry(string Machine, string Operator, decimal Start,
 public static class ShiftReport
 {
     private static readonly Lock Gate = new();
+
+    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
 
     /// <summary>Registers the fonts once per process (PDFsharp refuses a second resolver).</summary>
     public static void UseNotoFonts()
@@ -42,23 +47,39 @@ public static class ShiftReport
         }
     }
 
-    public static byte[] Render(string site, string shift, string company, IReadOnlyList<ReportEntry> entries, string contentHash)
+    public static byte[] Render(ReportHeading heading, IReadOnlyList<ReportEntry> entries, string contentHash)
     {
         UseNotoFonts();
         var document = new Document();
         document.Styles[StyleNames.Normal]!.Font.Name = NotoFonts.Family;
         document.Styles[StyleNames.Normal]!.Font.Size = 8;
+        var section = LandscapePage(document);
+        AddTitle(section, heading);
+        AddEntries(section, entries);
+        AddFooter(section, contentHash);
+        return Pdf(document);
+    }
+
+    private static Section LandscapePage(Document document)
+    {
         var section = document.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
         section.PageSetup.Orientation = Orientation.Landscape;
         section.PageSetup.LeftMargin = Unit.FromCentimeter(1.5);
         section.PageSetup.RightMargin = Unit.FromCentimeter(1.5);
+        return section;
+    }
 
-        var title = section.AddParagraph($"Rapport de poste · {site} · {shift}");
+    private static void AddTitle(Section section, ReportHeading heading)
+    {
+        var title = section.AddParagraph($"Rapport de poste · {heading.Site} · {heading.Shift}");
         title.Format.Font.Size = 14;
         title.Format.Font.Bold = true;
-        section.AddParagraph(company).Format.SpaceAfter = Unit.FromPoint(8);
+        section.AddParagraph(heading.Company).Format.SpaceAfter = Unit.FromPoint(8);
+    }
 
+    private static void AddEntries(Section section, IReadOnlyList<ReportEntry> entries)
+    {
         var table = section.AddTable();
         table.Borders.Width = 0.25;
         foreach (var width in new[] { 2.2, 3.6, 2.4, 2.4, 1.6, 3.2, 2.0, 3.0, 3.6 })
@@ -77,28 +98,38 @@ public static class ShiftReport
 
         foreach (var entry in entries)
         {
-            var row = table.AddRow();
-            row.VerticalAlignment = VerticalAlignment.Center;
-            row.Cells[0].AddParagraph(entry.Machine);
-            row.Cells[1].AddParagraph(entry.Operator);
-            row.Cells[2].AddParagraph(entry.Start.ToString("N1", CultureInfo.GetCultureInfo("fr-FR")));
-            row.Cells[3].AddParagraph(entry.End.ToString("N1", CultureInfo.GetCultureInfo("fr-FR")));
-            row.Cells[4].AddParagraph($"{(entry.End - entry.Start).ToString("N1", CultureInfo.GetCultureInfo("fr-FR"))} {entry.Unit}");
-            row.Cells[5].AddParagraph(entry.Controller);
-            row.Cells[6].AddParagraph(entry.Status);
-            row.Cells[7].AddParagraph(entry.Flags);
-            var image = row.Cells[8].AddParagraph().AddImage("base64:" + Convert.ToBase64String(entry.Signature));
-            image.Width = Unit.FromCentimeter(3.0);
-            image.LockAspectRatio = true;
+            AddEntry(table.AddRow(), entry);
         }
+    }
 
+    private static void AddEntry(Row row, ReportEntry entry)
+    {
+        row.VerticalAlignment = VerticalAlignment.Center;
+        row.Cells[0].AddParagraph(entry.Machine);
+        row.Cells[1].AddParagraph(entry.Operator);
+        row.Cells[2].AddParagraph(entry.Start.ToString("N1", French));
+        row.Cells[3].AddParagraph(entry.End.ToString("N1", French));
+        row.Cells[4].AddParagraph($"{(entry.End - entry.Start).ToString("N1", French)} {entry.Unit}");
+        row.Cells[5].AddParagraph(entry.Controller);
+        row.Cells[6].AddParagraph(entry.Status);
+        row.Cells[7].AddParagraph(entry.Flags);
+        var image = row.Cells[8].AddParagraph().AddImage("base64:" + Convert.ToBase64String(entry.Signature));
+        image.Width = Unit.FromCentimeter(3.0);
+        image.LockAspectRatio = true;
+    }
+
+    private static void AddFooter(Section section, string contentHash)
+    {
         var footer = section.Footers.Primary.AddParagraph();
         footer.Format.Font.Size = 7;
         footer.AddText($"Empreinte du contenu : {contentHash} · page ");
         footer.AddPageField();
         footer.AddText(" / ");
         footer.AddNumPagesField();
+    }
 
+    private static byte[] Pdf(Document document)
+    {
         var renderer = new PdfDocumentRenderer { Document = document };
         renderer.RenderDocument();
         using var output = new MemoryStream();
@@ -112,16 +143,25 @@ public static class SignaturePng
 {
     public static byte[] Make(int seed, int width = 240, int height = 80)
     {
+        var pixels = WhitePixels(width, height);
+        DrawStroke(pixels, seed, width, height);
+        return Encode(pixels, width, height);
+    }
+
+    /// <summary>Rows of one filter byte (0: none) followed by the row's pixels, all white.</summary>
+    private static byte[] WhitePixels(int width, int height)
+    {
         var pixels = new byte[height * (width + 1)];
         for (var y = 0; y < height; y++)
         {
-            pixels[y * (width + 1)] = 0; // filter: none
-            for (var x = 0; x < width; x++)
-            {
-                pixels[(y * (width + 1)) + 1 + x] = 255;
-            }
+            pixels.AsSpan((y * (width + 1)) + 1, width).Fill(255);
         }
 
+        return pixels;
+    }
+
+    private static void DrawStroke(byte[] pixels, int seed, int width, int height)
+    {
         var random = new Random(seed);
         double px = 10, py = height / 2.0;
         for (var step = 0; step < 900; step++)
@@ -133,7 +173,10 @@ public static class SignaturePng
                 pixels[(((int)py + dy) * (width + 1)) + 1 + (int)px] = 20;
             }
         }
+    }
 
+    private static byte[] Encode(byte[] pixels, int width, int height)
+    {
         using var png = new MemoryStream();
         png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
         var header = new byte[13];

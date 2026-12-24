@@ -18,7 +18,7 @@ public sealed class ShiftReportTests
         var hash = ContentHash.Of(entries);
 
         var clock = Stopwatch.StartNew();
-        var pdf = ShiftReport.Render("CAR-KAK · Carrière de Kakoulima", "2026-11-26 · Matin (06:00–14:00)", "Carrière Démo B", entries, hash);
+        var pdf = ShiftReport.Render(new ReportHeading("CAR-KAK · Carrière de Kakoulima", "2026-11-26 · Matin (06:00–14:00)", "Carrière Démo B"), entries, hash);
         clock.Stop();
 
         Directory.CreateDirectory(Output);
@@ -36,11 +36,11 @@ public sealed class ShiftReportTests
     [Fact]
     public void A_warm_render_is_much_faster_and_the_same_content_gives_the_same_hash()
     {
-        ShiftReport.Render("S", "P", "C", Shift(5), "sha256:warm-up");
+        ShiftReport.Render(new ReportHeading("S", "P", "C"), Shift(5), "sha256:warm-up");
         var entries = Shift(200);
 
         var clock = Stopwatch.StartNew();
-        ShiftReport.Render("CAR-KAK", "Matin", "Carrière Démo B", entries, ContentHash.Of(entries));
+        ShiftReport.Render(new ReportHeading("CAR-KAK", "Matin", "Carrière Démo B"), entries, ContentHash.Of(entries));
         clock.Stop();
         TestContext.Current.SendDiagnosticMessage($"warm render of 200 entries: {clock.ElapsedMilliseconds} ms");
 

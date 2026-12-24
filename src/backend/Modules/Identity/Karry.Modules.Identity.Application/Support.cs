@@ -5,6 +5,7 @@ using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Domain;
 using Karry.Modules.Tenancy.Contracts;
 using Karry.SharedKernel.Results;
+using Karry.SharedKernel.Tenancy;
 using Microsoft.Extensions.Logging;
 
 namespace Karry.Modules.Identity.Application;
@@ -76,6 +77,20 @@ public sealed class SupportMetrics
     public void BreakGlassOpened() => breakGlass.Add(1);
 }
 
+/// <summary>What both sides of support access do with the store.</summary>
+internal static class SupportStoreExtensions
+{
+    public static async Task<SupportSession?> FindSessionAsync(this ISupportStore store, Guid id, CancellationToken cancellationToken) =>
+        id == Guid.Empty ? null : await store.FindSessionAsync(new SupportSessionId(id), cancellationToken).ConfigureAwait(false);
+
+    /// <summary>Saves, then answers with the session (or why it was not saved).</summary>
+    public static async Task<Result<SupportSession>> SavedAsync(this ISupportStore store, SupportSession session, CancellationToken cancellationToken)
+    {
+        var saved = await store.SaveAsync(cancellationToken).ConfigureAwait(false);
+        return saved.IsSuccess ? session : saved.Error;
+    }
+}
+
 /// <summary>
 /// The company's side of support access (US-P1-OPS-03 AC3), for <c>identity.support.manage</c> (Tenant Admin): create
 /// a support code, see past and current sessions, end one now.
@@ -99,20 +114,14 @@ public sealed class SupportAccess(ISupportStore store, ITenantContext tenant, IC
 
     public async Task<Result<SupportSession>> EndAsync(Guid id, CancellationToken cancellationToken)
     {
-        var session = id == Guid.Empty ? null : await store.FindSessionAsync(new SupportSessionId(id), cancellationToken).ConfigureAwait(false);
+        var session = await store.FindSessionAsync(id, cancellationToken).ConfigureAwait(false);
         if (session is null)
         {
             return NotFound;
         }
 
         var ended = session.End(clock, caller.Subject, byOperator: false);
-        if (!ended.IsSuccess)
-        {
-            return ended.Error;
-        }
-
-        var saved = await store.SaveAsync(cancellationToken).ConfigureAwait(false);
-        return saved.IsSuccess ? session : saved.Error;
+        return ended.IsSuccess ? await store.SavedAsync(session, cancellationToken).ConfigureAwait(false) : ended.Error;
     }
 }
 
@@ -132,47 +141,58 @@ public sealed partial class SupportSessions(
         ArgumentNullException.ThrowIfNull(command);
         ArgumentNullException.ThrowIfNull(by);
         var current = tenant.Current ?? throw new InvalidOperationException("No tenant.");
-        if (!string.IsNullOrWhiteSpace(command.Code))
+        return string.IsNullOrWhiteSpace(command.Code)
+            ? await BreakGlassAsync(current, command.Reason, by, cancellationToken).ConfigureAwait(false)
+            : await StartWithCodeAsync(current, command.Code, by, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<Result<SupportSession>> StartWithCodeAsync(TenantId current, string code, SupportOperator by, CancellationToken cancellationToken)
+    {
+        var consent = await FindConsentAsync(code, cancellationToken).ConfigureAwait(false);
+        // A refused code is logged (security review 2026-10-29): an operator trying codes must be visible.
+        if (consent is null)
         {
-            var normalized = EnrollmentCode.Normalize(command.Code);
-            var consent = normalized is null ? null : await store.FindConsentAsync(EnrollmentCode.Hash(normalized), cancellationToken).ConfigureAwait(false);
-            // A refused code is logged (security review 2026-10-29): an operator trying codes must be visible.
-            if (consent is null)
-            {
-                LogCodeRefused(logger, current.ToString(), by.Subject);
-                return SupportConsent.Invalid;
-            }
-
-            var used = consent.Use(clock);
-            if (!used.IsSuccess)
-            {
-                LogCodeRefused(logger, current.ToString(), by.Subject);
-                return used.Error;
-            }
-
-            var session = SupportSession.WithConsent(clock, current, consent, by.Subject, by.Name);
-            store.Add(session);
-            var saved = await store.SaveAsync(cancellationToken).ConfigureAwait(false);
-            return saved.IsSuccess ? session : saved.Error;
+            LogCodeRefused(logger, current.ToString(), by.Subject);
+            return SupportConsent.Invalid;
         }
 
-        var opened = SupportSession.BreakGlass(clock, current, by.Subject, by.Name, command.Reason);
+        var used = consent.Use(clock);
+        if (!used.IsSuccess)
+        {
+            LogCodeRefused(logger, current.ToString(), by.Subject);
+            return used.Error;
+        }
+
+        var session = SupportSession.WithConsent(clock, current, consent, by.Subject, by.Name);
+        store.Add(session);
+        return await store.SavedAsync(session, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<SupportConsent?> FindConsentAsync(string code, CancellationToken cancellationToken)
+    {
+        var normalized = EnrollmentCode.Normalize(code);
+        return normalized is null ? null : await store.FindConsentAsync(EnrollmentCode.Hash(normalized), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<Result<SupportSession>> BreakGlassAsync(TenantId current, string? reason, SupportOperator by, CancellationToken cancellationToken)
+    {
+        var opened = SupportSession.BreakGlass(clock, current, by.Subject, by.Name, reason);
         if (!opened.IsSuccess)
         {
             return opened.Error;
         }
 
         store.Add(opened.Value);
-        var stored = await store.SaveAsync(cancellationToken).ConfigureAwait(false);
+        var stored = await store.SavedAsync(opened.Value, cancellationToken).ConfigureAwait(false);
         if (!stored.IsSuccess)
         {
-            return stored.Error;
+            return stored;
         }
 
         metrics.BreakGlassOpened();
         LogBreakGlass(logger, current.ToString(), opened.Value.Id.Value, by.Subject);
         await NotifyAsync(opened.Value, by, cancellationToken).ConfigureAwait(false);
-        return opened.Value;
+        return stored;
     }
 
     public Task<IReadOnlyList<SupportSession>> ListAsync(CancellationToken cancellationToken) => store.ListSessionsAsync(SupportAccess.ListLimit, cancellationToken);
@@ -181,20 +201,14 @@ public sealed partial class SupportSessions(
     public async Task<Result<SupportSession>> EndAsync(Guid id, SupportOperator by, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(by);
-        var session = id == Guid.Empty ? null : await store.FindSessionAsync(new SupportSessionId(id), cancellationToken).ConfigureAwait(false);
+        var session = await store.FindSessionAsync(id, cancellationToken).ConfigureAwait(false);
         if (session is null || !string.Equals(session.OperatorSubject, by.Subject, StringComparison.Ordinal))
         {
             return NotFound;
         }
 
         var ended = session.End(clock, by.Subject, byOperator: true);
-        if (!ended.IsSuccess)
-        {
-            return ended.Error;
-        }
-
-        var saved = await store.SaveAsync(cancellationToken).ConfigureAwait(false);
-        return saved.IsSuccess ? session : saved.Error;
+        return ended.IsSuccess ? await store.SavedAsync(session, cancellationToken).ConfigureAwait(false) : ended.Error;
     }
 
     // The session is open and ledgered before the e-mail: a mail outage must not block an incident response.
