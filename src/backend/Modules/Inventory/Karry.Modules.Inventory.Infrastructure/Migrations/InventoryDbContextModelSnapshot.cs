@@ -581,6 +581,9 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_stock_entries_tenant_id");
 
+                    b.HasIndex("TenantId", "WarehouseId", "PostedAt")
+                        .HasDatabaseName("ix_stock_entries_tenant_id_warehouse_id_posted_at");
+
                     b.HasIndex("TenantId", "WarehouseId", "ItemId", "PostedAt")
                         .HasDatabaseName("ix_stock_entries_tenant_id_warehouse_id_item_id_posted_at");
 

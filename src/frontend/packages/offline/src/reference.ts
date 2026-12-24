@@ -1,5 +1,5 @@
 import {
-  collections, deskCollections, type AssetRow, type ChecklistTemplateRow, type Collection, type FieldUserRow, type KarryOfflineDb, type MaterialRow, type MeterRow, type MeterStateRow,
+  collections, deskCollections, storeCollections, type StoreRow, type StockItemRow, type StockRow, type AssetRow, type ChecklistTemplateRow, type Collection, type FieldUserRow, type KarryOfflineDb, type MaterialRow, type MeterRow, type MeterStateRow,
   type NonWorkingDayRow, type NoticeRow, type ReviewOutcomeRow, type SafetyHoldRow, type ShiftPatternRow, type SiteRow, type StoredAsset, type TruckRow, type CustomerRow, type ProductRow, type PriceRow, type FieldAccessRow, type ReversalRow, type OrderRow, type FuelStorageRow, type FuelCalibrationRow, type LastRefuelRow, type WorkOrderRow,
 } from "./schema";
 
@@ -27,6 +27,9 @@ interface Rows {
   fuelCalibrations: FuelCalibrationRow;
   lastRefuels: LastRefuelRow;
   workOrders: WorkOrderRow;
+  stores: StoreRow;
+  stockItems: StockItemRow;
+  stock: StockRow;
 }
 
 /** One answer of `GET /api/v1/sync/changes` (ADR-0028 §5): rows to keep, IDs to drop, and where to continue. */
@@ -55,7 +58,7 @@ function stored(asset: AssetRow): StoredAsset {
  * overlap of the cursor is harmless.
  */
 export async function applyChanges(db: KarryOfflineDb, set: ChangeSet): Promise<void> {
-  const all = [...collections, ...deskCollections];
+  const all = [...collections, ...deskCollections, ...storeCollections];
   await db.transaction("rw", [...all.map((c) => db.table(c)), db.syncState], async () => {
     for (const collection of all) {
       const change = set.changes[collection];

@@ -60,6 +60,7 @@ internal static class StockMapping
         entry.Property(e => e.Serial).HasMaxLength(Batch.MaxLength);
         entry.Property(e => e.BinId);
         entry.HasIndex(e => new { e.TenantId, e.WarehouseId, e.ItemId, e.PostedAt });
+        entry.HasIndex(e => new { e.TenantId, e.WarehouseId, e.PostedAt });
     }
 
     private static void MapReceipt(EntityTypeBuilder<GoodsReceipt> receipt)

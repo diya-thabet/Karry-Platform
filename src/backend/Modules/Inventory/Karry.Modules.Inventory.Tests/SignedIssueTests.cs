@@ -177,7 +177,6 @@ public sealed class SignedIssueTests(InventoryHost host) : IClassFixture<Invento
         switch (what)
         {
             case "archived":
-                // Nobody archives a store that holds stock, so an empty one.
                 where = (await store.PostAsync(new("warehouses"), new { siteId = host.Sites.Add(), name = "Ancien", kind = "site" })).Id;
                 (await store.PostAsync(new($"warehouses/{where}/archive"), new { })).Status.Should().Be(HttpStatusCode.OK);
                 break;

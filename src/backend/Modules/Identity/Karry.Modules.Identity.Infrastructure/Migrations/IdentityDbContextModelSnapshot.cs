@@ -331,7 +331,7 @@ namespace Karry.Modules.Identity.Infrastructure.Migrations
 
                     b.ToTable("devices", "identity", t =>
                         {
-                            t.HasCheckConstraint("ck_devices_role", "role IN ('field', 'weighbridge')");
+                            t.HasCheckConstraint("ck_devices_role", "role IN ('field', 'weighbridge', 'store')");
                         });
                 });
 
@@ -403,7 +403,7 @@ namespace Karry.Modules.Identity.Infrastructure.Migrations
 
                     b.ToTable("device_enrollments", "identity", t =>
                         {
-                            t.HasCheckConstraint("ck_device_enrollments_role", "role IN ('field', 'weighbridge')");
+                            t.HasCheckConstraint("ck_device_enrollments_role", "role IN ('field', 'weighbridge', 'store')");
                         });
                 });
 

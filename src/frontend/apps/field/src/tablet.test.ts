@@ -55,6 +55,14 @@ describe("enrolling the tablet (US-P1-OFF-02 AC1, ADR-0028 §2)", () => {
     expect(device).toMatchObject({ role: "weighbridge" });
     expect((await db.device.get("this"))?.role).toBe("weighbridge");
   });
+  it("keeps the role of a store tablet (ADR-0059 §9)", async () => {
+    const db = openOfflineDb(`enroll-${crypto.randomUUID()}`);
+
+    const device = await enrollTablet(db, input, info, answer(201, { ...enrolled, role: "store" }));
+
+    expect(device).toMatchObject({ role: "store" });
+    expect((await db.device.get("this"))?.role).toBe("store");
+  });
 
   it.each([
     [422, { code: "devices.enrollment_expired" }, "expired"],

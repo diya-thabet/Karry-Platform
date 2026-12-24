@@ -84,6 +84,30 @@ public sealed class MaintenanceChangesTests(SyncHost host) : IClassFixture<SyncH
     }
 
     [Fact]
+    [Trait("Story", "US-P5-INV-05")]
+    public async Task A_store_tablet_gets_the_orders_that_take_parts_until_they_are_verified()
+    {
+        var company = await host.CompanyAsync("mntchg5");
+        using var store = await host.TabletAsync(company, role: "store");
+        using var field = await host.TabletAsync(company);
+        var id = await ScheduledAsync(company, company.Excavator, "Pompe", tasks: []);
+        await ActAsync(host.Admin(company), id, new { action = "start" });
+        await ActAsync(host.Admin(company), id, new { action = "complete" });
+
+        var pulled = await PullAsync(store);
+        var completed = Collection(pulled).GetProperty("upserts").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToList();
+        var mechanic = await PullAsync(field);
+        await ActAsync(host.Admin(company), id, new { action = "verify" });
+        var delta = Collection(await PullAsync(store, pulled.GetProperty("cursor").GetString()));
+
+        completed.Should().Contain(id, "parts are still booked to work that is done and not verified");
+        delta.GetProperty("removes").EnumerateArray().Select(r => r.GetGuid()).Should().Contain(id);
+        pulled.GetProperty("changes").EnumerateObject().Select(c => c.Name).Should().Contain(["stores", "stockItems", "stock"]).And.NotContain("trucks");
+        Collection(mechanic).GetProperty("upserts").GetArrayLength().Should().Be(0);
+        mechanic.GetProperty("changes").TryGetProperty("stock", out _).Should().BeFalse("a field tablet gets no stock");
+    }
+
+    [Fact]
     public async Task Another_company_s_tablet_gets_none_of_it()
     {
         var company = await host.CompanyAsync("mntchg3");

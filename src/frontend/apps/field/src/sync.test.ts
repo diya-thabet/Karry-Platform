@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { fromBase64Url, generateDeviceKey, importPinKey, publicJwk, utf8 } from "@karry/crypto";
-import { enqueue, lastRefresh, openOfflineDb, type ChangeSet, type DeviceRecord, type KarryOfflineDb } from "@karry/offline";
+import { collectionsOf, enqueue, lastRefresh, openOfflineDb, type ChangeSet, type DeviceRole, type DeviceRecord, type KarryOfflineDb } from "@karry/offline";
 import { changesPath, pullChanges, snapshotEveryMs } from "./sync";
 
 const site = "0192f0a1-0000-7000-8000-000000000051";
@@ -80,6 +80,23 @@ describe("refreshing the reference data (US-P1-OFF-03, ADR-0028 §5)", () => {
 
     expect(seen.map((s) => s.url)).toEqual([changesPath, changesPath]);
     expect((await db.assets.toArray()).map((a) => a.code)).toEqual(["PE-01"]);
+  });
+
+  it.each<DeviceRole>(["weighbridge", "store"])("a %s tablet continues from the cursor once it has all its collections, and not before", async (role) => {
+    const { db, seen, send, reply } = await setup();
+    await db.device.update("this", { role });
+    const now = new Date().toISOString();
+    const missing = changeSet(true, "c1", now);
+    const whole = { ...missing, cursor: "c2", changes: Object.fromEntries(collectionsOf(role).map((c) => [c, { upserts: [], removes: [] }])) };
+    reply(200, missing);
+    reply(200, whole);
+    reply(200, { ...whole, full: false, cursor: "c3" });
+
+    for (let pull = 0; pull < 3; pull++) {
+      expect(await pullChanges(db, send)).toBe("ok");
+    }
+
+    expect(seen.map((s) => s.url)).toEqual([changesPath, changesPath, `${changesPath}?cursor=c2`]);
   });
 
   it.each([[422, "sync.cursor_expired"], [400, "sync.cursor_invalid"]])("starts again from a snapshot when the cursor is refused (%i %s)", async (status, code) => {
