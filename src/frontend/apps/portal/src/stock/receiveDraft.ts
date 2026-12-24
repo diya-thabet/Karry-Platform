@@ -2,6 +2,9 @@ import type { Item, ReceiptInput, ReceiptLineInput } from "./api";
 
 export const MaxLines = 100;
 
+/** The choice of a part that is not in a bin. */
+export const NoBin = "none";
+
 /** A line of the form: `key` only tells the rows apart on screen; the rest is as typed, so a decimal stays exact. */
 export interface ReceiptLineRow {
   key: number;
@@ -52,7 +55,7 @@ export function toLineInput(row: ReceiptLineRow, item: Item | undefined): Receip
     unitPrice: decimal(row.unitPrice) || null,
     lot: tracking === "lot" ? row.lot.trim() : null,
     serials,
-    binId: row.binId || null,
+    binId: row.binId === NoBin ? null : row.binId || null,
   };
 }
 

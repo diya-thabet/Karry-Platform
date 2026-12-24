@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
-import { Button, EmptyState, PageHeader, PageSkeleton, SelectField, TextField, useToast } from "@karry/ui";
+import { Button, EmptyState, PageHeader, PageSkeleton, TextField, useToast } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
@@ -11,7 +11,9 @@ import { emptyIssue, toIssue, type IssueDraft } from "./issueDraft";
 import { IssueLine } from "./IssueLine";
 import { useIssueMoves, useIssueTargets } from "./issues";
 import { LineList } from "./LineList";
+import { emptyLine } from "./receiveDraft";
 import { useBins, useStock, useStore } from "./stockApi";
+import { TargetFields } from "./TargetFields";
 
 /** Parts leaving a store for a work order, or for a machine with a reason (US-P5-INV-05). */
 export function IssuePage({ storeId }: { storeId: string }) {
@@ -51,7 +53,7 @@ function IssueForm({ store }: { store: Store }) {
       <PageHeader breadcrumbs={<Trail steps={[{ to: "/stock/stores", label: t("portal.stores.title") }]} />} title={t("portal.issues.newTitle", { store: store.name })} titleTranslate="no" />
       <form className="flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6" noValidate onSubmit={(event) => { event.preventDefault(); send(); }}>
         <Target draft={draft} onChange={change} />
-        <LineList lines={draft.lines} onChange={(lines) => { change({ lines }); }}>
+        <LineList lines={draft.lines} empty={emptyLine} onChange={(lines) => { change({ lines }); }}>
           {(line) => <IssueLine {...line} held={{ items, stock, bins }} />}
         </LineList>
         <div>
@@ -68,16 +70,8 @@ function Target({ draft, onChange }: { draft: IssueDraft; onChange: (values: Par
   const targets = useIssueTargets();
   return (
     <fieldset className="grid gap-4 md:grid-cols-3">
-      <SelectField label={t("portal.issues.for")} value={draft.target} onValueChange={(target) => { onChange({ target: target === "machine" ? "machine" : "order" }); }}
-        options={(["order", "machine"] as const).map((value) => ({ value, label: t(`portal.issues.for.${value}`) }))} />
-      {draft.target === "order"
-        ? <SelectField label={t("portal.issues.order")} value={draft.workOrderId} onValueChange={(workOrderId) => { onChange({ workOrderId }); }} options={targets.open} />
-        : (
-          <>
-            <SelectField label={t("portal.issues.machine")} value={draft.assetId} onValueChange={(assetId) => { onChange({ assetId }); }} options={targets.machines} />
-            <TextField label={t("portal.issues.reason")} value={draft.reason} required onChange={(e) => { onChange({ reason: e.target.value }); }} />
-          </>
-        )}
+      <TargetFields label={t("portal.issues.for")} draft={draft} choices={{ orders: targets.open, machines: targets.machines }} onChange={onChange} />
+      {draft.target === "machine" && <TextField label={t("portal.issues.reason")} value={draft.reason} required onChange={(e) => { onChange({ reason: e.target.value }); }} />}
     </fieldset>
   );
 }

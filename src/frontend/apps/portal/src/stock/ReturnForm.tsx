@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Button, Checkbox, SelectField, TextField, useToast } from "@karry/ui";
 import type { ReturnLineInput, Store } from "./api";
-import { NoBin, type LineOut } from "./issueDraft";
+import type { LineOut } from "./issueDraft";
 import { useIssueMoves } from "./issues";
 import { useQuantity } from "./money";
+import { NoBin } from "./receiveDraft";
 import { useBins } from "./stockApi";
 
 interface BackRow {

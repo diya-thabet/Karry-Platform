@@ -1,11 +1,11 @@
-import { Link } from "@tanstack/react-router";
 import { SearchX } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
-import { Button, EmptyState, PageHeader, PageSkeleton } from "@karry/ui";
+import { EmptyState, PageHeader, PageSkeleton } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { FeatureGate } from "../app/FeatureGate";
 import { Trail } from "../shell/Trail";
-import { InventoryFeature, StockIssuePermission, StockReadPermission, StockReceivePermission, takesGoods } from "./api";
+import { InventoryFeature, StockReadPermission } from "./api";
+import { StoreActions } from "./StoreActions";
 import { useStock, useStore } from "./stockApi";
 import { StockTable } from "./StockTable";
 
@@ -25,26 +25,7 @@ export function StoreStockPage({ storeId }: { storeId: string }) {
               breadcrumbs={<Trail steps={[{ to: "/stock/stores", label: t("portal.stores.title") }]} />}
               title={t("portal.storeStock.heading", { store: store.data.name })}
               titleTranslate="no"
-              actions={(
-                <div className="flex flex-wrap gap-3">
-                  <Button asChild variant="secondary">
-                    <Link to="/stock/stores/$storeId/openings" params={{ storeId }}>{t("portal.openings.open")}</Link>
-                  </Button>
-                  <Button asChild variant="secondary">
-                    <Link to="/stock/stores/$storeId/issues" params={{ storeId }}>{t("portal.issues.open")}</Link>
-                  </Button>
-                  {can(StockIssuePermission) && takesGoods(store.data) && (
-                    <Button asChild variant="secondary">
-                      <Link to="/stock/stores/$storeId/issue" params={{ storeId }}>{t("portal.issues.new")}</Link>
-                    </Button>
-                  )}
-                  {can(StockReceivePermission) && takesGoods(store.data) && (
-                    <Button asChild>
-                      <Link to="/stock/stores/$storeId/receive" params={{ storeId }}>{t("portal.receive.open")}</Link>
-                    </Button>
-                  )}
-                </div>
-              )}
+              actions={<StoreActions store={store.data} />}
             />
             <StockTable rows={stock.data ?? []} loading={stock.isPending && stock.fetchStatus !== "idle"} />
           </div>

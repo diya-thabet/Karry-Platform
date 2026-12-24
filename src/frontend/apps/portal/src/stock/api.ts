@@ -14,6 +14,10 @@ export type Issue = components["schemas"]["StockIssueResponse"];
 export type IssueInput = components["schemas"]["StockIssueRequest"];
 export type StockReturn = components["schemas"]["StockReturnResponse"];
 export type ReturnLineInput = components["schemas"]["ReturnLineInput"];
+export type Adjustment = components["schemas"]["StockAdjustmentResponse"];
+export type AdjustmentInput = components["schemas"]["StockAdjustmentRequest"];
+export type WornParts = components["schemas"]["WornPartsResponse"];
+export type WornPartsInput = components["schemas"]["WornPartsRequest"];
 export type ReceiptInput = components["schemas"]["ReceiptInput"];
 export type ReceiptLineInput = components["schemas"]["ReceiptLineInput"];
 
@@ -24,6 +28,8 @@ export const StoresManagePermission = "inventory.stores.manage";
 export const StockReadPermission = "inventory.stock.read";
 export const StockReceivePermission = "inventory.stock.receive";
 export const StockIssuePermission = "inventory.stock.issue";
+export const StockAdjustPermission = "inventory.stock.adjust";
+export const StockApproveAdjustmentPermission = "inventory.stock.approve-adjustment";
 export const StockApproveOpeningPermission = "inventory.stock.approve-opening";
 
 export const ItemsReadPermission = "inventory.items.read";

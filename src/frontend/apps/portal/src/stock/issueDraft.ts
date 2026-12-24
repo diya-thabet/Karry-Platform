@@ -1,13 +1,8 @@
 import type { Issue, IssueInput, Item, StockReturn, StockRow } from "./api";
+import { targetInput, type PartsTarget } from "./partsTarget";
 import { emptyLine, toLines, type ReceiptLineRow } from "./receiveDraft";
 
-/** Where a part is that is not put in a bin. */
-export const NoBin = "none";
-
-export interface IssueDraft {
-  target: "order" | "machine";
-  workOrderId: string;
-  assetId: string;
+export interface IssueDraft extends PartsTarget {
   reason: string;
   /** The lines of a receipt, of which an issue has no price: a part leaves at what the store says it is worth. */
   lines: ReceiptLineRow[];
@@ -15,14 +10,11 @@ export interface IssueDraft {
 
 export const emptyIssue = (): IssueDraft => ({ target: "order", workOrderId: "", assetId: "", reason: "", lines: [emptyLine(0)] });
 
-const targetOf = ({ target, workOrderId, assetId, reason }: IssueDraft): Pick<IssueInput, "workOrderId" | "assetId" | "reason"> =>
-  target === "order" ? { workOrderId: workOrderId || null, assetId: null, reason: null } : { workOrderId: null, assetId: assetId || null, reason: reason.trim() || null };
-
 export function toIssue(draft: IssueDraft, items: readonly Item[]): IssueInput {
-  const lines = draft.lines.map((row) => ({ ...row, binId: row.binId === NoBin ? "" : row.binId }));
   return {
-    ...targetOf(draft),
-    lines: toLines(lines, items).map(({ itemId = "", quantity, pack, lot, serials, binId }) => ({ itemId, quantity: quantity ?? "0", pack: pack ?? null, lot: lot ?? null, serials: serials ?? null, binId: binId ?? null })),
+    ...targetInput(draft),
+    reason: draft.target === "machine" ? draft.reason.trim() || null : null,
+    lines: toLines(draft.lines, items).map(({ itemId = "", quantity, pack, lot, serials, binId }) => ({ itemId, quantity: quantity ?? "0", pack: pack ?? null, lot: lot ?? null, serials: serials ?? null, binId: binId ?? null })),
   };
 }
 
