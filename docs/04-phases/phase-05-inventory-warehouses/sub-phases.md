@@ -47,6 +47,7 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-40 | KPI golden figures and drafted part lives not checked by an expert | The pilot planner |
 | C-41 | The tie-break between two items due the same day in a grouped stop is untested (#525) | A test |
 | C-42 | Any person of the company could be named a store's keeper. Now only someone active; whether they may see the store is not asked, because a duty grants nothing and roles change: who may not sign is flagged when they sign | Closed in P5.4 slice 4 |
+| C-58 | A store tablet is not told what waits for a price: it says only what it signed for itself, not what another tablet did or what was priced since (P5.4 slice 5b). To send with the stock, by item | When storekeepers ask, or with the transfers (P5.5), which put goods in the same state |
 | C-57 | What was off about a signed issue (its flags) is on no screen once the issue is posted: only those that wait show them | With the reviews of stock (P5.6), or when the owner asks |
 | C-43 | Printed labels (machines and items) have Latin letters only: an Arabic or N’Ko name prints as question marks (ADR-0056 §11) | Embed a font in the label sheets, before an Arabic-speaking pilot prints |
 | C-44 | Stock movements made in the portal are not signed on a device (ADR-0057 §9) | The store tablet (P5.4) |

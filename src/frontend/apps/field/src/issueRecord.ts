@@ -32,7 +32,8 @@ export interface IssueRecord {
 /** A lot or serial number as the server compares it (Inventory `Batch.Tidy`). */
 export const tidy = (number: string): string => number.trim().toUpperCase();
 
-const named = (number: string | null): boolean => number !== null && tidy(number) !== "" && tidy(number).length <= issueLimits.maxNumber;
+/** Whether a text can be a lot or a serial number. */
+export const isNumber = (number: string | null): boolean => number !== null && tidy(number) !== "" && tidy(number).length <= issueLimits.maxNumber;
 
 /** Thousandths of the base unit in one of what the quantity counts: the unit itself, or the pack; undefined for a pack the item has not. */
 function factorOf(item: StockItemRow, pack: string | null): bigint | undefined {
@@ -54,13 +55,13 @@ export function baseUnits(item: StockItemRow, line: Pick<IssueLine, "quantity" |
 
 /** Whether the pieces of a line are named, each once. */
 function namesPieces(serials: readonly string[]): boolean {
-  return serials.length > 0 && serials.every(named) && !repeats(serials);
+  return serials.length > 0 && serials.every(isNumber) && !repeats(serials);
 }
 
 /** Whether a line says which pieces, or which lot, leave: what the item's tracking asks for. */
 const identified: Record<"serials" | "lot", (item: StockItemRow, line: IssueLine) => boolean> = {
   serials: (item, line) => item.tracking !== "serial" || namesPieces(line.serials),
-  lot: (item, line) => item.tracking !== "lot" || named(line.lot),
+  lot: (item, line) => item.tracking !== "lot" || isNumber(line.lot),
 };
 
 /** The field of a line the server could never post, or null. What the stock holds is not asked: it is a warning, never a refusal (ADR-0059 §10). */
@@ -89,7 +90,8 @@ export function namesAPieceTwice(lines: readonly IssueLine[]): boolean {
   return repeats(lines.flatMap((line) => line.serials.map((serial) => `${line.itemId}:${tidy(serial)}`)));
 }
 
-function recordLine(line: IssueLine): IssueRecordLine {
+/** A line as the server's strict reader takes it. */
+export function recordLine(line: IssueLine): IssueRecordLine {
   return {
     // A JSON number: the server's reader takes no text here. Thousandths, so the nearest double prints as it was typed.
     itemId: line.itemId, quantity: Number(decimalUnits(line.quantity, 3) ?? 0n) / 1000,

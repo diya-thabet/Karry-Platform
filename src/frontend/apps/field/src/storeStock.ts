@@ -80,11 +80,6 @@ async function signedIssues(db: KarryOfflineDb): Promise<OutboxRecord[]> {
   return db.outbox.filter((command) => command.type === issueCommand).toArray();
 }
 
-/** Whether this issue was signed already: a draft left by a tablet that stopped just after signing must not be signed again. */
-export async function wasSigned(db: KarryOfflineDb, issueId: string): Promise<boolean> {
-  return (await signedIssues(db)).some((command) => recordOf(command).issueId === issueId);
-}
-
 /** What the store holds by item: what was last downloaded, less this tablet's own issues that the download does not have. */
 export async function storeStock(db: KarryOfflineDb, warehouseId: string): Promise<Map<string, Held>> {
   const [rows, items, state, signedHere] = await Promise.all([
