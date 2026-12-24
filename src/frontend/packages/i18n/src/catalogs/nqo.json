@@ -3780,7 +3780,6 @@
   "portal.issues.order": "ߓߊ߯ߙߊ ߦߊߡߊߙߎߦߊ",
   "portal.issues.machine": "ߡߊ߲ߛߌ߲",
   "portal.issues.reason": "ߞߎ߲",
-  "portal.issues.noBin": "ߊ ߕߍ ߦߐߙߐ ߛߌ ߟߊ",
   "portal.issues.held": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ: {quantity}",
   "portal.issues.heading": "{target}߸ {date}",
   "portal.issues.total": "ߛߐ߲ߜ߭ߐ: {total}",

@@ -3780,7 +3780,6 @@
   "portal.issues.order": "Ordre de travail",
   "portal.issues.machine": "Machine",
   "portal.issues.reason": "Motif",
-  "portal.issues.noBin": "Hors emplacement",
   "portal.issues.held": "En stock : {quantity}",
   "portal.issues.heading": "{target}, {date}",
   "portal.issues.total": "Coût : {total}",

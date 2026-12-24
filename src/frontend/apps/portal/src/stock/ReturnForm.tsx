@@ -5,7 +5,6 @@ import type { ReturnLineInput, Store } from "./api";
 import type { LineOut } from "./issueDraft";
 import { useIssueMoves } from "./issues";
 import { useQuantity } from "./money";
-import { NoBin } from "./receiveDraft";
 import { useBins } from "./stockApi";
 
 interface BackRow {
@@ -14,12 +13,12 @@ interface BackRow {
   binId: string;
 }
 
-const nothing: BackRow = { quantity: "", serials: [], binId: NoBin };
+const nothing: BackRow = { quantity: "", serials: [], binId: "" };
 
 /** The line as the API takes it, or none when nothing of it comes back. */
 function backOf(line: LineOut, row: BackRow): ReturnLineInput | null {
   const quantity = line.tracked ? String(row.serials.length) : row.quantity.trim().replace(",", ".");
-  return quantity === "" || quantity === "0" ? null : { line: line.line, quantity, serials: line.tracked ? row.serials : null, binId: row.binId === NoBin ? null : row.binId };
+  return quantity === "" || quantity === "0" ? null : { line: line.line, quantity, serials: line.tracked ? row.serials : null, binId: row.binId || null };
 }
 
 interface FormProps {
@@ -81,7 +80,7 @@ function BackLine({ line, row, store, onChange }: BackProps) {
       )}
       {bins.length > 0 && (
         <SelectField label={t("portal.issues.backBin", name)} value={row.binId} onValueChange={(binId) => { onChange({ binId }); }}
-          options={[{ value: NoBin, label: t("portal.issues.noBin") }, ...bins.map((bin) => ({ value: bin.id, label: bin.code }))]} />
+          options={bins.map((bin) => ({ value: bin.id, label: bin.code }))} />
       )}
     </div>
   );

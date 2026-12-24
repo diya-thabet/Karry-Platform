@@ -1,7 +1,7 @@
 import { useTranslation } from "@karry/i18n";
 import { SelectField, TextAreaField, TextField } from "@karry/ui";
 import type { Bin, Item } from "./api";
-import { NoBin, serialsOf, type ReceiptLineRow } from "./receiveDraft";
+import { serialsOf, type ReceiptLineRow } from "./receiveDraft";
 
 export interface LineFieldProps {
   index: number;
@@ -56,15 +56,15 @@ export function LotField({ index, row, item, onChange }: LineFieldProps & { item
   return item?.sheet.tracking === "lot" && <TextField label={t("portal.receive.line.lot", { index })} value={row.lot} onChange={(e) => { onChange({ lot: e.target.value }); }} />;
 }
 
-/** One of these bins, or none; nothing to choose where there is no bin. */
+/** One of these bins: a store that has bins needs one on every line, and one without them asks nothing. */
 export function BinField({ index, row, bins, onChange }: LineFieldProps & { bins: readonly Bin[] }) {
   const { t } = useTranslation();
   return bins.length > 0 && (
     <SelectField
       label={t("portal.receive.line.bin", { index })}
-      value={row.binId || NoBin}
+      value={row.binId}
       onValueChange={(binId) => { onChange({ binId }); }}
-      options={[{ value: NoBin, label: t("portal.issues.noBin") }, ...bins.map((bin) => ({ value: bin.id, label: bin.code }))]}
+      options={bins.map((bin) => ({ value: bin.id, label: bin.code }))}
     />
   );
 }

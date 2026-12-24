@@ -19,13 +19,21 @@ export function HeldFields({ held, ...line }: LineFieldProps & { held: Held }) {
   const { row, onChange } = line;
   const item = held.items.find((one) => one.id === row.itemId);
   const stock = held.stock.find((one) => one.itemId === row.itemId);
-  const codes = binsHolding(stock, row.lot);
+  const binsOf = (itemId: string, lot: string) => {
+    const codes = binsHolding(held.stock.find((one) => one.itemId === itemId), lot);
+    return held.bins.filter((bin) => codes.has(bin.code));
+  };
+  // Where all of it is in one bin, that is the bin it leaves.
+  const onlyBin = (itemId: string, lot: string) => {
+    const [first, ...others] = binsOf(itemId, lot);
+    return first && others.length === 0 ? first.id : "";
+  };
   return (
     <>
-      <ItemField {...line} items={held.items} onChange={(values) => { onChange({ ...values, binId: "" }); }} />
-      {item?.sheet.tracking === "lot" && <HeldLot {...line} lots={stock?.lots ?? []} />}
+      <ItemField {...line} items={held.items} onChange={(values) => { onChange({ ...values, binId: onlyBin(values.itemId ?? "", "") }); }} />
+      {item?.sheet.tracking === "lot" && <HeldLot {...line} lots={stock?.lots ?? []} onChange={(values) => { onChange({ ...values, binId: onlyBin(row.itemId, values.lot ?? "") }); }} />}
       <CountField {...line} item={item} />
-      <BinField {...line} bins={held.bins.filter((bin) => codes.has(bin.code))} />
+      <BinField {...line} bins={binsOf(row.itemId, row.lot)} />
       {stock && <p className="text-text-muted">{t("portal.issues.held", { quantity: `${quantity(stock.quantity)} ${t(`portal.items.unit.${stock.unit}`)}` })}</p>}
     </>
   );
@@ -39,7 +47,7 @@ function HeldLot({ index, row, lots, onChange }: LineFieldProps & { lots: StockR
     <SelectField
       label={t("portal.receive.line.lot", { index })}
       value={row.lot}
-      onValueChange={(lot) => { onChange({ lot, binId: "" }); }}
+      onValueChange={(lot) => { onChange({ lot }); }}
       options={lots.filter((one) => Number(one.quantity) > 0).map((one) => ({ value: one.lot, label: `${one.lot} (${quantity(one.quantity)})` }))}
     />
   );
