@@ -28,8 +28,9 @@ arrives can differ from what left, and each side signs where there may be no net
 1. **What is on the road belongs to the transfer, not to a store.** The story speaks of an "in transit" virtual
    warehouse. A real store row for it would blend the averages of unrelated transfers, could mix currencies in one
    balance (ADR-0057 §4), and would show in store lists, plan limits and tablet downloads. So append-only transit
-   entries, per transfer line, hold quantity, value and currency, in the state `in-transit` or `discrepancy`. They are
-   written in the same transaction as the stock entries of the stores.
+   entries, per transfer line, hold quantity, value and currency. They are written in the same transaction as the stock
+   entries of the stores. What is left of a transfer that arrived with differences (`disputed`) is its discrepancy; the
+   entries need no state of their own.
 2. **Value.** Goods leave at the sender's average, by the rule of an issue (ADR-0058 §1), and enter the receiver at
    exactly that value. A part of a line takes its share, and the last part takes all that is left.
 3. **A transfer is its own document** (`TR-2026-0001`), with its own kind in the ledger. It is not a goods receipt: no

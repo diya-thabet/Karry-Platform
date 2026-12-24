@@ -255,6 +255,6 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
 
     [Fact]
     public void Each_step_is_an_event_of_the_company_ledger() =>
-        new[] { typeof(TransferPrepared), typeof(TransferCancelled), typeof(TransferDispatched), typeof(TransferReceived) }
+        new[] { typeof(TransferPrepared), typeof(TransferCancelled), typeof(TransferDispatched), typeof(TransferReceived), typeof(TransferSettled) }
             .Should().OnlyContain(type => type.GetCustomAttributes(typeof(Karry.SharedKernel.Domain.AuditSubjectAttribute), false).Length == 1);
 }

@@ -19,12 +19,16 @@ internal sealed class StockAudit(InventoryDbContext db) : IStockAudit
          GROUP BY i.warehouse_id, i.id, l.place, l.line
         """;
 
-    /// <summary>The two sides of every transfer: what it did to the stores, and what of it is on the road. Together they are nothing (ADR-0060 §13).</summary>
+    /// <summary>The two sides of every transfer: what it did to the stores or was written off, and what of it is on the road. Together they are nothing (ADR-0060 §13).</summary>
     private const string Moved = """
         SELECT t.id, t.from_id, t.status, m.item_id, SUM(m.stores) AS stores, SUM(m.road) AS road, SUM(m.stores_value) AS stores_value, SUM(m.road_value) AS road_value
           FROM inventory.stock_transfers t
           JOIN (SELECT document_id AS transfer_id, item_id, quantity AS stores, value AS stores_value, 0 AS road, 0 AS road_value
                   FROM inventory.stock_entries WHERE document_kind = 'transfer'
+                UNION ALL
+                SELECT l.id, (l.lines -> (s.settled ->> 'Line')::int ->> 'ItemId')::uuid, (s.settled ->> 'Quantity')::numeric, (s.settled ->> 'Value')::numeric, 0, 0
+                  FROM inventory.stock_transfers l CROSS JOIN LATERAL jsonb_array_elements(l.settlements) AS s(settled)
+                 WHERE (s.settled ->> 'Outcome')::int = 3
                 UNION ALL
                 SELECT transfer_id, item_id, 0, 0, quantity, value FROM inventory.transit_entries) m ON m.transfer_id = t.id
          GROUP BY t.id, t.from_id, t.status, m.item_id
@@ -88,7 +92,7 @@ internal sealed class StockAudit(InventoryDbContext db) : IStockAudit
         UNION ALL
         SELECT 'transfer-value', from_id, id, -stores_value, road_value FROM ({Moved}) m WHERE road_value <> -stores_value
         UNION ALL
-        SELECT 'on-road', from_id, id, 0, road FROM ({Moved}) m WHERE road < 0 OR (status <> 3 AND (road <> 0 OR road_value <> 0))
+        SELECT 'on-road', from_id, id, 0, road FROM ({Moved}) m WHERE road < 0 OR (status NOT IN (3, 5) AND (road <> 0 OR road_value <> 0))
         """;
 
     public async Task<IReadOnlyList<StockDifference>> DifferencesAsync(CancellationToken cancellationToken) =>

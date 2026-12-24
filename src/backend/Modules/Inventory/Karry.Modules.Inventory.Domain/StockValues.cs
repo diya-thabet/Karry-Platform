@@ -124,6 +124,10 @@ public static class StockRules
     /// <summary>Money to four decimals, halves away from zero.</summary>
     public static decimal Money(decimal amount) => Math.Round(amount, 4, MidpointRounding.AwayFromZero);
 
+    /// <summary>What a part of a quantity is worth: its share of the value, and all that is left when it is the last of it.</summary>
+    public static decimal Share(decimal quantity, (decimal Quantity, decimal Value) left) =>
+        quantity == left.Quantity ? left.Value : Math.Min(left.Value, Money(left.Value * quantity / left.Quantity));
+
     private static Result<decimal> FactorOf(ItemSheet sheet, string? pack)
     {
         if (string.IsNullOrWhiteSpace(pack))

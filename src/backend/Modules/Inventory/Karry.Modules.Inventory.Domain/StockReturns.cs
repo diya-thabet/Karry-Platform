@@ -87,16 +87,12 @@ public static class ReturnRules
             ItemCode = issued.ItemCode,
             Quantity = input.Quantity,
             Unit = issued.Unit,
-            Value = Worth(input.Quantity, (left, issued.Value - back.Sum(line => line.Value))),
+            Value = StockRules.Share(input.Quantity, (left, issued.Value - back.Sum(line => line.Value))),
             Lot = issued.Lot,
             Serials = serials,
             BinId = input.BinId,
         };
     }
-
-    /// <summary>Its share of the value still out; the last of it brings back all that is left, so that returns add up to the issue.</summary>
-    private static decimal Worth(decimal quantity, (decimal Quantity, decimal Value) left) =>
-        quantity == left.Quantity ? left.Value : Math.Min(left.Value, StockRules.Money(left.Value * quantity / left.Quantity));
 
     private static bool Fits(IssueLine issued, IReadOnlyList<string> serials, decimal quantity)
     {

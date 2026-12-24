@@ -37,6 +37,7 @@ export const StockReadPermission = "inventory.stock.read";
 export const StockReceivePermission = "inventory.stock.receive";
 export const StockIssuePermission = "inventory.stock.issue";
 export const StockTransferPermission = "inventory.stock.transfer";
+export const TransfersSettlePermission = "inventory.transfers.settle";
 export const StockAdjustPermission = "inventory.stock.adjust";
 export const StockApproveAdjustmentPermission = "inventory.stock.approve-adjustment";
 export const StockApproveOpeningPermission = "inventory.stock.approve-opening";

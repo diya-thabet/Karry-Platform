@@ -46,6 +46,8 @@ internal static class TransferMapping
         transfer.Property(t => t.Status).HasConversion<int>();
         transfer.Property(t => t.Header).HasColumnType("jsonb").HasConversion(StockMapping.Converter<TransferHeader>(), StockMapping.Comparer<TransferHeader>());
         transfer.Property(t => t.Lines).HasColumnType("jsonb").HasConversion(StockMapping.Converter<IReadOnlyList<TransferLine>>(), StockMapping.Comparer<IReadOnlyList<TransferLine>>());
+        transfer.Property(t => t.Arrival).HasColumnType("jsonb").HasConversion(StockMapping.Converter<TransferArrival>()!, StockMapping.Comparer<TransferArrival>()!);
+        transfer.Property(t => t.Settlements).HasColumnType("jsonb").HasConversion(StockMapping.Converter<IReadOnlyList<SettledDifference>>(), StockMapping.Comparer<IReadOnlyList<SettledDifference>>());
         transfer.HasIndex(t => new { t.TenantId, t.Year, t.Sequence }).IsUnique();
         transfer.HasIndex(t => new { t.TenantId, t.FromId, t.Status });
         transfer.HasIndex(t => new { t.TenantId, t.ToId, t.Status });

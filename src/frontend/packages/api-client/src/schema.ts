@@ -1684,6 +1684,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/transfers/{transferId}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SettleStockTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/warehouses/{warehouseId}/unposted-issues": {
         parameters: {
             query?: never;
@@ -4799,15 +4815,26 @@ export interface components {
         ApproveItems: {
             items: null | components["schemas"]["ApproveItem"][];
         };
-        /** @description A line that arrived: its place in the transfer, the first being 0, and the bin it is put in. */
+        /** @description What was found of a line when it arrived: what is damaged or missing, the rest being good (ADR-0060 §6). */
         ArrivedLineInput: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Its place in the transfer, the first being 0.
+             */
             line?: number | string;
             /**
              * Format: uuid
-             * @description The store has bins or it has none.
+             * @description The bin what is good is put in; the store has bins or it has none.
              */
             binId?: null | string;
+            /** Format: double */
+            damaged?: number | string;
+            /** Format: double */
+            missing?: number | string;
+            /** @description For an item followed by serial number: which pieces are damaged. */
+            damagedSerials?: null | string[];
+            /** @description For an item followed by serial number: which pieces are missing. */
+            missingSerials?: null | string[];
         };
         /** @description New details of an asset (the code never changes; the site and status have their own operations). */
         AssetChangeInput: {
@@ -5917,6 +5944,12 @@ export interface components {
             /** Format: int64 */
             ledgerSequence: null | number | string;
             checks: components["schemas"]["EnvelopeCheck"][];
+        };
+        /** @description Something that came and was not sent: written down as it was found, in the stock of no one. */
+        ExtraGoods: {
+            what?: null | string;
+            /** Format: double */
+            quantity?: number | string;
         };
         /**
          * @description A message to support: the words, the screen, the support reference of the last error, the app's version, and the
@@ -8021,10 +8054,24 @@ export interface components {
         SettlementDeclineInput: {
             comment: null | string;
         };
-        /** @description What a person says when settling a continuity gap: the reason code and what happened. */
+        /** @description How a person settles a difference. */
         SettlementInput: {
-            reason: string;
-            comment: null | string;
+            /**
+             * Format: int32
+             * @description The line it is about; null for the extra goods.
+             */
+            line?: null | number | string;
+            /** @description `arrived`, `returned`, `written-off`, or `extra-closed`. */
+            outcome?: null | string;
+            /** Format: double */
+            quantity?: number | string;
+            serials?: null | string[];
+            /**
+             * Format: uuid
+             * @description The bin of the store they are put in, when it has bins.
+             */
+            binId?: null | string;
+            reason?: null | string;
         };
         /**
          * @description An entry as it stands (`entry`) and every version it went through, oldest first; `previousOnMeter` is the
@@ -8476,6 +8523,23 @@ export interface components {
             binId?: null | string;
             lot?: null | string;
             serials: string[];
+            /**
+             * Format: double
+             * @description What was damaged when it arrived; none before that.
+             */
+            damaged?: null | number | string;
+            /**
+             * Format: double
+             * @description What was missing when it arrived; none before that.
+             */
+            missing?: null | number | string;
+            /**
+             * Format: double
+             * @description What of the damaged and the missing is not settled yet.
+             */
+            open: number | string;
+            /** @description The pieces that are not settled yet, for an item followed by serial number. */
+            openSerials: string[];
             maskedFields?: null | string[];
         };
         StockTransferListResponse: {
@@ -8501,7 +8565,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             number: string;
-            /** @description `prepared`, `cancelled`, `dispatched` or `received`. */
+            /** @description `prepared`, `cancelled`, `dispatched`, `received`, or `disputed`: it arrived with differences that are not settled. */
             status: string;
             /** Format: uuid */
             fromWarehouseId: string;
@@ -8516,6 +8580,9 @@ export interface components {
             expectedOn: string;
             note?: null | string;
             lines: components["schemas"]["StockTransferLineResponse"][];
+            /** @description What came and was not sent. */
+            extra: components["schemas"]["ExtraGoods"][];
+            settlements: components["schemas"]["TransferSettlementResponse"][];
             currency: string;
             /**
              * Format: double
@@ -8907,6 +8974,33 @@ export interface components {
         /** @description What is asked when a transfer arrives. */
         TransferReceiptRequest: {
             lines?: null | components["schemas"]["ArrivedLineInput"][];
+            /** @description What came and was not sent. */
+            extra?: null | components["schemas"]["ExtraGoods"][];
+        };
+        /** @description A difference that was settled. */
+        TransferSettlementResponse: {
+            /** Format: uuid */
+            siteId: null | string;
+            /**
+             * Format: int32
+             * @description The line it was about, the first being 0; none for the extra goods.
+             */
+            line?: null | number | string;
+            /** @description `arrived`, `returned`, `written-off` or `extra-closed`. */
+            outcome: string;
+            /** Format: double */
+            quantity: number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            value?: null | number | string;
+            serials: string[];
+            reason: string;
+            /** Format: date-time */
+            settledAt: string;
+            settledBy?: null | string;
+            maskedFields?: null | string[];
         };
         /** @description A truck as the portal or an import sends it; the plate is given once, at registration. */
         TruckInput: {
@@ -15642,6 +15736,59 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TransferReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SettleStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettlementInput"];
             };
         };
         responses: {

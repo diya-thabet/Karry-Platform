@@ -1012,6 +1012,10 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Arrival")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("arrival");
+
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
@@ -1067,6 +1071,11 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.Property<int>("Sequence")
                         .HasColumnType("integer")
                         .HasColumnName("sequence");
+
+                    b.Property<string>("Settlements")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("settlements");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")

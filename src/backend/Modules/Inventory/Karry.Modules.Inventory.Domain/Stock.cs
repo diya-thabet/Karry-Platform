@@ -177,12 +177,10 @@ public sealed class StockEntry : ITenantOwned
     }
 
     /// <summary>A line of a transfer: out of the sender once it is dispatched, or into the receiver once it is received.</summary>
-    public static IEnumerable<StockEntry> Transferred(TimeProvider clock, StockTransfer transfer, TransferLine line)
+    public static IEnumerable<StockEntry> Transferred(TimeProvider clock, StockTransfer transfer, TransferLine line, (WarehouseId Store, DateTimeOffset At, int Sign) moved)
     {
         ArgumentNullException.ThrowIfNull(transfer);
-        var (store, at, sign) = transfer.ReceivedAt is { } received ? (transfer.ToId, received, 1) : (transfer.FromId, transfer.DispatchedAt, -1);
-        var moved = at ?? throw new InvalidOperationException("A transfer is posted once it is dispatched.");
-        return Pieces((line, sign), () => Entry(clock, (transfer.TenantId, store, transfer.Currency), ("transfer", transfer.Id.Value, moved), (line, sign)));
+        return Pieces((line, moved.Sign), () => Entry(clock, (transfer.TenantId, moved.Store, transfer.Currency), ("transfer", transfer.Id.Value, moved.At), (line, moved.Sign)));
     }
 
     /// <summary>One entry, or one for each piece: an equal share each, the last taking what is left, so that they add up to the line.</summary>

@@ -8,6 +8,7 @@ import { InventoryFeature, StockReadPermission, type Bin, type Store } from "./a
 import { useMoney, useQuantity } from "./money";
 import { useBins, useStore } from "./stockApi";
 import type { Transfer } from "./transferApi";
+import { LineFindings, TransferFindings } from "./TransferFindings";
 import { TransferMoves } from "./TransferMoves";
 import { useTransfer } from "./transfers";
 import { TransferStatus } from "./TransferStatus";
@@ -43,6 +44,7 @@ function OneTransfer({ store, transfer }: { store: Store; transfer: Transfer }) 
       <section className="flex flex-col gap-3 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5">
         <h2 className="font-semibold">{t("portal.transfers.goods")}</h2>
         <Goods transfer={transfer} bins={isSender ? bins ?? [] : []} />
+        <TransferFindings transfer={transfer} />
         {transfer.total !== undefined && transfer.total !== null && <p>{t("portal.issues.total", { total: money(transfer.total, transfer.currency) })}</p>}
       </section>
       <TransferMoves store={store} transfer={transfer} bins={bins} />
@@ -57,7 +59,7 @@ function Goods({ transfer, bins }: { transfer: Transfer; bins: readonly Bin[] })
   return (
     <ul className="flex flex-col gap-1">
       {transfer.lines.map((line, at) => (
-        <li key={at} translate="no">{line.itemCode}: {quantity(line.quantity)} {t(`portal.items.unit.${line.unit}`)} {sourceText(line, bins)}</li>
+        <li key={at} translate="no">{line.itemCode}: {quantity(line.quantity)} {t(`portal.items.unit.${line.unit}`)} {sourceText(line, bins)}<LineFindings line={line} /></li>
       ))}
     </ul>
   );

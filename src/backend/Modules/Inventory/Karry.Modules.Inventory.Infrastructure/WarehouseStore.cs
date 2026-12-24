@@ -14,7 +14,7 @@ internal sealed class WarehouseStore(InventoryDbContext db) : IWarehouseStore
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public Task<bool> HasOpenTransferAsync(WarehouseId id, CancellationToken cancellationToken) =>
-        db.Transfers.AnyAsync(t => (t.FromId == id || t.ToId == id) && (t.Status == TransferStatus.Prepared || t.Status == TransferStatus.Dispatched), cancellationToken);
+        db.Transfers.AnyAsync(t => (t.FromId == id || t.ToId == id) && t.Status != TransferStatus.Received && t.Status != TransferStatus.Cancelled, cancellationToken);
 
     public Task<bool> TrySaveAsync(Warehouse store, CancellationToken cancellationToken)
     {

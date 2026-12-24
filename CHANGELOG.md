@@ -7,6 +7,10 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- Goods can be sent from one store to another in the portal: prepared, dispatched, then received into the other store's
+  bins. A transfer past its expected day is shown as late.
+- What is missing, damaged or extra when a transfer arrives is written down. Someone who neither sent nor received it says
+  what became of it: it arrived after all, it went back, or it is written off.
 - The storekeeper signs for goods on the store tablet with no network: the supplier, the delivery note and what came. They
   count in the stock once the office has given their prices, on a new screen of the store in the portal. The office is
   warned when the same delivery note was typed there too.

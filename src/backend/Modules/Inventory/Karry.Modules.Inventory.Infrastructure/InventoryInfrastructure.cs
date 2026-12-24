@@ -44,7 +44,9 @@ public static class InventoryInfrastructure
         services.AddScoped<StockIssuing>();
         services.AddScoped<ITransferStore, TransferStore>();
         services.AddScoped<TransferPreparing>();
+        services.AddScoped<TransferPosting>();
         services.AddScoped<TransferMoving>();
+        services.AddScoped<TransferSettling>();
         services.AddScoped<TransferView>();
         services.AddScoped<TransferPorts>();
         services.AddScoped<TransferStock>();

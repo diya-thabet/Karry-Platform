@@ -7,3 +7,6 @@ export type TransferLine = Schemas["StockTransferLineResponse"];
 export type Destination = Schemas["TransferDestination"];
 export type TransferInput = Schemas["StockTransferRequest"];
 export type ArrivedLine = Schemas["ArrivedLineInput"];
+export type ExtraGoods = Schemas["ExtraGoods"];
+export type TransferReceipt = Schemas["TransferReceiptRequest"];
+export type TransferSettlementInput = Schemas["SettlementInput"];

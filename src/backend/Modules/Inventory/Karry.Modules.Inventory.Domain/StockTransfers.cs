@@ -24,117 +24,15 @@ public enum TransferStatus
     Dispatched = 3,
 
     Received = 4,
+
+    /// <summary>It arrived with something missing, damaged or extra that is not settled yet; what is missing or damaged is still on the road.</summary>
+    Disputed = 5,
 }
 
 /// <summary>The number of a transfer, on its waybill: <c>TR-2026-0001</c>.</summary>
 public readonly record struct TransferNumber(int Year, int Sequence)
 {
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"TR-{Year}-{Sequence:0000}");
-}
-
-/// <summary>Who carries it, and when it should arrive.</summary>
-public sealed record TransferHeader
-{
-    public const int NameMaxLength = 120;
-
-    public const int NoteMaxLength = 500;
-
-    public static readonly Error Invalid = Error.Validation(
-        "inventory.transfer_header_invalid", "The carrier, the vehicle and the driver have at most 120 characters each, and the note 500.");
-
-    public string? Carrier { get; init; }
-
-    public string? Vehicle { get; init; }
-
-    public string? Driver { get; init; }
-
-    public string? Note { get; init; }
-
-    public required DateOnly ExpectedOn { get; init; }
-
-    /// <summary>Without blanks around the texts, an empty one being none; or why it cannot be kept.</summary>
-    public Result<TransferHeader> Tidy()
-    {
-        var tidy = this with { Carrier = Text(Carrier), Vehicle = Text(Vehicle), Driver = Text(Driver), Note = Text(Note) };
-        var fits = new[] { tidy.Carrier, tidy.Vehicle, tidy.Driver }.All(name => name is null or { Length: <= NameMaxLength });
-        return fits && (tidy.Note is null or { Length: <= NoteMaxLength }) ? tidy : Invalid;
-    }
-
-    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-}
-
-/// <summary>A line of a transfer; its value is known once it has left the sender (ADR-0060 §2).</summary>
-public sealed record TransferLine : IStockLine
-{
-    public required Guid ItemId { get; init; }
-
-    public required string ItemCode { get; init; }
-
-    public required IssueLineInput Entered { get; init; }
-
-    /// <summary>In the item's base unit.</summary>
-    public required decimal Quantity { get; init; }
-
-    public required string Unit { get; init; }
-
-    public decimal Value { get; init; }
-
-    public string? Lot { get; init; }
-
-    public IReadOnlyList<string> Serials { get; init; } = [];
-
-    /// <summary>The bin it is taken from; on arrival, the bin it is put in.</summary>
-    public Guid? BinId { get; init; }
-
-    /// <summary>A line as it is prepared: a quantity of the item, followed as the item is. Whether the store holds it is asked at dispatch.</summary>
-    public static Result<TransferLine> Prepare(StockItem item, IssueLineInput input)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        ArgumentNullException.ThrowIfNull(input);
-        if (item.IsArchived)
-        {
-            return StockRules.ItemUnusable;
-        }
-
-        var batch = IssueRules.BatchOf(item.Sheet, input);
-        if (!batch.IsSuccess)
-        {
-            return batch.Error;
-        }
-
-        var quantity = StockRules.BaseQuantity(item, input.Quantity, input.Pack);
-        return quantity.IsSuccess
-            ? new TransferLine
-            {
-                ItemId = item.Id.Value,
-                ItemCode = item.Code,
-                Entered = input,
-                Quantity = quantity.Value,
-                Unit = item.Sheet.Unit,
-                Lot = batch.Value.Lot,
-                Serials = batch.Value.Serials,
-                BinId = input.BinId,
-            }
-            : quantity.Error;
-    }
-
-    /// <summary>A line as it left the sender, at what it was worth there.</summary>
-    public static TransferLine Sent(IssueLine taken)
-    {
-        ArgumentNullException.ThrowIfNull(taken);
-        return new()
-        {
-            ItemId = taken.ItemId,
-            ItemCode = taken.ItemCode,
-            Entered = taken.Entered,
-            Quantity = taken.Quantity,
-            Unit = taken.Unit,
-            Value = taken.Value,
-            Lot = taken.Lot,
-            Serials = taken.Serials,
-            BinId = taken.BinId,
-        };
-    }
 }
 
 /// <summary>The two stores of a transfer.</summary>
@@ -169,7 +67,11 @@ public sealed record TransferDispatched(Guid TransferId, string Number, IReadOnl
 
 [EventType("inventory.transfer_received.v1")]
 [AuditSubject("stock_transfer", nameof(TransferId))]
-public sealed record TransferReceived(Guid TransferId, string Number, IReadOnlyList<TransferLine> Lines, string? Actor) : DomainEvent;
+public sealed record TransferReceived(Guid TransferId, string Number, TransferArrival Arrival, string? Actor) : DomainEvent;
+
+[EventType("inventory.transfer_settled.v1")]
+[AuditSubject("stock_transfer", nameof(TransferId))]
+public sealed record TransferSettled(Guid TransferId, string Number, SettledDifference Difference, string? Actor) : DomainEvent;
 
 /// <summary>
 /// Goods going from one store to another (US-P5-INV-09, ADR-0060): prepared, dispatched and received. While they are on
@@ -197,7 +99,7 @@ public sealed class StockTransfer : AggregateRoot<StockTransferId>, ITenantOwned
 
     public static readonly Error NotOnRoad = Error.Conflict("inventory.transfer_not_on_road", "This transfer has not left yet, or has already been received.");
 
-    public static readonly Error ReceiptLinesInvalid = Error.Validation("inventory.transfer_receipt_lines_invalid", "Give every line of the transfer once.");
+    public static readonly Error ReceiptLinesInvalid = Error.Validation("inventory.transfer_receipt_lines_invalid", "Give every line of the transfer once; what is good, damaged and missing add up to what was sent, and pieces with a serial number are named.");
 
     private StockTransfer(StockTransferId id)
         : base(id)
@@ -246,6 +148,12 @@ public sealed class StockTransfer : AggregateRoot<StockTransferId>, ITenantOwned
 
     public string? ReceivedBy { get; private set; }
 
+    /// <summary>What was found when it arrived; null before that.</summary>
+    public TransferArrival? Arrival { get; private set; }
+
+    /// <summary>How the differences were settled, one after the other.</summary>
+    public IReadOnlyList<SettledDifference> Settlements { get; private set; } = [];
+
     /// <summary>What it was worth when it left; null before that.</summary>
     public decimal? Total => DispatchedAt is null ? null : Lines.Sum(line => line.Value);
 
@@ -288,34 +196,104 @@ public sealed class StockTransfer : AggregateRoot<StockTransferId>, ITenantOwned
             return new TransferDispatched(Id.Value, Number.ToString(), Lines, actor) { OccurredAt = at };
         });
 
-    /// <summary>The lines as they are put away, each once, in the bin named for it; or why that is not the whole transfer.</summary>
-    public Result<IReadOnlyList<TransferLine>> Arriving(IReadOnlyList<ArrivedLineInput> arrived)
+    /// <summary>What of it arrived in good order, each line in the bin named for it; or why what is given does not add up to what was sent.</summary>
+    public Result<(TransferArrival Arrival, IReadOnlyList<PlacedLine> Good)> Arriving(IReadOnlyList<ArrivedLineInput> arrived, IReadOnlyList<ExtraGoods> extra)
     {
         ArgumentNullException.ThrowIfNull(arrived);
+        ArgumentNullException.ThrowIfNull(extra);
         if (Status != TransferStatus.Dispatched)
         {
             return NotOnRoad;
         }
 
         var inOrder = arrived.OrderBy(line => line.Line).ToList();
-        return inOrder.Select(line => line.Line).SequenceEqual(Enumerable.Range(0, Lines.Count))
-            ? Result.Success<IReadOnlyList<TransferLine>>([.. Lines.Zip(inOrder, (line, put) => line with { BinId = put.BinId })])
-            : ReceiptLinesInvalid;
+        if (!inOrder.Select(line => line.Line).SequenceEqual(Enumerable.Range(0, Lines.Count)) || !Lines.Zip(inOrder).All(pair => ArrivalRules.AddsUp(pair.First, pair.Second)))
+        {
+            return ReceiptLinesInvalid;
+        }
+
+        var good = Lines.Zip(inOrder, (sent, found) => new PlacedLine(found.Line, ArrivalRules.Good(sent, found))).Where(placed => placed.Line.Quantity > 0).ToList();
+        return (new TransferArrival { Lines = [.. inOrder.Select(ArrivalRules.Tidy)], Extra = extra }, good);
     }
 
-    /// <summary>It is there, whole; the posting is the caller's.</summary>
-    public Result<bool> Receive(TimeProvider clock, IReadOnlyList<TransferLine> arrived, string? actor) =>
-        StepTo(TransferStatus.Received, clock, at =>
+    /// <summary>It is there, whole or not; the posting is the caller's.</summary>
+    public Result<bool> Receive(TimeProvider clock, TransferArrival arrival, string? actor)
+    {
+        ArgumentNullException.ThrowIfNull(arrival);
+        return StepTo(arrival.Differs ? TransferStatus.Disputed : TransferStatus.Received, clock, at =>
         {
-            (ReceivedAt, ReceivedBy) = (at, actor);
-            return new TransferReceived(Id.Value, Number.ToString(), arrived, actor) { OccurredAt = at };
+            (Arrival, ReceivedAt, ReceivedBy) = (arrival, at, actor);
+            return new TransferReceived(Id.Value, Number.ToString(), arrival, actor) { OccurredAt = at };
         });
+    }
+
+    /// <summary>What of a line is still missing or damaged and not settled, with its share of the value.</summary>
+    public TransferLine? Open(int line)
+    {
+        if (Status != TransferStatus.Disputed || Arrival?.Lines.ElementAtOrDefault(line) is not { } found)
+        {
+            return null;
+        }
+
+        var settled = Settlements.Where(one => one.Line == line).ToList();
+        var sent = Lines[line];
+        var good = ArrivalRules.Good(sent, found);
+        return sent with
+        {
+            Quantity = found.Missing + found.Damaged - settled.Sum(one => one.Quantity),
+            Value = sent.Value - good.Value - settled.Sum(one => one.Value),
+            Serials = [.. sent.Serials.Except(good.Serials, StringComparer.Ordinal).Except(settled.SelectMany(one => one.Serials), StringComparer.Ordinal)],
+            BinId = null,
+        };
+    }
+
+    /// <summary>The goods a settlement is about, or why it cannot be: more than is open, or by someone who signed for the goods.</summary>
+    public Result<SettledDifference> Settling(SettlementInput input, string? actor)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (Status != TransferStatus.Disputed)
+        {
+            return DifferenceRules.NotOpen;
+        }
+
+        if (!FourEyes.MayDecide(actor, DispatchedBy) || !FourEyes.MayDecide(actor, ReceivedBy))
+        {
+            return DifferenceRules.SamePerson;
+        }
+
+        return DifferenceRules.Settle(this, input);
+    }
+
+    /// <summary>The goods of a settled difference, as they leave the road; none for the extra goods, which never were on it.</summary>
+    public PlacedLine? GoodsOf(SettledDifference settled)
+    {
+        ArgumentNullException.ThrowIfNull(settled);
+        return settled.Line is { } at
+            ? new PlacedLine(at, Lines[at] with { Quantity = settled.Quantity, Value = settled.Value, Serials = settled.Serials, BinId = settled.BinId })
+            : null;
+    }
+
+    /// <summary>One difference is settled; once none is left the transfer is received. The posting is the caller's.</summary>
+    public void Settle(TimeProvider clock, SettledDifference settled, string? actor)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(settled);
+        var at = clock.GetUtcNow();
+        var kept = settled with { SettledAt = at, SettledBy = actor };
+        Settlements = [.. Settlements, kept];
+        Raise(new TransferSettled(Id.Value, Number.ToString(), kept, actor) { OccurredAt = at });
+        var extraOpen = Arrival!.Extra.Count > 0 && Settlements.All(one => one.Line is not null);
+        if (!extraOpen && Enumerable.Range(0, Lines.Count).All(line => Open(line) is not { Quantity: > 0 }))
+        {
+            Status = TransferStatus.Received;
+        }
+    }
 
     /// <summary>Only what is on the road is received; only what is prepared leaves or is cancelled.</summary>
     private Result<bool> StepTo(TransferStatus next, TimeProvider clock, Func<DateTimeOffset, DomainEvent> record)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        var (from, refusal) = next == TransferStatus.Received ? (TransferStatus.Dispatched, NotOnRoad) : (TransferStatus.Prepared, NotPrepared);
+        var (from, refusal) = next is TransferStatus.Received or TransferStatus.Disputed ? (TransferStatus.Dispatched, NotOnRoad) : (TransferStatus.Prepared, NotPrepared);
         if (Status != from)
         {
             return refusal;
@@ -324,73 +302,5 @@ public sealed class StockTransfer : AggregateRoot<StockTransferId>, ITenantOwned
         Status = next;
         Raise(record(clock.GetUtcNow()));
         return true;
-    }
-}
-
-/// <summary>A line that arrived: its place in the transfer, the first being 0, and the bin it is put in.</summary>
-public sealed record ArrivedLineInput
-{
-    public int Line { get; init; }
-
-    /// <summary>The store has bins or it has none.</summary>
-    public Guid? BinId { get; init; }
-}
-
-/// <summary>
-/// Goods of a transfer that got on the road (above zero) or off it (below): the other side of an entry of a store's
-/// ledger, so that nothing appears or disappears between the two (ADR-0060 §1). Never changed. Tenant-owned (RLS).
-/// </summary>
-public sealed class TransitEntry : ITenantOwned
-{
-    private TransitEntry()
-    {
-    }
-
-    public Guid Id { get; private set; }
-
-    public TenantId TenantId { get; private set; }
-
-    public StockTransferId TransferId { get; private set; }
-
-    /// <summary>The place of the line in the transfer, the first being 0.</summary>
-    public int Line { get; private set; }
-
-    public StockItemId ItemId { get; private set; }
-
-    public decimal Quantity { get; private set; }
-
-    public string Unit { get; private set; } = null!;
-
-    public decimal Value { get; private set; }
-
-    public string Currency { get; private set; } = null!;
-
-    public string? Lot { get; private set; }
-
-    public string? Serial { get; private set; }
-
-    public DateTimeOffset PostedAt { get; private set; }
-
-    /// <summary>What left a store is on the road, and what entered one no longer is.</summary>
-    public static TransitEntry Against(TimeProvider clock, StockTransfer transfer, int line, StockEntry entry)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(transfer);
-        ArgumentNullException.ThrowIfNull(entry);
-        return new()
-        {
-            Id = Guid.CreateVersion7(clock.GetUtcNow()),
-            TenantId = transfer.TenantId,
-            TransferId = transfer.Id,
-            Line = line,
-            ItemId = entry.ItemId,
-            Quantity = -entry.Quantity,
-            Unit = entry.Unit,
-            Value = -entry.Value,
-            Currency = entry.Currency,
-            Lot = entry.Lot,
-            Serial = entry.Serial,
-            PostedAt = entry.PostedAt,
-        };
     }
 }

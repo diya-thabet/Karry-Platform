@@ -98,6 +98,7 @@ export const eventTypes = [
   "inventory.transfer_cancelled.v1",
   "inventory.transfer_dispatched.v1",
   "inventory.transfer_received.v1",
+  "inventory.transfer_settled.v1",
   "inventory.issue_signed.v1",
   "inventory.unposted_issue_opened.v1",
   "inventory.unposted_issue_posted.v1",

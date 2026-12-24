@@ -3,7 +3,7 @@ import { useAccess, useApi } from "../app/api";
 import { StockReadPermission, StockTransferPermission } from "./api";
 import { today } from "./receiveDraft";
 import { stockKey, type StoreRef } from "./stockApi";
-import type { ArrivedLine, Transfer, TransferInput } from "./transferApi";
+import type { Transfer, TransferInput, TransferReceipt, TransferSettlementInput } from "./transferApi";
 import { useKeptKey } from "./useKeptKey";
 
 const transfersKey = ["inventory", "transfers"] as const;
@@ -60,7 +60,7 @@ export function usePrepareTransfer() {
 export function useTransferMoves(transfer: Transfer) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const [stepKey, receiveKey] = [useKeptKey(), useKeptKey()];
+  const [stepKey, receiveKey, settleKey] = [useKeptKey(), useKeptKey(), useKeptKey()];
   const params = { path: { transferId: transfer.id } };
   const onSettled = async () => {
     for (const queryKey of [transfersKey, stockKey({ id: transfer.fromWarehouseId }), stockKey({ id: transfer.toWarehouseId })]) {
@@ -72,8 +72,12 @@ export function useTransferMoves(transfer: Transfer) {
     onSettled,
   });
   const receive = useMutation({
-    mutationFn: (lines: ArrivedLine[]) => receiveKey.send(lines, async (headers) => (await api.POST("/api/v1/inventory/transfers/{transferId}/receive", { params, headers, body: { lines } })).data),
+    mutationFn: (body: TransferReceipt) => receiveKey.send(body, async (headers) => (await api.POST("/api/v1/inventory/transfers/{transferId}/receive", { params, headers, body })).data),
     onSettled,
   });
-  return { step, receive };
+  const settle = useMutation({
+    mutationFn: (body: TransferSettlementInput) => settleKey.send(body, async (headers) => (await api.POST("/api/v1/inventory/transfers/{transferId}/settle", { params, headers, body })).data),
+    onSettled,
+  });
+  return { step, receive, settle };
 }

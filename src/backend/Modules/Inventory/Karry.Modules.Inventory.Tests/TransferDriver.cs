@@ -45,6 +45,24 @@ public sealed class TransferDriver
 
     public Task<Answer> ReceiveAsync(Guid transfer, params object[] lines) => Sender.PostAsync(new($"transfers/{transfer}/receive"), new { lines });
 
+    /// <summary>It arrives with something that was not sent.</summary>
+    public Task<Answer> ReceiveWithAsync(Guid transfer, object[] extra, params object[] lines) =>
+        Sender.PostAsync(new($"transfers/{transfer}/receive"), new { lines, extra });
+
+    /// <summary>Settled by the manager of a site, who neither sent nor received it.</summary>
+    public async Task<Answer> SettleAsync(Guid transfer, Guid site, object settlement)
+    {
+        var before = Sender.Subject;
+        host.SiteOf[InventoryHost.SiteManager] = site;
+        Sender.Subject = InventoryHost.SiteManager;
+        var answer = await SettleAsync(transfer, settlement);
+        Sender.Subject = before;
+        return answer;
+    }
+
+    /// <summary>Settled by whoever acts now.</summary>
+    public Task<Answer> SettleAsync(Guid transfer, object settlement) => Sender.PostAsync(new($"transfers/{transfer}/settle"), settlement);
+
     public async Task<Guid> SendAsync(params object[] lines)
     {
         var transfer = (await PrepareAsync(lines)).Id;
