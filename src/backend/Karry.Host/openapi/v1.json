@@ -7538,6 +7538,207 @@
         }
       }
     },
+    "/api/v1/inventory/warehouses/{warehouseId}/unposted-issues": {
+      "get": {
+        "tags": [
+          "UnpostedIssueEndpoints"
+        ],
+        "operationId": "ListUnpostedIssues",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnpostedIssueListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/warehouses/{warehouseId}/unposted-issues/{signedIssueId}/post": {
+      "post": {
+        "tags": [
+          "UnpostedIssueEndpoints"
+        ],
+        "operationId": "PostSignedIssue",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "signedIssueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostUnpostedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnpostedIssueResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/warehouses/{warehouseId}/unposted-issues/{signedIssueId}/close": {
+      "post": {
+        "tags": [
+          "UnpostedIssueEndpoints"
+        ],
+        "operationId": "CloseSignedIssue",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "signedIssueId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnpostedIssueResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/component-types": {
       "get": {
         "tags": [
@@ -26069,6 +26270,43 @@
         },
         "description": "An invoice Karry issued (decimal amount in its currency's minor units; negative for a credit note)."
       },
+      "IssueCorrection": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The signed line's place in the issue, from 0.",
+            "format": "int32"
+          },
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serials": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "description": "Where the parts of one signed line really came from, when the person who settles it finds that out: its place in the issue, and the bin, lot or pieces."
+      },
       "IssueLineInput": {
         "type": "object",
         "properties": {
@@ -26118,6 +26356,23 @@
           }
         },
         "description": "A line of an issue as a person gives it: how many, of the item or of one of its packs, from which bin."
+      },
+      "IssueSignerResponse": {
+        "required": [
+          "userId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "description": "Someone who signed; the name is empty for someone no longer among the company's people."
       },
       "IssuedPieceResponse": {
         "required": [
@@ -29478,6 +29733,21 @@
             }
           }
         }
+      },
+      "PostUnpostedRequest": {
+        "type": "object",
+        "properties": {
+          "corrections": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/IssueCorrection"
+            }
+          }
+        },
+        "description": "What was found out of where the parts of a signed issue came from; none when the stock itself was put right."
       },
       "PresignBlob": {
         "required": [
@@ -32851,6 +33121,14 @@
               "string"
             ]
           },
+          "signedIssueId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The issue signed on the store tablet that this posts; null for one made in the portal.",
+            "format": "uuid"
+          },
           "maskedFields": {
             "type": [
               "null",
@@ -34749,6 +35027,117 @@
           }
         }
       },
+      "UnpostedIssueListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnpostedIssueResponse"
+            }
+          }
+        }
+      },
+      "UnpostedIssueResponse": {
+        "required": [
+          "id",
+          "status",
+          "code",
+          "lines",
+          "flags",
+          "signedAt",
+          "issuer",
+          "receiver",
+          "corrections"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "`open`, `posted` or `closed`."
+          },
+          "code": {
+            "type": "string",
+            "description": "Why it was not posted: the code of the same refusal in the portal."
+          },
+          "workOrderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "assetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueLineInput"
+            },
+            "description": "As they were signed; a correction names a line by its place here, from 0."
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "issuer": {
+            "$ref": "#/components/schemas/IssueSignerResponse"
+          },
+          "receiver": {
+            "$ref": "#/components/schemas/IssueSignerResponse"
+          },
+          "settledAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "settledBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssueCorrection"
+            }
+          },
+          "closedFor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "A signed issue as it was signed, why the stock could not post it, and how it was settled."
+      },
       "UpdateTenantSettings": {
         "required": [
           "legalName",
@@ -36258,6 +36647,9 @@
     },
     {
       "name": "AdjustmentEndpoints"
+    },
+    {
+      "name": "UnpostedIssueEndpoints"
     },
     {
       "name": "ComponentEndpoints"

@@ -18,6 +18,8 @@ internal static class StockMapping
         modelBuilder.Entity<GoodsReceipt>(MapReceipt);
         modelBuilder.Entity<OpeningBalance>(MapOpening);
         modelBuilder.Entity<StockIssue>(MapIssue);
+        modelBuilder.Entity<SignedIssue>(SignedIssueMapping.MapSigned);
+        modelBuilder.Entity<UnpostedIssue>(SignedIssueMapping.MapUnposted);
         modelBuilder.Entity<StockReturn>(MapReturn);
         modelBuilder.Entity<WornParts>(MapWorn);
         modelBuilder.Entity<StockAdjustment>(MapAdjustment);
@@ -106,6 +108,9 @@ internal static class StockMapping
         issue.Property(i => i.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<IssueLine>>(), Comparer<IReadOnlyList<IssueLine>>());
         issue.HasIndex(i => new { i.TenantId, i.WarehouseId, i.IssuedAt });
         issue.HasIndex(i => new { i.TenantId, i.WorkOrderId });
+        issue.Property(i => i.SignedIssueId).HasConversion(id => id!.Value.Value, value => new SignedIssueId(value));
+        issue.HasIndex(i => new { i.TenantId, i.SignedIssueId }).IsUnique();
+        issue.HasOne<SignedIssue>().WithMany().HasForeignKey(i => i.SignedIssueId).OnDelete(DeleteBehavior.Restrict);
         issue.Ignore(i => i.Total);
         issue.Ignore(i => i.DomainEvents);
         issue.Ignore(i => i.AggregateKey);
@@ -215,9 +220,9 @@ internal static class StockMapping
     }
 
     /// <summary>One JSON document, written once; decimals stay exact in <c>jsonb</c>.</summary>
-    private static ValueConverter<T, string> Converter<T>() => new(value => Write(value), json => Read<T>(json));
+    internal static ValueConverter<T, string> Converter<T>() => new(value => Write(value), json => Read<T>(json));
 
-    private static ValueComparer<T> Comparer<T>() => new(
+    internal static ValueComparer<T> Comparer<T>() => new(
         (a, b) => Write(a!) == Write(b!), value => Write(value).GetHashCode(StringComparison.Ordinal), value => Read<T>(Write(value)));
 
     private static string Write<T>(T value) => JsonSerializer.Serialize(value);

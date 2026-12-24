@@ -148,9 +148,12 @@ public sealed class StockIssue : AggregateRoot<StockIssueId>, ITenantOwned
 
     public string? IssuedBy { get; private set; }
 
+    /// <summary>The issue signed on a tablet that this posts (ADR-0059 §6), at most once; null for one made in the portal.</summary>
+    public SignedIssueId? SignedIssueId { get; private set; }
+
     public decimal Total => Lines.Sum(line => line.Value);
 
-    public static StockIssue Post(TimeProvider clock, Warehouse store, IssueContent content, string? actor)
+    public static StockIssue Post(TimeProvider clock, Warehouse store, IssueContent content, (string? Actor, SignedIssueId? Signed) by)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(store);
@@ -166,9 +169,10 @@ public sealed class StockIssue : AggregateRoot<StockIssueId>, ITenantOwned
             Currency = content.Currency,
             Lines = content.Lines,
             IssuedAt = at,
-            IssuedBy = actor,
+            IssuedBy = by.Actor,
+            SignedIssueId = by.Signed,
         };
-        issue.Raise(new StockIssued(issue.Id.Value, store.Id.Value, content, actor) { OccurredAt = at });
+        issue.Raise(new StockIssued(issue.Id.Value, store.Id.Value, content, by.Actor) { OccurredAt = at });
         return issue;
     }
 }

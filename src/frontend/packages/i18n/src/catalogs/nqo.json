@@ -3817,5 +3817,16 @@
   "portal.worn.done": "ߡߌߣߍ߲ ߞߐߙߐߟߋ߲ߥ ߓߍ ߎ ߘߊ߲ ߣߊ.",
   "portal.workOrders.issuedSerial": "ߡߌߣߍ߲ min ߓߐߙߊ ߣߌ߲ ߓߊ߯ߙߊ ߟߊ",
   "portal.workOrders.otherSerial": "ߣߌߡߐߙߐ ߥߍߙߍ",
-  "portal.workOrders.serialNotIssued": "ߣߌ߲ ߣߌߡߐߙߐ ߡߊ ߓߐ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߛߌ ߟߊ ߣߌ߲ ߓߊ߯ߙߊ ߞߊߡߊ. ߊ ߓߍ ߡߌߣߍ ߏ ߓߍ߯ ߟߊ."
+  "portal.workOrders.serialNotIssued": "ߣߌ߲ ߣߌߡߐߙߐ ߡߊ ߓߐ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߛߌ ߟߊ ߣߌ߲ ߓߊ߯ߙߊ ߞߊߡߊ. ߊ ߓߍ ߡߌߣߍ ߏ ߓߍ߯ ߟߊ.",
+  "portal.audit.eventName.inventory.issue_signed.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ ߓߐߟߌ ߓߏߟߏߣߐ ߓߌߟߊߟߊ ߕߊߓߌߟߍߕߌ ߞߊ߲",
+  "portal.audit.eventName.inventory.unposted_issue_opened.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ ߓߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߡߊ ߛߍߓߍ",
+  "portal.audit.eventName.inventory.unposted_issue_posted.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ ߓߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߛߍߓߍߙߊ ߞߐߝߍ",
+  "portal.audit.eventName.inventory.unposted_issue_closed.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ ߓߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߘߊߕߎߜ߭ߎߙߊ߸ ߊ ߡߊ ߛߍߓߍ",
+  "portal.audit.record.signed_issue": "ߝߍ߲ ߓߐߟߌ ߓߏߟߏߣߐߡߊ߲",
+  "errors.inventory.unposted_issue_not_found": "ߣߌ߲ ߝߍ߲ ߓߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߕߍ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
+  "errors.inventory.unposted_issue_not_open": "ߣߌ߲ ߝߍ߲ ߓߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߢߊߣߊߓߐߙߊ ߞߊߓߊ߲.",
+  "errors.inventory.unposted_issue_signer": "ߡߐߜ߭ߐ min ߡߊ ߓߏߟߏߣߐ ߓߌߟߊ ߊ ߟߊ߸ ߏ ߟߋ ߦߋ ߊ ߘߊߕߎߜ߭ߎ.",
+  "errors.inventory.unposted_issue_reason_invalid": "ߊ ߞߎ߲ ߝߐ߸ ߊ ߞߊߣߊ ߕߍߡߍ ߛߍߓߍߘߋ߲ ߅߀߀ ߞߊ߲.",
+  "errors.inventory.unposted_issue_correction_invalid": "ߣߌ߲ ߝߍ߲ ߓߐߟߌ ߛߌߙߊ ߘߐߥ ߟߊߘߌߟߊ߲߸ ߞߋߟߋ߲ ߞߋߟߋ߲ ߛߌߢߍ ߞߋߟߋ߲ ߘߐߙߐ߲.",
+  "errors.inventory.unposted_issue_forbidden": "ߌ ߕߍ ߛߋ ߞߊ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߝߍ߲ ߓߐߟߌ ߓߏߟߏߣߐߡߊ߲ߥ ߘߊߕߎߜ߭ߎ."
 }

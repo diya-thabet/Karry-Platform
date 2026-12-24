@@ -3817,5 +3817,16 @@
   "portal.worn.done": "Minɛn kɔrɔlenw bɛ u dan na.",
   "portal.workOrders.issuedSerial": "Minɛn min bɔra nin baara la",
   "portal.workOrders.otherSerial": "nimɔrɔ wɛrɛ",
-  "portal.workOrders.serialNotIssued": "Nin nimɔrɔ ma bɔ maagazɛn si la nin baara kama. A bɛ minɛ o bɛɛ la."
+  "portal.workOrders.serialNotIssued": "Nin nimɔrɔ ma bɔ maagazɛn si la nin baara kama. A bɛ minɛ o bɛɛ la.",
+  "portal.audit.eventName.inventory.issue_signed.v1": "Maagazɛn : fɛn bɔli bolonɔ bilala tabilɛti kan",
+  "portal.audit.eventName.inventory.unposted_issue_opened.v1": "Maagazɛn : fɛn bɔli bolonɔman ma sɛbɛ",
+  "portal.audit.eventName.inventory.unposted_issue_posted.v1": "Maagazɛn : fɛn bɔli bolonɔman sɛbɛra kɔfɛ",
+  "portal.audit.eventName.inventory.unposted_issue_closed.v1": "Maagazɛn : fɛn bɔli bolonɔman datugura, a ma sɛbɛ",
+  "portal.audit.record.signed_issue": "Fɛn bɔli bolonɔman",
+  "errors.inventory.unposted_issue_not_found": "Nin fɛn bɔli bolonɔman tɛ nin maagazɛn na.",
+  "errors.inventory.unposted_issue_not_open": "Nin fɛn bɔli bolonɔman ɲanabɔra kaban.",
+  "errors.inventory.unposted_issue_signer": "Mɔgɔ min ma bolonɔ bila a la, o le ye a datugu.",
+  "errors.inventory.unposted_issue_reason_invalid": "A kun fɔ, a kana tɛmɛ sɛbɛden 500 kan.",
+  "errors.inventory.unposted_issue_correction_invalid": "Nin fɛn bɔli sira dɔw ladilan, kelen kelen siɲɛ kelen dɔrɔn.",
+  "errors.inventory.unposted_issue_forbidden": "I tɛ se ka nin maagazɛn fɛn bɔli bolonɔmanw datugu."
 }

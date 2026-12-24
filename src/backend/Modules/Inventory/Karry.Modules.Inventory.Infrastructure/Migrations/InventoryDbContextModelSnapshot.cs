@@ -294,6 +294,97 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("opening_balances", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.SignedIssue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<Guid>("CommandId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("command_id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<string>("Flags")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("flags");
+
+                    b.Property<Guid>("IssuerEnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issuer_envelope_id");
+
+                    b.Property<Guid>("IssuerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issuer_id");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<Guid>("ReceiverEnvelopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receiver_envelope_id");
+
+                    b.Property<Guid>("ReceiverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("receiver_id");
+
+                    b.Property<string>("RecordHash")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("record_hash");
+
+                    b.Property<DateTimeOffset>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("site_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.Property<Guid?>("WorkOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("work_order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_signed_issues");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_signed_issues_tenant_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "SignedAt")
+                        .HasDatabaseName("ix_signed_issues_tenant_id_warehouse_id_signed_at");
+
+                    b.ToTable("signed_issues", "inventory");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockAdjustment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -530,6 +621,10 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("reason");
 
+                    b.Property<Guid?>("SignedIssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signed_issue_id");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -545,8 +640,15 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.HasKey("Id")
                         .HasName("pk_stock_issues");
 
+                    b.HasIndex("SignedIssueId")
+                        .HasDatabaseName("ix_stock_issues_signed_issue_id");
+
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_stock_issues_tenant_id");
+
+                    b.HasIndex("TenantId", "SignedIssueId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_stock_issues_tenant_id_signed_issue_id");
 
                     b.HasIndex("TenantId", "WorkOrderId")
                         .HasDatabaseName("ix_stock_issues_tenant_id_work_order_id");
@@ -844,6 +946,64 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("warehouse_keepers", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.UnpostedIssue", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClosedFor")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("closed_for");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Corrections")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("corrections");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<DateTimeOffset?>("SettledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("settled_at");
+
+                    b.Property<string>("SettledBy")
+                        .HasColumnType("text")
+                        .HasColumnName("settled_by");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_unposted_issues");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_unposted_issues_tenant_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "Status")
+                        .HasDatabaseName("ix_unposted_issues_tenant_id_warehouse_id_status");
+
+                    b.ToTable("unposted_issues", "inventory");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.Warehouse", b =>
                 {
                     b.Property<Guid>("Id")
@@ -970,6 +1130,15 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("worn_parts", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockIssue", b =>
+                {
+                    b.HasOne("Karry.Modules.Inventory.Domain.SignedIssue", null)
+                        .WithMany()
+                        .HasForeignKey("SignedIssueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_issues_signed_issues_signed_issue_id");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.StockReturn", b =>
                 {
                     b.HasOne("Karry.Modules.Inventory.Domain.StockIssue", null)
@@ -978,6 +1147,16 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_stock_returns_stock_issues_issue_id");
+                });
+
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.UnpostedIssue", b =>
+                {
+                    b.HasOne("Karry.Modules.Inventory.Domain.SignedIssue", null)
+                        .WithOne()
+                        .HasForeignKey("Karry.Modules.Inventory.Domain.UnpostedIssue", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_unposted_issues_signed_issues_id");
                 });
 #pragma warning restore 612, 618
         }

@@ -3817,5 +3817,16 @@
   "portal.worn.done": "The worn parts are in quarantine.",
   "portal.workOrders.issuedSerial": "Piece issued for this work",
   "portal.workOrders.otherSerial": "another number",
-  "portal.workOrders.serialNotIssued": "This number was not issued from a store to this work order. It is accepted all the same."
+  "portal.workOrders.serialNotIssued": "This number was not issued from a store to this work order. It is accepted all the same.",
+  "portal.audit.eventName.inventory.issue_signed.v1": "Stock: issue signed on a tablet",
+  "portal.audit.eventName.inventory.unposted_issue_opened.v1": "Stock: signed issue not posted",
+  "portal.audit.eventName.inventory.unposted_issue_posted.v1": "Stock: signed issue posted later",
+  "portal.audit.eventName.inventory.unposted_issue_closed.v1": "Stock: signed issue closed without posting",
+  "portal.audit.record.signed_issue": "Signed issue",
+  "errors.inventory.unposted_issue_not_found": "No such signed issue waiting in this store.",
+  "errors.inventory.unposted_issue_not_open": "This signed issue has already been settled.",
+  "errors.inventory.unposted_issue_signer": "A signed issue is closed by someone who did not sign it.",
+  "errors.inventory.unposted_issue_reason_invalid": "Give the reason, in at most 500 characters.",
+  "errors.inventory.unposted_issue_correction_invalid": "Correct lines of this issue, each at most once.",
+  "errors.inventory.unposted_issue_forbidden": "You do not close the signed issues of this store."
 }

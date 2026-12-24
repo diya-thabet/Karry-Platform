@@ -3817,5 +3817,16 @@
   "portal.worn.done": "القطع المستهلكة في الحجر.",
   "portal.workOrders.issuedSerial": "قطعة مصروفة لهذا العمل",
   "portal.workOrders.otherSerial": "رقم آخر",
-  "portal.workOrders.serialNotIssued": "لم يُصرف هذا الرقم من مخزن لأمر العمل هذا. يُقبل مع ذلك."
+  "portal.workOrders.serialNotIssued": "لم يُصرف هذا الرقم من مخزن لأمر العمل هذا. يُقبل مع ذلك.",
+  "portal.audit.eventName.inventory.issue_signed.v1": "المخزون: صرف موقّع على الجهاز اللوحي",
+  "portal.audit.eventName.inventory.unposted_issue_opened.v1": "المخزون: صرف موقّع لم يُسجَّل",
+  "portal.audit.eventName.inventory.unposted_issue_posted.v1": "المخزون: صرف موقّع سُجّل لاحقًا",
+  "portal.audit.eventName.inventory.unposted_issue_closed.v1": "المخزون: صرف موقّع أُغلق دون تسجيل",
+  "portal.audit.record.signed_issue": "صرف موقّع",
+  "errors.inventory.unposted_issue_not_found": "لا يوجد صرف موقّع كهذا ينتظر في هذا المخزن.",
+  "errors.inventory.unposted_issue_not_open": "سُوّي هذا الصرف الموقّع من قبل.",
+  "errors.inventory.unposted_issue_signer": "يغلق الصرف الموقّع شخص لم يوقّعه.",
+  "errors.inventory.unposted_issue_reason_invalid": "أدخل السبب، بما لا يتجاوز 500 حرف.",
+  "errors.inventory.unposted_issue_correction_invalid": "صحّح أسطرًا من هذا الصرف، كل سطر مرة واحدة على الأكثر.",
+  "errors.inventory.unposted_issue_forbidden": "لا يحق لك إغلاق عمليات الصرف الموقّعة في هذا المخزن."
 }

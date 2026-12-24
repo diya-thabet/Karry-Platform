@@ -3817,5 +3817,16 @@
   "portal.worn.done": "Les pièces usées sont en quarantaine.",
   "portal.workOrders.issuedSerial": "Pièce sortie pour ce travail",
   "portal.workOrders.otherSerial": "un autre numéro",
-  "portal.workOrders.serialNotIssued": "Ce numéro n’est pas sorti d’un magasin pour cet ordre de travail. Il est accepté tout de même."
+  "portal.workOrders.serialNotIssued": "Ce numéro n’est pas sorti d’un magasin pour cet ordre de travail. Il est accepté tout de même.",
+  "portal.audit.eventName.inventory.issue_signed.v1": "Stock : sortie signée sur tablette",
+  "portal.audit.eventName.inventory.unposted_issue_opened.v1": "Stock : sortie signée non comptabilisée",
+  "portal.audit.eventName.inventory.unposted_issue_posted.v1": "Stock : sortie signée comptabilisée après coup",
+  "portal.audit.eventName.inventory.unposted_issue_closed.v1": "Stock : sortie signée clôturée sans être comptabilisée",
+  "portal.audit.record.signed_issue": "Sortie signée",
+  "errors.inventory.unposted_issue_not_found": "Aucune sortie signée de ce type en attente dans ce magasin.",
+  "errors.inventory.unposted_issue_not_open": "Cette sortie signée a déjà été réglée.",
+  "errors.inventory.unposted_issue_signer": "Une sortie signée est clôturée par quelqu'un qui ne l'a pas signée.",
+  "errors.inventory.unposted_issue_reason_invalid": "Donnez la raison, en 500 caractères au plus.",
+  "errors.inventory.unposted_issue_correction_invalid": "Corrigez des lignes de cette sortie, chacune une fois au plus.",
+  "errors.inventory.unposted_issue_forbidden": "Vous ne clôturez pas les sorties signées de ce magasin."
 }

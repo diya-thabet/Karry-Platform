@@ -108,6 +108,9 @@ public sealed record StockIssueResponse : ISiteScoped
 
     public string? IssuedBy { get; init; }
 
+    /// <summary>The issue signed on the store tablet that this posts; null for one made in the portal.</summary>
+    public Guid? SignedIssueId { get; init; }
+
     public static StockIssueResponse Of(StoreIssue stored)
     {
         ArgumentNullException.ThrowIfNull(stored);
@@ -124,6 +127,7 @@ public sealed record StockIssueResponse : ISiteScoped
             Currency = issue.Currency,
             IssuedAt = issue.IssuedAt,
             IssuedBy = issue.IssuedBy,
+            SignedIssueId = issue.SignedIssueId?.Value,
         };
     }
 }

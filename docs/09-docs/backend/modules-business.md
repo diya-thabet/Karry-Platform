@@ -148,3 +148,4 @@ flowchart TD
 | `fieldops.checklist.submit.v1` | FieldOps |
 | `fuel.dip.record.v1`, `fuel.delivery.record.v1`, `fuel.dispense.record.v1`, `fuel.other_use.record.v1` | Fuel |
 | `weighbridge.ticket.issue.v1`, `weighbridge.ticket.reverse.v1`, `weighbridge.day.close.v1` | Weighbridge |
+| `inventory.issue.record.v1` | Inventory |

@@ -487,7 +487,8 @@
           "Karry.Modules.Inventory.Domain": "[1.0.0, )",
           "Karry.Modules.Maintenance.Contracts": "[1.0.0, )",
           "Karry.Modules.Organization.Contracts": "[1.0.0, )",
-          "Karry.Modules.Tenancy.Contracts": "[1.0.0, )"
+          "Karry.Modules.Tenancy.Contracts": "[1.0.0, )",
+          "Karry.Modules.Trust.Contracts": "[1.0.0, )"
         }
       },
       "karry.modules.inventory.contracts": {
@@ -515,6 +516,12 @@
         }
       },
       "karry.modules.tenancy.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "Karry.SharedKernel": "[1.0.0, )"
+        }
+      },
+      "karry.modules.trust.contracts": {
         "type": "Project",
         "dependencies": {
           "Karry.SharedKernel": "[1.0.0, )"

@@ -48,6 +48,8 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
 
     public FakeIssueTargets Targets { get; } = new();
 
+    public FakeTablets Tablets { get; } = new();
+
     /// <summary>The site a subject's role is on; company-wide when absent.</summary>
     public Dictionary<string, Guid> SiteOf { get; } = [];
 
@@ -78,6 +80,9 @@ public sealed class InventoryHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddSingleton<Karry.Modules.Inventory.Contracts.IStockIssueSubscriber>(Targets);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserNames>(Users);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserRoster>(Users);
+        builder.Services.AddSingleton<Karry.BuildingBlocks.Devices.IDeviceDirectory>(Tablets);
+        builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IFieldSigners>(Tablets);
+        builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IReviewers>(Tablets);
         app = builder.Build();
         app.UseKarryApiConventions();
         app.UseKarryTenancy();

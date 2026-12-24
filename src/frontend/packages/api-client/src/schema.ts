@@ -1588,6 +1588,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/unposted-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListUnpostedIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/unposted-issues/{signedIssueId}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PostSignedIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/unposted-issues/{signedIssueId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CloseSignedIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/component-types": {
         parameters: {
             query?: never;
@@ -6200,6 +6248,18 @@ export interface components {
             /** Format: date */
             paidOn: null | string;
         };
+        /** @description Where the parts of one signed line really came from, when the person who settles it finds that out: its place in the issue, and the bin, lot or pieces. */
+        IssueCorrection: {
+            /**
+             * Format: int32
+             * @description The signed line's place in the issue, from 0.
+             */
+            line?: number | string;
+            /** Format: uuid */
+            binId?: null | string;
+            lot?: null | string;
+            serials?: null | string[];
+        };
         /** @description A line of an issue as a person gives it: how many, of the item or of one of its packs, from which bin. */
         IssueLineInput: {
             /** Format: uuid */
@@ -6217,6 +6277,12 @@ export interface components {
             lot?: null | string;
             /** @description For an item followed by serial number: the pieces, one number each; the quantity is how many. */
             serials?: null | string[];
+        };
+        /** @description Someone who signed; the name is empty for someone no longer among the company's people. */
+        IssueSignerResponse: {
+            /** Format: uuid */
+            userId: string;
+            name: string;
         };
         IssuedPieceResponse: {
             itemCode: string;
@@ -7125,6 +7191,10 @@ export interface components {
         PolygonResponse: {
             type: string;
             coordinates: (number | string)[][][];
+        };
+        /** @description What was found out of where the parts of a signed issue came from; none when the stock itself was put right. */
+        PostUnpostedRequest: {
+            corrections?: null | components["schemas"]["IssueCorrection"][];
         };
         /** @description A blob the tablet wants to upload: its SHA-256 (64 lowercase hex characters), size in bytes and media type. */
         PresignBlob: {
@@ -8047,6 +8117,11 @@ export interface components {
             /** Format: date-time */
             issuedAt: string;
             issuedBy?: null | string;
+            /**
+             * Format: uuid
+             * @description The issue signed on the store tablet that this posts; null for one made in the portal.
+             */
+            signedIssueId?: null | string;
             maskedFields?: null | string[];
         };
         StockItemListResponse: {
@@ -8583,6 +8658,35 @@ export interface components {
             name: string;
             /** @description Why no date can be given. */
             why?: null | string;
+        };
+        UnpostedIssueListResponse: {
+            items: components["schemas"]["UnpostedIssueResponse"][];
+        };
+        /** @description A signed issue as it was signed, why the stock could not post it, and how it was settled. */
+        UnpostedIssueResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @description `open`, `posted` or `closed`. */
+            status: string;
+            /** @description Why it was not posted: the code of the same refusal in the portal. */
+            code: string;
+            /** Format: uuid */
+            workOrderId?: null | string;
+            /** Format: uuid */
+            assetId?: null | string;
+            reason?: null | string;
+            /** @description As they were signed; a correction names a line by its place here, from 0. */
+            lines: components["schemas"]["IssueLineInput"][];
+            flags: string[];
+            /** Format: date-time */
+            signedAt: string;
+            issuer: components["schemas"]["IssueSignerResponse"];
+            receiver: components["schemas"]["IssueSignerResponse"];
+            /** Format: date-time */
+            settledAt?: null | string;
+            settledBy?: null | string;
+            corrections: components["schemas"]["IssueCorrection"][];
+            closedFor?: null | string;
         };
         /** @description New settings, every field given (a full replacement). */
         UpdateTenantSettings: {
@@ -14934,6 +15038,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockAdjustmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListUnpostedIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnpostedIssueListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PostSignedIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                signedIssueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostUnpostedRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnpostedIssueResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CloseSignedIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+                signedIssueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnpostedIssueResponse"];
                 };
             };
             /** @description Bad Request */
