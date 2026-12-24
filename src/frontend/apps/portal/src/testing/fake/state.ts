@@ -158,6 +158,8 @@ function stockFigures(options: FakeApiOptions) {
     returns: structuredClone(options.returns ?? {}),
     unposted: structuredClone(options.unposted ?? {}),
     signedDeliveries: structuredClone(options.signedDeliveries ?? {}),
+    transfers: structuredClone(options.transfers ?? []),
+    transferDestinations: options.transferDestinations ?? [],
     unpostedShort: { count: options.unpostedShort ?? 0 },
     adjustments: structuredClone(options.adjustments ?? {}),
     wornParts: structuredClone(options.wornParts ?? {}),
