@@ -29,27 +29,32 @@ public sealed record WorkOrderSyncRow(
 /// <summary>
 /// The <c>work_orders</c> collection of the tablet's pull (US-P4-MNT-09 AC1): the work orders of the tablet's site that
 /// are scheduled or in progress, so a mechanic sees them with no network. One that is completed, cancelled or on another
-/// site is sent as a remove; only field tablets get them.
+/// site is sent as a remove. A store tablet gets those that take parts instead (ADR-0059 §9); a desk gets none.
 /// </summary>
 internal sealed class WorkOrdersSync(MaintenanceDbContext db, INoticeAudiences audiences) : ISyncSource
 {
     public const string Collection = "workOrders";
 
-    private static readonly WorkOrderStatus[] OnTheTablet = [WorkOrderStatus.Scheduled, WorkOrderStatus.InProgress];
+    /// <summary>What a mechanic works on, and what a store may still hand parts to.</summary>
+    private static readonly Dictionary<string, WorkOrderStatus[]> ByRole = new(StringComparer.Ordinal)
+    {
+        [DeviceRoles.Field] = [WorkOrderStatus.Scheduled, WorkOrderStatus.InProgress],
+        [DeviceRoles.Store] = WorkOrderDirectory.Open,
+    };
 
     public async Task<IReadOnlyList<SyncDelta>> ChangesAsync(SyncScope scope, DateTimeOffset? since, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        if (scope.Role != DeviceRoles.Field)
+        if (!ByRole.TryGetValue(scope.Role, out var wanted))
         {
             return [];
         }
 
         var orders = await db.WorkOrders.AsNoTracking()
-            .Where(o => since == null ? o.SiteId == scope.SiteId && OnTheTablet.Contains(o.Status) : o.ChangedAt >= since)
+            .Where(o => since == null ? o.SiteId == scope.SiteId && wanted.Contains(o.Status) : o.ChangedAt >= since)
             .OrderBy(o => o.Year).ThenBy(o => o.Sequence)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
-        var (keep, drop) = (orders.Where(o => o.SiteId == scope.SiteId && OnTheTablet.Contains(o.Status)).ToList(), orders.Where(o => o.SiteId != scope.SiteId || !OnTheTablet.Contains(o.Status)).ToList());
+        var (keep, drop) = (orders.Where(o => o.SiteId == scope.SiteId && wanted.Contains(o.Status)).ToList(), orders.Where(o => o.SiteId != scope.SiteId || !wanted.Contains(o.Status)).ToList());
         var rows = new List<object>();
         foreach (var order in keep)
         {

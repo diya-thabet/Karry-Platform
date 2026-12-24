@@ -168,7 +168,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
         modelBuilder.Entity<DeviceEnrollment>(enrollment =>
         {
-            enrollment.ToTable("device_enrollments", t => t.HasCheckConstraint("ck_device_enrollments_role", "role IN ('field', 'weighbridge')"));
+            enrollment.ToTable("device_enrollments", t => t.HasCheckConstraint("ck_device_enrollments_role", "role IN ('field', 'weighbridge', 'store')"));
             enrollment.Property(e => e.Role).HasMaxLength(20).HasDefaultValue(DeviceRoles.Field);
             enrollment.HasKey(e => e.Id);
             enrollment.Property(e => e.Id).HasConversion(id => id.Value, value => new DeviceEnrollmentId(value)).ValueGeneratedNever();
@@ -183,7 +183,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
 
         modelBuilder.Entity<Device>(device =>
         {
-            device.ToTable("devices", t => t.HasCheckConstraint("ck_devices_role", "role IN ('field', 'weighbridge')"));
+            device.ToTable("devices", t => t.HasCheckConstraint("ck_devices_role", "role IN ('field', 'weighbridge', 'store')"));
             device.Property(d => d.Role).HasMaxLength(20).HasDefaultValue(DeviceRoles.Field);
             device.HasKey(d => d.Id);
             device.Property(d => d.Id).HasConversion(id => id.Value, value => new DeviceId(value)).ValueGeneratedNever();

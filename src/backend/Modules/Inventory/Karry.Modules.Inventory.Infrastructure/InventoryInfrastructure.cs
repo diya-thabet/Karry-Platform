@@ -62,6 +62,7 @@ public static class InventoryInfrastructure
     private static void AddSignedIssues(this IServiceCollection services)
     {
         services.AddScoped<IssuePosting>();
+        services.AddScoped<ISyncSource, StoreTabletSync>();
         services.AddScoped<ISignedIssueStore, SignedIssueStore>();
         services.AddScoped<IssueEvidence>();
         services.AddScoped<SignerDirectory>();

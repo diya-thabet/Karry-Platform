@@ -19,8 +19,8 @@ export interface DeviceRecord {
   role?: DeviceRole;
 }
 
-/** `field`: shifts and checklists; `weighbridge`: the weighbridge desk (ADR-0045). */
-export type DeviceRole = "field" | "weighbridge";
+/** `field`: shifts and checklists; `weighbridge`: the weighbridge desk (ADR-0045); `store`: the store tablet (ADR-0059). */
+export type DeviceRole = "field" | "weighbridge" | "store";
 
 /** What the server says about how this tablet behaves (US-P1-OFF-04 AC2/AC3). */
 export interface SettingsRecord {
@@ -54,11 +54,23 @@ export interface FieldUserRow { id: string; employeeId: string; name: string; pi
 /** A machine's latest refuel on the site (P3.9, Fuel `lastRefuels`), `id` the machine's; amounts are decimal texts. */
 export interface LastRefuelRow { id: string; at: string; litres: string; meterId: string | null; meterReading: string | null }
 
+/** A store of the tablet's site that issues parts, with its bins in use (P5.4, Inventory `stores`), whole at every pull. */
+export interface StoreRow { id: string; name: string; kind: string; bins: { id: string; code: string; name: string | null }[] }
+/** An item in use (P5.4, Inventory `stockItems`): `tracking` is `none`, `lot` or `serial`; a pack's quantity is in `unit`, as decimal text. */
+export interface StockItemRow { id: string; code: string; name: string; unit: string; tracking: string; packs: { name: string; quantity: string }[] }
+/** What a store holds of an item (P5.4, Inventory `stock`), as decimal text; never a cost. It may be of a store not in `stores` (archived). */
+export interface StockRow {
+  id: string; warehouseId: string; itemId: string; quantity: string;
+  lots: { lot: string; quantity: string }[];
+  serials: { serial: string; binId: string | null }[];
+  placed: { binId: string; lot: string | null; quantity: string }[];
+}
+
 /** A checklist line of a work order, with its done mark. */
 export interface WorkTaskRow { title: string; done: boolean }
 
 /**
- * A work order of the tablet's site that is scheduled or in progress (P4.7, Maintenance `workOrders`): what to do, where,
+ * A work order of the tablet's site that is scheduled or in progress, or on a store tablet one that takes parts (P4.7, Maintenance `workOrders`): what to do, where,
  * when and for whom (`plannedFor` are user IDs). Never a cost or a rate.
  */
 export interface WorkOrderRow {
@@ -252,8 +264,20 @@ export interface OpenTruckRecord {
 /** What a weighbridge desk downloads besides the field collections (a field tablet never gets them). */
 export const deskCollections = ["trucks", "customers", "products", "prices", "fieldAccess", "reversals", "orders"] as const;
 
+/** What a store tablet downloads besides the field collections (ADR-0059 §9). */
+export const storeCollections = ["stores", "stockItems", "stock"] as const;
+
 export const collections = ["sites", "shiftPatterns", "assets", "meters", "materials", "users", "meterStates", "nonWorkingDays", "checklistTemplates", "safetyHolds", "reviewOutcomes", "notices", "fuelStorages", "fuelCalibrations", "lastRefuels", "workOrders"] as const;
-export type Collection = (typeof collections)[number] | (typeof deskCollections)[number];
+export type Collection = (typeof collections)[number] | (typeof deskCollections)[number] | (typeof storeCollections)[number];
+
+/** Everything a tablet of this role downloads at each pull. */
+export function collectionsOf(role: DeviceRole | undefined): readonly Collection[] {
+  switch (role) {
+    case "weighbridge": return [...collections, ...deskCollections];
+    case "store": return [...collections, ...storeCollections];
+    default: return collections;
+  }
+}
 
 export interface SyncStateRecord {
   collection: Collection;
@@ -355,6 +379,9 @@ export type KarryOfflineDb = Dexie & {
   fieldAccess: EntityTable<FieldAccessRow, "id">;
   reversals: EntityTable<ReversalRow, "id">;
   orders: EntityTable<OrderRow, "id">;
+  stores: EntityTable<StoreRow, "id">;
+  stockItems: EntityTable<StockItemRow, "id">;
+  stock: EntityTable<StockRow, "id">;
   numbering: EntityTable<DeskNumberingRecord, "id">;
   deskTickets: EntityTable<DeskTicketRecord, "id">;
   openTrucks: EntityTable<OpenTruckRecord, "id">;
@@ -382,8 +409,14 @@ function maintenanceVersions(db: Dexie) {
   db.version(18).stores({ workOrders: "id, assetId, status" });
 }
 
+/** The schema version of P5.4. */
+function storeVersions(db: Dexie) {
+  // v19 (P5.4): the store tablet's stores, items and stock, by item and by store; empty on the other tablets.
+  db.version(19).stores({ stores: "id", stockItems: "id, code", stock: "id, itemId, [warehouseId+itemId]" });
+}
+
 /**
- * Opens the tablet's database, schema v17 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 to v13 the weighbridge desk's data, open trucks, field access, numbering and print copies of P3.5; v14 the reversals and v15 the sales orders of P3.6; v16 the fuel storages and their calibration tables of P3.9; v17 the machines' last refuels). Indexes serve the offline screens: machines by code, label
+ * Opens the tablet's database, schema v19 (ADR-0028 §5; v2 adds the evidence blobs of P2.2, ADR-0032; v3 the meter states, v4 the non-working days and v5 the drafts of P2.5; v6 the checklists and safety holds of P2.6; v7 the review outcomes of P2.8; v8 the notices of P2.10; v9 to v13 the weighbridge desk's data, open trucks, field access, numbering and print copies of P3.5; v14 the reversals and v15 the sales orders of P3.6; v16 the fuel storages and their calibration tables of P3.9; v17 the machines' last refuels; v18 the work orders of P4.7; v19 the store tablet's stock of P5.4). Indexes serve the offline screens: machines by code, label
  * code, site and words (multi-entry); users by employee ID; meters by machine; the outbox by sequence.
  */
 export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
@@ -466,5 +499,6 @@ export function openOfflineDb(name = "karry-field"): KarryOfflineDb {
   });
   fuelVersions(db);
   maintenanceVersions(db);
+  storeVersions(db);
   return db;
 }

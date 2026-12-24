@@ -1,5 +1,5 @@
 import { deviceAssertion } from "@karry/crypto";
-import { applyChanges, applySubmissions, collections, type ChangeSet, type DeviceRecord, type KarryOfflineDb, type SubmissionRow } from "@karry/offline";
+import { applyChanges, applySubmissions, collectionsOf, type ChangeSet, type DeviceRecord, type KarryOfflineDb, type SubmissionRow } from "@karry/offline";
 
 export const changesPath = "/api/v1/sync/changes";
 
@@ -60,7 +60,7 @@ export async function pullChanges(db: KarryOfflineDb, send: typeof fetch = fetch
   }
 
   try {
-    let response = await deviceFetch(db, device, "GET", await changesUrl(db, Date.now() + device.clockOffsetMs), send);
+    let response = await deviceFetch(db, device, "GET", await changesUrl(db, device), send);
     if (response.status === 422 || response.status === 400) {
       // sync.cursor_expired or sync.cursor_invalid: start again from a snapshot.
       response = await deviceFetch(db, device, "GET", changesPath, send);
@@ -94,11 +94,13 @@ export async function pullChanges(db: KarryOfflineDb, send: typeof fetch = fetch
 }
 
 /** The cursor to continue from, unless a snapshot is due. */
-async function changesUrl(db: KarryOfflineDb, serverNow: number): Promise<string> {
-  const states = await db.syncState.toArray();
+async function changesUrl(db: KarryOfflineDb, device: DeviceRecord): Promise<string> {
+  const wanted = collectionsOf(device.role);
+  const states = (await db.syncState.toArray()).filter((s) => wanted.includes(s.collection));
+  const serverNow = Date.now() + device.clockOffsetMs;
   const cursor = states[0]?.cursor ?? null;
   const lastFull = states.map((s) => s.lastFullAt).filter((t): t is string => t !== null).sort()[0];
-  const complete = states.length === collections.length && states.every((s) => s.cursor === cursor);
+  const complete = states.length === wanted.length && states.every((s) => s.cursor === cursor);
   const fresh = lastFull !== undefined && serverNow - Date.parse(lastFull) < snapshotEveryMs;
   return cursor !== null && complete && fresh ? `${changesPath}?cursor=${encodeURIComponent(cursor)}` : changesPath;
 }

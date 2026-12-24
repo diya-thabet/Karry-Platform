@@ -13,6 +13,7 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Fixed
 
+- A weighbridge desk downloads only what changed; before, it downloaded all its data at every refresh.
 - An opening balance is no longer approved when one of its items changed since it was submitted, nor into an archived
   store, and one store has at most one waiting (#541).
 - A mechanic who only has a tablet PIN can now be planned for work, sees it as theirs on the tablet and is told of

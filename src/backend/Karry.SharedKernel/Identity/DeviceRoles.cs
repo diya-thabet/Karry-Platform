@@ -10,5 +10,8 @@ public static class DeviceRoles
 
     public const string Weighbridge = "weighbridge";
 
-    public static IReadOnlyList<string> All { get; } = [Field, Weighbridge];
+    /// <summary>The store tablet: parts handed over with two signatures (ADR-0059 §9).</summary>
+    public const string Store = "store";
+
+    public static IReadOnlyList<string> All { get; } = [Field, Weighbridge, Store];
 }

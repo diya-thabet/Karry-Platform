@@ -145,10 +145,10 @@ describe("schema upgrade (P2.5 to P4.7: schemas v3 to v18)", () => {
     expect(await upgraded.reviewOutcomes.count()).toBe(0);
     expect(await upgraded.notices.count()).toBe(0);
     expect(await upgraded.noticeReads.count()).toBe(0);
-    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices, upgraded.openTrucks, upgraded.fieldAccess, upgraded.numbering, upgraded.deskTickets, upgraded.reversals, upgraded.orders, upgraded.workOrders, upgraded.fuelStorages, upgraded.fuelCalibrations, upgraded.lastRefuels]) {
+    for (const table of [upgraded.trucks, upgraded.customers, upgraded.products, upgraded.prices, upgraded.openTrucks, upgraded.fieldAccess, upgraded.numbering, upgraded.deskTickets, upgraded.reversals, upgraded.orders, upgraded.workOrders, upgraded.fuelStorages, upgraded.fuelCalibrations, upgraded.lastRefuels, upgraded.stores, upgraded.stockItems, upgraded.stock]) {
       expect(await table.count()).toBe(0);
     }
-    expect(upgraded.verno).toBe(18);
+    expect(upgraded.verno).toBe(19);
     await upgraded.delete();
   });
 });

@@ -147,7 +147,7 @@ public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenan
 
     public DeviceId? DeviceId { get; private set; }
 
-    public static readonly Error RoleInvalid = Error.Validation("devices.role_invalid", "A device is a field tablet (field) or a weighbridge desk (weighbridge).");
+    public static readonly Error RoleInvalid = Error.Validation("devices.role_invalid", "A device is a field tablet (field), a weighbridge desk (weighbridge) or a store tablet (store).");
 
     public static Result<(DeviceEnrollment Enrollment, string Code)> Create(TimeProvider clock, TenantId tenant, EnrollmentTarget target, string? actor)
     {
