@@ -25,7 +25,7 @@ public sealed record StoreIssue(StockIssue Issue, Guid SiteId);
 public sealed record IssueTargets(IWorkOrderDirectory WorkOrders, IAssetDirectory Assets);
 
 /// <summary>US-P5-INV-05: parts issued from a store to a work order or a machine, costed at the store's average (ADR-0058).</summary>
-public sealed class StockIssuing(IStockStore stock, StockTaking taking, ReceiptPoster poster, IssueTargets targets, StockAccess access, TimeProvider clock)
+public sealed class StockIssuing(IStockStore stock, IssuePosting posting, StockAccess access)
 {
     public const int MaxLines = 100;
 
@@ -72,40 +72,28 @@ public sealed class StockIssuing(IStockStore stock, StockTaking taking, ReceiptP
             return IssueTarget.Invalid;
         }
 
-        if (request.WorkOrderId is { } orderId)
-        {
-            var order = await targets.WorkOrders.FindAsync(orderId, cancellationToken).ConfigureAwait(false);
-            return order is { OpenForParts: true } ? new IssueTarget(orderId, order.AssetId, reason) : IssueTarget.WorkOrderUnusable;
-        }
-
-        if (reason is null)
+        if (request.AssetId is not null && reason is null)
         {
             return IssueTarget.Invalid;
         }
 
-        var machine = await targets.Assets.FindAsync(request.AssetId!.Value, cancellationToken).ConfigureAwait(false);
-        return machine is { Disposed: false } ? new IssueTarget(null, machine.AssetId, reason) : IssueTarget.AssetUnusable;
+        var found = await posting.FindAsync(new SignedTarget(request.WorkOrderId, request.AssetId, reason), cancellationToken).ConfigureAwait(false);
+        if (!found.IsSuccess)
+        {
+            return found.Error;
+        }
+
+        return found.Value.Unusable is { } unusable ? unusable : found.Value.Target;
     }
 
     private async Task<Result<StoreIssue>> PostAsync(Warehouse store, (IssueTarget Target, IReadOnlyList<IssueLineInput> Lines) what, CancellationToken cancellationToken)
     {
-        var currency = await poster.CurrencyOfAsync(store, cancellationToken).ConfigureAwait(false);
-        var taken = await taking.TakeAsync(store, what.Lines, (currency, ArchivedToo: false), cancellationToken).ConfigureAwait(false);
-        if (!taken.IsSuccess)
+        var posted = await posting.PostAsync(store, what, new IssueWord(access.Subject), cancellationToken).ConfigureAwait(false);
+        if (!posted.IsSuccess)
         {
-            return taken.Error;
+            return posted.Error;
         }
 
-        var issue = StockIssue.Post(clock, store, new IssueContent(what.Target, currency, taken.Value), access.Subject);
-        foreach (var line in issue.Lines)
-        {
-            foreach (var entry in StockEntry.Issued(clock, issue, line))
-            {
-                stock.Add(entry);
-            }
-        }
-
-        stock.Add(issue);
-        return await stock.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? new StoreIssue(issue, store.SiteId) : RecordVersions.Conflict;
+        return await stock.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? new StoreIssue(posted.Value, store.SiteId) : RecordVersions.Conflict;
     }
 }

@@ -54,6 +54,7 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-47 | A serial number typed in Maintenance and the same one in stock could be spelled differently: compared without blanks and in capitals (ADR-0058 §11) | Closed in P5.3 slice 7c |
 | C-48 | Opening balances per bin (INV-03 AC1): done with the bins in P5.2 slice 4 (the sheet has a bin column) | Closed |
 | C-51 | The nightly stock check only logs what it finds (error log); showing differences to the stock manager, or raising an alert, is not decided | When the owner asks for alerts (P5.4 or P5.6) |
+| C-56 | `fuel.dispense.record.v1` and its like keep a signed time as written: with an offset other than UTC the database would refuse it and the tablet would retry for ever. The app writes UTC. To check, with a test per command | Next change to a Fuel command |
 | C-55 | A refurbished part cannot go from quarantine back to a store for use; scrapped ones are written off with an adjustment (P5.3 slice 5, ADR-0058 §8) | With the transfers (P5.5), which decide what a refurbished part is worth |
 | C-54 | A component replacement offers the serial numbers issued to its work order, and says when another one was not issued (ADR-0058 §11) | Closed in P5.3 slice 7c |
 | C-53 | A work order shows the cost of issued parts in each currency (closed in P5.3 slice 7c). The machine's total (direct issues and work orders) has no screen | Phase 7 cost per asset (C-21) |

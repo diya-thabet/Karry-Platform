@@ -32,6 +32,10 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<StockIssue> Issues => Set<StockIssue>();
 
+    public DbSet<SignedIssue> SignedIssues => Set<SignedIssue>();
+
+    public DbSet<UnpostedIssue> UnpostedIssues => Set<UnpostedIssue>();
+
     public DbSet<StockReturn> Returns => Set<StockReturn>();
 
     public DbSet<WornParts> Worn => Set<WornParts>();

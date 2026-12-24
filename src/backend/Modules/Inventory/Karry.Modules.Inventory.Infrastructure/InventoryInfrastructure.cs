@@ -1,6 +1,7 @@
 using Karry.BuildingBlocks.Imports;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
+using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Inventory.Application;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -41,6 +42,7 @@ public static class InventoryInfrastructure
         services.AddScoped<StockAdjusting>();
         services.AddScoped<IssueTargets>();
         services.AddScoped<StockIssuing>();
+        services.AddSignedIssues();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockIssued>, StockIssueFanOut>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockReturned>, StockIssueFanOut>();
         services.AddScoped<Contracts.IIssuedPieces, IssuedPieces>();
@@ -54,5 +56,16 @@ public static class InventoryInfrastructure
         services.AddScoped<SerialFinder>();
         services.AddScoped<IImportTarget, ItemImport>();
         return services;
+    }
+
+    /// <summary>Issues signed on the store tablet, and those that could not be posted (ADR-0059).</summary>
+    private static void AddSignedIssues(this IServiceCollection services)
+    {
+        services.AddScoped<IssuePosting>();
+        services.AddScoped<ISignedIssueStore, SignedIssueStore>();
+        services.AddScoped<IssueEvidence>();
+        services.AddScoped<SignerDirectory>();
+        services.AddScoped<IssueSettling>();
+        services.AddSyncCommandHandler<RecordSignedIssue>(RecordSignedIssue.Name);
     }
 }
