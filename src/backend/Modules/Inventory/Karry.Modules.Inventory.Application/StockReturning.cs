@@ -17,7 +17,7 @@ public sealed record StoreReturn(StockReturn Return, Guid SiteId);
 /// US-P5-INV-06: unused parts come back to the store they left, against the issue they left on (ADR-0058 §7). Whoever
 /// issues from the store takes them back, whatever became of the work order since.
 /// </summary>
-public sealed class StockReturning(IStockStore stock, StockPutting putting, StockAccess access, TimeProvider clock)
+public sealed class StockReturning(IStockStore stock, StockPutting putting, ReceiptPoster poster, StockAccess access, TimeProvider clock)
 {
     public const int MaxLines = 100;
 
@@ -63,6 +63,12 @@ public sealed class StockReturning(IStockStore stock, StockPutting putting, Stoc
         if (!placed.IsSuccess)
         {
             return placed.Error;
+        }
+
+        // The site changed its currency since: what left in the old one has no value in the new one that is not a guess.
+        if (await poster.CurrencyOfAsync(store, cancellationToken).ConfigureAwait(false) != what.Issue.Currency)
+        {
+            return StockBalance.CurrencyChanged;
         }
 
         // Read under the posting lock: two returns of the last unit at once never both pass.

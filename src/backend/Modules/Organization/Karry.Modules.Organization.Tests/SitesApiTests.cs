@@ -23,7 +23,7 @@ public sealed class SitesApiTests(OrganizationHost host) : IClassFixture<Organiz
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static object Input(string code, string name = "Carrière Nord", double[][]? ring = null) => new
+    private static object Input(string code, string name = "Carrière Nord", double[][]? ring = null, string? currency = null) => new
     {
         code,
         name,
@@ -32,7 +32,7 @@ public sealed class SitesApiTests(OrganizationHost host) : IClassFixture<Organiz
         location = new { latitude = 36.8045, longitude = 10.0056 },
         boundary = ring is null ? null : new[] { ring }, // GeoJSON Polygon coordinates: a list of rings
         timeZone = "Africa/Tunis",
-        currency = (string?)null,
+        currency,
     };
 
     [Fact]
@@ -99,6 +99,32 @@ public sealed class SitesApiTests(OrganizationHost host) : IClassFixture<Organiz
         (await Json(await SendAsync(HttpMethod.Post, $"/api/v1/organization/sites/{id}/restore", token))).GetProperty("status").GetString().Should().Be("active");
         (await ScalarAsync<string>($"SELECT string_agg(event_type, ',' ORDER BY seq) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type LIKE 'organization.%'"))
             .Should().Be("organization.site_created.v1,organization.site_changed.v1,organization.site_archived.v1,organization.site_restored.v1");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P5-INV-09")]
+    public async Task A_site_keeps_its_currency_while_its_stores_hold_stock_valued_in_it()
+    {
+        var tenant = await ProvisionAsync(); // a new company uses EUR
+        var token = TestTokens.ForTenant(tenant);
+        var id = (await Json(await SendAsync(HttpMethod.Post, "/api/v1/organization/sites", token, Input("CAR-SFAX")))).GetProperty("id").GetGuid();
+        Task<HttpResponseMessage> ChangeAsync(string name, string? currency) =>
+            SendAsync(HttpMethod.Put, $"/api/v1/organization/sites/{id}", token, Input("CAR-SFAX", name, currency: currency));
+        host.Valued.CurrencyOf[id] = "EUR";
+
+        var refused = await ChangeAsync("Autre", "TND");
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("organization.site_currency_in_use");
+        (await Json(await SendAsync(HttpMethod.Get, $"/api/v1/organization/sites/{id}", token))).GetProperty("name").GetString().Should().Be("Carrière Nord", "nothing is saved");
+        (await ChangeAsync("Carrière de Sfax", null)).StatusCode.Should().Be(HttpStatusCode.OK, "other details change");
+        (await ChangeAsync("Carrière de Sfax", "EUR")).StatusCode.Should().Be(HttpStatusCode.OK, "it is the currency it already has, now its own");
+        (await ChangeAsync("Carrière de Sfax", "TND")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        host.Valued.CurrencyOf.TryRemove(id, out _);
+        (await Json(await ChangeAsync("Carrière de Sfax", "TND"))).GetProperty("currency").GetString().Should().Be("TND", "its stores are empty");
+        host.Valued.CurrencyOf[id] = "TND";
+        (await ChangeAsync("Carrière de Sfax", null)).StatusCode.Should().Be(HttpStatusCode.Conflict, "going back to the company's currency is a change too");
     }
 
     [Fact]

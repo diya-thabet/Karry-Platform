@@ -69,6 +69,25 @@ public sealed class TenantSettingsApiTests(TenancyHost host) : IClassFixture<Ten
     }
 
     [Fact]
+    [Trait("Story", "US-P5-INV-09")]
+    public async Task A_company_keeps_its_currency_while_its_stores_hold_stock_valued_in_it()
+    {
+        var (tenant, _) = await ProvisionAsync(); // a new company uses EUR
+        var admin = TestTokens.ForTenant(tenant, "admin-1");
+        host.ValuedIn[tenant] = "EUR";
+
+        var refused = await SendAsync(HttpMethod.Put, "/api/v1/tenancy/settings", admin, Settings(currency: "TND"));
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Json(refused)).GetProperty("code").GetString().Should().Be("tenant.currency_in_use");
+        (await LedgerAsync(tenant, "tenancy.tenant_settings_changed.v1")).Should().Be(0);
+        (await SendAsync(HttpMethod.Put, "/api/v1/tenancy/settings", admin, Settings(currency: "EUR"))).StatusCode.Should().Be(HttpStatusCode.OK, "other settings change");
+
+        host.ValuedIn.TryRemove(tenant, out var _);
+        (await SendAsync(HttpMethod.Put, "/api/v1/tenancy/settings", admin, Settings(currency: "TND"))).StatusCode.Should().Be(HttpStatusCode.OK, "the stores are empty");
+    }
+
+    [Fact]
     public async Task Only_holders_of_the_settings_permission_change_them()
     {
         var (tenant, _) = await ProvisionAsync();

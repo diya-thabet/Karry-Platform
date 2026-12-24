@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
@@ -20,6 +21,13 @@ using Npgsql;
 
 namespace Karry.Modules.Tenancy.Tests;
 
+/// <summary>Companies that another module (Inventory) says hold something worth money, and in which currency.</summary>
+public sealed class ValuedCompanies(ITenantContext tenant, ConcurrentDictionary<Guid, string> currencyOf) : Contracts.ICompanyCurrencyUse
+{
+    public Task<bool> IsValuedInAnotherAsync(string currency, CancellationToken cancellationToken) =>
+        Task.FromResult(currencyOf.TryGetValue(tenant.Current!.Value.Value, out var held) && held != currency);
+}
+
 /// <summary>
 /// The Tenancy module on real PostgreSQL, migrated by the migration runner as <c>karry_owner</c> and used as
 /// <c>karry_app</c>, behind the real pipeline (conventions, tenancy, idempotency) with test-issuer tokens.
@@ -37,6 +45,9 @@ public sealed class TenancyHost : IAsyncLifetime
     public const string SupportInbox = "support@karry.test";
 
     public RecordingMail Mail { get; } = new();
+
+    /// <summary>The currency a company's stock is valued in; a company not listed holds none.</summary>
+    public ConcurrentDictionary<Guid, string> ValuedIn { get; } = new();
 
     public KarryDatabase Database { get; private set; } = null!;
 
@@ -59,6 +70,7 @@ public sealed class TenancyHost : IAsyncLifetime
         });
         builder.Services.AddKarryApiConventions();
         builder.Services.AddSingleton<IEmailSender>(Mail);
+        builder.Services.AddScoped<Contracts.ICompanyCurrencyUse>(services => new ValuedCompanies(services.GetRequiredService<ITenantContext>(), ValuedIn));
         builder.Services.AddKarryTenancy(builder.Configuration);
         builder.Services.TrustTestIssuer();
         builder.Services.AddIdempotency(Database.App);

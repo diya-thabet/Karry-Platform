@@ -86,6 +86,8 @@ public sealed class StoreDriver
 
     public Task<Answer> PostAsync(Route route, object body) => SendAsync(HttpMethod.Post, route, body);
 
+    public Task<Answer> PutAsync(Route route, object body) => SendAsync(HttpMethod.Put, route, body);
+
     public Task<Answer> GetAsync(Route route) => SendAsync(HttpMethod.Get, route, null);
 
     private async Task<Answer> SendAsync(HttpMethod method, Route route, object? body)
