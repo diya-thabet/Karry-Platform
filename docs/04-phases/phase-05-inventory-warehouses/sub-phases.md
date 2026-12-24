@@ -36,7 +36,7 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-19, C-32 | Photos, meters and signature of a report on the portal's work order, with verification | A trust-layer decision for the portal |
 | C-21 | Cost per asset for finance, the new part's cost | Phase 7 |
 | C-22 | Company default hourly rate | A setting |
-| C-25 | Plan parts kit as planned parts | Phase 5 (stock) |
+| C-25 | Plan parts kit as planned parts, prefilling an issue. A kit line is free text and a work order has no planned parts, so the kit must first name items of the stock | With reservations and reorder (P5.6): both need planned parts by item |
 | C-26, C-27, C-31 | Separate generation lead; two-meter tasks; assigned-only mechanics | A company asking |
 | C-28 | Plan days in the site's time zone | Time zone in the site contracts |
 | C-29 | Make a preventive work order now, from the due list | A portal slice |
@@ -51,12 +51,12 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-44 | Stock movements made in the portal are not signed on a device (ADR-0057 §9) | The store tablet (P5.4) |
 | C-45 | A receipt has no photos and does not close a procurement alert (INV-04 AC1, AC3) | With replenishment (P5.8) |
 | C-49 | Only a tenant administrator holds `imports.files.manage`, so a storekeeper cannot use the Excel path to submit an opening balance although INV-03 has the storekeeper submit | The owner decides on the roles matrix whether storekeepers import |
-| C-47 | A serial number is kept trimmed and in capitals here, while Maintenance only trims the one of an installation: an issued piece would not match a lower-case installation serial | Make both compare the same tidy form, with C-54 (P5.3 slice 7) |
+| C-47 | A serial number typed in Maintenance and the same one in stock could be spelled differently: compared without blanks and in capitals (ADR-0058 §11) | Closed in P5.3 slice 7c |
 | C-48 | Opening balances per bin (INV-03 AC1): done with the bins in P5.2 slice 4 (the sheet has a bin column) | Closed |
 | C-51 | The nightly stock check only logs what it finds (error log); showing differences to the stock manager, or raising an alert, is not decided | When the owner asks for alerts (P5.4 or P5.6) |
 | C-55 | A refurbished part cannot go from quarantine back to a store for use; scrapped ones are written off with an adjustment (P5.3 slice 5, ADR-0058 §8) | With the transfers (P5.5), which decide what a refurbished part is worth |
-| C-54 | Maintenance is told the serial numbers issued to a work order (the summary carries them) but a component replacement does not yet offer them, nor check that the serial installed was issued to that work order | Portal slice 7 of P5.3, with C-47 |
-| C-53 | A work order shows the cost of issued parts in the currency of its first issue; a later issue in another currency (a store on a site with another currency) is kept but not added, and the machine's total (direct issues and work orders) has no screen | The portal slices (P5.3 slice 7) and Phase 7 cost per asset (C-21) |
+| C-54 | A component replacement offers the serial numbers issued to its work order, and says when another one was not issued (ADR-0058 §11) | Closed in P5.3 slice 7c |
+| C-53 | A work order shows the cost of issued parts in each currency (closed in P5.3 slice 7c). The machine's total (direct issues and work orders) has no screen | Phase 7 cost per asset (C-21) |
 | C-52 | Parts can be issued from any store to any open work order of the company, whatever its site | The owner decides whether a site store is limited to its own site's work orders |
 | C-50 | Moving stock between bins, and placing stock that arrived before the store had bins (ADR-0057 §13); a store with bins cannot issue stock that was never placed | With the transfers (P5.5): a bin move is a transfer inside one store |
 | C-46 | Once a store holds stock, a change of its site’s or the company’s currency makes every later receipt fail, with no way to fix it (ADR-0057 §4) | Revalue, or forbid the change, decided with transfers (P5.5) |
@@ -83,7 +83,7 @@ Each sub-phase is finished, tested and merged before the next. A slice plan (`p5
 | P5.0 | Entry, carry-overs, order | — | This file and the tracker are merged |
 | P5.1 | ADR for the `Inventory` module; warehouses, bins, item master, import, labels | INV-01, 02 | A storekeeper keeps the list of items and stores |
 | P5.2 | Stock ledger, receipts, opening balances, weighted average cost | INV-03, 04, 08 | Stock on hand equals the sum of the ledger |
-| P5.3 | Issues to work orders and machines, returns, adjustments | INV-05, 06, 07 (and C-25) | A part issued to a work order is costed there |
+| P5.3 | Issues to work orders and machines, returns, adjustments | INV-05, 06, 07 | A part issued to a work order is costed there |
 | P5.4 | Store tablet: issue and receive offline | INV-05 AC4 | An offline issue never loses data; a shortfall becomes an exception |
 | P5.5 | Transfers and waybills, discrepancies, requests | INV-09, 10, 11 | What goes missing on the road is held and assigned |
 | P5.6 | Reorder suggestions, reservations from alerts, purchase requests | INV-12, 13, 14 | An alert finds a spare before asking to buy |

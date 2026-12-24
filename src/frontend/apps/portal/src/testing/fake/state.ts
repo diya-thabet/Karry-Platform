@@ -40,6 +40,7 @@ function noticeState(options: FakeApiOptions) {
 /** What the maintenance figures, stops and charts answer from. */
 function maintenanceFigures(options: FakeApiOptions) {
   return {
+    issuedPieces: options.issuedPieces ?? [],
     downtime: structuredClone(options.downtime ?? []),
     kpis: structuredClone(options.kpis),
     backlog: structuredClone(options.backlog ?? { week: 0, month: 0, older: 0 }),

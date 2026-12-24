@@ -17,12 +17,17 @@ namespace Karry.Modules.Maintenance.Tests;
 [Trait("Story", "US-P5-INV-05")]
 public sealed class PartIssueApiTests(MaintenanceHost host) : IClassFixture<MaintenanceHost>
 {
+    private static readonly string[] Excavators = ["excavator"];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private sealed record Yard(Guid Tenant, string Token, Guid Machine, Guid Order);
 
     /// <summary>An issue as Inventory tells of it: to a work order, or (none) to the machine, for so much.</summary>
-    private sealed record Told(Guid Issue, Guid? Order, decimal Total);
+    private sealed record Told(Guid Issue, Guid? Order, decimal Total)
+    {
+        public string Currency { get; init; } = "TND";
+    }
 
     [Fact]
     public async Task What_parts_issued_to_a_work_order_cost_is_kept_on_it_once_for_each_issue()
@@ -47,6 +52,50 @@ public sealed class PartIssueApiTests(MaintenanceHost host) : IClassFixture<Main
         var order = await GetAsync(yard);
 
         order.GetProperty("issuedPartsCost").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task What_stores_of_two_currencies_issued_is_shown_in_each_and_never_added_together()
+    {
+        var yard = await YardAsync();
+        await TellAsync(yard, new Told(Guid.CreateVersion7(), yard.Order, 30m));
+        await TellAsync(yard, new Told(Guid.CreateVersion7(), yard.Order, 7m) { Currency = "EUR" });
+        await TellAsync(yard, new Told(Guid.CreateVersion7(), yard.Order, -10m));
+
+        var order = await GetAsync(yard);
+
+        order.GetProperty("issuedParts").EnumerateArray().Select(one => (one.GetProperty("currency").GetString(), one.GetProperty("amount").GetDecimal()))
+            .Should().Equal(("TND", 20m), ("EUR", 7m));
+        order.GetProperty("issuedPartsCost").GetDecimal().Should().Be(20m, "those who read the first amount still find it");
+    }
+
+    [Fact]
+    public async Task A_replacement_is_offered_the_pieces_issued_to_it_that_are_not_on_the_machine_yet()
+    {
+        var yard = await YardAsync();
+        var part = await SendAsync(HttpMethod.Post, "/api/v1/maintenance/component-types", yard.Token, new
+        {
+            name = "Injecteur",
+            category = "wear-part",
+            assetTypes = Excavators,
+            criticality = "A",
+            leadTimeDays = 10,
+            lives = new[] { new { unit = "days", amount = 100 } },
+        });
+        await SendAsync(HttpMethod.Post, $"/api/v1/maintenance/assets/{yard.Machine}/components", yard.Token, new
+        {
+            componentTypeId = part.GetProperty("id").GetGuid(),
+            position = "Cylindre 1",
+            serialNumber = "sn-1",
+            installedAt = DateTimeOffset.UtcNow.AddDays(-1),
+            readings = Array.Empty<object>(),
+        });
+        host.Pieces.Of[yard.Order] = [new IssuedPiece("INJ-01", "SN-1"), new IssuedPiece("INJ-01", "SN-2")];
+
+        var offered = await GetAsync(yard, "/issued-pieces");
+
+        offered.GetProperty("items").EnumerateArray().Select(piece => (piece.GetProperty("itemCode").GetString(), piece.GetProperty("serial").GetString()))
+            .Should().Equal(("INJ-01", "SN-2"));
     }
 
     [Fact]
@@ -79,7 +128,7 @@ public sealed class PartIssueApiTests(MaintenanceHost host) : IClassFixture<Main
 
         await using var services = host.Services.CreateAsyncScope();
         services.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(yard.Tenant));
-        var summary = new StockIssueSummary(told.Issue, Guid.CreateVersion7(), told.Order, yard.Machine) { Currency = "TND", Total = told.Total, IssuedAt = DateTimeOffset.UtcNow };
+        var summary = new StockIssueSummary(told.Issue, Guid.CreateVersion7(), told.Order, yard.Machine) { Currency = told.Currency, Total = told.Total, IssuedAt = DateTimeOffset.UtcNow };
         foreach (var subscriber in services.ServiceProvider.GetServices<IStockIssueSubscriber>())
         {
             await subscriber.HandleAsync(summary, connection, transaction, Ct);
@@ -88,9 +137,9 @@ public sealed class PartIssueApiTests(MaintenanceHost host) : IClassFixture<Main
         await transaction.CommitAsync(Ct);
     }
 
-    private async Task<JsonElement> GetAsync(Yard yard)
+    private async Task<JsonElement> GetAsync(Yard yard, string of = "")
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"/api/v1/maintenance/work-orders/{yard.Order}", UriKind.Relative));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"/api/v1/maintenance/work-orders/{yard.Order}{of}", UriKind.Relative));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", yard.Token);
         var response = await host.Client.SendAsync(request, Ct);
         response.StatusCode.Should().Be(HttpStatusCode.OK);

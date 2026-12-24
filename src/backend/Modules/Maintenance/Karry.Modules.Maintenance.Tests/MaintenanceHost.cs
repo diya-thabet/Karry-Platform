@@ -50,6 +50,9 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
 
     public FakeSites Sites { get; } = new();
 
+    /// <summary>What Inventory says was issued to a work order.</summary>
+    public FakePieces Pieces { get; } = new();
+
     /// <summary>The site a subject's role is on; company-wide when absent.</summary>
     public Dictionary<string, Guid> SiteOf { get; } = [];
 
@@ -78,6 +81,7 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
         builder.Services.AddSingleton<Karry.Modules.Organization.Contracts.ISiteDirectory>(Sites);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.IUserRoster, FakeRoster>();
         builder.Services.AddSingleton<Karry.Modules.Notifications.Contracts.INotices>(Notices);
+        builder.Services.AddSingleton<Karry.Modules.Inventory.Contracts.IIssuedPieces>(Pieces);
         builder.Services.AddSingleton<Karry.Modules.Identity.Contracts.INoticeAudiences, FakeAudiences>();
         app = builder.Build();
         app.UseKarryApiConventions();

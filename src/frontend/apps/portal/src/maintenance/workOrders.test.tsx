@@ -152,10 +152,10 @@ describe("work orders (US-P4-MNT-08)", () => {
   });
 
   it("shows what parts issued from stores cost, apart from the total and in their own currency", async () => {
-    const issued = workOrder({ status: "in_progress", issuedPartsCost: 25, issuedPartsCurrency: "MAD" });
+    const issued = workOrder({ status: "in_progress", issuedParts: [{ currency: "MAD", amount: 25 }, { currency: "EUR", amount: 7 }] });
     await renderAt(fakeApi({ permissions: reader, workOrders: [issued] }), detail);
 
-    expect(await screen.findByText(/^Parts issued from stores: MAD\s25\.00, not counted in the total$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Parts issued from stores: MAD\s25\.00 \+ €7\.00, not counted in the total$/)).toBeInTheDocument();
   });
 
   it("draws no cost, not even a zero, when the server sends none", async () => {
@@ -196,6 +196,36 @@ describe("work orders (US-P4-MNT-08)", () => {
     expect(posted(api)[0]).toMatchObject({
       action: "verify", replacement: { reason: "failure", serialNumber: "SN-9", readings: [{ value: "4300.5" }] },
     });
+  });
+
+  it("offers the pieces issued to it, and accepts another number while saying it was not issued", async () => {
+    const replacement = workOrder({
+      status: "completed", type: "replacement", replacement: { installationId: "0192f0c1-0000-7000-8000-00000000f001", componentTypeId: "0192f0c1-0000-7000-8000-00000000f002" },
+    });
+    const api = fakeApi({ permissions: all, workOrders: [replacement], assets: [asset({ id: replacement.assetId })], issuedPieces: [{ itemCode: "INJ-01", serial: "SN-2" }] });
+    await renderAt(api, detail);
+    await heading("OT-2026-0001");
+    fireEvent.click(await screen.findByRole("button", { name: "Verify" }));
+    const dialog = await screen.findByRole("dialog");
+    const number = { name: /^Serial number of the new part/ };
+    const type = (value: string) => { fireEvent.change(within(dialog).getByRole("textbox", number), { target: { value } }); };
+    const pick = async (option: string) => {
+      fireEvent.click(await within(dialog).findByRole("combobox", { name: "Piece issued for this work" }));
+      fireEvent.click(await screen.findByRole("option", { name: option }));
+    };
+    const notIssued = /^This number was not issued from a store/;
+
+    await pick("another number");
+    type("sn-7");
+    expect(within(dialog).getByText(notIssued)).toBeInTheDocument();
+    type(" sn-2 ");
+    expect(within(dialog).queryByText(notIssued)).not.toBeInTheDocument();
+    await pick("INJ-01 — SN-2");
+    expect(within(dialog).queryByRole("textbox", number)).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Verify" }));
+
+    await waitFor(() => { expect(posted(api)).toHaveLength(1); });
+    expect(posted(api)[0]).toMatchObject({ action: "verify", replacement: { serialNumber: "SN-2" } });
   });
 
   it("verifies any other work order at once, with no question", async () => {

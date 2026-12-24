@@ -6,7 +6,7 @@ using Karry.Modules.Maintenance.Domain;
 
 namespace Karry.Modules.Maintenance.Application;
 
-/// <summary>What parts issued to a work order cost, in the currency of the first issue.</summary>
+/// <summary>What parts issued to a work order cost in one currency.</summary>
 public sealed record PartsIssued(string Currency, decimal Amount);
 
 /// <summary>What a work order is shown with: whether the caller may see its costs, and what parts issued to it cost.</summary>
@@ -22,8 +22,8 @@ public interface IPartIssueStore
 
     Task AddAsync(PartIssue issue, CancellationToken cancellationToken);
 
-    /// <summary>What went to each of these work orders; one without issues is left out.</summary>
-    Task<IReadOnlyDictionary<Guid, PartsIssued>> OfOrdersAsync(IReadOnlyCollection<Guid> workOrderIds, CancellationToken cancellationToken);
+    /// <summary>What went to each of these work orders, by currency, the one of the first issue first; one without issues is left out.</summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<PartsIssued>>> OfOrdersAsync(IReadOnlyCollection<Guid> workOrderIds, CancellationToken cancellationToken);
 }
 
 /// <summary>

@@ -49,6 +49,12 @@ internal static class WorkOrderEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("ListWorkMechanics");
 
+        endpoints.MapGet("/work-orders/{workOrderId:guid}/issued-pieces", PiecesAsync)
+            .RequirePermission(MaintenancePermissions.WorkOrdersRead)
+            .RequiresFeature(Features.Maintenance)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("ListIssuedPieces");
+
         endpoints.MapPost("/work-orders", RequestAsync)
             .RequirePermission(MaintenancePermissions.WorkOrdersRequest)
             .RequiresFeature(Features.Maintenance)
@@ -119,6 +125,13 @@ internal static class WorkOrderEndpoints
         return found.IsSuccess ? TypedResults.Ok(new WorkMechanicsResponse(found.Value.Planned, found.Value.Candidates)) : found.Error.ToProblem();
     }
 
+    /// <summary>The pieces with a serial number issued to the work order that can still be fitted.</summary>
+    private static async Task<Results<Ok<IssuedPiecesResponse>, ProblemHttpResult>> PiecesAsync(Guid workOrderId, [FromServices] WorkPieces pieces, CancellationToken cancellationToken)
+    {
+        var found = await pieces.OfAsync(new WorkOrderId(workOrderId), cancellationToken).ConfigureAwait(false);
+        return found.IsSuccess ? TypedResults.Ok(new IssuedPiecesResponse([.. found.Value.Select(piece => new IssuedPieceResponse(piece.ItemCode, piece.Serial))])) : found.Error.ToProblem();
+    }
+
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> GetAsync(
         Guid workOrderId, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
         await services.ReplyAsync(await services.Operations.GetAsync(new WorkOrderId(workOrderId), cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
@@ -161,8 +174,9 @@ internal sealed record WorkOrderServices([FromServices] WorkOrderOperations Oper
         var issued = await View.Issued.OfOrdersAsync([.. orders.Select(order => order.Id.Value)], cancellationToken).ConfigureAwait(false);
         return [.. orders.Select(order => WorkOrderResponse.From(order, View.Access.MayPrice(order)) with
         {
-            IssuedPartsCurrency = issued.GetValueOrDefault(order.Id.Value)?.Currency,
-            IssuedPartsCost = issued.GetValueOrDefault(order.Id.Value)?.Amount,
+            IssuedPartsCurrency = issued.GetValueOrDefault(order.Id.Value)?[0].Currency,
+            IssuedPartsCost = issued.GetValueOrDefault(order.Id.Value)?[0].Amount,
+            IssuedParts = issued.GetValueOrDefault(order.Id.Value),
         })];
     }
 }
@@ -172,6 +186,10 @@ internal sealed record WorkOrderListQuery([FromQuery(Name = "status")] string? S
 public sealed record WorkPeopleResponse(IReadOnlyList<WorkPerson> Items);
 
 public sealed record WorkMechanicsResponse(IReadOnlyList<WorkPerson> Planned, IReadOnlyList<WorkPerson> Candidates);
+
+public sealed record IssuedPieceResponse(string ItemCode, string Serial);
+
+public sealed record IssuedPiecesResponse(IReadOnlyList<IssuedPieceResponse> Items);
 
 public sealed record WorkOrderListResponse(IReadOnlyList<WorkOrderResponse> Items);
 
@@ -250,7 +268,11 @@ public sealed record WorkOrderResponse : ISiteScoped
     [Sensitive(MaintenancePermissions.WorkOrderCostField)]
     public decimal? TotalCost { get; init; }
 
-    /// <summary>What parts issued from a store to this work order cost (Inventory), apart from the costs entered by hand.</summary>
+    /// <summary>What parts issued from stores to this work order cost, one amount for each currency: they are never added together.</summary>
+    [Sensitive(MaintenancePermissions.WorkOrderCostField)]
+    public IReadOnlyList<PartsIssued>? IssuedParts { get; init; }
+
+    /// <summary>The first amount of <see cref="IssuedParts"/>, kept for those who read it before there was a list.</summary>
     [Sensitive(MaintenancePermissions.WorkOrderCostField)]
     public decimal? IssuedPartsCost { get; init; }
 

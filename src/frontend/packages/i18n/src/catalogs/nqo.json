@@ -3814,5 +3814,8 @@
   "portal.worn.condition.refurbish": "ߞߊ ߟߊߘߌߟߊ߲",
   "portal.worn.condition.scrap": "ߞߊ ߝߌߟߌ",
   "portal.worn.submit": "ߊ ߓߌߟߊ ߊ ߘߊ߲ ߣߊ",
-  "portal.worn.done": "ߡߌߣߍ߲ ߞߐߙߐߟߋ߲ߥ ߓߍ ߎ ߘߊ߲ ߣߊ."
+  "portal.worn.done": "ߡߌߣߍ߲ ߞߐߙߐߟߋ߲ߥ ߓߍ ߎ ߘߊ߲ ߣߊ.",
+  "portal.workOrders.issuedSerial": "ߡߌߣߍ߲ min ߓߐߙߊ ߣߌ߲ ߓߊ߯ߙߊ ߟߊ",
+  "portal.workOrders.otherSerial": "ߣߌߡߐߙߐ ߥߍߙߍ",
+  "portal.workOrders.serialNotIssued": "ߣߌ߲ ߣߌߡߐߙߐ ߡߊ ߓߐ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߛߌ ߟߊ ߣߌ߲ ߓߊ߯ߙߊ ߞߊߡߊ. ߊ ߓߍ ߡߌߣߍ ߏ ߓߍ߯ ߟߊ."
 }

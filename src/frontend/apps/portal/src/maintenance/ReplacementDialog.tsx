@@ -3,6 +3,7 @@ import { useTranslation } from "@karry/i18n";
 import { Button, Dialog, SelectField, TextField } from "@karry/ui";
 import { readingText } from "../assets/api";
 import { removalReasons, useCountingMeters, useReadings } from "./installed";
+import { NewSerialField } from "./NewSerialField";
 import { ReadingFields } from "./ReadingFields";
 import { useWorkAction, type WorkOrder } from "./workOrders";
 
@@ -47,7 +48,7 @@ export function ReplacementDialog({ order, close }: { order: WorkOrder; close: (
         <ReadingFields readings={readings} />
         <TextField label={t("portal.installed.wear")} inputMode="decimal" value={wear}
           error={wearWrong ? t("portal.assets.readingInvalid") : undefined} onChange={(event) => { setWear(event.currentTarget.value); }} />
-        <TextField label={t("portal.workOrders.newSerial")} maxLength={60} value={serial} onChange={(event) => { setSerial(event.currentTarget.value); }} />
+        <NewSerialField workOrderId={order.id} value={serial} onChange={setSerial} />
       </div>
     </Dialog>
   );

@@ -9099,6 +9099,47 @@
         }
       }
     },
+    "/api/v1/maintenance/work-orders/{workOrderId}/issued-pieces": {
+      "get": {
+        "tags": [
+          "WorkOrderEndpoints"
+        ],
+        "operationId": "ListIssuedPieces",
+        "parameters": [
+          {
+            "name": "workOrderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedPiecesResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/work-orders/{workOrderId}/actions": {
       "post": {
         "tags": [
@@ -26078,6 +26119,35 @@
         },
         "description": "A line of an issue as a person gives it: how many, of the item or of one of its packs, from which bin."
       },
+      "IssuedPieceResponse": {
+        "required": [
+          "itemCode",
+          "serial"
+        ],
+        "type": "object",
+        "properties": {
+          "itemCode": {
+            "type": "string"
+          },
+          "serial": {
+            "type": "string"
+          }
+        }
+      },
+      "IssuedPiecesResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IssuedPieceResponse"
+            }
+          }
+        }
+      },
       "ItemInput": {
         "type": "object",
         "properties": {
@@ -29089,6 +29159,27 @@
           }
         },
         "description": "The part a replacement takes off, and the catalogue part it puts on; the mechanic flow acts on it (P4.7)."
+      },
+      "PartsIssued": {
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        },
+        "description": "What parts issued to a work order cost in one currency."
       },
       "PassResponse": {
         "required": [
@@ -35638,6 +35729,17 @@
             ],
             "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
             "format": "double",
+            "x-karry-sensitive": "maintenance.workorders.cost"
+          },
+          "issuedParts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PartsIssued"
+            },
+            "description": "Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).",
             "x-karry-sensitive": "maintenance.workorders.cost"
           },
           "issuedPartsCost": {

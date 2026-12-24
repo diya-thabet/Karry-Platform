@@ -2036,6 +2036,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/work-orders/{workOrderId}/issued-pieces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListIssuedPieces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/work-orders/{workOrderId}/actions": {
         parameters: {
             query?: never;
@@ -6202,6 +6218,13 @@ export interface components {
             /** @description For an item followed by serial number: the pieces, one number each; the quantity is how many. */
             serials?: null | string[];
         };
+        IssuedPieceResponse: {
+            itemCode: string;
+            serial: string;
+        };
+        IssuedPiecesResponse: {
+            items: components["schemas"]["IssuedPieceResponse"][];
+        };
         /** @description What a person gives for an item, as sent. */
         ItemInput: {
             code?: null | string;
@@ -7017,6 +7040,12 @@ export interface components {
             installationId: string;
             /** Format: uuid */
             componentTypeId: null | string;
+        };
+        /** @description What parts issued to a work order cost in one currency. */
+        PartsIssued: {
+            currency: string;
+            /** Format: double */
+            amount: number | string;
         };
         /** @description A weighing: `Kg` (whole kg), when, `Source` (manual or stored_tare), the indicator photo reference. */
         PassResponse: {
@@ -8833,6 +8862,8 @@ export interface components {
              * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
              */
             totalCost?: null | number | string;
+            /** @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked). */
+            issuedParts?: null | components["schemas"]["PartsIssued"][];
             /**
              * Format: double
              * @description Sensitive field `maintenance.workorders.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
@@ -16109,6 +16140,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkMechanicsResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListIssuedPieces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedPiecesResponse"];
                 };
             };
             /** @description Not Found */

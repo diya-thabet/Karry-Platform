@@ -60,6 +60,8 @@ Stop **spare-part and material leakage** across the *Magasin Général* and site
 **US-P5-INV-05 — Issue to asset / work order** · Must · M
 - AC1: Issue items to a WO (preferred) or directly to an asset with reason; receiver signs (mechanic) on the device.
 - AC2: Serialized items: issuing a serial installs that serial on the WO's component replacement automatically (P4 link).
+  *Amended in P5.3 (ADR-0058 §11), for the owner to confirm: the serials issued are offered when the replacement is
+  verified, and the person picks the one that was fitted.*
 - AC3: Cost posted to WO and asset.
 - AC4: Offline capable on the store tablet.
 

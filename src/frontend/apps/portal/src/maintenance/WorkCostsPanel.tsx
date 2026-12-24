@@ -18,7 +18,7 @@ export function WorkCostsPanel({ order }: { order: WorkOrder }) {
   const { t } = useTranslation();
   const shown = {
     figures: given(order.totalCost),
-    issued: given(order.issuedPartsCost),
+    issued: (order.issuedParts ?? []).length > 0,
     entry: order.priceable && entering.has(order.status),
   };
   if (!Object.values(shown).includes(true)) {
@@ -29,7 +29,7 @@ export function WorkCostsPanel({ order }: { order: WorkOrder }) {
     <section aria-label={t("portal.workOrders.costs")} className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">{t("portal.workOrders.costs")}</h2>
       {shown.figures && <CostFigures order={order} />}
-      {shown.issued && <IssuedParts order={order} />}
+      {shown.issued && <IssuedParts parts={order.issuedParts ?? []} />}
       {shown.entry && <CostsForm order={order} />}
     </section>
   );
@@ -58,11 +58,11 @@ function CostFigures({ order }: { order: WorkOrder }) {
   );
 }
 
-/** What the parts issued from stores cost, in the currency of the store: apart from the total, which is what was entered by hand. */
-function IssuedParts({ order }: { order: WorkOrder }) {
+/** What the parts issued from stores cost, in the currency of each store: apart from the total, which is what was entered by hand. */
+function IssuedParts({ parts }: { parts: NonNullable<WorkOrder["issuedParts"]> }) {
   const { t, i18n } = useTranslation();
-  const cost = new Intl.NumberFormat(intlLocale(i18n.language), { style: "currency", currency: order.issuedPartsCurrency ?? "EUR" }).format(Number(order.issuedPartsCost));
-  return <p>{t("portal.workOrders.issuedParts", { cost })}</p>;
+  const costs = parts.map(({ currency, amount }) => new Intl.NumberFormat(intlLocale(i18n.language), { style: "currency", currency }).format(Number(amount)));
+  return <p>{t("portal.workOrders.issuedParts", { cost: costs.join(" + ") })}</p>;
 }
 
 /** The three amounts as typed, and the request they make when each is right; null while one is wrong. */
