@@ -93,6 +93,17 @@ time stock can go wrong by going below zero or by leaving value on an empty shel
       `IIssuedPartCosts`. What was posted in the last hour is left out, as it may still be on its way, and so is what is
       older than 35 days: a missing cost is reported every night for a month, not for ever.
     It only reports, as before (C-51).
+11. **The pieces issued to a work order are offered when a part is replaced** (slice 7c). Maintenance asks Inventory
+    through `IIssuedPieces` and keeps no copy: what was issued before counts too, and nothing lags behind an event.
+    - Offered are the serial numbers issued to the work order, less those that came back of the same issue, less those
+      already on the machine.
+    - They are offered, not required. A part can come from elsewhere than a store, and a refusal would stop the
+      verification of work that is done: another number is accepted, and the person is told it was not issued.
+    - Two spellings of a number are the same without the blanks around it and in capitals. Fitted parts keep the number
+      as it was typed: history is not rewritten.
+    - An item of the stock is not linked to a part of the catalogue, so the item code is shown and the person chooses.
+12. **What issued parts cost is shown in each currency** (slice 7c) and never added together. The answer keeps the first
+    amount in its old fields too.
 
 ## Consequences
 

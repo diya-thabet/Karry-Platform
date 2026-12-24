@@ -3814,5 +3814,8 @@
   "portal.worn.condition.refurbish": "to refurbish",
   "portal.worn.condition.scrap": "to scrap",
   "portal.worn.submit": "Put in quarantine",
-  "portal.worn.done": "The worn parts are in quarantine."
+  "portal.worn.done": "The worn parts are in quarantine.",
+  "portal.workOrders.issuedSerial": "Piece issued for this work",
+  "portal.workOrders.otherSerial": "another number",
+  "portal.workOrders.serialNotIssued": "This number was not issued from a store to this work order. It is accepted all the same."
 }

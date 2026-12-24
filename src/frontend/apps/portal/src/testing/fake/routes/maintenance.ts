@@ -91,6 +91,7 @@ function alertRoutes(s: FakeState): Route[] {
 
 const workOrdersPath = /^\/api\/v1\/maintenance\/work-orders$/;
 const workMechanicsPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/mechanics$/;
+const issuedPiecesPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/issued-pieces$/;
 const workOrderPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)$/;
 const workReportPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/report$/;
 const workCostsPath = /^\/api\/v1\/maintenance\/work-orders\/([^/]+)\/costs$/;
@@ -118,7 +119,9 @@ function workOrderRoutes(s: FakeState): Route[] {
     return found ? json(200, found) : problem(404, "maintenance.workorder_not_found");
   });
 
-  return [mechanics, list, one, ...workStepRoutes(s), ...workDoneRoutes(s)];
+  const pieces = on("GET", issuedPiecesPath, () => json(200, { items: s.issuedPieces }));
+
+  return [mechanics, list, one, pieces, ...workStepRoutes(s), ...workDoneRoutes(s)];
 }
 
 /** Asking for work, and moving a work order by its steps. */

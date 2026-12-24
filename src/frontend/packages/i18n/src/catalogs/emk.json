@@ -3814,5 +3814,8 @@
   "portal.worn.condition.refurbish": "ka ladilan",
   "portal.worn.condition.scrap": "ka fili",
   "portal.worn.submit": "A bila a dan na",
-  "portal.worn.done": "Minɛn kɔrɔlenw bɛ u dan na."
+  "portal.worn.done": "Minɛn kɔrɔlenw bɛ u dan na.",
+  "portal.workOrders.issuedSerial": "Minɛn min bɔra nin baara la",
+  "portal.workOrders.otherSerial": "nimɔrɔ wɛrɛ",
+  "portal.workOrders.serialNotIssued": "Nin nimɔrɔ ma bɔ maagazɛn si la nin baara kama. A bɛ minɛ o bɛɛ la."
 }

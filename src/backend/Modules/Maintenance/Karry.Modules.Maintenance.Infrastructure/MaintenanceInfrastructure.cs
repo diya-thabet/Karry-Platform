@@ -27,8 +27,6 @@ public static class MaintenanceInfrastructure
         services.AddScoped<IAlertStore, AlertStore>();
         services.AddScoped<IWorkOrderStore, WorkOrderStore>();
         services.AddScoped<Contracts.IWorkOrderDirectory, WorkOrderDirectory>();
-        services.AddScoped<Contracts.IIssuedPartCosts, IssuedPartCosts>();
-        services.AddScoped<IPartIssueStore, PartIssueStore>();
         services.AddScoped<WorkOrderView>();
         services.AddScoped<IPlanStore, PlanStore>();
         services.AddScoped<PlanOperations>();
@@ -78,7 +76,16 @@ public static class MaintenanceInfrastructure
         services.AddScoped<WorkMaker>();
         services.AddScoped<PreventiveWork>();
         services.AddScoped<IImportTarget, ComponentImport>();
-        return services.AddSubscribers();
+        return services.AddIssuedParts().AddSubscribers();
+    }
+
+    /// <summary>What Inventory issued to the work orders: its cost, and the pieces a replacement may put on.</summary>
+    private static IServiceCollection AddIssuedParts(this IServiceCollection services)
+    {
+        services.AddScoped<Contracts.IIssuedPartCosts, IssuedPartCosts>();
+        services.AddScoped<IPartIssueStore, PartIssueStore>();
+        services.AddScoped<WorkPieces>();
+        return services;
     }
 
     /// <summary>What reacts to events: who is told when an alert is raised or a work order moves, and what issued parts cost.</summary>

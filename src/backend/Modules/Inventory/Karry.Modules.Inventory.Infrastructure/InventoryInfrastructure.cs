@@ -43,6 +43,7 @@ public static class InventoryInfrastructure
         services.AddScoped<StockIssuing>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockIssued>, StockIssueFanOut>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockReturned>, StockIssueFanOut>();
+        services.AddScoped<Contracts.IIssuedPieces, IssuedPieces>();
         services.AddScoped<IStockAudit, StockAudit>();
         services.AddSingleton<StockLedgerCheck>();
         services.AddScoped<IssuedCostCheck>();

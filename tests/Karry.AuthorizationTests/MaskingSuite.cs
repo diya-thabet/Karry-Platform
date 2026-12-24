@@ -45,6 +45,7 @@ public sealed partial class MaskingSuite : IDisposable
         ["RecordInvoice.amount"] = "The same invoice amount, recorded by a platform operator.",
         ["MrrTotalResponse.amount"] = "Karry's own recurring revenue from its customers (operator console, platform operators only), not a customer's business data.",
         ["MoneyResponse.amount"] = "A generic amount with its currency: the property holding it carries the marker (CustomerResponse.CreditLimit, masked as a whole).",
+        ["PartsIssued.amount"] = "One of the amounts of WorkOrderResponse.IssuedParts, which carries the marker (maintenance.workorders.cost, masked as a whole).",
         ["MoneyInput.amount"] = "A generic amount with its currency: the property holding it carries the marker (CustomerInput.CreditLimit, sales.customers.credit-limit).",
         ["PriceQuoteResponse.priceListId"] = "The identifier of the price list version that gave the price, not a price (the unit price is sales.prices.unit-price).",
         ["LifeInput.amount"] = "How long a part lasts in hours, kilometres, days or tonnes, not a price or any money.",
@@ -199,6 +200,47 @@ public sealed partial class MaskingSuite : IDisposable
         }
     }
 
+    /// <summary>How a number shows in each simple type.</summary>
+    private static readonly Dictionary<Type, Func<int, object>> SimpleCanaries = new()
+    {
+        [typeof(decimal)] = number => number + 0.37m,
+        [typeof(double)] = number => number + 0.37d,
+        [typeof(long)] = number => (long)number,
+        [typeof(int)] = number => number,
+        [typeof(string)] = number => $"canary-{number}",
+    };
+
+    /// <summary>A value of the type that shows the number when it is written out; null for a type the suite does not know.</summary>
+    private static object? CanaryOf(Type target, int number)
+    {
+        if (SimpleCanaries.TryGetValue(target, out var simple))
+        {
+            return simple(number);
+        }
+
+        // An amount with its currency (money responses): XTS is ISO 4217's code reserved for testing.
+        const string currency = "XTS";
+        return target switch
+        {
+            _ when target.GetConstructor([typeof(decimal), typeof(string)]) is { } money => money.Invoke([number + 0.37m, currency]),
+            _ when target.GetConstructor([typeof(string), typeof(decimal)]) is { } money => money.Invoke([currency, number + 0.37m]),
+            { IsGenericType: true } when target.GetGenericTypeDefinition() == typeof(IReadOnlyList<>) => ListOf(target.GetGenericArguments()[0], number),
+            _ => null,
+        };
+    }
+
+    private static Array? ListOf(Type element, int number)
+    {
+        if (CanaryOf(element, number) is not { } one)
+        {
+            return null;
+        }
+
+        var list = Array.CreateInstance(element, 1);
+        list.SetValue(one, 0);
+        return list;
+    }
+
     /// <summary>An instance whose sensitive properties hold distinct canary values; other properties stay default.</summary>
     private static (object Instance, Dictionary<string, string> Canaries) WithCanaries(Type type, List<string> jsonNames, System.Text.Json.Serialization.Metadata.JsonTypeInfo info)
     {
@@ -211,17 +253,8 @@ public sealed partial class MaskingSuite : IDisposable
             var clr = type.GetProperty(((MemberInfo)property.AttributeProvider!).Name)!;
             var target = Nullable.GetUnderlyingType(clr.PropertyType) ?? clr.PropertyType;
             var number = 7_340_000 + (++index * 1_013);
-            object value = target switch
-            {
-                _ when target == typeof(decimal) => number + 0.37m,
-                _ when target == typeof(double) => number + 0.37d,
-                _ when target == typeof(long) => (long)number,
-                _ when target == typeof(int) => number,
-                _ when target == typeof(string) => $"canary-{number}",
-                // An amount with its currency (money responses): XTS is ISO 4217's code reserved for testing.
-                _ when target.GetConstructor([typeof(decimal), typeof(string)]) is { } money => money.Invoke([number + 0.37m, "XTS"]),
-                _ => throw new InvalidOperationException($"No canary for {type.Name}.{clr.Name} of type {target}: add one to the masking suite."),
-            };
+            var value = CanaryOf(target, number)
+                ?? throw new InvalidOperationException($"No canary for {type.Name}.{clr.Name} of type {target}: add one to the masking suite.");
             var backing = type.GetField($"<{clr.Name}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
             if (backing is not null)
             {

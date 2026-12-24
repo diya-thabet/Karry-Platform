@@ -18,7 +18,7 @@ internal sealed class PartIssueStore(MaintenanceDbContext db) : IPartIssueStore
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<IReadOnlyDictionary<Guid, PartsIssued>> OfOrdersAsync(IReadOnlyCollection<Guid> workOrderIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<PartsIssued>>> OfOrdersAsync(IReadOnlyCollection<Guid> workOrderIds, CancellationToken cancellationToken)
     {
         var issues = await db.PartIssues.AsNoTracking()
             .Where(i => i.WorkOrderId != null && workOrderIds.Contains(i.WorkOrderId.Value))
@@ -26,6 +26,6 @@ internal sealed class PartIssueStore(MaintenanceDbContext db) : IPartIssueStore
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return issues.GroupBy(i => i.WorkOrderId!.Value).ToDictionary(
             group => group.Key,
-            group => new PartsIssued(group.First().Currency, group.Where(i => i.Currency == group.First().Currency).Sum(i => i.Amount)));
+            group => (IReadOnlyList<PartsIssued>)[.. group.GroupBy(i => i.Currency).Select(one => new PartsIssued(one.Key, one.Sum(i => i.Amount)))]);
     }
 }

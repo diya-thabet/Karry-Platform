@@ -3814,5 +3814,8 @@
   "portal.worn.condition.refurbish": "للتجديد",
   "portal.worn.condition.scrap": "للإتلاف",
   "portal.worn.submit": "وضع في الحجر",
-  "portal.worn.done": "القطع المستهلكة في الحجر."
+  "portal.worn.done": "القطع المستهلكة في الحجر.",
+  "portal.workOrders.issuedSerial": "قطعة مصروفة لهذا العمل",
+  "portal.workOrders.otherSerial": "رقم آخر",
+  "portal.workOrders.serialNotIssued": "لم يُصرف هذا الرقم من مخزن لأمر العمل هذا. يُقبل مع ذلك."
 }
