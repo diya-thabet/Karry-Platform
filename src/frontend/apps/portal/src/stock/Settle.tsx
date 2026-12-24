@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
-import { Button, TextAreaField, useToast } from "@karry/ui";
+import { Button, useToast } from "@karry/ui";
 import { useAccess } from "../app/api";
 import { StockApproveAdjustmentPermission, StockIssuePermission, takesGoods, type Store, type Unposted } from "./api";
+import { CloseForm } from "./CloseForm";
 import type { Held } from "./HeldFields";
 import { SourceFields } from "./SourceFields";
 import { useSettling } from "./unposted";
@@ -55,21 +56,9 @@ function CloseSigned({ unposted, store }: SettleProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const { close } = useSettling(store);
-  const [reason, setReason] = useState<string | null>(null);
-  if (reason === null) {
-    return <div><Button type="button" variant="secondary" onClick={() => { setReason(""); }}>{t("portal.unposted.close")}</Button></div>;
-  }
-
-  const send = () => {
-    close.mutate({ signedIssueId: unposted.id, reason: reason.trim() }, { onSuccess: () => { toast({ status: "ok", title: t("portal.unposted.closed") }); } });
-  };
+  const texts = { open: t("portal.unposted.close"), reason: t("portal.unposted.closeReason"), hint: t("portal.unposted.closeHint"), confirm: t("portal.unposted.closeConfirm") };
   return (
-    <form className="flex flex-col gap-3" noValidate aria-label={t("portal.unposted.close")} onSubmit={(event) => { event.preventDefault(); send(); }}>
-      <TextAreaField label={t("portal.unposted.closeReason")} description={t("portal.unposted.closeHint")} value={reason} required onChange={(event) => { setReason(event.target.value); }} />
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" disabled={close.isPending || reason.trim() === ""}>{t("portal.unposted.closeConfirm")}</Button>
-        <Button type="button" variant="secondary" onClick={() => { setReason(null); }}>{t("portal.issues.cancel")}</Button>
-      </div>
-    </form>
+    <CloseForm texts={texts} busy={close.isPending}
+      onClose={(reason) => { close.mutate({ signedIssueId: unposted.id, reason }, { onSuccess: () => { toast({ status: "ok", title: t("portal.unposted.closed") }); } }); }} />
   );
 }
