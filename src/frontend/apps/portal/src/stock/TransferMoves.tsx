@@ -14,19 +14,31 @@ interface MovesProps {
   bins: readonly Bin[] | undefined;
 }
 
-/** What may be done next, by this person and in this store: the sender dispatches or cancels, the receiver receives, and the differences are settled from either. */
+/** The next step of a transfer as seen from a store, and who may take it: the sender dispatches, the receiver receives, either settles. */
+function nextStep(store: Store, transfer: Transfer) {
+  const isSender = transfer.fromWarehouseId === store.id;
+  const steps = [
+    { step: "leave", when: transfer.status === "prepared" && isSender, permission: StockTransferPermission },
+    { step: "arrive", when: transfer.status === "dispatched" && !isSender, permission: StockReceivePermission },
+    { step: "settle", when: transfer.status === "disputed", permission: TransfersSettlePermission },
+  ] as const;
+  return steps.find((one) => one.when);
+}
+
+/** What may be done next, by this person and in this store. */
 export function TransferMoves({ store, transfer, bins }: MovesProps) {
   const { can } = useAccess();
-  const sends = transfer.status === "prepared" && transfer.fromWarehouseId === store.id && can(StockTransferPermission);
-  const receives = transfer.status === "dispatched" && transfer.toWarehouseId === store.id && can(StockReceivePermission);
-  const inUse = bins?.filter((bin) => bin.status === "active");
-  return (
-    <>
-      {sends && <Leaving transfer={transfer} />}
-      {receives && inUse && <ArrivalForm transfer={transfer} bins={inUse} />}
-      {transfer.status === "disputed" && can(TransfersSettlePermission) && inUse && <TransferSettle store={store} transfer={transfer} bins={inUse} />}
-    </>
-  );
+  const next = nextStep(store, transfer);
+  if (!next || !can(next.permission)) {
+    return null;
+  }
+
+  return next.step === "leave" ? <Leaving transfer={transfer} /> : bins && <WithBins step={next.step} store={store} transfer={transfer} bins={bins.filter((bin) => bin.status === "active")} />;
+}
+
+/** The steps that put goods in this store need its bins in use. */
+function WithBins({ step, store, transfer, bins }: { step: "arrive" | "settle"; store: Store; transfer: Transfer; bins: readonly Bin[] }) {
+  return step === "arrive" ? <ArrivalForm transfer={transfer} bins={bins} /> : <TransferSettle store={store} transfer={transfer} bins={bins} />;
 }
 
 function Leaving({ transfer }: { transfer: Transfer }) {

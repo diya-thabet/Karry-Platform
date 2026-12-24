@@ -29,16 +29,23 @@ function counted(line: TransferLine, found: FoundLine): Pick<ArrivedLine, "damag
 }
 
 /** What of a line enters the stock; below zero, or not a number, when what was typed cannot be. */
-export function goodOf(line: TransferLine, found: FoundLine): number {
+function goodOf(line: TransferLine, found: FoundLine): number {
   const { damaged, missing } = counted(line, found);
   return Number(line.quantity) - Number(damaged) - Number(missing);
 }
 
 /** What is typed for a line can be sent: it is part of what was sent, and what is good has its bin. */
-export function isComplete(line: TransferLine, found: FoundLine, hasBins: boolean): boolean {
+function isComplete(line: TransferLine, found: FoundLine, hasBins: boolean): boolean {
   const good = goodOf(line, found);
   return good >= 0 && (good === 0 || !hasBins || found.binId !== "");
 }
+
+/** Every line can be sent; when everything arrived in good condition, what was typed before that was said does not count. */
+export const allComplete = (transfer: Transfer, found: readonly FoundLine[], { differs, hasBins }: { differs: boolean; hasBins: boolean }) =>
+  transfer.lines.every((line, at) => {
+    const one = found[at] ?? nothingFound;
+    return isComplete(line, differs ? one : { ...nothingFound, binId: one.binId }, hasBins);
+  });
 
 /** The receipt as the API takes it; when everything arrived in good condition, only where it was put. */
 export function toReceipt(transfer: Transfer, found: readonly FoundLine[], extra: readonly ExtraRow[] | null): TransferReceipt {

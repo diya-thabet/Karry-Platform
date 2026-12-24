@@ -30,30 +30,30 @@ public sealed class TransferDriver
         (await Sender.PostAsync(new("warehouses"), new { siteId = OtherSite, name, kind })).Id;
 
     /// <summary>A person of their own, with the storekeeper's role on one of the two sites.</summary>
-    public void ActAsKeeperOf(Guid site)
+    public void ActAsKeeperOf(SiteRef site)
     {
-        host.SiteOf[InventoryHost.Storekeeper] = site;
+        host.SiteOf[InventoryHost.Storekeeper] = site.Id;
         Sender.Subject = InventoryHost.Storekeeper;
     }
 
     public Task<Answer> PrepareAsync(params object[] lines) => PrepareToAsync(Receiver, lines);
 
-    public Task<Answer> PrepareToAsync(Guid to, params object[] lines) =>
-        Sender.PostAsync(new("transfers"), new { fromWarehouseId = Sender.Store, toWarehouseId = to, carrier = " Karry ", driver = "Ali", expectedOn = "2099-01-15", lines });
+    public Task<Answer> PrepareToAsync(StoreRef to, params object[] lines) =>
+        Sender.PostAsync(new("transfers"), new { fromWarehouseId = Sender.Store, toWarehouseId = to.Id, carrier = " Karry ", driver = "Ali", expectedOn = "2099-01-15", lines });
 
-    public Task<Answer> StepAsync(Guid transfer, string step) => Sender.PostAsync(new($"transfers/{transfer}/{step}"), new { });
+    public Task<Answer> StepAsync(TransferRef transfer, TransferStep step) => Sender.PostAsync(new($"transfers/{transfer.Id}/{(step == TransferStep.Dispatch ? "dispatch" : "cancel")}"), new { });
 
-    public Task<Answer> ReceiveAsync(Guid transfer, params object[] lines) => Sender.PostAsync(new($"transfers/{transfer}/receive"), new { lines });
+    public Task<Answer> ReceiveAsync(TransferRef transfer, params object[] lines) => Sender.PostAsync(new($"transfers/{transfer.Id}/receive"), new { lines });
 
     /// <summary>It arrives with something that was not sent.</summary>
-    public Task<Answer> ReceiveWithAsync(Guid transfer, object[] extra, params object[] lines) =>
-        Sender.PostAsync(new($"transfers/{transfer}/receive"), new { lines, extra });
+    public Task<Answer> ReceiveWithAsync(TransferRef transfer, object[] extra, params object[] lines) =>
+        Sender.PostAsync(new($"transfers/{transfer.Id}/receive"), new { lines, extra });
 
     /// <summary>Settled by the manager of a site, who neither sent nor received it.</summary>
-    public async Task<Answer> SettleAsync(Guid transfer, Guid site, object settlement)
+    public async Task<Answer> SettleAsync(TransferRef transfer, SiteRef site, object settlement)
     {
         var before = Sender.Subject;
-        host.SiteOf[InventoryHost.SiteManager] = site;
+        host.SiteOf[InventoryHost.SiteManager] = site.Id;
         Sender.Subject = InventoryHost.SiteManager;
         var answer = await SettleAsync(transfer, settlement);
         Sender.Subject = before;
@@ -61,19 +61,19 @@ public sealed class TransferDriver
     }
 
     /// <summary>Settled by whoever acts now.</summary>
-    public Task<Answer> SettleAsync(Guid transfer, object settlement) => Sender.PostAsync(new($"transfers/{transfer}/settle"), settlement);
+    public Task<Answer> SettleAsync(TransferRef transfer, object settlement) => Sender.PostAsync(new($"transfers/{transfer.Id}/settle"), settlement);
 
     public async Task<Guid> SendAsync(params object[] lines)
     {
         var transfer = (await PrepareAsync(lines)).Id;
-        var sent = await StepAsync(transfer, "dispatch");
+        var sent = await StepAsync(transfer, TransferStep.Dispatch);
         return sent.Status == HttpStatusCode.OK ? transfer : throw new InvalidOperationException($"{sent.Status}: {sent.Body}");
     }
 
     /// <summary>What a store holds of an item and what it is worth; nothing when it never had any.</summary>
-    public async Task<(decimal Quantity, decimal Value)> HeldInAsync(Guid store, Guid item)
+    public async Task<(decimal Quantity, decimal Value)> HeldInAsync(StoreRef store, Guid item)
     {
-        var held = (await Sender.GetAsync(new($"warehouses/{store}/stock"))).Body.GetProperty("items").EnumerateArray()
+        var held = (await Sender.GetAsync(new($"warehouses/{store.Id}/stock"))).Body.GetProperty("items").EnumerateArray()
             .SingleOrDefault(one => one.GetProperty("itemId").GetGuid() == item);
         return held.ValueKind == JsonValueKind.Undefined ? (0, 0) : (held.GetProperty("quantity").GetDecimal(), held.GetProperty("value").GetDecimal());
     }

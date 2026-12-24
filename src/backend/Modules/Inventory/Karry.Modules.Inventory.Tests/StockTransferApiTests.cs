@@ -29,7 +29,7 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
         prepared.Body.GetProperty("total").ValueKind.Should().Be(JsonValueKind.Null, "it is worth something once it leaves");
         (await road.HeldInAsync(road.Sender.Store, item)).Should().Be((7m, 98m), "nothing moves before it leaves");
 
-        var sent = await road.StepAsync(prepared.Id, "dispatch");
+        var sent = await road.StepAsync(prepared.Id, TransferStep.Dispatch);
         sent.Body.GetProperty("total").GetDecimal().Should().Be(42m);
         (await road.HeldInAsync(road.Sender.Store, item)).Should().Be((4m, 56m));
         (await road.HeldInAsync(road.Receiver, item)).Should().Be((0m, 0m));
@@ -127,11 +127,11 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
 
         // Nothing is reserved: preparing more than there is, is allowed.
         var transfer = (await road.PrepareAsync(new { itemId = item, quantity = 2 })).Id;
-        (await road.StepAsync(transfer, "dispatch")).Code.Should().Be("inventory.stock_short");
+        (await road.StepAsync(transfer, TransferStep.Dispatch)).Code.Should().Be("inventory.stock_short");
         (await road.HeldInAsync(road.Sender.Store, item)).Should().Be((1m, 5m));
 
         await road.Sender.ReceiveAsync(new { itemId = item, quantity = 1, unitPrice = 5 });
-        (await road.StepAsync(transfer, "dispatch")).Status.Should().Be(HttpStatusCode.OK);
+        (await road.StepAsync(transfer, TransferStep.Dispatch)).Status.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -143,12 +143,12 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
         var cancelled = (await road.PrepareAsync(new { itemId = item, quantity = 1 })).Id;
         var transfer = (await road.PrepareAsync(new { itemId = item, quantity = 1 }, new { itemId = item, quantity = 2 })).Id;
 
-        (await road.StepAsync(cancelled, "cancel")).Body.GetProperty("status").GetString().Should().Be("cancelled");
-        (await road.StepAsync(cancelled, "dispatch")).Code.Should().Be("inventory.transfer_not_prepared");
+        (await road.StepAsync(cancelled, TransferStep.Cancel)).Body.GetProperty("status").GetString().Should().Be("cancelled");
+        (await road.StepAsync(cancelled, TransferStep.Dispatch)).Code.Should().Be("inventory.transfer_not_prepared");
         (await road.ReceiveAsync(transfer, new { line = 0 }, new { line = 1 })).Code.Should().Be("inventory.transfer_not_on_road");
-        var both = await Task.WhenAll(road.StepAsync(transfer, "dispatch"), road.StepAsync(transfer, "dispatch"));
+        var both = await Task.WhenAll(road.StepAsync(transfer, TransferStep.Dispatch), road.StepAsync(transfer, TransferStep.Dispatch));
         both.Select(answer => answer.Status).Order().Should().Equal(HttpStatusCode.OK, HttpStatusCode.Conflict);
-        (await road.StepAsync(transfer, "cancel")).Code.Should().Be("inventory.transfer_not_prepared");
+        (await road.StepAsync(transfer, TransferStep.Cancel)).Code.Should().Be("inventory.transfer_not_prepared");
         (await road.ReceiveAsync(transfer, new { line = 0 })).Code.Should().Be("inventory.transfer_receipt_lines_invalid");
         (await road.ReceiveAsync(transfer, new { line = 0 }, new { line = 0 })).Code.Should().Be("inventory.transfer_receipt_lines_invalid");
         var twice = await Task.WhenAll(road.ReceiveAsync(transfer, new { line = 1 }, new { line = 0 }), road.ReceiveAsync(transfer, new { line = 0 }, new { line = 1 }));
@@ -169,7 +169,7 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
         (await road.Sender.PostAsync(new($"items/{item}/archive"), new { })).Status.Should().Be(HttpStatusCode.OK);
 
         (await road.ReceiveAsync(transfer, new { line = 0 })).Status.Should().Be(HttpStatusCode.OK);
-        (await road.StepAsync(late, "dispatch")).Code.Should().Be("inventory.receipt_item_unusable");
+        (await road.StepAsync(late, TransferStep.Dispatch)).Code.Should().Be("inventory.receipt_item_unusable");
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
 
         (await road.Sender.PostAsync(new($"warehouses/{road.Receiver}/archive"), new { })).Code.Should().Be("inventory.warehouse_has_open_transfer");
         (await road.Sender.PostAsync(new($"warehouses/{road.Sender.Store}/archive"), new { })).Code.Should().Be("inventory.warehouse_has_open_transfer");
-        await road.StepAsync(transfer, "cancel");
+        await road.StepAsync(transfer, TransferStep.Cancel);
         (await road.Sender.PostAsync(new($"warehouses/{road.Receiver}/archive"), new { })).Status.Should().Be(HttpStatusCode.OK);
     }
 
@@ -196,7 +196,7 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
 
         host.Sites.Currencies[road.OtherSite] = "XOF";
         (await road.PrepareAsync(new { itemId = item, quantity = 1 })).Code.Should().Be("inventory.transfer_currency_differs");
-        (await road.StepAsync(prepared, "dispatch")).Code.Should().Be("inventory.transfer_currency_differs");
+        (await road.StepAsync(prepared, TransferStep.Dispatch)).Code.Should().Be("inventory.transfer_currency_differs");
         (await road.ReceiveAsync(transfer, new { line = 0 })).Code.Should().Be("inventory.stock_currency_changed");
         host.Sites.Currencies.Remove(road.OtherSite);
         (await road.ReceiveAsync(transfer, new { line = 0 })).Status.Should().Be(HttpStatusCode.OK);
@@ -240,8 +240,8 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
         var waiting = (await road.PrepareAsync(new { itemId = item, quantity = 1 })).Id;
 
         road.ActAsKeeperOf(road.OtherSite);
-        (await road.StepAsync(waiting, "dispatch")).Code.Should().Be("inventory.transfer_forbidden");
-        (await road.StepAsync(waiting, "cancel")).Code.Should().Be("inventory.transfer_forbidden");
+        (await road.StepAsync(waiting, TransferStep.Dispatch)).Code.Should().Be("inventory.transfer_forbidden");
+        (await road.StepAsync(waiting, TransferStep.Cancel)).Code.Should().Be("inventory.transfer_forbidden");
         (await road.Sender.GetAsync(new($"warehouses/{road.Sender.Store}/stock"))).Status.Should().Be(HttpStatusCode.NotFound);
         var seen = (await road.Sender.GetAsync(new($"transfers/{transfer}"))).Body;
         (seen.GetProperty("fromName").GetString(), seen.GetProperty("siteId").GetGuid()).Should().Be(("Magasin", road.OtherSite));

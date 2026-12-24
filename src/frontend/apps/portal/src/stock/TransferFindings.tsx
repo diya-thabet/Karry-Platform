@@ -28,7 +28,7 @@ export function TransferFindings({ transfer }: { transfer: Transfer }) {
           <h3 className="font-medium">{t("portal.transfers.settle.past")}</h3>
           <ul>
             {transfer.settlements.map((one, at) => {
-              const line = transfer.lines[one.line ?? -1];
+              const line = transfer.lines[Number(one.line ?? -1)];
               return (
                 <li key={at}>
                   {t(`portal.transfers.outcome.${one.outcome}`)}

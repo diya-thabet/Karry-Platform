@@ -8,12 +8,14 @@ const stepPath = /^\/api\/v1\/inventory\/transfers\/([^/]+)\/(dispatch|cancel|re
 const destinationsPath = /^\/api\/v1\/inventory\/warehouses\/[^/]+\/transfer-destinations$/;
 const at = "2026-12-24T12:00:00Z";
 
+interface Step { from: Transfer["status"]; refusal: string; makes: Partial<Transfer>; act?: (found: Transfer, body: unknown) => void }
+
 /** What each step needs and makes, as the server does it. */
-const steps: Record<string, { from: Transfer["status"]; refusal: string; makes: Partial<Transfer> }> = {
+const steps: Record<string, Step> = {
   dispatch: { from: "prepared", refusal: "inventory.transfer_not_prepared", makes: { status: "dispatched", dispatchedAt: at } },
   cancel: { from: "prepared", refusal: "inventory.transfer_not_prepared", makes: { status: "cancelled", cancelledAt: at } },
-  receive: { from: "dispatched", refusal: "inventory.transfer_not_on_road", makes: { receivedAt: at } },
-  settle: { from: "disputed", refusal: "inventory.transfer_not_disputed", makes: {} },
+  receive: { from: "dispatched", refusal: "inventory.transfer_not_on_road", makes: { receivedAt: at }, act: (found, body) => { receive(found, body as TransferReceipt); } },
+  settle: { from: "disputed", refusal: "inventory.transfer_not_disputed", makes: {}, act: (found, body) => { settle(found, body as TransferSettlementInput); } },
 };
 
 /** A transfer as the server prepares it: the stores by name, and each line with its item's code and unit. */
@@ -77,13 +79,8 @@ export function transferRoutes(s: FakeState): Route[] {
         return problem(409, step.refusal);
       }
 
-      if (name === "receive") {
-        receive(found, body as TransferReceipt);
-      } else if (name === "settle") {
-        settle(found, body as TransferSettlementInput);
-      }
-
-      return json(200, Object.assign(found, step.makes, step.makes.status ? {} : standing(found)));
+      step.act?.(found, body);
+      return json(200, Object.assign(found, step.makes, step.act && standing(found)));
     }),
   ];
 }
