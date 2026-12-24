@@ -36,7 +36,9 @@ public static class InventoryInfrastructure
         services.AddScoped<WornPartsTaking>();
         services.AddScoped<StockReceiving>();
         services.AddScoped<BatchTaking>();
-        services.AddScoped<IssuePosting>();
+        services.AddScoped<StockTaking>();
+        services.AddScoped<AdjustmentPosting>();
+        services.AddScoped<StockAdjusting>();
         services.AddScoped<IssueTargets>();
         services.AddScoped<StockIssuing>();
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockIssued>, StockIssueFanOut>();

@@ -69,8 +69,18 @@ time stock can go wrong by going below zero or by leaving value on an empty shel
    the one store of a site, so a store never changes to or from this kind (`inventory.quarantine_kind_fixed`): that
    would go round the limit, and put parts worth nothing on the shelf. Nothing leaves it yet (C-55).
 8. **Adjustments** (slice 5) follow the opening-balance pattern: submitted with a reason and signed lines (plus and
-   minus), approved by a different person who holds `inventory.stock.approve-adjustment`; on approval the minus lines
-   are counted again and, if the stock moved meanwhile, it is refused (`inventory.adjustment_changed`).
+   minus), approved by a different person who holds `inventory.stock.approve-adjustment`.
+   - Submitting tries the lines and forgets the result: nothing moves and no entry is written before the approval.
+   - What is approved is exactly what is posted. On approval every line is counted again, and when one would come out
+     differently (another value, a lot or piece gone, too little left) the whole is refused
+     (`inventory.adjustment_changed`). Other movements of the item that leave the line the same do not matter.
+   - What is missing leaves at the store's average, as an issue does. What is found is worth the average the store had,
+     so it does not change it; for an item the store holds none of, the person gives a unit cost, and only then
+     (`inventory.adjustment_cost_invalid`): found stock never comes in at nothing by accident.
+   - What is found is posted before what is missing, so stock put right between two bins keeps its value. One serial
+     number cannot be found and missing in the same adjustment: moving a piece between bins waits for C-50.
+   - Stock of an archived item can be written off, not added. A quarantine store has minus lines only: that is how
+     scrapped parts leave it, and what is put in goes through the worn parts, which have a condition.
 9. **Permissions** are lowercase with hyphens: `inventory.stock.issue` and `inventory.stock.adjust` (tenant
    administrator, site manager, storekeeper), `inventory.stock.approve-adjustment` (tenant administrator, finance).
 

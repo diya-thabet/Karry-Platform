@@ -20,6 +20,7 @@ internal static class StockMapping
         modelBuilder.Entity<StockIssue>(MapIssue);
         modelBuilder.Entity<StockReturn>(MapReturn);
         modelBuilder.Entity<WornParts>(MapWorn);
+        modelBuilder.Entity<StockAdjustment>(MapAdjustment);
         modelBuilder.Entity<Bin>(MapBin);
         modelBuilder.Entity<StockPlacement>(MapPlacement);
         modelBuilder.Entity<StockLot>(MapLot);
@@ -139,6 +140,23 @@ internal static class StockMapping
         worn.HasIndex(w => new { w.TenantId, w.WarehouseId, w.TakenAt });
         worn.Ignore(w => w.DomainEvents);
         worn.Ignore(w => w.AggregateKey);
+    }
+
+    private static void MapAdjustment(EntityTypeBuilder<StockAdjustment> adjustment)
+    {
+        adjustment.ToTable("stock_adjustments");
+        adjustment.HasKey(a => a.Id);
+        adjustment.Property(a => a.Id).HasConversion(id => id.Value, value => new StockAdjustmentId(value)).ValueGeneratedNever();
+        adjustment.Property(a => a.WarehouseId).HasConversion(id => id.Value, value => new WarehouseId(value));
+        adjustment.Property(a => a.Currency).HasMaxLength(3);
+        adjustment.Property(a => a.Status).HasConversion<int>();
+        adjustment.Property(a => a.Reason).HasMaxLength(StockAdjustment.ReasonMaxLength);
+        adjustment.Property(a => a.RejectedFor).HasMaxLength(StockAdjustment.ReasonMaxLength);
+        adjustment.Property(a => a.Lines).HasColumnType("jsonb").HasConversion(Converter<IReadOnlyList<AdjustmentLine>>(), Comparer<IReadOnlyList<AdjustmentLine>>());
+        adjustment.HasIndex(a => new { a.TenantId, a.WarehouseId, a.SubmittedAt });
+        adjustment.Ignore(a => a.Total);
+        adjustment.Ignore(a => a.DomainEvents);
+        adjustment.Ignore(a => a.AggregateKey);
     }
 
     private static void MapBin(EntityTypeBuilder<Bin> bin)

@@ -36,6 +36,8 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<WornParts> Worn => Set<WornParts>();
 
+    public DbSet<StockAdjustment> Adjustments => Set<StockAdjustment>();
+
     public DbSet<Bin> Bins => Set<Bin>();
 
     public DbSet<StockPlacement> Placements => Set<StockPlacement>();

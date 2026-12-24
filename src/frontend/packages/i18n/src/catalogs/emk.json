@@ -3754,5 +3754,17 @@
   "errors.inventory.store_is_quarantine": "Fɛn tiɲɛnw maagazɛn bɛ fɛn tiɲɛnw dɔrɔn minɛ: foyi tɛ don a la, foyi tɛ bɔ a la.",
   "errors.inventory.worn_lines_invalid": "Fɛn tiɲɛnw di, 1 ka se 100 ma, kelen-kelen bɛɛ ka dilan walima ka fili.",
   "errors.inventory.worn_origin_invalid": "Baara walima masin min na fɛnw bɔra, o fɔ, ani sɛbɛnni min tɛ tɛmɛ sɛbɛden 500 kan.",
-  "errors.inventory.worn_parts_need_quarantine": "Fɛn tiɲɛnw bɛ taa fɛn tiɲɛnw maagazɛn na."
+  "errors.inventory.worn_parts_need_quarantine": "Fɛn tiɲɛnw bɛ taa fɛn tiɲɛnw maagazɛn na.",
+  "portal.audit.eventName.inventory.adjustment_submitted.v1": "Maagazɛn : ladilanni ɲinina",
+  "portal.audit.eventName.inventory.adjustment_approved.v1": "Maagazɛn : ladilanni sɔnna",
+  "portal.audit.eventName.inventory.adjustment_rejected.v1": "Maagazɛn : ladilanni banna",
+  "portal.audit.record.stock_adjustment": "Maagazɛn ladilanni",
+  "errors.inventory.adjustment_changed": "Maagazɛn yɛlɛmana kabini nin ladilanni ɲinina: a ban, ka a ɲini tuguni.",
+  "errors.inventory.adjustment_cost_invalid": "Minɛn min tɛ maagazɛn na, o kelen sɔngɔ di; min bɛ a la, o ta kana di: min sɔrɔla, o bɛ jate maagazɛn sɔngɔ cɛmancɛ la.",
+  "errors.inventory.adjustment_forbidden": "I tɛ se ka nin maagazɛn ladilan, walima ka sɔn a ladilanniw ma.",
+  "errors.inventory.adjustment_lines_invalid": "Ladilanni ligɲi 1 ka se 100 ma, kelen-kelen bɛɛ ka ca walima ka dɔgɔ maagazɛn ta ye.",
+  "errors.inventory.adjustment_not_found": "Nin ladilanni tɛ nin maagazɛn na.",
+  "errors.inventory.adjustment_not_pending": "Nin ladilanni latigɛra kaban.",
+  "errors.inventory.adjustment_reason_invalid": "A kun fɔ, a kana tɛmɛ sɛbɛden 500 kan.",
+  "errors.inventory.adjustment_same_person": "Mɔgɔ min ye ladilanni ɲini, o tɛ sɔn a ma: mɔgɔ wɛrɛ de bɛ sɔn a ma."
 }

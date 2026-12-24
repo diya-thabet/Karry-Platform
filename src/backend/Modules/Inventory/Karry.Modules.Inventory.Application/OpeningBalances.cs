@@ -42,7 +42,7 @@ public sealed class OpeningBalances(IStockStore stock, ReceiptPoster poster, Sto
     /// <summary>Approves it and posts it, checking everything again: the stock and the items may have changed since it was submitted.</summary>
     public async Task<Result<StoreOpening>> ApproveAsync(WarehouseId warehouse, OpeningBalanceId id, CancellationToken cancellationToken)
     {
-        var store = await access.ApprovingAsync(warehouse, cancellationToken).ConfigureAwait(false);
+        var store = await access.ApprovingAsync(warehouse, StockAccess.Openings, cancellationToken).ConfigureAwait(false);
         return store.IsSuccess
             ? await stock.PostingAsync(() => PostOpeningAsync(store.Value, id, cancellationToken), cancellationToken).ConfigureAwait(false)
             : store.Error;
@@ -50,7 +50,7 @@ public sealed class OpeningBalances(IStockStore stock, ReceiptPoster poster, Sto
 
     public async Task<Result<StoreOpening>> RejectAsync(WarehouseId warehouse, OpeningBalanceId id, string? reason, CancellationToken cancellationToken)
     {
-        var store = await access.DecidingAsync(warehouse, cancellationToken).ConfigureAwait(false);
+        var store = await access.DecidingAsync(warehouse, StockAccess.Openings, cancellationToken).ConfigureAwait(false);
         return store.IsSuccess
             ? await stock.PostingAsync(() => DeclineAsync(store.Value, (id, reason), cancellationToken), cancellationToken).ConfigureAwait(false)
             : store.Error;

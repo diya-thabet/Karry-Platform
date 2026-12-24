@@ -21,14 +21,11 @@ public sealed record StockIssueRequest
 /// <summary>An issue with the site of its store.</summary>
 public sealed record StoreIssue(StockIssue Issue, Guid SiteId);
 
-/// <summary>What an issue needs of the receiving side: the store's currency and its bins.</summary>
-public sealed record IssuePosting(ReceiptPoster Poster, BinPosting Binning, BatchTaking Batches);
-
 /// <summary>Where an issue may go: the work orders and machines of the company (other modules' answers).</summary>
 public sealed record IssueTargets(IWorkOrderDirectory WorkOrders, IAssetDirectory Assets);
 
 /// <summary>US-P5-INV-05: parts issued from a store to a work order or a machine, costed at the store's average (ADR-0058).</summary>
-public sealed class StockIssuing(IStockStore stock, IStockItemStore items, IssuePosting posting, IssueTargets targets, StockAccess access, TimeProvider clock)
+public sealed class StockIssuing(IStockStore stock, StockTaking taking, ReceiptPoster poster, IssueTargets targets, StockAccess access, TimeProvider clock)
 {
     public const int MaxLines = 100;
 
@@ -92,19 +89,8 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
 
     private async Task<Result<StoreIssue>> PostAsync(Warehouse store, (IssueTarget Target, IReadOnlyList<IssueLineInput> Lines) what, CancellationToken cancellationToken)
     {
-        if (IssueRules.NamesAPieceTwice(what.Lines))
-        {
-            return IssueRules.BatchInvalid;
-        }
-
-        var placed = await posting.Binning.CheckAsync(store.Id, what.Lines.Select(line => line.BinId), cancellationToken).ConfigureAwait(false);
-        if (!placed.IsSuccess)
-        {
-            return placed.Error;
-        }
-
-        var currency = await posting.Poster.CurrencyOfAsync(store, cancellationToken).ConfigureAwait(false);
-        var taken = await TakeAsync(store, what.Lines, currency, cancellationToken).ConfigureAwait(false);
+        var currency = await poster.CurrencyOfAsync(store, cancellationToken).ConfigureAwait(false);
+        var taken = await taking.TakeAsync(store, what.Lines, (currency, ArchivedToo: false), cancellationToken).ConfigureAwait(false);
         if (!taken.IsSuccess)
         {
             return taken.Error;
@@ -121,76 +107,5 @@ public sealed class StockIssuing(IStockStore stock, IStockItemStore items, Issue
 
         stock.Add(issue);
         return await stock.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? new StoreIssue(issue, store.SiteId) : RecordVersions.Conflict;
-    }
-
-    /// <summary>Takes each line out of its balance and bin, and says what it cost; a line asks for more than is held, and nothing is kept.</summary>
-    private async Task<Result<IReadOnlyList<IssueLine>>> TakeAsync(Warehouse store, IReadOnlyList<IssueLineInput> inputs, string currency, CancellationToken cancellationToken)
-    {
-        var balances = (await stock.BalancesAsync(store.Id, cancellationToken).ConfigureAwait(false)).ToDictionary(balance => balance.ItemId);
-        var placements = (await stock.PlacementsAsync(store.Id, cancellationToken).ConfigureAwait(false)).ToDictionary(p => (p.ItemId, p.BinId, p.Lot));
-        var lines = new List<IssueLine>(inputs.Count);
-        foreach (var input in inputs)
-        {
-            var line = await TakeOneAsync(store, input, (balances, placements), currency, cancellationToken).ConfigureAwait(false);
-            if (!line.IsSuccess)
-            {
-                return line.Error;
-            }
-
-            lines.Add(line.Value);
-        }
-
-        return lines;
-    }
-
-    private async Task<Result<IssueLine>> TakeOneAsync(
-        Warehouse store, IssueLineInput input, (Dictionary<StockItemId, StockBalance> Balances, Dictionary<(StockItemId, BinId, string), StockPlacement> Placements) held, string currency, CancellationToken cancellationToken)
-    {
-        if (await items.FindAsync(new StockItemId(input.ItemId), cancellationToken).ConfigureAwait(false) is not { IsArchived: false } item)
-        {
-            return StockRules.ItemUnusable;
-        }
-
-        var batch = IssueRules.BatchOf(item.Sheet, input);
-        if (!batch.IsSuccess)
-        {
-            return batch.Error;
-        }
-
-        var quantity = StockRules.BaseQuantity(item, input.Quantity, input.Pack);
-        if (!quantity.IsSuccess)
-        {
-            return quantity.Error;
-        }
-
-        if (!held.Balances.TryGetValue(item.Id, out var balance) || balance.Quantity < quantity.Value)
-        {
-            return StockBalance.NotEnough;
-        }
-
-        if (balance.Currency != currency)
-        {
-            return StockBalance.CurrencyChanged;
-        }
-
-        var left = await posting.Batches.TakeAsync(store, (item.Id, batch.Value, input.BinId), quantity.Value, cancellationToken).ConfigureAwait(false);
-        if (!left.IsSuccess)
-        {
-            return left.Error;
-        }
-
-        if (input.BinId is { } bin)
-        {
-            var taken = held.Placements.TryGetValue((item.Id, new BinId(bin), batch.Value.Lot ?? string.Empty), out var placement) ? placement.Take(quantity.Value) : StockPlacement.NotEnough;
-            if (!taken.IsSuccess)
-            {
-                return taken.Error;
-            }
-        }
-
-        var value = balance.Issue(quantity.Value);
-        return value.IsSuccess
-            ? new IssueLine { ItemId = item.Id.Value, ItemCode = item.Code, Entered = input, Quantity = quantity.Value, Unit = item.Sheet.Unit, Value = value.Value, BinId = input.BinId, Lot = batch.Value.Lot, Serials = batch.Value.Serials }
-            : value.Error;
     }
 }

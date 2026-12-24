@@ -3754,5 +3754,17 @@
   "errors.inventory.store_is_quarantine": "مخزن الحجر لا يقبل إلا القطع المستعملة: لا يُستلم فيه شيء ولا يُصرف منه.",
   "errors.inventory.worn_lines_invalid": "أدخل من 1 إلى 100 قطعة مستعملة، كل منها للتجديد أو للإتلاف.",
   "errors.inventory.worn_origin_invalid": "حدّد أمر العمل أو آلة الشركة التي نُزعت منها القطع، وملاحظة لا تتجاوز 500 حرف.",
-  "errors.inventory.worn_parts_need_quarantine": "تُوضع القطع المستعملة في مخزن الحجر."
+  "errors.inventory.worn_parts_need_quarantine": "تُوضع القطع المستعملة في مخزن الحجر.",
+  "portal.audit.eventName.inventory.adjustment_submitted.v1": "المخزون: تعديل مقترح",
+  "portal.audit.eventName.inventory.adjustment_approved.v1": "المخزون: تعديل معتمد",
+  "portal.audit.eventName.inventory.adjustment_rejected.v1": "المخزون: تعديل مرفوض",
+  "portal.audit.record.stock_adjustment": "تعديل المخزون",
+  "errors.inventory.adjustment_changed": "تغيّر المخزون منذ تقديم هذا التعديل ولن يعطي ما طُلب: ارفضه وقدّمه من جديد.",
+  "errors.inventory.adjustment_cost_invalid": "أدخل تكلفة الوحدة لصنف لا يوجد في المخزن؛ أما الصنف الموجود فلا تدخل له تكلفة، فما يُعثر عليه يُقيَّم بمتوسط تكلفة المخزن.",
+  "errors.inventory.adjustment_forbidden": "لا يمكنك تعديل مخزون هذا المخزن أو اعتماد تعديلاته.",
+  "errors.inventory.adjustment_lines_invalid": "يتضمن التعديل من 1 إلى 100 سطر، كل منها بزيادة أو نقص عمّا يذكره المخزن.",
+  "errors.inventory.adjustment_not_found": "لا يوجد تعديل كهذا في هذا المخزن.",
+  "errors.inventory.adjustment_not_pending": "سبق البت في هذا التعديل.",
+  "errors.inventory.adjustment_reason_invalid": "أدخل السبب، بما لا يتجاوز 500 حرف.",
+  "errors.inventory.adjustment_same_person": "يعتمد التعديل شخص غير الذي قدّمه."
 }

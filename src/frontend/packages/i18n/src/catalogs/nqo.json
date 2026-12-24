@@ -3754,5 +3754,17 @@
   "errors.inventory.store_is_quarantine": "ߝߍ߲ ߕߌߢߍ߲ߥ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߓߍ ߝߍ߲ ߕߌߢߍ߲ߥ ߘߐߙߐ߲ ߡߌߣߍ: ߝߏߦߌ ߕߍ ߘߏ߲ ߊ ߟߊ߸ ߝߏߦߌ ߕߍ ߓߐ ߊ ߟߊ.",
   "errors.inventory.worn_lines_invalid": "ߝߍ߲ ߕߌߢߍ߲ߥ ߘߌ߸ ߁ ߞߊ ߛߋ ߁߀߀ ߡߊ߸ kelen-kelen ߓߍ߯ ߞߊ ߘߌߟߊ߲ ߥߊߟߌߡߊ ߞߊ ߝߌߟߌ.",
   "errors.inventory.worn_origin_invalid": "ߓߊ߯ߙߊ ߥߊߟߌߡߊ ߡߊߛߌ߲ min ߣߊ ߝߍ߲ߥ ߓߐߙߊ߸ ߏ ߝߐ߸ ߊߣߌ ߛߍߓߍ߲ߣߌ min ߕߍ ߕߍߡߍ ߛߍߓߍߘߋ߲ ߅߀߀ ߞߊ߲.",
-  "errors.inventory.worn_parts_need_quarantine": "ߝߍ߲ ߕߌߢߍ߲ߥ ߓߍ ߕߊ߯ ߝߍ߲ ߕߌߢߍ߲ߥ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ."
+  "errors.inventory.worn_parts_need_quarantine": "ߝߍ߲ ߕߌߢߍ߲ߥ ߓߍ ߕߊ߯ ߝߍ߲ ߕߌߢߍ߲ߥ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
+  "portal.audit.eventName.inventory.adjustment_submitted.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߟߊߘߌߟߊ߲ߣߌ ߢߌߣߌߣߊ",
+  "portal.audit.eventName.inventory.adjustment_approved.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߟߊߘߌߟߊ߲ߣߌ ߛߐ߲ߣߊ",
+  "portal.audit.eventName.inventory.adjustment_rejected.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߟߊߘߌߟߊ߲ߣߌ ߓߊ߲ߣߊ",
+  "portal.audit.record.stock_adjustment": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߟߊߘߌߟߊ߲ߣߌ",
+  "errors.inventory.adjustment_changed": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߦߍߟߍߡߊߣߊ ߞߊߓߌߣߌ ߣߌ߲ ߟߊߘߌߟߊ߲ߣߌ ߢߌߣߌߣߊ: ߊ ߓߊ߲߸ ߞߊ ߊ ߢߌߣߌ ߕߎߜ߭ߎߣߌ.",
+  "errors.inventory.adjustment_cost_invalid": "ߡߌߣߍ߲ min ߕߍ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ߸ ߏ ߞߋߟߋ߲ ߛߐ߲ߜ߭ߐ ߘߌ؛ min ߓߍ ߊ ߟߊ߸ ߏ ߕߊ ߞߊߣߊ ߘߌ: min ߛߐߙߐߟߊ߸ ߏ ߓߍ ߖߊߕߋ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߛߐ߲ߜ߭ߐ ߗߍߡߊ߲ߗߍ ߟߊ.",
+  "errors.inventory.adjustment_forbidden": "ߌ ߕߍ ߛߋ ߞߊ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߟߊߘߌߟߊ߲߸ ߥߊߟߌߡߊ ߞߊ ߛߐ߲ ߊ ߟߊߘߌߟߊ߲ߣߌߥ ߡߊ.",
+  "errors.inventory.adjustment_lines_invalid": "ߟߊߘߌߟߊ߲ߣߌ ߟߌߜ߭ߢߌ ߁ ߞߊ ߛߋ ߁߀߀ ߡߊ߸ kelen-kelen ߓߍ߯ ߞߊ ߗߊ ߥߊߟߌߡߊ ߞߊ ߘߐߜ߭ߐ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߕߊ ߦߋ.",
+  "errors.inventory.adjustment_not_found": "ߣߌ߲ ߟߊߘߌߟߊ߲ߣߌ ߕߍ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
+  "errors.inventory.adjustment_not_pending": "ߣߌ߲ ߟߊߘߌߟߊ߲ߣߌ ߟߊߕߌߜ߭ߍߙߊ ߞߊߓߊ߲.",
+  "errors.inventory.adjustment_reason_invalid": "ߊ ߞߎ߲ ߝߐ߸ ߊ ߞߊߣߊ ߕߍߡߍ ߛߍߓߍߘߋ߲ ߅߀߀ ߞߊ߲.",
+  "errors.inventory.adjustment_same_person": "ߡߐߜ߭ߐ min ߦߋ ߟߊߘߌߟߊ߲ߣߌ ߢߌߣߌ߸ ߏ ߕߍ ߛߐ߲ ߊ ߡߊ: ߡߐߜ߭ߐ ߥߍߙߍ ߘߋ ߓߍ ߛߐ߲ ߊ ߡߊ."
 }

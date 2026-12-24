@@ -38,6 +38,7 @@ public sealed partial class MaskingSuite : IDisposable
     private static readonly Dictionary<string, string> NotSensitive = new(StringComparer.Ordinal)
     {
         ["ReceiptLineInput.unitPrice"] = "Typed by the person receiving, from the delivery note; who may receive is inventory.stock.receive, on the store's site. The answers mask it.",
+        ["AdjustmentLineInput.unitCost"] = "Typed by the person who asks for a correction, for an item the store holds none of; who may ask is inventory.stock.adjust, on the store's site. No answer has it, and the answers mask the value it makes.",
         ["PlanResponse.prices"] = "Karry's own list price book of a plan (platform data, platform operators only), not a customer's commercial data.",
         ["PublishPlan.prices"] = "The same price book, sent by a platform operator when publishing a plan version.",
         ["InvoiceResponse.amount"] = "Karry's invoice to the tenant itself, not the tenant's business data; behind billing.subscription.read (admin, executive, finance) or operators.",

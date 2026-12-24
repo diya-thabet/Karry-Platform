@@ -3754,5 +3754,17 @@
   "errors.inventory.store_is_quarantine": "Un magasin de quarantaine ne prend que des pièces usées : rien n’y est réceptionné ni sorti.",
   "errors.inventory.worn_lines_invalid": "Donnez 1 à 100 pièces usées, chacune à remettre en état ou à mettre au rebut.",
   "errors.inventory.worn_origin_invalid": "Indiquez l’ordre de travail ou la machine de la société d’où viennent les pièces, et une note de 500 caractères au plus.",
-  "errors.inventory.worn_parts_need_quarantine": "Les pièces usées vont dans un magasin de quarantaine."
+  "errors.inventory.worn_parts_need_quarantine": "Les pièces usées vont dans un magasin de quarantaine.",
+  "portal.audit.eventName.inventory.adjustment_submitted.v1": "Stock : ajustement proposé",
+  "portal.audit.eventName.inventory.adjustment_approved.v1": "Stock : ajustement approuvé",
+  "portal.audit.eventName.inventory.adjustment_rejected.v1": "Stock : ajustement refusé",
+  "portal.audit.record.stock_adjustment": "Ajustement de stock",
+  "errors.inventory.adjustment_changed": "Le stock a bougé depuis la demande et l’ajustement ne donnerait plus ce qui a été proposé : refusez-le et proposez-le de nouveau.",
+  "errors.inventory.adjustment_cost_invalid": "Donnez un coût unitaire pour un article que le magasin n’a pas ; pour un article qu’il a, n’en donnez pas : ce qui est retrouvé vaut le coût moyen du magasin.",
+  "errors.inventory.adjustment_forbidden": "Vous n’ajustez pas le stock de ce magasin, ou n’approuvez pas ses ajustements.",
+  "errors.inventory.adjustment_lines_invalid": "Un ajustement a 1 à 100 lignes, chacune en plus ou en moins de ce que dit le magasin.",
+  "errors.inventory.adjustment_not_found": "Aucun ajustement de ce type dans ce magasin.",
+  "errors.inventory.adjustment_not_pending": "Cet ajustement a déjà été décidé.",
+  "errors.inventory.adjustment_reason_invalid": "Donnez la raison, en 500 caractères au plus.",
+  "errors.inventory.adjustment_same_person": "Un ajustement est approuvé par une autre personne que celle qui l’a proposé."
 }
