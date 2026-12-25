@@ -13,10 +13,28 @@ using Microsoft.AspNetCore.Routing;
 
 namespace Karry.Modules.Identity.Api;
 
-public sealed record DeviceResponse(
-    Guid Id, string Name, string? Model, string? Platform, string? AppVersion, Guid SiteId, string Status,
-    DateTimeOffset EnrolledAt, DateTimeOffset? LastSeenAt, DateTimeOffset? RevokedAt)
+public sealed record DeviceResponse
 {
+    public required Guid Id { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string? Model { get; init; }
+
+    public required string? Platform { get; init; }
+
+    public required string? AppVersion { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required string Status { get; init; }
+
+    public required DateTimeOffset EnrolledAt { get; init; }
+
+    public required DateTimeOffset? LastSeenAt { get; init; }
+
+    public required DateTimeOffset? RevokedAt { get; init; }
+
     /// <summary>What the device is for: <c>field</c> or <c>weighbridge</c> (a desk).</summary>
     public string Role { get; init; } = Karry.SharedKernel.Identity.DeviceRoles.Field;
 }
@@ -115,9 +133,18 @@ internal static class DeviceEndpoints
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 
-    private static DeviceResponse ToResponse(Device d) => new(
-        d.Id.Value, d.Name, d.Model, d.Platform, d.AppVersion, d.SiteId, d.Status.ToString().ToLowerInvariant(), d.EnrolledAt, d.LastSeenAt, d.RevokedAt)
+    private static DeviceResponse ToResponse(Device d) => new()
     {
+        Id = d.Id.Value,
+        Name = d.Name,
+        Model = d.Model,
+        Platform = d.Platform,
+        AppVersion = d.AppVersion,
+        SiteId = d.SiteId,
+        Status = d.Status.ToString().ToLowerInvariant(),
+        EnrolledAt = d.EnrolledAt,
+        LastSeenAt = d.LastSeenAt,
+        RevokedAt = d.RevokedAt,
         Role = d.Role,
     };
 }

@@ -51,19 +51,19 @@ public sealed class ImportSignInFailures(IServiceScopeFactory scopes, ISignInEve
         var position = await cursor.GetAsync(CursorName, cancellationToken).ConfigureAwait(false);
         var from = position is { } seen ? seen.AddMilliseconds(-1) : clock.GetUtcNow() - FirstRunLookBack;
         var tenants = new Dictionary<string, TenantId?>(StringComparer.Ordinal);
-        int imported = 0, duplicates = 0, unattributed = 0;
+        var counts = new Dictionary<Outcome, int>();
 
         // Offset pages over a fixed start: Keycloak returns events oldest first and new ones only append at the end,
         // so pages are stable, even when more events than a page share one millisecond.
-        for (var first = 0; ; first += PageSize)
+        var first = 0;
+        int read;
+        do
         {
             var page = await source.ReadFailuresAsync(from, first, PageSize, cancellationToken).ConfigureAwait(false);
             foreach (var failure in page)
             {
                 var outcome = await RecordAsync(failure, tenants, cancellationToken).ConfigureAwait(false);
-                imported += outcome == Outcome.Imported ? 1 : 0;
-                duplicates += outcome == Outcome.Duplicate ? 1 : 0;
-                unattributed += outcome == Outcome.Unattributed ? 1 : 0;
+                counts[outcome] = counts.GetValueOrDefault(outcome) + 1;
             }
 
             if (page.Count > 0)
@@ -71,13 +71,13 @@ public sealed class ImportSignInFailures(IServiceScopeFactory scopes, ISignInEve
                 await cursor.SetAsync(CursorName, page.Max(e => e.Time), cancellationToken).ConfigureAwait(false);
             }
 
-            if (page.Count < PageSize)
-            {
-                break;
-            }
+            read = page.Count;
+            first += PageSize;
         }
+        while (read >= PageSize);
 
-        return new SignInImportRun(imported, duplicates, unattributed);
+        return new SignInImportRun(
+            counts.GetValueOrDefault(Outcome.Imported), counts.GetValueOrDefault(Outcome.Duplicate), counts.GetValueOrDefault(Outcome.Unattributed));
     }
 
     private enum Outcome
@@ -115,7 +115,7 @@ public sealed class ImportSignInFailures(IServiceScopeFactory scopes, ISignInEve
         }
 
         var recorded = await store.AddSignInFailureAsync(
-            SignInFailure.Record(failure.Id, user, failure.Error, failure.IpAddress, failure.Time), cancellationToken).ConfigureAwait(false);
+            SignInFailure.Record(user, new ReportedFailure(failure.Id, failure.Error, failure.IpAddress, failure.Time)), cancellationToken).ConfigureAwait(false);
         return recorded ? Outcome.Imported : Outcome.Duplicate;
     }
 }

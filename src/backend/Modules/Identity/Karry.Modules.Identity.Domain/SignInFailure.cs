@@ -15,6 +15,9 @@ public readonly record struct SignInFailureId(Guid Value) : IEntityId<SignInFail
 [AuditSubject("user", nameof(UserId))]
 public sealed record SignInFailed(Guid UserId, string Reason, bool Locked) : DomainEvent;
 
+/// <summary>A failure as Keycloak reports it: its event ID, its own error code, and the address it came from.</summary>
+public sealed record ReportedFailure(Guid EventId, string? Error, string? IpAddress, DateTimeOffset OccurredAt);
+
 /// <summary>
 /// A failed or refused sign-in reported by Keycloak (wrong password, wrong second factor, account locked by the
 /// brute-force protection). The client IP is kept here, not in the immutable ledger (personal data must stay erasable).
@@ -31,21 +34,16 @@ public sealed class SignInFailure : AggregateRoot<SignInFailureId>, ITenantOwned
 
     public const string LockedReason = "user_temporarily_disabled";
 
-    private SignInFailure(SignInFailureId id, TenantId tenantId, UserId userId, string reason, string? ipAddress, DateTimeOffset occurredAt)
+    private SignInFailure(SignInFailureId id)
         : base(id)
     {
-        TenantId = tenantId;
-        UserId = userId;
-        Reason = reason;
-        IpAddress = ipAddress;
-        OccurredAt = occurredAt;
     }
 
     public TenantId TenantId { get; private set; }
 
     public UserId UserId { get; private set; }
 
-    public string Reason { get; private set; }
+    public string Reason { get; private set; } = null!;
 
     public string? IpAddress { get; private set; }
 
@@ -53,13 +51,19 @@ public sealed class SignInFailure : AggregateRoot<SignInFailureId>, ITenantOwned
 
     public bool Locked => Reason == LockedReason;
 
-    public static SignInFailure Record(Guid keycloakEventId, UserAccount user, string? keycloakError, string? ipAddress, DateTimeOffset occurredAt)
+    public static SignInFailure Record(UserAccount user, ReportedFailure reported)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var reason = keycloakError is not null && KnownReasons.Contains(keycloakError) ? keycloakError : "other";
-        var ip = ipAddress is { Length: > 0 and <= 45 } ? ipAddress : null;
-        var failure = new SignInFailure(new SignInFailureId(keycloakEventId), user.TenantId, user.Id, reason, ip, occurredAt);
-        failure.Raise(new SignInFailed(user.Id.Value, reason, failure.Locked) { EventId = keycloakEventId, OccurredAt = occurredAt });
+        ArgumentNullException.ThrowIfNull(reported);
+        var failure = new SignInFailure(new SignInFailureId(reported.EventId))
+        {
+            TenantId = user.TenantId,
+            UserId = user.Id,
+            Reason = reported.Error is not null && KnownReasons.Contains(reported.Error) ? reported.Error : "other",
+            IpAddress = reported.IpAddress is { Length: > 0 and <= 45 } ? reported.IpAddress : null,
+            OccurredAt = reported.OccurredAt,
+        };
+        failure.Raise(new SignInFailed(user.Id.Value, failure.Reason, failure.Locked) { EventId = reported.EventId, OccurredAt = reported.OccurredAt });
         return failure;
     }
 }

@@ -174,8 +174,8 @@ public sealed class TenancyModule : IModule
             return new AdminInvitationResponse(Invited: false, Delivered: false, Error: "identity.unavailable");
         }
 
-        var invited = await invitations.InviteAsync(new TenantId(tenant), admin.FirstName, admin.LastName, admin.Email,
-            caller.FindFirst("sub")?.Value, cancellationToken).ConfigureAwait(false);
+        var invited = await invitations.InviteAsync(
+            new TenantId(tenant), new FirstAdminToInvite(admin.FirstName, admin.LastName, admin.Email, caller.FindFirst("sub")?.Value), cancellationToken).ConfigureAwait(false);
         return invited.IsSuccess
             ? new AdminInvitationResponse(invited.Value.Invited, invited.Value.Delivered, Error: null)
             : new AdminInvitationResponse(Invited: false, Delivered: false, invited.Error.Code);

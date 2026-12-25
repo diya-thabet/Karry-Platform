@@ -8,6 +8,9 @@ namespace Karry.Modules.Identity.Contracts;
 /// <param name="Delivered">The invitation message was handed to the e-mail service.</param>
 public sealed record FirstAdminInvitationResult(bool Invited, bool Delivered);
 
+/// <summary>The first administrator of a company, and the subject of the operator who invites them.</summary>
+public sealed record FirstAdminToInvite(string FirstName, string LastName, string Email, string? InvitedBy);
+
 /// <summary>
 /// Invites the first Tenant Admin of a newly provisioned tenant (US-P1-TEN-01 AC1). Called by the Tenancy module when
 /// the operator provisions a tenant with an administrator e-mail. Idempotent: once the tenant has an administrator
@@ -15,5 +18,5 @@ public sealed record FirstAdminInvitationResult(bool Invited, bool Delivered);
 /// </summary>
 public interface IFirstAdminInvitation
 {
-    Task<Result<FirstAdminInvitationResult>> InviteAsync(TenantId tenant, string firstName, string lastName, string email, string? actor, CancellationToken cancellationToken);
+    Task<Result<FirstAdminInvitationResult>> InviteAsync(TenantId tenant, FirstAdminToInvite admin, CancellationToken cancellationToken);
 }

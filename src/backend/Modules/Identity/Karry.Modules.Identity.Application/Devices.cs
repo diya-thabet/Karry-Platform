@@ -106,21 +106,15 @@ public sealed class DeviceAdministration(
     public async Task<Result<EnrollmentCreated>> CreateEnrollmentAsync(CreateEnrollment command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var site = command.SiteId == Guid.Empty ? null : await sites.FindAsync(command.SiteId, cancellationToken).ConfigureAwait(false);
-        if (site is null || site.Archived)
+        if (await SiteRefusalAsync(command.SiteId, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            return Error.Validation("devices.site_invalid", "Choose an active site of the company.");
-        }
-
-        if (!Scope.CoversSite(site.Id))
-        {
-            return Error.Forbidden("identity.scope_exceeded", "You can only enrol tablets on the sites you manage.");
+            return refused;
         }
 
         var current = tenant.Current ?? throw new InvalidOperationException("No tenant.");
         var company = await tenants.FindAsync(current, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The current tenant is unknown.");
-        var created = DeviceEnrollment.Create(clock, current, new EnrollmentTarget(site.Id, command.Role ?? DeviceRoles.Field), caller.Subject);
+        var created = DeviceEnrollment.Create(clock, current, new EnrollmentTarget(command.SiteId, command.Role ?? DeviceRoles.Field), caller.Subject);
         if (!created.IsSuccess)
         {
             return created.Error;
@@ -136,7 +130,19 @@ public sealed class DeviceAdministration(
 
         // The code travels in the fragment: never sent to a server, never in an access log.
         var url = new Uri(options.Value.FieldFor(company.Slug), $"/enroll#{code}");
-        return new EnrollmentCreated(enrollment.Id.Value, site.Id, code, url, enrollment.ExpiresAt) { Role = enrollment.Role };
+        return new EnrollmentCreated(enrollment.Id.Value, enrollment.SiteId, code, url, enrollment.ExpiresAt) { Role = enrollment.Role };
+    }
+
+    /// <summary>Why the caller cannot enrol a tablet there: not an active site of the company, or not one they manage.</summary>
+    private async Task<Error?> SiteRefusalAsync(Guid siteId, CancellationToken cancellationToken)
+    {
+        var site = siteId == Guid.Empty ? null : await sites.FindAsync(siteId, cancellationToken).ConfigureAwait(false);
+        if (site is null || site.Archived)
+        {
+            return Error.Validation("devices.site_invalid", "Choose an active site of the company.");
+        }
+
+        return Scope.CoversSite(site.Id) ? null : Error.Forbidden("identity.scope_exceeded", "You can only enrol tablets on the sites you manage.");
     }
 
     /// <summary>The tablets of the sites the caller manages, newest first.</summary>

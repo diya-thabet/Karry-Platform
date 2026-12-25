@@ -92,6 +92,7 @@ limits or exclusions. A file that would get worse at 10 is listed below with the
 | Batch | What changed |
 |---|---|
 | 1, shared building blocks | `PermissionMiddleware`, plan, subscription and idempotency checks and `ModuleDbContext.SaveChangesAsync` are named steps in the same order; `ImportColumn`, `ImportIssue`, `TenantEntitlements` are records with named values; `DeviceKey` holds an `ECPoint`; `MaterialDensities.WithMoisture`; storage, entitlement codes and access types have one type per file; test helpers take `TestRoles`, `TestUser`, `AssertionChange` |
+| 2, Identity (its test files follow) | One handler per file; the "may this administrator manage this user" check is written once (`ManagedUsers`); the Keycloak adapter is a connection (`KeycloakAdminApi`), the accounts, the app addresses, the sign-in events and the demo operators; roles, support sessions, invitations and sign-in failures are created from records (`RoleDraft`, `NewRole`, `SupportOperator`, `ReportedFailure`) |
 
 Left from batch 1: `JsonCanonicalizer` and the ledger writer (with the signatures), the shared `Error` type (a code and a
 message are text by nature), and test files whose only finding is the share of plain values. `RequestLimitTests` has a race

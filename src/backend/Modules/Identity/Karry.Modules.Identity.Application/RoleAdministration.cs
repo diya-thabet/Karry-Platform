@@ -57,8 +57,8 @@ public sealed class RoleAdministration(
             return refused;
         }
 
-        var created = CustomRole.Create(clock, Tenant, command.Name, command.Description, basis?.Code, OfficeOf(command, basis),
-            permissions, levels.Value, caller.Subject);
+        var created = CustomRole.Create(clock, Tenant, new NewRole(
+            new RoleDraft(command.Name, command.Description, permissions, levels.Value), basis?.Code, OfficeOf(command, basis), caller.Subject));
         if (!created.IsSuccess)
         {
             return created.Error;
@@ -98,20 +98,20 @@ public sealed class RoleAdministration(
             return refused;
         }
 
-        var stored = await StoredAsync(code, expectedVersion, cancellationToken).ConfigureAwait(false);
-        if (!stored.IsSuccess)
-        {
-            return stored.Error;
-        }
-
-        var role = stored.Value;
-        var changed = role.Change(clock, command.Name, command.Description, permissions, levels.Value, caller.Subject);
+        var draft = new RoleDraft(command.Name, command.Description, permissions, levels.Value);
+        var changed = await ApplyAsync(code, draft, expectedVersion, cancellationToken).ConfigureAwait(false);
         if (!changed.IsSuccess)
         {
             return changed.Error;
         }
 
         return changed.Value ? await SavedAsync(code, roles, cancellationToken).ConfigureAwait(false) : current;
+    }
+
+    private async Task<Result<bool>> ApplyAsync(string code, RoleDraft draft, uint? expectedVersion, CancellationToken cancellationToken)
+    {
+        var stored = await StoredAsync(code, expectedVersion, cancellationToken).ConfigureAwait(false);
+        return stored.IsSuccess ? stored.Value.Change(clock, draft, caller.Subject) : stored.Error;
     }
 
     /// <summary>The permissions asked for, else the basis role's, else none.</summary>
@@ -160,10 +160,10 @@ public sealed class RoleAdministration(
             return refused;
         }
 
-        var change = new LevelChange(code, current, defaults, after, levels.Value);
+        var change = new LevelChange(code, current) { Defaults = defaults, After = after, Levels = levels.Value, ExpectedVersion = expectedVersion };
         var changed = current.IsDefault
-            ? await ChangeDefaultLevelsAsync(change, expectedVersion, cancellationToken).ConfigureAwait(false)
-            : await ChangeCustomLevelsAsync(change, expectedVersion, cancellationToken).ConfigureAwait(false);
+            ? await ChangeDefaultLevelsAsync(change, cancellationToken).ConfigureAwait(false)
+            : await ChangeCustomLevelsAsync(change, cancellationToken).ConfigureAwait(false);
         if (!changed.IsSuccess)
         {
             return changed.Error;
@@ -173,18 +173,26 @@ public sealed class RoleAdministration(
     }
 
     /// <summary>A role's field levels as asked (<c>Levels</c>), as they will be (<c>After</c>), and the catalogue's defaults.</summary>
-    private sealed record LevelChange(
-        string Code, RoleView Current, IReadOnlyDictionary<string, FieldAccess> Defaults, IReadOnlyDictionary<string, FieldAccess> After,
-        IReadOnlyDictionary<string, FieldAccess> Levels);
+    private sealed record LevelChange(string Code, RoleView Current)
+    {
+        public required Dictionary<string, FieldAccess> Defaults { get; init; }
+
+        public required IReadOnlyDictionary<string, FieldAccess> After { get; init; }
+
+        public required IReadOnlyDictionary<string, FieldAccess> Levels { get; init; }
+
+        /// <summary>The version the administrator looked at (<c>If-Match</c>).</summary>
+        public required uint? ExpectedVersion { get; init; }
+    }
 
     /// <summary>
     /// A default role keeps its catalogue levels; only what differs is stored, so a later change of a catalogue default
     /// still applies elsewhere. The stored settings decide the version (none yet is version 0), not the cached list.
     /// </summary>
-    private async Task<Result<bool>> ChangeDefaultLevelsAsync(LevelChange change, uint? expectedVersion, CancellationToken cancellationToken)
+    private async Task<Result<bool>> ChangeDefaultLevelsAsync(LevelChange change, CancellationToken cancellationToken)
     {
         var settings = (await store.DefaultRoleSettingsAsync(cancellationToken).ConfigureAwait(false)).SingleOrDefault(s => s.Role == change.Code);
-        if (!RecordVersions.Matches(settings?.Version ?? 0, expectedVersion))
+        if (!RecordVersions.Matches(settings?.Version ?? 0, change.ExpectedVersion))
         {
             return RecordVersions.Conflict;
         }
@@ -196,19 +204,20 @@ public sealed class RoleAdministration(
         }
 
         var overrides = change.After.Where(f => f.Value != change.Defaults[f.Key]).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
-        return settings.Change(clock, overrides, change.Current.FieldLevels, change.After, caller.Subject);
+        return settings.Change(clock, overrides, new EffectiveLevels(change.Current.FieldLevels, change.After), caller.Subject);
     }
 
     /// <summary>A custom role's levels; the stored row decides the version, as for any change of the role.</summary>
-    private async Task<Result<bool>> ChangeCustomLevelsAsync(LevelChange change, uint? expectedVersion, CancellationToken cancellationToken)
+    private async Task<Result<bool>> ChangeCustomLevelsAsync(LevelChange change, CancellationToken cancellationToken)
     {
-        var role = (await store.CustomRolesAsync(cancellationToken).ConfigureAwait(false)).Single(r => r.Code == change.Code);
-        if (!RecordVersions.Matches(role.Version, expectedVersion))
+        var stored = await StoredAsync(change.Code, change.ExpectedVersion, cancellationToken).ConfigureAwait(false);
+        if (!stored.IsSuccess)
         {
-            return RecordVersions.Conflict;
+            return stored.Error;
         }
 
-        return role.Change(clock, role.Name, role.Description, role.Permissions, change.Levels, caller.Subject);
+        var role = stored.Value;
+        return role.Change(clock, new RoleDraft(role.Name, role.Description, role.Permissions, change.Levels), caller.Subject);
     }
 
     public async Task<Result<bool>> DeleteAsync(string code, CancellationToken cancellationToken, uint? expectedVersion = null)
@@ -248,8 +257,15 @@ public sealed class RoleAdministration(
         return saved;
     }
 
-    private static readonly RoleView Empty = new(string.Empty, false, null, null, null, false, false,
-        new HashSet<string>(), new Dictionary<string, FieldAccess>());
+    private static readonly RoleView Empty = new()
+    {
+        Code = string.Empty,
+        IsDefault = false,
+        Office = false,
+        Privileged = false,
+        Permissions = new HashSet<string>(),
+        FieldLevels = new Dictionary<string, FieldAccess>(),
+    };
 
     private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Roles need a tenant.");
 

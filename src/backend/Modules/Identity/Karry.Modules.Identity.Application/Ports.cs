@@ -36,6 +36,9 @@ public interface IIdentityProvider
     Task EnsureTenantAsync(TenantId tenant, string slug, string name, CancellationToken cancellationToken);
 }
 
+/// <summary>A Karry operator of a local or demo environment, and the password they get.</summary>
+public sealed record DemoOperator(string Email, string FirstName, string LastName, string Password);
+
 /// <summary>
 /// Karry operator accounts for local and demo environments only (<c>seed-demo</c>, refused in production): attribute
 /// <c>platform_role=operator</c>, no tenant, realm role <c>mfa-required</c> (ADR-0029 §5). Kept out of
@@ -44,7 +47,7 @@ public interface IIdentityProvider
 public interface IDemoOperatorAccounts
 {
     /// <summary>Creates the account enabled with this password, or leaves an existing one as it is; returns its subject.</summary>
-    Task<string> EnsureOperatorAsync(string email, string firstName, string lastName, string password, CancellationToken cancellationToken);
+    Task<string> EnsureOperatorAsync(DemoOperator account, CancellationToken cancellationToken);
 }
 
 /// <summary>An invitation to deliver: the link is the only copy of the token (only its hash is stored).</summary>

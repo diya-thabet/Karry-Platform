@@ -332,7 +332,8 @@ internal static class DemoSeed
         var operators = services.GetRequiredService<IDemoOperatorAccounts>();
         foreach (var (email, firstName, lastName) in Operators)
         {
-            await operators.EnsureOperatorAsync(email, firstName, lastName, appSettings["Identity:DemoPassword"] ?? DemoPassword, cancellationToken).ConfigureAwait(false);
+            var account = new DemoOperator(email, firstName, lastName, appSettings["Identity:DemoPassword"] ?? DemoPassword);
+            await operators.EnsureOperatorAsync(account, cancellationToken).ConfigureAwait(false);
             Console.WriteLine($"operator {email}: ready (second factor enrolled at the first sign-in)");
         }
     }

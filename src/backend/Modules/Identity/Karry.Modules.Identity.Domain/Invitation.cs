@@ -28,15 +28,9 @@ public sealed class Invitation : AggregateRoot<InvitationId>, ITenantOwned
 {
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
 
-    private Invitation(InvitationId id, TenantId tenantId, UserId userId, InvitationChannel channel, string tokenHash, DateTimeOffset createdAt)
+    private Invitation(InvitationId id)
         : base(id)
     {
-        TenantId = tenantId;
-        UserId = userId;
-        Channel = channel;
-        TokenHash = tokenHash;
-        CreatedAt = createdAt;
-        ExpiresAt = createdAt + Lifetime;
     }
 
     public TenantId TenantId { get; private set; }
@@ -45,7 +39,7 @@ public sealed class Invitation : AggregateRoot<InvitationId>, ITenantOwned
 
     public InvitationChannel Channel { get; private set; }
 
-    public string TokenHash { get; private set; }
+    public string TokenHash { get; private set; } = null!;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -68,7 +62,17 @@ public sealed class Invitation : AggregateRoot<InvitationId>, ITenantOwned
     internal static (Invitation Invitation, string Token) Issue(TimeProvider clock, TenantId tenant, UserId user, InvitationChannel channel)
     {
         var token = $"{tenant.Value:N}.{Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_')}";
-        return (new Invitation(EntityId.New<InvitationId>(clock), tenant, user, channel, HashToken(token), clock.GetUtcNow()), token);
+        var now = clock.GetUtcNow();
+        var invitation = new Invitation(EntityId.New<InvitationId>(clock))
+        {
+            TenantId = tenant,
+            UserId = user,
+            Channel = channel,
+            TokenHash = HashToken(token),
+            CreatedAt = now,
+            ExpiresAt = now + Lifetime,
+        };
+        return (invitation, token);
     }
 
     internal void Revoke(TimeProvider clock) => RevokedAt ??= clock.GetUtcNow();
