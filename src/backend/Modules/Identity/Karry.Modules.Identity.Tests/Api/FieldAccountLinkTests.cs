@@ -5,6 +5,7 @@ using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Identity.Domain;
 using Karry.SharedKernel.Tenancy;
+using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -28,16 +29,16 @@ public sealed class FieldAccountLinkTests(IdentityHost host) : IClassFixture<Ide
         var tenant = await api.TenantAsync();
         var admin = await api.MemberAsync(tenant, host.Clock.GetUtcNow(), (Roles.TenantAdmin, null));
         var subject = $"ctl-{Guid.NewGuid():N}";
-        var controller = await api.InsertAsync(tenant, "Office", [(Roles.Controller, null)], subject, employeeId: null);
+        var controller = await api.InsertAsync(tenant, Person.Office(subject, (Roles.Controller, null)));
         var field = await api.FieldUserAsync(tenant, (Roles.Operator, null));
 
-        (await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{controller}/field-account", admin, new { fieldUserId = field })).StatusCode
+        (await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{controller}/field-account", new { fieldUserId = field }) with { Token = admin })).StatusCode
             .Should().Be(HttpStatusCode.NoContent);
         (await FieldAccountOfAsync(tenant, subject)).Should().Be(field);
-        (await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{controller}/field-account", admin, new { fieldUserId = field })).StatusCode
+        (await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{controller}/field-account", new { fieldUserId = field }) with { Token = admin })).StatusCode
             .Should().Be(HttpStatusCode.NoContent, "the same link again changes nothing");
 
-        (await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{controller}/field-account", admin, new { fieldUserId = (Guid?)null })).StatusCode
+        (await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{controller}/field-account", new { fieldUserId = (Guid?)null }) with { Token = admin })).StatusCode
             .Should().Be(HttpStatusCode.NoContent);
         (await FieldAccountOfAsync(tenant, subject)).Should().BeNull();
         (await api.LedgerAsync(tenant)).Where(e => e.Type == "identity.user_field_account_linked.v1").Should().HaveCount(2, "linked, then unlinked; the repeat added nothing");
@@ -49,23 +50,22 @@ public sealed class FieldAccountLinkTests(IdentityHost host) : IClassFixture<Ide
         var tenant = await api.TenantAsync();
         var admin = await api.MemberAsync(tenant, host.Clock.GetUtcNow(), (Roles.TenantAdmin, null));
         var staleAdmin = await api.MemberAsync(tenant, host.Clock.GetUtcNow().AddHours(-2), (Roles.TenantAdmin, null));
-        var first = await api.InsertAsync(tenant, "Office", [(Roles.Controller, null)], $"ctl-{Guid.NewGuid():N}", employeeId: null);
-        var second = await api.InsertAsync(tenant, "Office", [(Roles.Controller, null)], $"ctl-{Guid.NewGuid():N}", employeeId: null);
+        var first = await api.InsertAsync(tenant, Person.Office($"ctl-{Guid.NewGuid():N}", (Roles.Controller, null)));
+        var second = await api.InsertAsync(tenant, Person.Office($"ctl-{Guid.NewGuid():N}", (Roles.Controller, null)));
         var field = await api.FieldUserAsync(tenant, (Roles.Operator, null));
         var unlinked = await api.FieldUserAsync(tenant, (Roles.Operator, null));
-        (await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{first}/field-account", admin, new { fieldUserId = field })).StatusCode
+        (await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{first}/field-account", new { fieldUserId = field }) with { Token = admin })).StatusCode
             .Should().Be(HttpStatusCode.NoContent);
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{second}/field-account", admin, new { fieldUserId = field }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{second}/field-account", new { fieldUserId = field }) with { Token = admin }),
             HttpStatusCode.Conflict, "identity.field_account_linked");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{second}/field-account", admin, new { fieldUserId = first }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{second}/field-account", new { fieldUserId = first }) with { Token = admin }),
             HttpStatusCode.BadRequest, "identity.not_field_user");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{field}/field-account", admin, new { fieldUserId = unlinked }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{field}/field-account", new { fieldUserId = unlinked }) with { Token = admin }),
             HttpStatusCode.UnprocessableEntity, "identity.not_office_user");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{second}/field-account", admin, new { fieldUserId = Guid.CreateVersion7() }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{second}/field-account", new { fieldUserId = Guid.CreateVersion7() }) with { Token = admin }),
             HttpStatusCode.BadRequest, "identity.field_user_not_found");
-        (await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{second}/field-account", staleAdmin,
-            new { fieldUserId = (Guid?)null })).StatusCode.Should().NotBe(HttpStatusCode.NoContent, "the link decides what a controller may approve");
+        (await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{second}/field-account", new { fieldUserId = (Guid?)null }) with { Token = staleAdmin })).StatusCode.Should().NotBe(HttpStatusCode.NoContent, "the link decides what a controller may approve");
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class FieldAccountLinkTests(IdentityHost host) : IClassFixture<Ide
         await RenameAsync(field, "Seeded", "Mem%");
         var pattern = await StatusAsync(reviewer);
         await RenameAsync(field, "Seeded", "Member");
-        (await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{me}/field-account", admin, new { fieldUserId = field })).StatusCode
+        (await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{me}/field-account", new { fieldUserId = field }) with { Token = admin })).StatusCode
             .Should().Be(HttpStatusCode.NoContent);
         var linked = await StatusAsync(reviewer);
 
@@ -96,7 +96,7 @@ public sealed class FieldAccountLinkTests(IdentityHost host) : IClassFixture<Ide
 
     private async Task<(bool Linked, bool Namesake)> StatusAsync(string token)
     {
-        using var response = await api.SendAsync(HttpMethod.Get, "/api/v1/identity/me/field-account", token);
+        using var response = await api.SendAsync(ApiCall.Get("/api/v1/identity/me/field-account") with { Token = token });
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
         return (body.GetProperty("linked").GetBoolean(), body.GetProperty("unlinkedNamesake").GetBoolean());
@@ -104,7 +104,7 @@ public sealed class FieldAccountLinkTests(IdentityHost host) : IClassFixture<Ide
 
     private async Task<Guid> IdOfAsync(string token)
     {
-        using var response = await api.SendAsync(HttpMethod.Get, "/api/v1/identity/me", token);
+        using var response = await api.SendAsync(ApiCall.Get("/api/v1/identity/me") with { Token = token });
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
     }
 

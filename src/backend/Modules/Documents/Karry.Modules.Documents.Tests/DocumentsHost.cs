@@ -169,7 +169,7 @@ public sealed class Field : ISiteDirectory, IShiftEntriesOfShift, IReviewOutcome
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(userIds.ToDictionary(id => id, _ => "Mamadou Diallo"));
 
     Task<AssetSummary?> IAssetDirectory.FindAsync(Guid assetId, CancellationToken cancellationToken) =>
-        Task.FromResult<AssetSummary?>(new AssetSummary(assetId, "PEL-01", "excavator", []));
+        Task.FromResult<AssetSummary?>(new AssetSummary(assetId, "PEL-01", "excavator") { Sites = [] });
 
     public Task<IReadOnlyDictionary<Guid, string>> ImageHashesAsync(IReadOnlyCollection<Guid> envelopeIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(envelopeIds.Where(Images.ContainsKey).ToDictionary(id => id, id => Images[id]));

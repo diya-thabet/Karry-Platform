@@ -42,7 +42,7 @@ public sealed class TestAssets : Karry.Modules.Assets.Contracts.IAssetDirectory
     public Guid Add(Guid site, decimal? tankLitres)
     {
         var id = Guid.CreateVersion7();
-        machines[id] = new Karry.Modules.Assets.Contracts.AssetSummary(id, "PEL-01", "excavator", [new Karry.Modules.Assets.Contracts.AssetSiteAssignment(site, DateTimeOffset.UtcNow.AddYears(-1))]) { FuelTankLitres = tankLitres };
+        machines[id] = new Karry.Modules.Assets.Contracts.AssetSummary(id, "PEL-01", "excavator") { Sites = [new Karry.Modules.Assets.Contracts.AssetSiteAssignment(site, DateTimeOffset.UtcNow.AddYears(-1))], FuelTankLitres = tankLitres };
         return id;
     }
 

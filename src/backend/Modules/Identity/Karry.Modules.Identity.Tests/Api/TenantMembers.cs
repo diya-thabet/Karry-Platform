@@ -1,9 +1,7 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Authorization;
-using Karry.BuildingBlocks.Idempotency;
 using Karry.Testing;
 using Npgsql;
 
@@ -23,7 +21,7 @@ public sealed class TenantMembers(IdentityHost host)
     public async Task<(Guid Id, string Slug)> CompanyAsync()
     {
         var slug = $"az-{Guid.NewGuid():N}"[..20];
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/tenancy/tenants", TestTokens.ForPlatformOperator(), new { slug, name = $"Carrière {slug}" });
+        var response = await SendAsync(ApiCall.Post("/api/v1/tenancy/tenants", new { slug, name = $"Carrière {slug}" }) with { Token = TestTokens.ForPlatformOperator() });
         response.IsSuccessStatusCode.Should().BeTrue(await response.Content.ReadAsStringAsync(Ct));
         return ((await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid(), slug);
     }
@@ -35,7 +33,7 @@ public sealed class TenantMembers(IdentityHost host)
     public async Task<string> MemberAsync(Guid tenant, DateTimeOffset? signedInAt, params (string Role, Guid? Site)[] roles)
     {
         var subject = $"member-{Guid.NewGuid():N}";
-        await InsertAsync(tenant, "Office", roles, subject, employeeId: null);
+        await InsertAsync(tenant, Person.Office(subject, roles));
         return TokenFor(tenant, subject, signedInAt);
     }
 
@@ -43,9 +41,9 @@ public sealed class TenantMembers(IdentityHost host)
     public string Recent(Guid tenant, string subject) => TokenFor(tenant, subject, host.Clock.GetUtcNow());
 
     public Task<Guid> FieldUserAsync(Guid tenant, params (string Role, Guid? Site)[] roles) =>
-        InsertAsync(tenant, "Field", roles, subject: null, employeeId: $"E-{Guid.NewGuid():N}"[..20]);
+        InsertAsync(tenant, Person.Field($"E-{Guid.NewGuid():N}"[..20], roles));
 
-    public async Task<Guid> InsertAsync(Guid tenant, string kind, (string Role, Guid? Site)[] roles, string? subject, string? employeeId)
+    public async Task<Guid> InsertAsync(Guid tenant, Person person)
     {
         var id = Guid.CreateVersion7();
         await using var connection = new NpgsqlConnection(host.Database.Admin);
@@ -57,10 +55,10 @@ public sealed class TenantMembers(IdentityHost host)
             """, connection);
         insert.Parameters.AddWithValue(id);
         insert.Parameters.AddWithValue(tenant);
-        insert.Parameters.AddWithValue(kind);
-        insert.Parameters.AddWithValue((object?)subject ?? DBNull.Value);
-        insert.Parameters.AddWithValue((object?)employeeId ?? DBNull.Value);
-        insert.Parameters.AddWithValue(JsonSerializer.Serialize(roles.Select(r => new { role = r.Role, siteId = r.Site })));
+        insert.Parameters.AddWithValue(person.Kind);
+        insert.Parameters.AddWithValue((object?)person.Subject ?? DBNull.Value);
+        insert.Parameters.AddWithValue((object?)person.EmployeeId ?? DBNull.Value);
+        insert.Parameters.AddWithValue(JsonSerializer.Serialize(person.Roles.Select(r => new { role = r.Role, siteId = r.Site })));
         await insert.ExecuteNonQueryAsync(Ct);
         return id;
     }
@@ -82,40 +80,7 @@ public sealed class TenantMembers(IdentityHost host)
         return events;
     }
 
-    /// <summary>Keycloak ID of the account with this username (e-mail).</summary>
-    public async Task<string> AccountIdAsync(string username)
-    {
-        using var response = await host.Keycloak.AdminAsync(HttpMethod.Get, $"users?username={Uri.EscapeDataString(username)}&exact=true", cancellationToken: Ct);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct))[0].GetProperty("id").GetString()!;
-    }
-
-    public async Task<List<string>> RealmRolesAsync(string accountId)
-    {
-        using var response = await host.Keycloak.AdminAsync(HttpMethod.Get, $"users/{accountId}/role-mappings/realm", cancellationToken: Ct);
-        return [.. (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).EnumerateArray().Select(r => r.GetProperty("name").GetString()!)];
-    }
-
-    public async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? token, object? body = null, IReadOnlyDictionary<string, string>? headers = null)
-    {
-        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
-        foreach (var (name, value) in headers ?? new Dictionary<string, string>())
-        {
-            request.Headers.Add(name, value);
-        }
-
-        if (token is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
-
-        request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        return await host.Client.SendAsync(request, Ct);
-    }
+    public Task<HttpResponseMessage> SendAsync(ApiCall call) => host.Client.SendAsync(call, Ct);
 
     public static async Task<JsonElement> JsonAsync(HttpResponseMessage response, HttpStatusCode status)
     {

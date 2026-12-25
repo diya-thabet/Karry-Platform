@@ -1,14 +1,12 @@
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Karry.BuildingBlocks.Idempotency;
 using Karry.Modules.Assets.Domain;
 using Karry.Testing;
 using QRCoder;
+using static Karry.Modules.Assets.Tests.AssetsCalls;
 
 namespace Karry.Modules.Assets.Tests;
 
@@ -39,16 +37,16 @@ public sealed partial class LabelsApiTests(AssetsHost host) : IClassFixture<Asse
     public async Task A_label_resolves_in_its_company_and_is_not_found_in_another()
     {
         // TC-P1-AST-001
-        var a = await ProvisionAsync();
-        var b = await ProvisionAsync();
-        var asset = await Json(await RegisterAsync(a, await SiteAsync(a, "nord"), "PEL-01"));
+        var a = await host.ProvisionAsync();
+        var b = await host.ProvisionAsync();
+        var asset = await Json(await RegisteredAsync(a, await host.SiteAsync(a, "nord"), "PEL-01"));
         var label = asset.GetProperty("label").GetString()!;
         label.Should().MatchRegex("^KRY1:[A-Z2-7]{26}$").And.NotContain(asset.GetProperty("id").GetString()!);
 
-        var resolved = await SendAsync(HttpMethod.Get, $"/api/v1/assets/labels/{Uri.EscapeDataString(label)}", Admin(a));
+        var resolved = await host.AdminAsync(a, ApiCall.Get($"/api/v1/assets/labels/{Uri.EscapeDataString(label)}"));
         (await Json(resolved)).GetProperty("code").GetString().Should().Be("PEL-01");
 
-        var elsewhere = await SendAsync(HttpMethod.Get, $"/api/v1/assets/labels/{Uri.EscapeDataString(label)}", Admin(b));
+        var elsewhere = await host.AdminAsync(b, ApiCall.Get($"/api/v1/assets/labels/{Uri.EscapeDataString(label)}"));
         elsewhere.StatusCode.Should().Be(HttpStatusCode.NotFound);
         var body = await elsewhere.Content.ReadAsStringAsync(Ct);
         JsonDocument.Parse(body).RootElement.GetProperty("code").GetString().Should().Be("assets.label_unknown");
@@ -56,43 +54,42 @@ public sealed partial class LabelsApiTests(AssetsHost host) : IClassFixture<Asse
 
         foreach (var garbage in new[] { "KRY1:AAAAAAAAAAAAAAAAAAAAAAAAAA", "hello", asset.GetProperty("id").GetString()! })
         {
-            (await SendAsync(HttpMethod.Get, $"/api/v1/assets/labels/{Uri.EscapeDataString(garbage)}", Admin(a))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await host.AdminAsync(a, ApiCall.Get($"/api/v1/assets/labels/{Uri.EscapeDataString(garbage)}"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
     }
 
     [Fact]
     public async Task A_label_of_another_site_is_unknown_to_a_site_role_and_a_reissued_label_stops_resolving()
     {
-        var tenant = await ProvisionAsync();
-        var nord = await SiteAsync(tenant, "nord");
-        var sud = await SiteAsync(tenant, "sud");
-        var onSud = await Json(await RegisterAsync(tenant, sud, "PEL-02"));
+        var tenant = await host.ProvisionAsync();
+        var nord = await host.SiteAsync(tenant, "nord");
+        var sud = await host.SiteAsync(tenant, "sud");
+        var onSud = await Json(await RegisteredAsync(tenant, sud, "PEL-02"));
         host.SiteOf[AssetsHost.Operator] = nord;
         var old = onSud.GetProperty("label").GetString()!;
 
-        (await SendAsync(HttpMethod.Get, $"/api/v1/assets/labels/{old}", TestTokens.ForTenant(tenant, AssetsHost.Operator))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await host.SendAsync(ApiCall.Get($"/api/v1/assets/labels/{old}") with { Token = TestTokens.ForTenant(tenant, AssetsHost.Operator) })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        var reissued = await Json(await SendAsync(HttpMethod.Post, $"/api/v1/assets/{onSud.GetProperty("id").GetGuid()}/label", Admin(tenant)));
+        var reissued = await Json(await host.AdminAsync(tenant, ApiCall.Post($"/api/v1/assets/{onSud.GetProperty("id").GetGuid()}/label")));
         var fresh = reissued.GetProperty("label").GetString()!;
         fresh.Should().NotBe(old);
-        (await SendAsync(HttpMethod.Get, $"/api/v1/assets/labels/{old}", Admin(tenant))).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Get, $"/api/v1/assets/labels/{fresh}", Admin(tenant))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await host.AdminAsync(tenant, ApiCall.Get($"/api/v1/assets/labels/{old}"))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await host.AdminAsync(tenant, ApiCall.Get($"/api/v1/assets/labels/{fresh}"))).StatusCode.Should().Be(HttpStatusCode.OK);
         (await LedgerPayloadsAsync(tenant, "assets.asset_label_reissued.v1")).Should().ContainSingle().Which.Should().NotContainAny(old[5..], fresh[5..]);
     }
 
     [Fact]
     public async Task The_sheet_is_a_pdf_of_24_labels_per_a4_page_with_each_qr_code_and_code()
     {
-        var tenant = await ProvisionAsync();
-        var site = await SiteAsync(tenant, "nord");
+        var tenant = await host.ProvisionAsync();
+        var site = await host.SiteAsync(tenant, "nord");
         var assets = new List<JsonElement>();
         for (var i = 1; i <= 3; i++)
         {
-            assets.Add(await Json(await RegisterAsync(tenant, site, $"PEL-{i:00}", plate: i == 1 ? "123 TU 4567" : null)));
+            assets.Add(await Json(await RegisteredAsync(tenant, site, $"PEL-{i:00}", plate: i == 1 ? "123 TU 4567" : null)));
         }
 
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/assets/labels/sheet", Admin(tenant),
-            new { assetIds = assets.Select(a => a.GetProperty("id").GetGuid()), skip = 22 });
+        var response = await host.AdminAsync(tenant, ApiCall.Post("/api/v1/assets/labels/sheet", new { assetIds = assets.Select(a => a.GetProperty("id").GetGuid()), skip = 22 }));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/pdf");
@@ -106,21 +103,21 @@ public sealed partial class LabelsApiTests(AssetsHost host) : IClassFixture<Asse
     [Fact]
     public async Task A_sheet_is_refused_when_empty_too_long_or_with_an_asset_out_of_reach()
     {
-        var tenant = await ProvisionAsync();
-        var nord = await SiteAsync(tenant, "nord");
-        var sud = await SiteAsync(tenant, "sud");
-        var onNord = (await Json(await RegisterAsync(tenant, nord, "PEL-01"))).GetProperty("id").GetGuid();
-        var onSud = (await Json(await RegisterAsync(tenant, sud, "PEL-02"))).GetProperty("id").GetGuid();
+        var tenant = await host.ProvisionAsync();
+        var nord = await host.SiteAsync(tenant, "nord");
+        var sud = await host.SiteAsync(tenant, "sud");
+        var onNord = (await Json(await RegisteredAsync(tenant, nord, "PEL-01"))).GetProperty("id").GetGuid();
+        var onSud = (await Json(await RegisteredAsync(tenant, sud, "PEL-02"))).GetProperty("id").GetGuid();
         host.SiteOf[AssetsHost.SiteManager] = nord;
 
         foreach (var body in new object[] { new { assetIds = Array.Empty<Guid>() }, new { assetIds = new[] { onNord }, skip = 24 }, new { assetIds = Enumerable.Repeat(onNord, 241) } })
         {
-            (await Error(await SendAsync(HttpMethod.Post, "/api/v1/assets/labels/sheet", Admin(tenant), body))).Should().Be("assets.label_sheet_invalid");
+            (await Error(await host.AdminAsync(tenant, ApiCall.Post("/api/v1/assets/labels/sheet", body)))).Should().Be("assets.label_sheet_invalid");
         }
 
         var manager = TestTokens.ForTenant(tenant, AssetsHost.SiteManager);
-        (await SendAsync(HttpMethod.Post, "/api/v1/assets/labels/sheet", manager, new { assetIds = new[] { onNord, onSud } })).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Post, "/api/v1/assets/labels/sheet", manager, new { assetIds = new[] { onNord } })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await host.SendAsync(ApiCall.Post("/api/v1/assets/labels/sheet", new { assetIds = new[] { onNord, onSud } }) with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await host.SendAsync(ApiCall.Post("/api/v1/assets/labels/sheet", new { assetIds = new[] { onNord } }) with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     private static int RectangleCount(string content) => RectanglePattern().Count(content);
@@ -133,56 +130,8 @@ public sealed partial class LabelsApiTests(AssetsHost host) : IClassFixture<Asse
         return data.ModuleMatrix.Sum(row => Enumerable.Range(0, row.Length).Count(i => row[i] && (i == 0 || !row[i - 1])));
     }
 
-    private static string Admin(Guid tenant) => TestTokens.ForTenant(tenant, "admin-1");
-
-    private Task<HttpResponseMessage> RegisterAsync(Guid tenant, Guid site, string code, string? plate = null) =>
-        SendAsync(HttpMethod.Post, "/api/v1/assets", Admin(tenant), new { code, name = $"Pelle {code}", type = "excavator", plate, siteId = site });
-
-    private async Task<Guid> SiteAsync(Guid tenant, string code)
-    {
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/organization/sites", Admin(tenant), new
-        {
-            code,
-            name = $"Carrière {code}",
-            type = "quarry",
-            address = new { line = "Route de Bizerte km 12", city = "Tunis", region = (string?)null, postalCode = "1000", country = "TN" },
-            location = new { latitude = 36.8045, longitude = 10.0056 },
-            boundary = (object?)null,
-            timeZone = "Africa/Tunis",
-            currency = (string?)null,
-        });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await Json(response)).GetProperty("id").GetGuid();
-    }
-
-    private async Task<Guid> ProvisionAsync()
-    {
-        var slug = $"l-{Guid.NewGuid():N}"[..20];
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/tenancy/tenants", TestTokens.ForPlatformOperator(), new { slug, name = $"Carrière {slug}" });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await Json(response)).GetProperty("id").GetGuid();
-    }
-
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token, object? body = null)
-    {
-        using var request = new HttpRequestMessage(method, path);
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        if (method != HttpMethod.Get)
-        {
-            request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
-        }
-
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return await host.Client.SendAsync(request, Ct);
-    }
-
-    private static async Task<JsonElement> Json(HttpResponseMessage response) => await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
-
-    private static async Task<string?> Error(HttpResponseMessage response) => (await Json(response)).GetProperty("code").GetString();
+    private Task<HttpResponseMessage> RegisteredAsync(Guid tenant, Guid site, string code, string? plate = null) =>
+        host.AdminAsync(tenant, ApiCall.Post("/api/v1/assets", Machine(code, site) with { Plate = plate }));
 
     private async Task<IReadOnlyList<string>> LedgerPayloadsAsync(Guid tenant, string eventType)
     {

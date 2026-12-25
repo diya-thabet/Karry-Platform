@@ -196,7 +196,7 @@ public sealed class ShiftReportContentsTests
             Task.FromResult<IReadOnlyDictionary<Guid, string>>(userIds.Contains(Operator) ? new Dictionary<Guid, string> { [Operator] = "Mamadou Diallo" } : []);
 
         Task<AssetSummary?> IAssetDirectory.FindAsync(Guid assetId, CancellationToken cancellationToken) =>
-            Task.FromResult<AssetSummary?>(assetId == Excavator ? new AssetSummary(Excavator, "PEL-01", "excavator", []) : null);
+            Task.FromResult<AssetSummary?>(assetId == Excavator ? new AssetSummary(Excavator, "PEL-01", "excavator") { Sites = [] } : null);
 
         public Task<IReadOnlyDictionary<Guid, string>> ImageHashesAsync(IReadOnlyCollection<Guid> envelopeIds, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyDictionary<Guid, string>>(Images.Where(i => envelopeIds.Contains(i.Key)).ToDictionary());

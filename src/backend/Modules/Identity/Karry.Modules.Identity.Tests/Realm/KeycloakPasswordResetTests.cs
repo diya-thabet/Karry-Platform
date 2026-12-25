@@ -31,8 +31,8 @@ public sealed partial class KeycloakPasswordResetTests(KeycloakFixture keycloak)
         var (status, body) = await browser.ExchangeAsync(done, Cancel);
         status.Should().Be(HttpStatusCode.OK, body.ToString());
 
-        (await SignInAsync(username, NewPassword)).Code.Should().NotBeNull("the new password works");
-        (await SignInAsync(username, Password)).Code.Should().BeNull("the old one no longer does");
+        (await SignInAsync(new TestUser(username, NewPassword))).Code.Should().NotBeNull("the new password works");
+        (await SignInAsync(new TestUser(username, Password))).Code.Should().BeNull("the old one no longer does");
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed partial class KeycloakPasswordResetTests(KeycloakFixture keycloak)
         KeycloakBrowser.Claims(tokens.GetProperty("access_token").GetString()!).GetProperty("amr").EnumerateArray().Select(v => v.GetString())
             .Should().Contain("otp", "the token says the second factor was used");
 
-        var next = await SignInAsync(username, NewPassword);
+        var next = await SignInAsync(new TestUser(username, NewPassword));
         next.Code.Should().BeNull();
         next.HasInput("otp").Should().BeTrue("the reset kept the authenticator: the next sign-in still asks for it");
     }
@@ -140,10 +140,10 @@ public sealed partial class KeycloakPasswordResetTests(KeycloakFixture keycloak)
     private static string Message(LoginStep page) =>
         WebUtility.HtmlDecode(Regex.Replace(PageMessage().Match(page.Html).Groups[1].Value, "<[^>]+>", string.Empty)).Trim();
 
-    private async Task<LoginStep> SignInAsync(string username, string password)
+    private async Task<LoginStep> SignInAsync(TestUser user)
     {
         using var browser = new KeycloakBrowser(Server);
-        return await browser.LoginAsync(await browser.StartAsync(cancellationToken: Cancel), username, password, Cancel);
+        return await browser.LoginAsync(await browser.StartAsync(cancellationToken: Cancel), user.Username, user.Password, Cancel);
     }
 
     private async Task<string> EnrolTotpAsync(string username)
