@@ -6931,7 +6931,7 @@ export interface components {
             reference: null | string;
             status: null | string;
         };
-        /** @description A page of readings, newest first; the next page starts after `NextCursor` (a reading ID). */
+        /** @description What happened to a meter, as reported: replaced, reset, failed or repaired. */
         MeterEventInput: {
             kind: null | string;
             /** Format: date-time */

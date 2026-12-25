@@ -5,15 +5,46 @@ using Microsoft.EntityFrameworkCore;
 namespace Karry.Modules.Assets.Infrastructure;
 
 /// <summary>A machine as the field app keeps it (<c>@karry/offline</c> <c>AssetRow</c>): <see cref="LabelCode"/> is what its QR label encodes.</summary>
-public sealed record AssetSyncRow(
-    Guid Id, string Code, string Name, string Type, Guid SiteId, string Status, string? Make, string? Model, string? SerialNumber, string? Plate, string LabelCode)
+public sealed record AssetSyncRow
 {
+    public required Guid Id { get; init; }
+
+    public required string Code { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Type { get; init; }
+
+    public required Guid SiteId { get; init; }
+
+    public required string Status { get; init; }
+
+    public required string? Make { get; init; }
+
+    public required string? Model { get; init; }
+
+    public required string? SerialNumber { get; init; }
+
+    public required string? Plate { get; init; }
+
+    public required string LabelCode { get; init; }
+
     /// <summary>The machine's own fuel tank in litres; null when unknown.</summary>
     public decimal? FuelTankLitres { get; init; }
 }
 
-public sealed record MeterSyncRow(Guid Id, Guid AssetId, string Kind, string Unit, string Status)
+public sealed record MeterSyncRow
 {
+    public required Guid Id { get; init; }
+
+    public required Guid AssetId { get; init; }
+
+    public required string Kind { get; init; }
+
+    public required string Unit { get; init; }
+
+    public required string Status { get; init; }
+
     /// <summary>The meter's last reading as the office has it: shown when no shift has read the meter (W-8), never checked against.</summary>
     public OfficeReadingRow? Office { get; init; }
 }
@@ -55,12 +86,29 @@ internal sealed class AssetsSync(AssetsDbContext db) : ISyncSource
         ];
     }
 
-    private static AssetSyncRow Row(Asset a) => new(
-        a.Id.Value, a.Code, a.Name, a.Type, a.SiteId, AssetRules.StatusCode(a.Status), a.Make, a.Model, a.SerialNumber, a.Plate, AssetLabels.Text(a.LabelToken))
-    { FuelTankLitres = a.FuelTankLitres };
-
-    private static MeterSyncRow Row(Meter m) => new(m.Id.Value, m.AssetId.Value, AssetRules.MeterKindCode(m.Kind), MeterRules.UnitCode(m.Kind), MeterRules.StatusCode(m.Status))
+    private static AssetSyncRow Row(Asset a) => new()
     {
+        Id = a.Id.Value,
+        Code = a.Code,
+        Name = a.Name,
+        Type = a.Type,
+        SiteId = a.SiteId,
+        Status = AssetRules.StatusCode(a.Status),
+        Make = a.Make,
+        Model = a.Model,
+        SerialNumber = a.SerialNumber,
+        Plate = a.Plate,
+        LabelCode = AssetLabels.Text(a.LabelToken),
+        FuelTankLitres = a.FuelTankLitres,
+    };
+
+    private static MeterSyncRow Row(Meter m) => new()
+    {
+        Id = m.Id.Value,
+        AssetId = m.AssetId.Value,
+        Kind = AssetRules.MeterKindCode(m.Kind),
+        Unit = MeterRules.UnitCode(m.Kind),
+        Status = MeterRules.StatusCode(m.Status),
         Office = new OfficeReadingRow(m.LastValue.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), m.LastReadAt),
     };
 }

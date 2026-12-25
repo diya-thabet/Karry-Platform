@@ -34,13 +34,9 @@ public sealed class DemoAssetsSeeder(
         caller.Set(
             CallerAccess.From(catalog, [new AccessAssignment(Roles.TenantAdmin, catalog.DefaultPermissionsOf(Roles.TenantAdmin), new Dictionary<string, FieldAccess>())]),
             Actor, signedInAt: null);
-        foreach (var status in new[] { (string?)null, "disposed" })
+        if (await HasMachinesAsync(cancellationToken).ConfigureAwait(false))
         {
-            var found = await assets.SearchAsync(new AssetSearch(null, null, null, status, null, 1), cancellationToken).ConfigureAwait(false);
-            if (found.Value.Items.Count > 0)
-            {
-                return 0;
-            }
+            return 0;
         }
 
         var siteIds = (await sites.ListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(s => s.Code, s => s.Id, StringComparer.Ordinal);
@@ -52,24 +48,44 @@ public sealed class DemoAssetsSeeder(
                 throw new InvalidOperationException($"Demo machine {entry.Asset.Code}: no site {entry.Site}");
             }
 
-            var registered = await assets.RegisterAsync(entry.Asset with { SiteId = siteId }, cancellationToken).ConfigureAwait(false);
-            if (!registered.IsSuccess)
-            {
-                throw new InvalidOperationException($"Demo machine {entry.Asset.Code}: {registered.Error.Code}");
-            }
-
-            var id = registered.Value.Id;
-            foreach (var meter in (await meters.ListAsync(id, cancellationToken).ConfigureAwait(false)).Value)
-            {
-                var worked = entry.Worked.GetValueOrDefault(AssetRules.MeterKindCode(meter.Kind));
-                var read = await meters.RecordAsync(id, meter.Id, new ReadingInput(meter.LastValue + worked, readAt), cancellationToken).ConfigureAwait(false);
-                if (!read.IsSuccess)
-                {
-                    throw new InvalidOperationException($"Demo machine {entry.Asset.Code} reading: {read.Error.Code}");
-                }
-            }
+            await AddAsync(entry, siteId, readAt, cancellationToken).ConfigureAwait(false);
         }
 
         return demo.Count;
+    }
+
+    private async Task<bool> HasMachinesAsync(CancellationToken cancellationToken)
+    {
+        foreach (var status in new[] { (string?)null, "disposed" })
+        {
+            var found = await assets.SearchAsync(new AssetSearch(null, null, null, status, null, 1), cancellationToken).ConfigureAwait(false);
+            if (found.Value.Items.Count > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Registers the machine, then reads each of its meters once.</summary>
+    private async Task AddAsync(DemoAsset entry, Guid siteId, DateTimeOffset readAt, CancellationToken cancellationToken)
+    {
+        var registered = await assets.RegisterAsync(entry.Asset with { SiteId = siteId }, cancellationToken).ConfigureAwait(false);
+        if (!registered.IsSuccess)
+        {
+            throw new InvalidOperationException($"Demo machine {entry.Asset.Code}: {registered.Error.Code}");
+        }
+
+        var id = registered.Value.Id;
+        foreach (var meter in (await meters.ListAsync(id, cancellationToken).ConfigureAwait(false)).Value)
+        {
+            var worked = entry.Worked.GetValueOrDefault(AssetRules.MeterKindCode(meter.Kind));
+            var read = await meters.RecordAsync(id, meter.Id, new ReadingInput(meter.LastValue + worked, readAt), cancellationToken).ConfigureAwait(false);
+            if (!read.IsSuccess)
+            {
+                throw new InvalidOperationException($"Demo machine {entry.Asset.Code} reading: {read.Error.Code}");
+            }
+        }
     }
 }

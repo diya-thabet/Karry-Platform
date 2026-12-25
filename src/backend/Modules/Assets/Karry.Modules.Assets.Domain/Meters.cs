@@ -1,4 +1,3 @@
-using System.Globalization;
 using Karry.SharedKernel.Domain;
 using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Results;
@@ -213,7 +212,7 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
         {
             OccurredAt = at,
         });
-        meter.Append(clock, added.InitialReading, new DateTimeOffset(added.InstalledOn, TimeOnly.MinValue, TimeSpan.Zero), added.Actor);
+        meter.Append(added.InitialReading, new DateTimeOffset(added.InstalledOn, TimeOnly.MinValue, TimeSpan.Zero), new Recorder(clock, added.Actor));
         return meter;
     }
 
@@ -249,7 +248,7 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
             return MeterRules.Decreased(LastValue);
         }
 
-        return Append(clock, value, readAt, actor);
+        return Append(value, readAt, new Recorder(clock, actor));
     }
 
     /// <summary>OK or failed; false when unchanged. Replacement is Phase 2.</summary>
@@ -288,14 +287,15 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
             return problem;
         }
 
+        var by = new Recorder(clock, actor);
         Result<(decimal? Before, decimal? After)> applied = input.Kind switch
         {
-            MeterEventKind.Replaced or MeterEventKind.Reset => Restart(clock, input, actor),
-            MeterEventKind.Failed => Fail(clock, input, actor),
-            MeterEventKind.Repaired => Repair(clock, input, actor),
+            MeterEventKind.Replaced or MeterEventKind.Reset => Restart(input, by),
+            MeterEventKind.Failed => Fail(input, by),
+            MeterEventKind.Repaired => Repair(input, by),
             _ => MeterRules.EventKindInvalid,
         };
-        return applied.IsSuccess ? Recorded(clock, input with { Before = applied.Value.Before, After = applied.Value.After }, actor) : applied.Error;
+        return applied.IsSuccess ? Recorded(input with { Before = applied.Value.Before, After = applied.Value.After }, by) : applied.Error;
     }
 
     /// <summary>The checks of any event, in this order: a meter still in use, the reason, the photos, the time, the values.</summary>
@@ -331,7 +331,7 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
     /// REPLACED or RESET: both values; the value before not below the last reading of a counting meter. The offset moves
     /// by before − after, the value after becomes the last reading, and a failed meter counts again.
     /// </summary>
-    private Result<(decimal? Before, decimal? After)> Restart(TimeProvider clock, MeterEventReport input, string? actor)
+    private Result<(decimal? Before, decimal? After)> Restart(MeterEventReport input, Recorder by)
     {
         if (input.Before is not { } final || input.After is not { } initial)
         {
@@ -344,13 +344,13 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
         }
 
         Offset += final - initial;
-        SetCounting(clock, actor);
-        Append(clock, initial, input.OccurredAt, actor);
+        SetCounting(by);
+        Append(initial, input.OccurredAt, by);
         return (input.Before, input.After);
     }
 
     /// <summary>FAILED: a counting meter, the value shown (if any) not below the last reading; it stops counting.</summary>
-    private Result<(decimal? Before, decimal? After)> Fail(TimeProvider clock, MeterEventReport input, string? actor)
+    private Result<(decimal? Before, decimal? After)> Fail(MeterEventReport input, Recorder by)
     {
         if (Status != MeterStatus.Ok)
         {
@@ -362,12 +362,12 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
             return MeterRules.Decreased(LastValue);
         }
 
-        SetStatus(clock, MeterStatus.Failed, actor);
+        SetStatus(by.Clock, MeterStatus.Failed, by.Actor);
         return (input.Before, (decimal?)null);
     }
 
     /// <summary>REPAIRED: a failed meter and a value after not below the last reading; it counts again from that value.</summary>
-    private Result<(decimal? Before, decimal? After)> Repair(TimeProvider clock, MeterEventReport input, string? actor)
+    private Result<(decimal? Before, decimal? After)> Repair(MeterEventReport input, Recorder by)
     {
         if (Status != MeterStatus.Failed)
         {
@@ -384,17 +384,17 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
             return MeterRules.Decreased(LastValue);
         }
 
-        SetCounting(clock, actor);
-        Append(clock, read, input.OccurredAt, actor);
+        SetCounting(by);
+        Append(read, input.OccurredAt, by);
         return ((decimal?)null, input.After);
     }
 
     /// <summary>The event as recorded (the values it keeps), pending for the store, and raised.</summary>
-    private MeterEvent Recorded(TimeProvider clock, MeterEventReport input, string? actor)
+    private MeterEvent Recorded(MeterEventReport input, Recorder by)
     {
         var recorded = new MeterEvent
         {
-            Id = EntityId.New<MeterId>(clock).Value,
+            Id = EntityId.New<MeterId>(by.Clock).Value,
             TenantId = TenantId,
             MeterId = Id,
             AssetId = AssetId,
@@ -404,158 +404,46 @@ public sealed class Meter : AggregateRoot<MeterId>, ITenantOwned
             ValueAfter = input.After,
             Reason = input.Reason!.Trim(),
             Photos = [.. input.Photos!],
-            RecordedAt = clock.GetUtcNow(),
-            RecordedBy = actor,
+            RecordedAt = by.Clock.GetUtcNow(),
+            RecordedBy = by.Actor,
         };
         pendingEvents.Add(recorded);
         ChangedAt = recorded.RecordedAt;
         Raise(new MeterEventRecorded(
             Id.Value, AssetId.Value, recorded.Id, MeterRules.EventKindCode(input.Kind), input.OccurredAt, input.Before, input.After, recorded.Reason,
-            recorded.Photos, actor)
+            recorded.Photos, by.Actor)
         { OccurredAt = ChangedAt });
         return recorded;
     }
 
-    private void SetCounting(TimeProvider clock, string? actor)
+    /// <summary>Who records, and the clock they record by.</summary>
+    private readonly record struct Recorder(TimeProvider Clock, string? Actor);
+
+    private void SetCounting(Recorder by)
     {
         if (Status == MeterStatus.Failed)
         {
-            SetStatus(clock, MeterStatus.Ok, actor);
+            SetStatus(by.Clock, MeterStatus.Ok, by.Actor);
         }
     }
 
-    private MeterReading Append(TimeProvider clock, decimal value, DateTimeOffset readAt, string? actor)
+    private MeterReading Append(decimal value, DateTimeOffset readAt, Recorder by)
     {
         var reading = new MeterReading
         {
-            Id = EntityId.New<MeterId>(clock).Value,
+            Id = EntityId.New<MeterId>(by.Clock).Value,
             TenantId = TenantId,
             MeterId = Id,
             Value = value,
             ReadAt = readAt,
-            RecordedAt = clock.GetUtcNow(),
-            RecordedBy = actor,
+            RecordedAt = by.Clock.GetUtcNow(),
+            RecordedBy = by.Actor,
         };
         pending.Add(reading);
         LastValue = value;
         LastReadAt = readAt;
         ChangedAt = reading.RecordedAt;
-        Raise(new MeterReadingRecorded(Id.Value, AssetId.Value, reading.Id, value, readAt, actor) { OccurredAt = ChangedAt });
+        Raise(new MeterReadingRecorded(Id.Value, AssetId.Value, reading.Id, value, readAt, by.Actor) { OccurredAt = ChangedAt });
         return reading;
     }
-}
-
-/// <summary>Meter rules (US-P1-AST-03): readings up to 9,999,999.9 with one decimal (tenths of an hour or of a kilometre).</summary>
-public static class MeterRules
-{
-    public const decimal MaxValue = 9_999_999.9m;
-    public const int Decimals = 1;
-
-    /// <summary>A device clock a little ahead of the server is not a reading from the future.</summary>
-    public static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(5);
-
-    public static readonly Error KindInvalid = Error.Validation("assets.meter_kind_invalid", "A meter counts hours or km.");
-
-    public static readonly Error StatusInvalid = Error.Validation("assets.meter_status_invalid", "The status is ok or failed.");
-
-    public static readonly Error ReadInFuture = Error.Validation("assets.reading_in_future", "A reading cannot be dated in the future.");
-
-    public static readonly Error NotCounting = Error.Conflict("assets.meter_not_counting", "This meter is failed or replaced; it takes no reading.");
-
-    public static readonly Error EventOccurredAtMissing = Error.Validation("assets.meter_event_time", "Say when it happened.");
-
-    public static readonly Error NotFailed = Error.Conflict("assets.meter_not_failed", "Only a failed meter is repaired.");
-
-    public static readonly Error EventKindInvalid = Error.Validation("assets.meter_event_invalid", "The event is replaced, reset, failed or repaired.");
-
-    public static readonly Error EventValuesMissing = Error.Validation(
-        "assets.meter_event_values", "Replaced and reset need the value before and after; repaired needs the value read at the repair.");
-
-    public const int MinReason = 10;
-    public const int MaxReason = 500;
-    public const int MaxPhotos = 5;
-
-    public static readonly Error EventReasonInvalid = Error.Validation("assets.meter_event_reason", $"Say why, in {MinReason} to {MaxReason} characters.");
-
-    public static readonly Error EventPhotosInvalid = Error.Validation("assets.meter_event_photos", $"One to {MaxPhotos} different photos, as sha256 references.");
-
-    public static Error? EventReason(string? reason) =>
-        reason?.Trim() is { Length: >= MinReason and <= MaxReason } ? null : EventReasonInvalid;
-
-    public static Error? EventPhotos(IReadOnlyList<string>? photos) =>
-        photos is { Count: >= 1 and <= MaxPhotos } && photos.All(IsPhotoReference) && photos.Distinct(StringComparer.Ordinal).Count() == photos.Count ? null : EventPhotosInvalid;
-
-    /// <summary><c>sha256:</c> and 64 lowercase hex digits, as evidence is named everywhere.</summary>
-    public static bool IsPhotoReference(string? reference) =>
-        reference is { Length: 71 } && reference.StartsWith("sha256:", StringComparison.Ordinal) && reference.AsSpan(7).IndexOfAnyExcept(LowerHex) < 0;
-
-    private static readonly System.Buffers.SearchValues<char> LowerHex = System.Buffers.SearchValues.Create("0123456789abcdef");
-
-    public static Result<MeterEventKind> EventKind(string? kind) => kind switch
-    {
-        "replaced" => MeterEventKind.Replaced,
-        "reset" => MeterEventKind.Reset,
-        "failed" => MeterEventKind.Failed,
-        "repaired" => MeterEventKind.Repaired,
-        _ => EventKindInvalid,
-    };
-
-    public static string EventKindCode(MeterEventKind kind) => kind switch
-    {
-        MeterEventKind.Replaced => "replaced",
-        MeterEventKind.Reset => "reset",
-        MeterEventKind.Failed => "failed",
-        MeterEventKind.Repaired => "repaired",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-    };
-
-    public static readonly Error ReplacementLater = Error.BusinessRule(
-        "assets.meter_replacement_unavailable", "Replacing a meter (a new one with an offset) comes with field operations.");
-
-    public static Error ValueInvalid { get; } = Error.Validation(
-        "assets.reading_invalid", $"A reading is from 0 to {MaxValue.ToString(CultureInfo.InvariantCulture)} with at most {Decimals} decimal.");
-
-    public static Error ReadBeforeLast(DateTimeOffset last) =>
-        Error.Validation("assets.reading_before_last", "A reading cannot be dated before the meter's last reading.").With("lastReadAt", last.ToString("O", CultureInfo.InvariantCulture));
-
-    public static Error Decreased(decimal last) =>
-        Error.Validation("assets.reading_decreased", "A meter never goes back: the reading is below the last one.").With("lastValue", last.ToString(CultureInfo.InvariantCulture));
-
-    public static Error InstalledOnInvalid(DateOnly today) =>
-        Error.Validation("assets.installed_on_invalid", $"The installation date is from {AssetRules.FirstYear}-01-01 to today.")
-            .With("today", today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-
-    /// <summary>The error of an out-of-range value, or null.</summary>
-    public static Error? Value(decimal value) => value < 0m || value > MaxValue || decimal.Round(value, Decimals) != value ? ValueInvalid : null;
-
-    public static Result<MeterKind> Kind(string? kind) => kind switch
-    {
-        "hours" => MeterKind.Hours,
-        "km" => MeterKind.Km,
-        _ => KindInvalid,
-    };
-
-    public static Result<MeterStatus> Status(string? status) => status switch
-    {
-        "ok" => MeterStatus.Ok,
-        "failed" => MeterStatus.Failed,
-        "replaced" => MeterStatus.Replaced,
-        _ => StatusInvalid,
-    };
-
-    public static string StatusCode(MeterStatus status) => status switch
-    {
-        MeterStatus.Ok => "ok",
-        MeterStatus.Failed => "failed",
-        MeterStatus.Replaced => "replaced",
-        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
-    };
-
-    /// <summary>The unit a meter of this kind counts in (units engine codes).</summary>
-    public static string UnitCode(MeterKind kind) => kind switch
-    {
-        MeterKind.Hours => "h",
-        MeterKind.Km => "km",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-    };
 }

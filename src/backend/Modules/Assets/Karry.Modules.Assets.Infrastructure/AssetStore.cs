@@ -56,16 +56,7 @@ internal sealed class AssetStore(AssetsDbContext db) : IAssetStore
             db.Assets.Add(asset);
         }
 
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            return true;
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            db.ChangeTracker.Clear();
-            return false;
-        }
+        return await TrySaveAllAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<Asset>> FindByCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>

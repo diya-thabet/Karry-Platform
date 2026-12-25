@@ -363,26 +363,26 @@ public sealed class AssetsModule : IModule
     }
 
     private static async Task<Results<Created<MeterEventResponse>, ProblemHttpResult>> RecordMeterEventAsync(
-        Guid assetId, Guid meterId, MeterEventInput request, [AsParameters] MeterCall call)
+        Guid assetId, Guid meterId, MeterEventInput request, [AsParameters] MeterEventCall call)
     {
-        var result = await call.Meters.RecordEventAsync(new AssetId(assetId), new MeterId(meterId), request, call.CancellationToken).ConfigureAwait(false);
+        var result = await call.Events.RecordEventAsync(new AssetId(assetId), new MeterId(meterId), request, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess
             ? TypedResults.Created($"/api/v1/assets/{assetId}/meters/{meterId}/events", MeterEventResponse.From(result.Value))
             : result.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<MeterEvidenceResponse>, ProblemHttpResult>> UploadMeterEvidenceAsync(
-        Guid assetId, Guid meterId, HttpRequest request, [AsParameters] MeterCall call)
+        Guid assetId, Guid meterId, HttpRequest request, [AsParameters] MeterEventCall call)
     {
         var content = await ReadLimitedAsync(request, call.CancellationToken).ConfigureAwait(false);
-        var result = await call.Meters.UploadEvidenceAsync(new AssetId(assetId), new MeterId(meterId), content, call.CancellationToken).ConfigureAwait(false);
+        var result = await call.Events.UploadEvidenceAsync(new AssetId(assetId), new MeterId(meterId), content, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(new MeterEvidenceResponse(result.Value)) : result.Error.ToProblem();
     }
 
     private static async Task<IResult> MeterEvidenceAsync(Guid assetId, Guid meterId, string sha256, [AsParameters] MeterFileCall call)
     {
-        var (meters, context, cancellationToken) = call;
-        var result = await meters.EvidenceAsync(new AssetId(assetId), new MeterId(meterId), sha256, cancellationToken).ConfigureAwait(false);
+        var (events, context, cancellationToken) = call;
+        var result = await events.EvidenceAsync(new AssetId(assetId), new MeterId(meterId), sha256, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
@@ -396,9 +396,9 @@ public sealed class AssetsModule : IModule
     }
 
     private static async Task<Results<Ok<MeterEventListResponse>, ProblemHttpResult>> ListMeterEventsAsync(
-        Guid assetId, Guid meterId, [FromServices] MeterOperations meters, CancellationToken cancellationToken)
+        Guid assetId, Guid meterId, [FromServices] MeterEventOperations events, CancellationToken cancellationToken)
     {
-        var result = await meters.EventsAsync(new AssetId(assetId), new MeterId(meterId), cancellationToken).ConfigureAwait(false);
+        var result = await events.EventsAsync(new AssetId(assetId), new MeterId(meterId), cancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(new MeterEventListResponse([.. result.Value.Select(MeterEventResponse.From)])) : result.Error.ToProblem();
     }
 
@@ -436,8 +436,11 @@ internal readonly record struct PhotoCall(
 /// <summary>What the host gives a meter handler: the meter operations and the request's cancellation.</summary>
 internal readonly record struct MeterCall([property: FromServices] MeterOperations Meters, CancellationToken CancellationToken);
 
-/// <summary>What the host gives a meter file handler: the meter operations, the context (its response headers), the cancellation.</summary>
-internal readonly record struct MeterFileCall([property: FromServices] MeterOperations Meters, HttpContext Context, CancellationToken CancellationToken);
+/// <summary>What the host gives a handler of meter events: their operations and the request's cancellation.</summary>
+internal readonly record struct MeterEventCall([property: FromServices] MeterEventOperations Events, CancellationToken CancellationToken);
+
+/// <summary>What the host gives a handler of a meter event's photo: the operations, the context (its response headers), the cancellation.</summary>
+internal readonly record struct MeterFileCall([property: FromServices] MeterEventOperations Events, HttpContext Context, CancellationToken CancellationToken);
 
 /// <summary>The register's search, as the query string names it (all optional).</summary>
 internal readonly record struct AssetSearchQuery(

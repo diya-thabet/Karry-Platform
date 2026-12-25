@@ -16,9 +16,7 @@ internal sealed class MeterStore(AssetsDbContext db) : IMeterStore
     {
         ArgumentNullException.ThrowIfNull(meter);
         db.Meters.Add(meter);
-        db.MeterReadings.AddRange(meter.PendingReadings);
-        db.MeterEvents.AddRange(meter.PendingEvents);
-        meter.ClearPendingReadings();
+        Stage(meter);
     }
 
     public async Task<IReadOnlyList<Meter>> ForAssetsAsync(IReadOnlyCollection<AssetId> assets, CancellationToken cancellationToken) =>
@@ -35,9 +33,7 @@ internal sealed class MeterStore(AssetsDbContext db) : IMeterStore
     public async Task<bool> TrySaveAsync(Meter meter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(meter);
-        db.MeterReadings.AddRange(meter.PendingReadings);
-        db.MeterEvents.AddRange(meter.PendingEvents);
-        meter.ClearPendingReadings();
+        Stage(meter);
         try
         {
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -56,11 +52,15 @@ internal sealed class MeterStore(AssetsDbContext db) : IMeterStore
     public async Task<IReadOnlyList<MeterReading>> ReadingsAsync(MeterId meter, Guid? after, int take, CancellationToken cancellationToken)
     {
         var readings = db.MeterReadings.AsNoTracking().Where(r => r.MeterId == meter);
-        if (after is { } cursor && await db.MeterReadings.AsNoTracking().Where(r => r.Id == cursor && r.MeterId == meter).Select(r => (DateTimeOffset?)r.ReadAt).SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false) is { } readAt)
+        if (after is { } cursor && await ReadAtAsync(readings, cursor, cancellationToken).ConfigureAwait(false) is { } readAt)
         {
             readings = readings.Where(r => r.ReadAt < readAt || (r.ReadAt == readAt && r.Id.CompareTo(cursor) < 0));
         }
 
         return await readings.OrderByDescending(r => r.ReadAt).ThenByDescending(r => r.Id).Take(take).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>When the reading a page starts after was read; null when it is not one of these.</summary>
+    private static Task<DateTimeOffset?> ReadAtAsync(IQueryable<MeterReading> readings, Guid cursor, CancellationToken cancellationToken) =>
+        readings.Where(r => r.Id == cursor).Select(r => (DateTimeOffset?)r.ReadAt).SingleOrDefaultAsync(cancellationToken);
 }
