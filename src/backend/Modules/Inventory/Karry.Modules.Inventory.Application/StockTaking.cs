@@ -71,7 +71,7 @@ public sealed class StockTaking(IStockStore stock, IStockItemStore items, BinPos
             return StockBalance.NotEnough;
         }
 
-        if (balance.Currency != terms.Currency)
+        if (!balance.TakesCurrency(terms.Currency))
         {
             return StockBalance.CurrencyChanged;
         }

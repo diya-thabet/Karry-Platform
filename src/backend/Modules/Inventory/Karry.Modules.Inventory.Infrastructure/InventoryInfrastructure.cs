@@ -3,6 +3,8 @@ using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Inventory.Application;
+using Karry.Modules.Organization.Contracts;
+using Karry.Modules.Tenancy.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -31,6 +33,8 @@ public static class InventoryInfrastructure
         services.AddScoped<IBinStore, BinStore>();
         services.AddScoped<BinPosting>();
         services.AddScoped<BinRegister>();
+        services.AddScoped<BinShifting>();
+        services.AddScoped<BinMoving>();
         services.AddScoped<StockPutting>();
         services.AddScoped<ReceiptPoster>();
         services.AddScoped<StockReturning>();
@@ -56,6 +60,8 @@ public static class InventoryInfrastructure
         services.AddScoped<BuildingBlocks.Outbox.IDomainEventSubscriber<Domain.StockReturned>, StockIssueFanOut>();
         services.AddScoped<Contracts.IIssuedPieces, IssuedPieces>();
         services.AddScoped<IStockAudit, StockAudit>();
+        services.AddScoped<ISiteCurrencyUse, StockCurrencyUse>();
+        services.AddScoped<ICompanyCurrencyUse, StockCurrencyUse>();
         services.AddSingleton<StockLedgerCheck>();
         services.AddScoped<IssuedCostCheck>();
         services.AddScoped<OpeningBalances>();

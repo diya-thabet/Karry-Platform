@@ -38,6 +38,15 @@ internal sealed class SiteLimitGuard(IEnumerable<IUsageSource> sources, ITenantC
     }
 }
 
+/// <summary>Sites that another module (Inventory) says hold something worth money, and in which currency.</summary>
+public sealed class ValuedSites : Contracts.ISiteCurrencyUse
+{
+    public ConcurrentDictionary<Guid, string> CurrencyOf { get; } = new();
+
+    public Task<bool> IsValuedInAnotherAsync(Guid siteId, string currency, CancellationToken cancellationToken) =>
+        Task.FromResult(CurrencyOf.TryGetValue(siteId, out var held) && held != currency);
+}
+
 /// <summary>
 /// Tenancy, Organization, Trust and Imports (the Excel import of sites) behind the real pipeline, on PostgreSQL (with PostGIS) and the real roles. Every
 /// caller is a Tenant Admin except the subjects in <see cref="Roles"/>, who hold the site in <see cref="SiteOf"/>.
@@ -66,6 +75,8 @@ public sealed class OrganizationHost : IAsyncLifetime
 
     public SiteLimits Limits { get; } = new();
 
+    public ValuedSites Valued { get; } = new();
+
     public KarryDatabase Database { get; private set; } = null!;
 
     public HttpClient Client { get; private set; } = null!;
@@ -91,6 +102,7 @@ public sealed class OrganizationHost : IAsyncLifetime
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new OrganizationModule(), new Trust.Api.TrustModule(), new Imports.Api.ImportsModule()]);
         builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, Roles, SiteOf, new Dictionary<string, string> { [ManagerAndExecutive] = DefaultRoles.Executive });
         builder.Services.AddSingleton(Limits);
+        builder.Services.AddSingleton<Contracts.ISiteCurrencyUse>(Valued);
         builder.Services.AddScoped<ILimitGuard, SiteLimitGuard>();
         app = builder.Build();
         app.UseKarryApiConventions();

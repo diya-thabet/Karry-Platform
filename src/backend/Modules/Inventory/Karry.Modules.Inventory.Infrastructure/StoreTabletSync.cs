@@ -97,15 +97,30 @@ internal sealed class StoreTabletSync(InventoryDbContext db) : ISyncSource
 
     private async Task<SyncDelta> StockAsync(WarehouseId[] stores, DateTimeOffset? since, CancellationToken cancellationToken)
     {
-        // Every movement leaves an entry, so what has none since then has not changed.
+        // Every movement leaves an entry, but for one between bins: what has neither since then has not changed.
+        var rebinned = await RebinnedAsync(stores, since, cancellationToken).ConfigureAwait(false);
         var balances = await db.Balances.AsNoTracking()
             .Where(balance => stores.Contains(balance.WarehouseId))
-            .Where(balance => since == null || db.Entries.Any(entry => entry.WarehouseId == balance.WarehouseId && entry.ItemId == balance.ItemId && entry.PostedAt >= since))
+            .Where(balance => since == null || rebinned.Contains(balance.ItemId) || db.Entries.Any(entry => entry.WarehouseId == balance.WarehouseId && entry.ItemId == balance.ItemId && entry.PostedAt >= since))
             .OrderBy(balance => balance.Id)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         var held = balances.Where(balance => balance.Quantity > 0).ToList();
         var where = await WhereAsync(stores, [.. held.Select(balance => balance.ItemId).Distinct()], cancellationToken).ConfigureAwait(false);
         return new SyncDelta("stock", [.. held.Select(where.Row)], since is null ? [] : [.. balances.Where(balance => balance.Quantity == 0).Select(balance => balance.Id)]);
+    }
+
+    /// <summary>The items put in another bin since then; a delta sends them again, of every store of the site.</summary>
+    private async Task<StockItemId[]> RebinnedAsync(WarehouseId[] stores, DateTimeOffset? since, CancellationToken cancellationToken)
+    {
+        if (since is null)
+        {
+            return [];
+        }
+
+        var moves = await db.BinMoves.AsNoTracking()
+            .Where(move => stores.Contains(move.WarehouseId) && move.MovedAt >= since)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return [.. moves.SelectMany(move => move.Lines).Select(line => new StockItemId(line.ItemId)).Distinct()];
     }
 
     private async Task<Whereabouts> WhereAsync(WarehouseId[] stores, StockItemId[] items, CancellationToken cancellationToken)

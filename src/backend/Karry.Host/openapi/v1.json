@@ -6937,6 +6937,116 @@
         }
       }
     },
+    "/api/v1/inventory/warehouses/{warehouseId}/bin-moves": {
+      "get": {
+        "tags": [
+          "BinMoveEndpoints"
+        ],
+        "operationId": "ListBinMoves",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinMoveListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "BinMoveEndpoints"
+        ],
+        "operationId": "MoveBetweenBins",
+        "parameters": [
+          {
+            "name": "warehouseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BinMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BinMoveResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inventory/warehouses/{warehouseId}/issues": {
       "get": {
         "tags": [
@@ -21955,6 +22065,182 @@
             }
           }
         }
+      },
+      "BinMoveLine": {
+        "required": [
+          "itemId",
+          "itemCode",
+          "quantity",
+          "unit",
+          "toBinId",
+          "toBin"
+        ],
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "itemCode": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serials": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fromBinId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Null when it was not in a bin yet.",
+            "format": "uuid"
+          },
+          "fromBin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toBinId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toBin": {
+            "type": "string"
+          }
+        },
+        "description": "A line as it was moved, with the codes the bins had."
+      },
+      "BinMoveLineInput": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "description": "In the item's base unit; for an item followed by serial number, how many are named.",
+            "format": "double"
+          },
+          "fromBinId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bin it is in; null for stock that was never placed (it came before the store had bins).",
+            "format": "uuid"
+          },
+          "toBinId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "lot": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "For an item followed by lot."
+          },
+          "serials": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "For an item followed by serial number: the pieces, one number each."
+          }
+        },
+        "description": "What is moved, as a person gives it: how many of an item, from where to which bin."
+      },
+      "BinMoveListResponse": {
+        "required": [
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BinMoveResponse"
+            }
+          }
+        }
+      },
+      "BinMoveRequest": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/BinMoveLineInput"
+            }
+          }
+        },
+        "description": "What is asked when stock is put in other bins."
+      },
+      "BinMoveResponse": {
+        "required": [
+          "id",
+          "lines",
+          "movedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BinMoveLine"
+            }
+          },
+          "movedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "movedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What was put where, by whom."
       },
       "BinResponse": {
         "required": [
@@ -38119,6 +38405,9 @@
     },
     {
       "name": "BinEndpoints"
+    },
+    {
+      "name": "BinMoveEndpoints"
     },
     {
       "name": "IssueEndpoints"

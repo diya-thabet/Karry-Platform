@@ -91,6 +91,21 @@ public sealed class SiteImportsTests(OrganizationHost host) : IClassFixture<Orga
     }
 
     [Fact]
+    [Trait("Story", "US-P5-INV-09")]
+    public async Task A_file_does_not_change_the_currency_of_a_site_whose_stores_hold_stock()
+    {
+        var tenant = await ProvisionAsync(); // a new company uses EUR
+        var valued = await CreateWithBoundaryAsync(tenant, "CAR-NORD");
+        await CreateWithBoundaryAsync(tenant, "CAR-SUD");
+        host.Valued.CurrencyOf[valued] = "EUR";
+
+        var refused = await Imports.ImportAsync(tenant, "sites", Workbook(Site("CAR-NORD") with { Currency = "TND" }, Site("CAR-SUD") with { Currency = "TND" }), Ct);
+
+        (await Imports.IssuesAsync(tenant, refused, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "L2", "organization.site_currency_in_use"));
+        (await Imports.ImportAndCommitAsync(tenant, "sites", Workbook(Site("CAR-NORD") with { Currency = "EUR" }), Ct)).GetProperty("updated").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
     public async Task The_site_limit_counts_every_site_the_file_would_create()
     {
         var tenant = await ProvisionAsync();

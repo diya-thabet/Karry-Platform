@@ -69,7 +69,7 @@ arrives can differ from what left, and each side signs where there may be no net
 13. **The nightly check** adds: for each transfer line, what was dispatched equals what was received, plus what is on the
     road or in discrepancy, plus what was settled, for quantity and value.
 14. **Two carried items are settled beside transfers, not as transfers.**
-    - Moving stock between bins, and placing stock that has no bin (C-50), changes no value and needs no plan feature.
+    - Moving stock between bins, and placing stock that has no bin (C-50), changes no value and needs no plan feature. It is its own append-only document (`bin_moves`) and writes no ledger entry: neither the quantity a store holds nor its value changes, so the balance still equals the sum of the ledger. Store tablets are told of it from the document, since their downloads otherwise follow the ledger.
     - The currency of a site or company cannot change while its stores hold stock or have goods on the road (C-46).
       Organization and Tenancy define the question in their contracts and Inventory answers it, since Inventory already
       depends on them.

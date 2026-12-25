@@ -82,6 +82,7 @@ export const eventTypes = [
   "integrity.rule_settings_changed.v1",
   "inventory.bin_added.v1",
   "inventory.bin_archived.v1",
+  "inventory.bin_move_posted.v1",
   "inventory.goods_received.v1",
   "inventory.item_archived.v1",
   "inventory.item_changed.v1",

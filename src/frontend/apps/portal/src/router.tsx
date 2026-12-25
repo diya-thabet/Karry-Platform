@@ -30,6 +30,7 @@ import { ReceivePage } from "./stock/ReceivePage";
 import { StorePage } from "./stock/StorePage";
 import { StoreStockPage } from "./stock/StoreStockPage";
 import { StoresPage } from "./stock/StoresPage";
+import { BinMovesPage } from "./stock/BinMovesPage";
 import { DeliveriesPage } from "./stock/DeliveriesPage";
 import { TransferNewPage } from "./stock/TransferNewPage";
 import { TransferPage } from "./stock/TransferPage";
@@ -282,6 +283,14 @@ const adjustments = createRoute({
     return <AdjustmentsPage key={storeId} storeId={storeId} />;
   },
 });
+const binMoves = createRoute({
+  getParentRoute: () => company,
+  path: "/stock/stores/$storeId/bin-moves",
+  component: function BinMoves() {
+    const { storeId } = binMoves.useParams();
+    return <BinMovesPage key={storeId} storeId={storeId} />;
+  },
+});
 const wornParts = createRoute({
   getParentRoute: () => company,
   path: "/stock/stores/$storeId/worn-parts",
@@ -420,7 +429,7 @@ export function createPortalRouter(history?: RouterHistory, context: PortalConte
   return createRouter({
     routeTree: root.addChildren([
       company.addChildren([
-        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, stores, newStore, oneStore, storeStock, receive, openings, issues, issue, transfers, newTransfer, oneTransfer, signedDeliveries, unposted, adjustments, wornParts, items, newItem, oneItem, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, alerts, overview, stops, workOrders, newWorkOrder, workOrder, servicePlans, newServicePlan, servicePlan, library, newPart, knownPart,
+        home, ...routes, audit, review, reports, board, entryHistory, notifications, settings, roles, newRole, role, users, plan, imports, tablets, support, companySettings, integrityRules, reviewPolicies, noticeRules, phoneMessages, dataExport, help, materials, newMaterial, material, stores, newStore, oneStore, storeStock, receive, openings, issues, issue, transfers, newTransfer, oneTransfer, signedDeliveries, unposted, binMoves, adjustments, wornParts, items, newItem, oneItem, customers, newCustomer, customer, products, newProduct, product, priceLists, trucks, numbering, weighbridgeTickets, weighbridgeTicket, weighbridgeReversals, salesOrders, newTruck, truck, haulers, fuelStorages, fuelStorage, checklists, newChecklist, checklist, sites, newSite, site, assets, holds, integrityFlags, integrityDashboard, integrityCases, integrityCase, fuelDashboard, newAsset, asset, maintenance, alerts, overview, stops, workOrders, newWorkOrder, workOrder, servicePlans, newServicePlan, servicePlan, library, newPart, knownPart,
       ]),
       operatorArea.addChildren([companies, operatorRoi, operatorCompany]),
     ]),

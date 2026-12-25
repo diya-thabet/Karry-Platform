@@ -73,6 +73,24 @@ public sealed class StoreTabletSyncTests(InventoryHost host) : IClassFixture<Inv
     }
 
     [Fact]
+    public async Task A_later_pull_brings_what_was_put_in_another_bin_though_no_quantity_moved()
+    {
+        var store = await StoreDriver.StartAsync(host);
+        var item = await store.ItemAsync("FILTRE");
+        var still = await store.ItemAsync("COURROIE");
+        await store.ReceiveAsync(new { itemId = item, quantity = 5, unitPrice = 3 }, new { itemId = still, quantity = 5, unitPrice = 3 });
+        var bin = (await store.PostAsync(new($"warehouses/{store.Store}/bins"), new { code = "A-01" })).Id;
+        var since = DateTimeOffset.UtcNow;
+        _ = (await store.PostAsync(new($"warehouses/{store.Store}/bin-moves"), new { lines = new[] { new { itemId = item, quantity = 2, toBinId = bin } } })).Id;
+
+        var stock = (await PulledAsync(store.Company, store.Site, since))["stock"];
+
+        var held = stock.Upserts.Cast<StockSyncRow>().Should().ContainSingle().Which;
+        (held.ItemId, held.Quantity).Should().Be((item, "5"));
+        held.Placed.Should().Equal(new PlacedSyncRow(bin, null, "2"));
+    }
+
+    [Fact]
     public async Task An_archived_store_leaves_the_tablet_and_a_restored_one_is_not_empty()
     {
         var store = await StoreDriver.StartAsync(host);

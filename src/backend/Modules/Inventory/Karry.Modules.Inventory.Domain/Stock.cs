@@ -85,10 +85,24 @@ public sealed class StockBalance : ITenantOwned
         return taken;
     }
 
+    /// <summary>
+    /// Whether the balance is in <paramref name="currency"/>. One worth nothing (empty, or worn parts at no value) takes it:
+    /// nothing is the same in every currency, and a site may change its own once its stores hold no value (ADR-0060 §14).
+    /// </summary>
+    public bool TakesCurrency(string currency)
+    {
+        if (Value == 0)
+        {
+            Currency = currency;
+        }
+
+        return Currency == currency;
+    }
+
     public Result<bool> Receive(StockAmount amount)
     {
         ArgumentNullException.ThrowIfNull(amount);
-        if (amount.Currency != Currency)
+        if (!TakesCurrency(amount.Currency))
         {
             return CurrencyChanged;
         }
@@ -296,4 +310,7 @@ public sealed class StockSerial : ITenantOwned
         ArgumentNullException.ThrowIfNull(store);
         return new() { Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = store.TenantId, WarehouseId = place.WarehouseId, ItemId = place.ItemId, Serial = piece.Serial, BinId = piece.Bin };
     }
+
+    /// <summary>The piece lies in another bin of its store now.</summary>
+    public void PutIn(BinId bin) => BinId = bin.Value;
 }

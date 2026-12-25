@@ -52,6 +52,7 @@ export const recordTypes = [
   "signed_delivery",
   "opening_balance",
   "bin",
+  "bin_move",
   "stock_item",
   "subscription",
   "support_consent",
