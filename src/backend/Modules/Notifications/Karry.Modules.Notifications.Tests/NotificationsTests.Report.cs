@@ -15,15 +15,15 @@ public sealed partial class NotificationsTests
     [Trait("Story", "US-P3-INT-02")]
     public async Task The_monthly_report_is_announced_and_emailed_once_to_executives_and_administrators()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (executive, admin, manager) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("executive", null)] = [executive];
         host.People.Holders[("tenant-admin", null)] = [admin];
         host.People.Holders[("site-manager", null)] = [manager];
         var notice = new Notice(Guid.CreateVersion7(), NoticeTypes.MonthlyReport, new Dictionary<string, string> { ["month"] = "2026-11", ["savedLitres"] = "45.0" }, "/reports", null);
 
-        await PublishAsync(tenant, notice);
-        await PublishAsync(tenant, notice);
+        await host.PublishAsync(tenant, notice);
+        await host.PublishAsync(tenant, notice);
         // The people are shared by the class: nobody else's notices may reach these.
         foreach (var role in new[] { "executive", "tenant-admin", "site-manager" })
         {

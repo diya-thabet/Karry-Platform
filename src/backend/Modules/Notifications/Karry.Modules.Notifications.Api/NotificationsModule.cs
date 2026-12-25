@@ -167,9 +167,9 @@ public sealed class NotificationsModule : IModule
 
     /// <summary>Turns one of the caller's channels on or off for a notice type; the in-app centre is always on.</summary>
     private static async Task<Results<Ok<IReadOnlyList<NoticePreferenceResponse>>, ProblemHttpResult>> SetMyPreferenceAsync(
-        string noticeType, string channel, SwitchRequest request, [FromServices] NoticeSettings settings, CancellationToken cancellationToken)
+        [AsParameters] PreferenceCall call, SwitchRequest request)
     {
-        var result = await settings.SetMineAsync(noticeType, channel, request.Enabled, cancellationToken).ConfigureAwait(false);
+        var result = await call.Settings.SetMineAsync(call.NoticeType, call.Channel, request.Enabled, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(NoticePreferenceResponse.From(result.Value)) : result.Error.ToProblem();
     }
 
@@ -193,19 +193,18 @@ public sealed class NotificationsModule : IModule
     /// all. The page carries an <c>ETag</c>: with <c>If-None-Match</c> an unchanged page is a 304 (the apps poll).
     /// </summary>
     private static async Task<Results<Ok<NotificationListResponse>, StatusCodeHttpResult, ProblemHttpResult>> MineAsync(
-        bool? unread, int? limit, [FromHeader(Name = "If-None-Match")] string? ifNoneMatch, HttpResponse response,
-        [FromServices] NotificationReading notifications, CancellationToken cancellationToken)
+        [AsParameters] MyNoticesCall call)
     {
-        var result = await notifications.MineAsync(unread ?? false, limit, cancellationToken).ConfigureAwait(false);
+        var result = await call.Notifications.MineAsync(call.Unread ?? false, call.Limit, call.CancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
         var tag = PageTag(result.Value);
-        response.Headers.ETag = tag;
-        response.Headers.CacheControl = "private, no-cache";
-        return string.Equals(ifNoneMatch, tag, StringComparison.Ordinal)
+        call.Response.Headers.ETag = tag;
+        call.Response.Headers.CacheControl = "private, no-cache";
+        return string.Equals(call.IfNoneMatch, tag, StringComparison.Ordinal)
             ? TypedResults.StatusCode(StatusCodes.Status304NotModified)
             : TypedResults.Ok(new NotificationListResponse([.. result.Value.Items.Select(NotificationResponse.From)], result.Value.Unread));
     }

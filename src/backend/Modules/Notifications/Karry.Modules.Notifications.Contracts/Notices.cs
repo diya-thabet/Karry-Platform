@@ -54,16 +54,11 @@ public static class NoticeTypes
 /// <summary>
 /// A notice from another module (ADR-0039 §1): the event it comes from (each person gets it once), its type, the values
 /// its words name (never a finished sentence: each reader reads it in their own language, and only what their role may
-/// see), where it opens, its site, and the person it is about when the audience is that person.
+/// see), where it opens and its site. <c>Person</c>: who it is for when the rule says so (the operator of a rejected
+/// entry); <c>Role</c>: the role it goes to when the event names it (the escalation role of a review policy).
 /// </summary>
-public sealed record Notice(Guid SourceEventId, string Type, IReadOnlyDictionary<string, string> Parameters, string Link, Guid? SiteId)
-{
-    /// <summary>The person a notice is for when the rule says so (the operator of a rejected entry).</summary>
-    public Guid? Person { get; init; }
-
-    /// <summary>The role a notice goes to when the event names it (the escalation role of a review policy).</summary>
-    public string? Role { get; init; }
-}
+public sealed record Notice(
+    Guid SourceEventId, string Type, IReadOnlyDictionary<string, string> Parameters, string Link, Guid? SiteId, Guid? Person = null, string? Role = null);
 
 /// <summary>
 /// How a module hands over a notice (ADR-0039 §1), in the transaction of the outbox dispatch that carries its event,

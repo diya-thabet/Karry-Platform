@@ -17,6 +17,16 @@ public enum PushOwner
     Device = 2,
 }
 
+/// <summary>Who a subscription is for: a person (no site) or a tablet and its site.</summary>
+public sealed record PushSubscriber(PushOwner Owner, Guid Id, Guid? SiteId)
+{
+    public bool Owns(PushSubscription subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        return (subscription.Owner, subscription.OwnerId, subscription.SiteId) == (Owner, Id, SiteId);
+    }
+}
+
 /// <summary>
 /// A browser's or tablet's Web Push subscription (ADR-0039 §5): the push service's endpoint, which is a capability (never
 /// logged, never shown), and who it alerts. A person subscribes their own browser; a tablet subscribes itself, for its
@@ -44,16 +54,17 @@ public sealed class PushSubscription : ITenantOwned
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public static PushSubscription For(TimeProvider clock, TenantId tenant, PushOwner owner, Guid ownerId, Guid? siteId, string endpoint)
+    public static PushSubscription For(TimeProvider clock, TenantId tenant, PushSubscriber subscriber, string endpoint)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(subscriber);
         return new PushSubscription
         {
             Id = EntityId.New<PushSubscriptionId>(clock),
             TenantId = tenant,
-            Owner = owner,
-            OwnerId = ownerId,
-            SiteId = siteId,
+            Owner = subscriber.Owner,
+            OwnerId = subscriber.Id,
+            SiteId = subscriber.SiteId,
             Endpoint = endpoint,
             CreatedAt = clock.GetUtcNow(),
         };

@@ -135,7 +135,7 @@ public sealed class NoticeSettings(INotificationStore store, INoticeAudiences au
         var existing = (await store.PreferencesOfAsync(me, cancellationToken).ConfigureAwait(false)).FirstOrDefault(p => p.Type == type && p.Channel == channel);
         if (existing is null)
         {
-            store.Add(NoticePreference.For(clock, company, me, type, channel, enabled));
+            store.Add(NoticePreference.For(clock, company, me, new NoticeChoice(type, channel, enabled)));
         }
         else
         {

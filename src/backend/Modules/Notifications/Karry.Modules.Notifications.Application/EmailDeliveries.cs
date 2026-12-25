@@ -1,5 +1,6 @@
 using Karry.BuildingBlocks.Messaging;
 using Karry.Modules.Identity.Contracts;
+using Karry.Modules.Notifications.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -20,31 +21,36 @@ public sealed class EmailDeliveries(INotificationStore store, INoticeAudiences a
         var sent = 0;
         foreach (var delivery in await store.DueEmailsAsync(now, BatchSize, cancellationToken).ConfigureAwait(false))
         {
-            if (await audiences.ContactOfAsync(delivery.RecipientId, cancellationToken).ConfigureAwait(false) is not { } contact)
+            if (await TrySendAsync(delivery, cancellationToken).ConfigureAwait(false))
             {
-                delivery.Failed(clock, "no_address", final: true);
-            }
-            else
-            {
-                switch (await sender.SendAsync(new EmailMessage(contact.Email, contact.Name, delivery.Subject, delivery.Text), cancellationToken).ConfigureAwait(false))
-                {
-                    case EmailOutcome.Sent:
-                        delivery.Sent(clock);
-                        sent++;
-                        break;
-                    case EmailOutcome.NotConfigured:
-                        delivery.Failed(clock, "not_configured");
-                        break;
-                    default:
-                        delivery.Failed(clock, "smtp_failed");
-                        break;
-                }
+                sent++;
             }
 
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         }
 
         return sent;
+    }
+
+    /// <summary>One attempt, its outcome noted on the delivery; whether the e-mail was sent.</summary>
+    private async Task<bool> TrySendAsync(EmailDelivery delivery, CancellationToken cancellationToken)
+    {
+        if (await audiences.ContactOfAsync(delivery.RecipientId, cancellationToken).ConfigureAwait(false) is not { } contact)
+        {
+            delivery.Failed(clock, "no_address", final: true);
+            return false;
+        }
+
+        var message = new EmailMessage(contact.Email, contact.Name, delivery.Subject, delivery.Text);
+        var outcome = await sender.SendAsync(message, cancellationToken).ConfigureAwait(false);
+        if (outcome == EmailOutcome.Sent)
+        {
+            delivery.Sent(clock);
+            return true;
+        }
+
+        delivery.Failed(clock, outcome == EmailOutcome.NotConfigured ? "not_configured" : "smtp_failed");
+        return false;
     }
 }
 

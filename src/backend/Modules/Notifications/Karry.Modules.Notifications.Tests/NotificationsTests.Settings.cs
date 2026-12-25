@@ -21,26 +21,26 @@ public sealed partial class NotificationsTests
     [Trait("TestCase", "TC-P2-NOT-004")]
     public async Task A_notice_keeps_only_the_identifiers_and_codes_its_rule_names_whatever_the_producer_sent()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (site, manager) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("site-manager", site)] = [manager];
         host.People.UserOf[$"mgr-{tenant}"] = manager;
         var asset = Guid.CreateVersion7();
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>
         {
             ["assetId"] = asset.ToString("D"),
             ["items"] = "brakes,lights",
             ["unitPrice"] = "1250.00",
             ["operatorName"] = "Mamadou Diallo",
         }, "/assets/holds", site));
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>
         {
             ["assetId"] = "the loader of Mamadou",
             ["items"] = new string('x', 201),
         }, "/assets/holds", site));
 
-        var items = (await MineAsync(tenant, $"mgr-{tenant}")).GetProperty("items").EnumerateArray()
+        var items = (await host.MineAsync(tenant, $"mgr-{tenant}")).GetProperty("items").EnumerateArray()
             .Select(i => string.Join(';', i.GetProperty("parameters").EnumerateObject().Select(p => $"{p.Name}={p.Value.GetString()}").Order(StringComparer.Ordinal))).ToList();
         items.Should().Equal("", $"assetId={asset:D};items=brakes,lights");
     }
@@ -48,11 +48,11 @@ public sealed partial class NotificationsTests
     [Fact]
     public async Task A_company_switches_a_rule_off_with_a_recent_sign_in_ledgered_and_nobody_hears_of_that_type_until_it_is_on_again()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (site, manager) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("site-manager", site)] = [manager];
         host.People.UserOf[$"mgr-{tenant}"] = manager;
-        var unsafeMachine = () => PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
+        var unsafeMachine = () => host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
 
         using var stale = await PutAsync(TestTokens.ForTenant(tenant, $"adm-{tenant}"), "/api/v1/notifications/rules/asset.unsafe", enabled: false);
         stale.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "switching an alert off needs a recent sign-in");
@@ -65,7 +65,7 @@ public sealed partial class NotificationsTests
         var rule = rules.EnumerateArray().Single(r => r.GetProperty("type").GetString() == "asset.unsafe");
         (rule.GetProperty("enabled").GetBoolean(), rule.GetProperty("changedBy").GetString()).Should().Be((false, $"adm-{tenant}"));
         rules.EnumerateArray().Where(r => r.GetProperty("type").GetString() != "asset.unsafe").Should().OnlyContain(r => r.GetProperty("enabled").GetBoolean());
-        var otherCompany = await ProvisionAsync();
+        var otherCompany = await host.ProvisionAsync();
         (await GetAsync(otherCompany, $"adm-{otherCompany}", "/api/v1/notifications/rules")).EnumerateArray()
             .Should().OnlyContain(r => r.GetProperty("enabled").GetBoolean(), "a company's switch is its own");
 
@@ -83,7 +83,7 @@ public sealed partial class NotificationsTests
     [Fact]
     public async Task A_person_turns_their_own_optional_channels_off_never_the_in_app_centre_and_never_anothers()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         host.People.UserOf[$"me-{tenant}"] = Guid.CreateVersion7();
         host.People.UserOf[$"col-{tenant}"] = Guid.CreateVersion7();
 
@@ -112,7 +112,7 @@ public sealed partial class NotificationsTests
 
     private async Task<JsonElement> GetAsync(Guid tenant, string subject, string path)
     {
-        using var response = await SendAsync(HttpMethod.Get, tenant, subject, path);
+        using var response = await host.SendAsync(new(tenant, subject, HttpMethod.Get, path));
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
     }

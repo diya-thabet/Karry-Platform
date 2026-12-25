@@ -30,7 +30,7 @@ public sealed class NoticeMail(INotificationStore store, ITenantDirectory tenant
         foreach (var person in notice.Recipients)
         {
             var key = $"{Kind}:{person:N}:{notice.SourceEventId:N}";
-            store.Add(EmailDelivery.Queue(clock, notice.Company, person, Kind, key, $"Karry · rapport mensuel {month}", text));
+            store.Add(EmailDelivery.Queue(clock, notice.Company, new EmailDraft(person, Kind, key, $"Karry · rapport mensuel {month}", text)));
         }
     }
 }

@@ -117,7 +117,7 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
             return NoAccount;
         }
 
-        return await SubscribeAsync(new Subscriber(PushOwner.Person, me, SiteId: null), endpoint, cancellationToken).ConfigureAwait(false);
+        return await SubscribeAsync(new PushSubscriber(PushOwner.Person, me, SiteId: null), endpoint, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Removes the caller's subscription of this endpoint; another person's is left alone.</summary>
@@ -139,7 +139,7 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
     }
 
     public Task<Result<bool>> SubscribeDeviceAsync(DeviceCaller device, string? endpoint, CancellationToken cancellationToken) =>
-        SubscribeAsync(new Subscriber(PushOwner.Device, device.DeviceId, device.SiteId), endpoint, cancellationToken);
+        SubscribeAsync(new PushSubscriber(PushOwner.Device, device.DeviceId, device.SiteId), endpoint, cancellationToken);
 
     /// <summary>Removes every subscription of the calling tablet (it has one browser).</summary>
     public async Task UnsubscribeDeviceAsync(DeviceCaller device, CancellationToken cancellationToken)
@@ -152,13 +152,7 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Who a subscription is for: a person (no site) or a tablet and its site.</summary>
-    private sealed record Subscriber(PushOwner Owner, Guid Id, Guid? SiteId)
-    {
-        public bool Owns(PushSubscription subscription) => (subscription.Owner, subscription.OwnerId, subscription.SiteId) == (Owner, Id, SiteId);
-    }
-
-    private async Task<Result<bool>> SubscribeAsync(Subscriber subscriber, string? endpoint, CancellationToken cancellationToken)
+    private async Task<Result<bool>> SubscribeAsync(PushSubscriber subscriber, string? endpoint, CancellationToken cancellationToken)
     {
         if (!PushEndpoints.IsAllowed(endpoint))
         {
@@ -183,7 +177,7 @@ public sealed class PushSubscriptions(IPushStore store, IPushSender sender, IPus
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        store.Add(PushSubscription.For(clock, company, subscriber.Owner, subscriber.Id, subscriber.SiteId, endpoint!));
+        store.Add(PushSubscription.For(clock, company, subscriber, endpoint!));
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return true;
     }
@@ -203,7 +197,12 @@ public sealed class PushFanOut(IPushStore pushes, INotificationStore notices, IP
     {
         ArgumentNullException.ThrowIfNull(alert);
         ArgumentNullException.ThrowIfNull(recipients);
-        if (!alert.Rule.Channels.Contains(NoticeChannels.Push) || recipients.Count == 0 || !await pushSwitch.OnAsync(cancellationToken).ConfigureAwait(false))
+        if (!alert.Rule.Channels.Contains(NoticeChannels.Push) || recipients.Count == 0)
+        {
+            return 0;
+        }
+
+        if (!await pushSwitch.OnAsync(cancellationToken).ConfigureAwait(false))
         {
             return 0;
         }

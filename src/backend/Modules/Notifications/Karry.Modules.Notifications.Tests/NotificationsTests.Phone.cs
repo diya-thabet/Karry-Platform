@@ -15,7 +15,7 @@ public sealed partial class NotificationsTests
     [Trait("Story", "US-P3-NOT-01")]
     public async Task A_tank_variance_reaches_each_managers_phone_once_by_the_channel_they_kept_and_never_with_a_value()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var site = Guid.CreateVersion7();
         var (onWhatsApp, onSms, neither, noPhone) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("site-manager", site)] = [onWhatsApp, onSms, neither, noPhone];
@@ -25,8 +25,8 @@ public sealed partial class NotificationsTests
         await TurnOffAsync(tenant, "quiet-person", neither, "sms");
         var notice = new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string> { ["litres"] = "150" }, "/assets/integrity", site);
 
-        await PublishAsync(tenant, notice);
-        await PublishAsync(tenant, notice);
+        await host.PublishAsync(tenant, notice);
+        await host.PublishAsync(tenant, notice);
         var jobs = host.Services.GetRequiredService<DeliverPhoneMessages>();
         await jobs.RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(1), Ct);
         await jobs.RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(2), Ct);
@@ -43,14 +43,14 @@ public sealed partial class NotificationsTests
     [Trait("TestCase", "TC-P3-NOT-001")]
     public async Task Beyond_the_months_quota_the_alert_goes_by_email_and_the_administrator_is_told_once()
     {
-        var (tenant, site, admin) = (await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var (tenant, site, admin) = (await host.ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
         var (first, second, third) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("site-manager", site)] = [first, second, third];
         host.People.Holders[("tenant-admin", null)] = [admin];
         (host.People.Numbers[first], host.People.Numbers[second], host.People.Numbers[third]) = ("+21621000001", "+21621000002", "+21621000003");
         host.Plans.Monthly[tenant] = 1;
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
         await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(1), Ct);
         host.People.Holders.Remove(("tenant-admin", null), out _);
 
@@ -65,12 +65,12 @@ public sealed partial class NotificationsTests
     [Trait("TestCase", "TC-P3-NOT-004")]
     public async Task A_message_the_provider_keeps_refusing_is_retried_then_given_up_visibly_and_emailed()
     {
-        var (tenant, site, manager) = (await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var (tenant, site, manager) = (await host.ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("site-manager", site)] = [manager];
         host.People.Numbers[manager] = "+21622000001";
         host.Phones.Unreachable["+21622000001"] = true;
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
         for (var attempt = 1; attempt <= MessageDelivery.MaxAttempts; attempt++)
         {
             await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddDays(attempt), Ct);
@@ -85,13 +85,13 @@ public sealed partial class NotificationsTests
     [Trait("Story", "US-P3-NOT-01")]
     public async Task An_administrator_sees_each_message_and_what_became_of_it_never_another_companys()
     {
-        var (tenant, other, site, manager) = (await ProvisionAsync(), await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var (tenant, other, site, manager) = (await host.ProvisionAsync(), await host.ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("site-manager", site)] = [manager];
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
         await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(1), Ct);
 
-        using var mine = await SendAsync(HttpMethod.Get, tenant, "admin", "/api/v1/notifications/messages");
-        using var theirs = await SendAsync(HttpMethod.Get, other, "admin", "/api/v1/notifications/messages");
+        using var mine = await host.SendAsync(new(tenant, "admin", HttpMethod.Get, "/api/v1/notifications/messages"));
+        using var theirs = await host.SendAsync(new(other, "admin", HttpMethod.Get, "/api/v1/notifications/messages"));
 
         var message = (await mine.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(Ct)).EnumerateArray().Single();
         (message.GetProperty("recipientId").GetGuid(), message.GetProperty("channel").GetString(), message.GetProperty("status").GetString(), message.GetProperty("error").GetString())
@@ -118,13 +118,13 @@ public sealed partial class NotificationsTests
     [Trait("TestCase", "TC-P3-GRW-001")]
     public async Task A_demo_company_hears_in_the_app_only_and_nothing_leaves_for_a_phone_an_inbox_or_a_browser()
     {
-        var (tenant, site, executive) = (await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var (tenant, site, executive) = (await host.ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("executive", null)] = [executive];
         host.People.UserOf[$"exec-{tenant}"] = executive;
         (host.People.Numbers[executive], host.People.Contacts[executive]) = ("+21622000001", new NoticeContact($"demo-{tenant:N}@karry.test", "Demo"));
         await MarkDemoAsync(tenant);
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.FraudSuspected, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.FraudSuspected, new Dictionary<string, string>(), "/assets/integrity", site));
         await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(1), Ct);
 
         (await TypesAsync(tenant, "exec")).Should().Contain(NoticeTypes.FraudSuspected, "the demo's notification centre still shows it");

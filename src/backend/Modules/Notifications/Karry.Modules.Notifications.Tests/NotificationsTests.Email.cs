@@ -18,7 +18,7 @@ public sealed partial class NotificationsTests
     [Fact]
     public async Task A_queued_e_mail_goes_to_the_persons_current_address_once()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var person = Guid.CreateVersion7();
         host.People.Contacts[person] = new NoticeContact($"manager-{tenant:N}@karry.test", "Awa Camara");
         var key = await QueueAsync(tenant, person);
@@ -36,7 +36,7 @@ public sealed partial class NotificationsTests
     [Fact]
     public async Task A_failed_send_is_tried_again_after_its_backoff_and_not_before()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var person = Guid.CreateVersion7();
         host.People.Contacts[person] = new NoticeContact($"retry-{tenant:N}@karry.test", "Retry");
         var key = await QueueAsync(tenant, person);
@@ -58,7 +58,7 @@ public sealed partial class NotificationsTests
     [Fact]
     public async Task A_person_without_an_address_is_given_up_at_once_and_an_unconfigured_server_after_six_attempts()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var phoneOnly = await QueueAsync(tenant, Guid.CreateVersion7());
         var person = Guid.CreateVersion7();
         host.People.Contacts[person] = new NoticeContact($"never-{tenant:N}@karry.test", "Never");
@@ -86,7 +86,7 @@ public sealed partial class NotificationsTests
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
         var store = scope.ServiceProvider.GetRequiredService<INotificationStore>();
         (await store.EmailQueuedAsync(key, Ct)).Should().BeFalse();
-        store.Add(EmailDelivery.Queue(TimeProvider.System, new TenantId(tenant), person, "digest", key, "Karry · digest", "3 entries to review"));
+        store.Add(EmailDelivery.Queue(TimeProvider.System, new TenantId(tenant), new EmailDraft(person, "digest", key, "Karry · digest", "3 entries to review")));
         await store.SaveAsync(Ct);
         (await store.EmailQueuedAsync(key, Ct)).Should().BeTrue();
         return key;
