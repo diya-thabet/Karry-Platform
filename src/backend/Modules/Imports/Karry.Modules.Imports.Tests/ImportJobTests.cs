@@ -18,7 +18,7 @@ public sealed class ImportJobTests
         job.IsQueued.Should().BeTrue();
         job.FileName.Should().Be("flotte.xlsx", "only the name, never the client's folders");
 
-        job.Validated(clock, rows: 60, errors: 0, warnings: 2, "none").IsSuccess.Should().BeTrue();
+        job.Validated(clock, new(60, 0, 2), "none").IsSuccess.Should().BeTrue();
         job.RequestCommit(clock, "admin-3").IsSuccess.Should().BeTrue();
         job.Status.Should().Be(ImportJobStatus.Committing);
         job.CommitRequestedBy.Should().Be("admin-3", "the commit runs with the access of whoever asked for it");
@@ -38,16 +38,16 @@ public sealed class ImportJobTests
     {
         var job = Upload();
         job.RequestCommit(clock, "admin-1").Error!.Code.Should().Be("imports.job_not_validated");
-        job.Validated(clock, 60, errors: 3, warnings: 0, "none");
+        job.Validated(clock, new(60, 3, 0), "none");
         job.RequestCommit(clock, "admin-1").Error!.Code.Should().Be("imports.job_has_errors");
 
-        job.Validated(clock, 60, 0, 0, "none").Error!.Code.Should().Be("imports.job_not_queued", "a validated job is not waiting for a worker");
+        job.Validated(clock, new(60, 0, 0), "none").Error!.Code.Should().Be("imports.job_not_queued", "a validated job is not waiting for a worker");
         job.Committed(clock, 1, 0, 0).Error!.Code.Should().Be("imports.job_not_queued");
 
         var clean = Upload();
-        clean.Validated(clock, 60, 0, 0, "none");
+        clean.Validated(clock, new(60, 0, 0), "none");
         clean.RequestCommit(clock, "admin-1");
-        clean.Validated(clock, 60, errors: 1, warnings: 0, "none").IsSuccess.Should().BeTrue("the data changed since the preview");
+        clean.Validated(clock, new(60, 1, 0), "none").IsSuccess.Should().BeTrue("the data changed since the preview");
         clean.Status.Should().Be(ImportJobStatus.Validated);
         clean.Errors.Should().Be(1);
     }
@@ -62,7 +62,7 @@ public sealed class ImportJobTests
         job.Discard(clock, "admin-2").Error!.Code.Should().Be("imports.job_not_discardable");
 
         var committing = Upload();
-        committing.Validated(clock, 1, 0, 0, "none");
+        committing.Validated(clock, new(1, 0, 0), "none");
         committing.RequestCommit(clock, null);
         committing.Discard(clock, null).Error!.Code.Should().Be("imports.job_not_discardable");
     }
@@ -73,7 +73,7 @@ public sealed class ImportJobTests
     [InlineData("a\u0000.xlsx")]
     [InlineData("C:/Users/x/")]
     public void A_file_needs_a_sane_name(string? name) =>
-        ImportJob.Upload(clock, Tenant, "assets", name, 1, "ab12", null).Error!.Code.Should().Be("imports.file_name_invalid");
+        ImportJob.Upload(clock, Tenant, new("assets", name, 1, "ab12"), null).Error!.Code.Should().Be("imports.file_name_invalid");
 
     [Fact]
     public void The_file_deletion_is_recorded_once()
@@ -89,5 +89,5 @@ public sealed class ImportJobTests
 
     private static readonly TenantId Tenant = new(Guid.CreateVersion7());
 
-    private ImportJob Upload() => ImportJob.Upload(clock, Tenant, "assets", "  C:\\fakepath\\flotte.xlsx ", 2048, "ab12", "admin-1").Value;
+    private ImportJob Upload() => ImportJob.Upload(clock, Tenant, new("assets", "  C:\\fakepath\\flotte.xlsx ", 2048, "ab12"), "admin-1").Value;
 }

@@ -22,30 +22,11 @@ public enum ImportJobStatus
     Discarded,
 }
 
-[EventType("imports.import_uploaded.v1")]
-[AuditSubject("import", nameof(JobId))]
-public sealed record ImportUploaded(Guid JobId, string Kind, string FileName, long Size, string Sha256, string? Actor) : DomainEvent;
+/// <summary>The file a user sends: its kind of import, its name as the client gives it, its size and its hash.</summary>
+public sealed record ImportFile(string Kind, string? Name, long Size, string Sha256);
 
-/// <summary><c>Scanner</c>: the malware scanner that checked the file (<c>none</c> where no scanner is configured).</summary>
-[EventType("imports.import_validated.v1")]
-[AuditSubject("import", nameof(JobId))]
-public sealed record ImportValidated(Guid JobId, string Kind, int Rows, int Errors, int Warnings, string Scanner) : DomainEvent;
-
-[EventType("imports.import_commit_requested.v1")]
-[AuditSubject("import", nameof(JobId))]
-public sealed record ImportCommitRequested(Guid JobId, string Kind, string? Actor) : DomainEvent;
-
-[EventType("imports.import_committed.v1")]
-[AuditSubject("import", nameof(JobId))]
-public sealed record ImportCommitted(Guid JobId, string Kind, int Created, int Updated, int Unchanged, string? Actor) : DomainEvent;
-
-[EventType("imports.import_discarded.v1")]
-[AuditSubject("import", nameof(JobId))]
-public sealed record ImportDiscarded(Guid JobId, string Kind, string? Actor) : DomainEvent;
-
-[EventType("imports.import_file_deleted.v1")]
-[AuditSubject("import", nameof(JobId))]
-public sealed record ImportFileDeleted(Guid JobId, string Kind, string Sha256) : DomainEvent;
+/// <summary>What a validation counted: the rows of the file, its errors and its warnings.</summary>
+public sealed record ImportTotals(int Rows, int Errors, int Warnings);
 
 /// <summary>
 /// One uploaded file of one kind, from upload to commit or discard (US-P1-ORG-03, ADR-0027 §4 and §9). The worker
@@ -57,26 +38,20 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>, ITenantOwned
 {
     public const int FileNameMaxLength = 255;
 
-    private ImportJob(ImportJobId id, TenantId tenantId, string kind, string fileName, long size, string sha256, string? requestedBy)
+    private ImportJob(ImportJobId id)
         : base(id)
     {
-        TenantId = tenantId;
-        Kind = kind;
-        FileName = fileName;
-        Size = size;
-        Sha256 = sha256;
-        RequestedBy = requestedBy;
     }
 
     public TenantId TenantId { get; private set; }
 
-    public string Kind { get; private set; }
+    public string Kind { get; private set; } = null!;
 
-    public string FileName { get; private set; }
+    public string FileName { get; private set; } = null!;
 
     public long Size { get; private set; }
 
-    public string Sha256 { get; private set; }
+    public string Sha256 { get; private set; } = null!;
 
     /// <summary>The token subject of the uploader: the job runs with this user's access as it is when the job runs.</summary>
     public string? RequestedBy { get; private set; }
@@ -110,9 +85,11 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>, ITenantOwned
     /// <summary>Waiting for a worker (validation or commit).</summary>
     public bool IsQueued => Status is ImportJobStatus.Validating or ImportJobStatus.Committing;
 
-    public static Result<ImportJob> Upload(TimeProvider clock, TenantId tenant, string kind, string? fileName, long size, string sha256, string? actor)
+    public static Result<ImportJob> Upload(TimeProvider clock, TenantId tenant, ImportFile file, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(file);
+        var (kind, fileName, size, sha256) = file;
         ArgumentException.ThrowIfNullOrWhiteSpace(kind);
         ArgumentException.ThrowIfNullOrWhiteSpace(sha256);
         // Only the last segment, whichever separator the client used (browsers send C:\fakepath\name.xlsx).
@@ -124,8 +101,14 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>, ITenantOwned
         }
 
         var at = clock.GetUtcNow();
-        var job = new ImportJob(EntityId.New<ImportJobId>(clock), tenant, kind, name, size, sha256, actor)
+        var job = new ImportJob(EntityId.New<ImportJobId>(clock))
         {
+            TenantId = tenant,
+            Kind = kind,
+            FileName = name,
+            Size = size,
+            Sha256 = sha256,
+            RequestedBy = actor,
             Status = ImportJobStatus.Validating,
             UploadedAt = at,
             ChangedAt = at,
@@ -135,19 +118,21 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>, ITenantOwned
     }
 
     /// <summary>The worker validated the file (first time, or a commit that found errors).</summary>
-    public Result<bool> Validated(TimeProvider clock, int rows, int errors, int warnings, string scanner)
+    public Result<bool> Validated(TimeProvider clock, ImportTotals totals, string scanner)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(totals);
         ArgumentException.ThrowIfNullOrWhiteSpace(scanner);
         if (!IsQueued)
         {
             return ImportJobErrors.NotQueued;
         }
 
-        (Rows, Errors, Warnings, Scanner) = (rows, errors, warnings, scanner);
+        (Rows, Errors, Warnings) = totals;
+        Scanner = scanner;
         Status = ImportJobStatus.Validated;
         ChangedAt = clock.GetUtcNow();
-        Raise(new ImportValidated(Id.Value, Kind, rows, errors, warnings, scanner) { OccurredAt = ChangedAt });
+        Raise(new ImportValidated(Id.Value, Kind, Rows, Errors, Warnings, scanner) { OccurredAt = ChangedAt });
         return true;
     }
 
@@ -215,50 +200,6 @@ public sealed class ImportJob : AggregateRoot<ImportJobId>, ITenantOwned
         Raise(new ImportFileDeleted(Id.Value, Kind, Sha256) { OccurredAt = FileDeletedAt.Value });
         return true;
     }
-}
-
-/// <summary>
-/// A problem of a job's file as last validated (US-P1-ORG-03 AC2): row (0 for the file, 1 for the headers), column key,
-/// cell, code, <c>error</c> or <c>warning</c>, arguments. Replaced at each validation.
-/// </summary>
-public sealed class ImportJobIssue(TenantId tenantId, ImportJobId jobId, int sequence, int row, string? column, string? cell, string code, string severity,
-    IReadOnlyDictionary<string, string>? args) : ITenantOwned
-{
-    public const string Error = "error";
-    public const string Warning = "warning";
-
-    public TenantId TenantId { get; private set; } = tenantId;
-
-    public ImportJobId JobId { get; private set; } = jobId;
-
-    /// <summary>Order within the job (rows first, then columns), the paging key.</summary>
-    public int Sequence { get; private set; } = sequence;
-
-    public int Row { get; private set; } = row;
-
-    public string? Column { get; private set; } = column;
-
-    public string? Cell { get; private set; } = cell;
-
-    public string Code { get; private set; } = code;
-
-    public string Severity { get; private set; } = severity;
-
-    public IReadOnlyDictionary<string, string>? Args { get; private set; } = args;
-}
-
-/// <summary>The preview of a row without an error (US-P1-ORG-03 AC3): its key and what a commit would do (<c>create</c>, <c>update</c>, <c>unchanged</c>).</summary>
-public sealed class ImportJobRow(TenantId tenantId, ImportJobId jobId, int row, string key, string action) : ITenantOwned
-{
-    public TenantId TenantId { get; private set; } = tenantId;
-
-    public ImportJobId JobId { get; private set; } = jobId;
-
-    public int Row { get; private set; } = row;
-
-    public string Key { get; private set; } = key;
-
-    public string Action { get; private set; } = action;
 }
 
 public static class ImportJobErrors
