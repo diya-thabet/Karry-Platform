@@ -4046,6 +4046,7 @@
   "portal.audit.eventName.inventory.delivery_signed.v1": "Stock: delivery signed on a tablet",
   "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "Stock: signed delivery priced and posted",
   "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "Stock: signed delivery closed without posting",
+  "portal.audit.record.stock_transfer": "Stock transfer",
   "portal.audit.record.signed_delivery": "Signed delivery",
   "errors.inventory.waiting_delivery_not_found": "No such signed delivery waiting in this store.",
   "errors.inventory.waiting_delivery_not_open": "This signed delivery has already been settled.",

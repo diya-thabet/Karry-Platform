@@ -22,12 +22,12 @@ public sealed class TransferDriver
     {
         ArgumentNullException.ThrowIfNull(host);
         var driver = new TransferDriver(host, await StoreDriver.StartAsync(host)) { OtherSite = host.Sites.Add() };
-        driver.Receiver = await driver.AddStoreAsync("Carrière B", "site");
+        driver.Receiver = await driver.AddStoreAsync(new("Carrière B", "site"));
         return driver;
     }
 
-    public async Task<Guid> AddStoreAsync(string name, string kind) =>
-        (await Sender.PostAsync(new("warehouses"), new { siteId = OtherSite, name, kind })).Id;
+    public async Task<Guid> AddStoreAsync(NewStore store) =>
+        (await Sender.PostAsync(new("warehouses"), new { siteId = OtherSite, name = store.Name, kind = store.Kind })).Id;
 
     /// <summary>A person of their own, with the storekeeper's role on one of the two sites.</summary>
     public void ActAsKeeperOf(SiteRef site)
@@ -71,10 +71,10 @@ public sealed class TransferDriver
     }
 
     /// <summary>What a store holds of an item and what it is worth; nothing when it never had any.</summary>
-    public async Task<(decimal Quantity, decimal Value)> HeldInAsync(StoreRef store, Guid item)
+    public async Task<(decimal Quantity, decimal Value)> HeldInAsync(StoreRef store, ItemRef item)
     {
         var held = (await Sender.GetAsync(new($"warehouses/{store.Id}/stock"))).Body.GetProperty("items").EnumerateArray()
-            .SingleOrDefault(one => one.GetProperty("itemId").GetGuid() == item);
+            .SingleOrDefault(one => one.GetProperty("itemId").GetGuid() == item.Id);
         return held.ValueKind == JsonValueKind.Undefined ? (0, 0) : (held.GetProperty("quantity").GetDecimal(), held.GetProperty("value").GetDecimal());
     }
 }

@@ -4046,6 +4046,7 @@
   "portal.audit.eventName.inventory.delivery_signed.v1": "Maagazɛn : fɛn sɔrɔli bolonɔ bilala tabilɛti kan",
   "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "Maagazɛn : fɛn sɔrɔli bolonɔman sɔngɔ fɔra, a sɛbɛra",
   "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "Maagazɛn : fɛn sɔrɔli bolonɔman datugura, a ma sɛbɛ",
+  "portal.audit.record.stock_transfer": "Minɛn cili",
   "portal.audit.record.signed_delivery": "Fɛn sɔrɔli bolonɔman",
   "errors.inventory.waiting_delivery_not_found": "Nin fɛn sɔrɔli bolonɔman tɛ nin maagazɛn na.",
   "errors.inventory.waiting_delivery_not_open": "Nin fɛn sɔrɔli bolonɔman ɲanabɔra kaban.",

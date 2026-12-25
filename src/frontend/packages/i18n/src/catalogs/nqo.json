@@ -4046,6 +4046,7 @@
   "portal.audit.eventName.inventory.delivery_signed.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ ߛߐߙߐߟߌ ߓߏߟߏߣߐ ߓߌߟߊߟߊ ߕߊߓߌߟߍߕߌ ߞߊ߲",
   "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ ߛߐߙߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߛߐ߲ߜ߭ߐ ߝߐߙߊ߸ ߊ ߛߍߓߍߙߊ",
   "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "ߡߊ߯ߜ߭ߊߖ߭ߍ߲ : ߝߍ߲ ߛߐߙߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߘߊߕߎߜ߭ߎߙߊ߸ ߊ ߡߊ ߛߍߓߍ",
+  "portal.audit.record.stock_transfer": "ߡߌߣߍ߲ ߗߌߟߌ",
   "portal.audit.record.signed_delivery": "ߝߍ߲ ߛߐߙߐߟߌ ߓߏߟߏߣߐߡߊ߲",
   "errors.inventory.waiting_delivery_not_found": "ߣߌ߲ ߝߍ߲ ߛߐߙߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߕߍ ߣߌ߲ ߡߊ߯ߜ߭ߊߖ߭ߍ߲ ߣߊ.",
   "errors.inventory.waiting_delivery_not_open": "ߣߌ߲ ߝߍ߲ ߛߐߙߐߟߌ ߓߏߟߏߣߐߡߊ߲ ߢߊߣߊߓߐߙߊ ߞߊߓߊ߲.",

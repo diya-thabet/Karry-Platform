@@ -207,7 +207,7 @@ public sealed class StockTransferApiTests(InventoryHost host) : IClassFixture<In
     {
         var road = await TransferDriver.StartAsync(host);
         var item = await road.Sender.ItemAsync("ECROU");
-        var quarantine = await road.AddStoreAsync("Rebut", "quarantine");
+        var quarantine = await road.AddStoreAsync(new("Rebut", "quarantine"));
         var line = new { itemId = item, quantity = 1 };
 
         (await road.PrepareToAsync(road.Sender.Store, line)).Code.Should().Be("inventory.transfer_same_store");

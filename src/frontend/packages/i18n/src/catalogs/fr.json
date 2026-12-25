@@ -4046,6 +4046,7 @@
   "portal.audit.eventName.inventory.delivery_signed.v1": "Stock : livraison signée sur tablette",
   "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "Stock : livraison signée chiffrée et comptabilisée",
   "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "Stock : livraison signée clôturée sans être comptabilisée",
+  "portal.audit.record.stock_transfer": "Transfert de stock",
   "portal.audit.record.signed_delivery": "Livraison signée",
   "errors.inventory.waiting_delivery_not_found": "Aucune livraison signée de ce type en attente dans ce magasin.",
   "errors.inventory.waiting_delivery_not_open": "Cette livraison signée a déjà été réglée.",

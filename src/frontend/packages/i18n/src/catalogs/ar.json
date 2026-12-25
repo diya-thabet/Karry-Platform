@@ -4046,6 +4046,7 @@
   "portal.audit.eventName.inventory.delivery_signed.v1": "المخزون: تسليم موقّع على الجهاز اللوحي",
   "portal.audit.eventName.inventory.waiting_delivery_posted.v1": "المخزون: تسليم موقّع حُدّدت أسعاره وسُجّل",
   "portal.audit.eventName.inventory.waiting_delivery_closed.v1": "المخزون: تسليم موقّع أُغلق دون تسجيل",
+  "portal.audit.record.stock_transfer": "تحويل مخزون",
   "portal.audit.record.signed_delivery": "تسليم موقّع",
   "errors.inventory.waiting_delivery_not_found": "لا يوجد تسليم موقّع كهذا ينتظر في هذا المخزن.",
   "errors.inventory.waiting_delivery_not_open": "سُوّي هذا التسليم الموقّع من قبل.",
