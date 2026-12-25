@@ -24,7 +24,7 @@ public sealed class FlagConflictTests
     [Fact]
     public async Task A_company_override_stored_first_by_another_operator_is_a_conflict()
     {
-        var result = await Operations.SetTenantAsync(new TenantId(Guid.CreateVersion7()), Banner, new SetFlag(false, null), "operator-2", CancellationToken.None);
+        var result = await Operations.SetTenantAsync(new TenantId(Guid.CreateVersion7()), new FlagChange(Banner, new SetFlag(false, null), "operator-2"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Be(RecordVersions.Conflict);
@@ -34,7 +34,7 @@ public sealed class FlagConflictTests
     [Fact]
     public async Task A_platform_value_stored_first_by_another_operator_is_a_conflict()
     {
-        var result = await Operations.SetPlatformAsync(Banner, new SetFlag(false, null), "operator-2", CancellationToken.None);
+        var result = await Operations.SetPlatformAsync(new FlagChange(Banner, new SetFlag(false, null), "operator-2"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Be(RecordVersions.Conflict);

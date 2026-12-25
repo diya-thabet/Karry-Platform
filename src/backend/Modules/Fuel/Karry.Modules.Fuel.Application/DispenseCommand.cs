@@ -155,7 +155,7 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
             return refused;
         }
 
-        var outcome = await StoredAsync(signed, command, storage, transaction, cancellationToken).ConfigureAwait(false);
+        var outcome = await StoredAsync(signed, new FuelUpload(command, storage, transaction), cancellationToken).ConfigureAwait(false);
         await judging.JudgeTankAsync(storage, signed.Record.At, transaction, cancellationToken).ConfigureAwait(false);
         await judging.JudgeConsumptionAsync(new ArrivingRefuel(signed.Record.AssetId, signed.Record.At, command.SiteId), transaction, cancellationToken).ConfigureAwait(false);
         return outcome;
@@ -185,8 +185,9 @@ public sealed class RecordDispense(IDispenseStore dispenses, IStorageStore stora
         return stored.EnvelopeId == signed.First.EnvelopeId ? new HandlerOutcome.Accepted(stored.Id.Value) : DispenseExists;
     }
 
-    private async Task<HandlerOutcome> StoredAsync(CoSigned signed, VerifiedCommand command, FuelStorage storage, ISyncTransaction transaction, CancellationToken cancellationToken)
+    private async Task<HandlerOutcome> StoredAsync(CoSigned signed, FuelUpload upload, CancellationToken cancellationToken)
     {
+        var (command, storage, transaction) = upload;
         var record = signed.Record;
         var circumstances = await evidence.CircumstanceFlagsAsync(new SignedAt(storage, command, signed.First), cancellationToken).ConfigureAwait(false);
         var flags = new List<string>(circumstances);

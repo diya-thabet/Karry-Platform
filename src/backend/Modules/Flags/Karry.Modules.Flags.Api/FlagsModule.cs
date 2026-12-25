@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Karry.BuildingBlocks.Api;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Entitlements;
@@ -102,15 +101,15 @@ public sealed class FlagsModule : IModule
     }
 
     private static async Task<Results<Ok<FlagResponse>, ProblemHttpResult>> SetPlatformAsync(
-        string key, SetFlag request, ClaimsPrincipal caller, [FromServices] FlagOperations operations, CancellationToken cancellationToken)
+        [AsParameters] FlagCall call, SetFlag request, [FromServices] FlagOperations operations)
     {
-        var result = await operations.SetPlatformAsync(key, request, Actor(caller), cancellationToken).ConfigureAwait(false);
+        var result = await operations.SetPlatformAsync(call.Asks(request), call.CancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
-        var flag = FeatureFlags.Find(key)!;
+        var flag = FeatureFlags.Find(call.Key)!;
         return TypedResults.Ok(new FlagResponse(flag.Key, flag.Description, flag.Default, operations.EnvironmentValue(flag), result.Value.Value, result.Value.ChangedAt));
     }
 
@@ -121,12 +120,12 @@ public sealed class FlagsModule : IModule
             cancellationToken);
 
     private static Task<Results<Ok<TenantFlagResponse>, ProblemHttpResult>> SetTenantAsync(
-        Guid tenantId, string key, SetFlag request, ClaimsPrincipal caller, [FromServices] IServiceScopeFactory scopes, CancellationToken cancellationToken) =>
+        Guid tenantId, [AsParameters] FlagCall call, SetFlag request, [FromServices] IServiceScopeFactory scopes) =>
         InTenantAsync(scopes, tenantId, async (services, tenant) =>
         {
-            var result = await services.GetRequiredService<FlagOperations>().SetTenantAsync(tenant, key, request, Actor(caller), cancellationToken).ConfigureAwait(false);
+            var result = await services.GetRequiredService<FlagOperations>().SetTenantAsync(tenant, call.Asks(request), call.CancellationToken).ConfigureAwait(false);
             return result.IsSuccess ? Result.Success(TenantFlagResponse.Of(result.Value)) : result.Error;
-        }, cancellationToken);
+        }, call.CancellationToken);
 
     /// <summary>An operator request for one tenant, in its own scope (its RLS context and ledger); an unknown tenant is 404.</summary>
     private static async Task<Results<Ok<TResponse>, ProblemHttpResult>> InTenantAsync<TResponse>(IServiceScopeFactory scopes, Guid tenantId,
@@ -144,8 +143,6 @@ public sealed class FlagsModule : IModule
         var result = await work(scope.ServiceProvider, tenant).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
-
-    private static string? Actor(ClaimsPrincipal caller) => caller.FindFirst("sub")?.Value;
 }
 
 /// <summary>The caller's flags: key → enabled.</summary>

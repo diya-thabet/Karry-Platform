@@ -36,6 +36,9 @@ public interface IFlagCache
 
 public sealed record SetFlag(bool? Enabled, string? UserSubject);
 
+/// <summary>A flag to set, the value asked for, and the operator who asks.</summary>
+public sealed record FlagChange(string Key, SetFlag Request, string? Actor);
+
 /// <summary>
 /// Flag changes by platform operators (US-P1-PLT-05 AC2): effective without a release; a company's or user's override
 /// is in that company's ledger, a platform-wide value in the append-only platform history.
@@ -51,9 +54,10 @@ public sealed class FlagOperations(IFlagStore store, IFlagCache cache, TimeProvi
         return bool.TryParse(configuration[$"{EnvironmentSection}:{flag.Key}"], out var value) ? value : null;
     }
 
-    public async Task<Result<PlatformFlag>> SetPlatformAsync(string key, SetFlag request, string? actor, CancellationToken cancellationToken)
+    public async Task<Result<PlatformFlag>> SetPlatformAsync(FlagChange asked, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(asked);
+        var (key, request, actor) = asked;
         if (FlagRules.Validate(key, null) is { } invalid)
         {
             return invalid;
@@ -86,9 +90,10 @@ public sealed class FlagOperations(IFlagStore store, IFlagCache cache, TimeProvi
     }
 
     /// <summary>In the addressed tenant's unit of work (the caller sets the tenant context).</summary>
-    public async Task<Result<TenantFlag>> SetTenantAsync(TenantId tenant, string key, SetFlag request, string? actor, CancellationToken cancellationToken)
+    public async Task<Result<TenantFlag>> SetTenantAsync(TenantId tenant, FlagChange asked, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(asked);
+        var (key, request, actor) = asked;
         if (FlagRules.Validate(key, request.UserSubject) is { } invalid)
         {
             return invalid;
@@ -98,7 +103,7 @@ public sealed class FlagOperations(IFlagStore store, IFlagCache cache, TimeProvi
         var flag = await store.FindTenantAsync(key, subject, cancellationToken).ConfigureAwait(false);
         if (flag is null)
         {
-            var created = TenantFlag.Create(clock, tenant, key, subject, request.Enabled, actor);
+            var created = TenantFlag.Create(clock, tenant, key, subject);
             if (!created.IsSuccess)
             {
                 return created.Error;
@@ -107,7 +112,8 @@ public sealed class FlagOperations(IFlagStore store, IFlagCache cache, TimeProvi
             flag = created.Value;
             store.Add(flag);
         }
-        else if (!flag.Change(clock, request.Enabled, actor))
+
+        if (!flag.Change(clock, request.Enabled, actor))
         {
             return flag;
         }

@@ -6,8 +6,15 @@ using Karry.Modules.Trust.Contracts;
 namespace Karry.Modules.Fuel.Application;
 
 /// <summary>A signed fuel record's payload; the envelope's members are read once Trust's rules are known to hold.</summary>
-public sealed record SignedFuel(SignedPayload Payload)
+public sealed class SignedFuel
 {
+    public SignedFuel(SignedPayload payload)
+    {
+        Payload = payload;
+    }
+
+    public SignedPayload Payload { get; }
+
     public static readonly HandlerOutcome.Rejected EnvelopeMismatch = new("fuel.envelope_mismatch", Retryable: false);
 
     /// <summary>The envelope's ID (empty while it may still be malformed: then it matches no stored record).</summary>
