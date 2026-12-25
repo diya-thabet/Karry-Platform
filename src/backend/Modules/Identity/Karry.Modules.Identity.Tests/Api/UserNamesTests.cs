@@ -20,10 +20,10 @@ public sealed class UserNamesTests(IdentityHost host) : IClassFixture<IdentityHo
         var other = await members.TenantAsync();
         var mine = $"names-{Guid.NewGuid():N}";
         var theirs = $"names-{Guid.NewGuid():N}";
-        await members.InsertAsync(tenant, "Office", [("operator", null)], mine, employeeId: null);
-        await members.InsertAsync(tenant, "Office", [("operator", null)], $"names-{Guid.NewGuid():N}", employeeId: null); // not asked for
-        await members.InsertAsync(tenant, "Field", [("operator", null)], subject: null, employeeId: $"E-{Guid.NewGuid():N}"[..20]);
-        await members.InsertAsync(other, "Office", [("operator", null)], theirs, employeeId: null);
+        await members.InsertAsync(tenant, Person.Office(mine, ("operator", null)));
+        await members.InsertAsync(tenant, Person.Office($"names-{Guid.NewGuid():N}", ("operator", null))); // not asked for
+        await members.InsertAsync(tenant, Person.Field($"E-{Guid.NewGuid():N}"[..20], ("operator", null)));
+        await members.InsertAsync(other, Person.Office(theirs, ("operator", null)));
 
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
@@ -39,7 +39,7 @@ public sealed class UserNamesTests(IdentityHost host) : IClassFixture<IdentityHo
         var members = new TenantMembers(host);
         var tenant = await members.TenantAsync();
         var other = await members.TenantAsync();
-        var office = await members.InsertAsync(tenant, "Office", [("site-manager", null)], $"ids-{Guid.NewGuid():N}", employeeId: null);
+        var office = await members.InsertAsync(tenant, Person.Office($"ids-{Guid.NewGuid():N}", ("site-manager", null)));
         var field = await members.FieldUserAsync(tenant, ("operator", null));
         var theirs = await members.FieldUserAsync(other, ("operator", null));
 
@@ -58,9 +58,9 @@ public sealed class UserNamesTests(IdentityHost host) : IClassFixture<IdentityHo
         var members = new TenantMembers(host);
         var tenant = await members.TenantAsync();
         var (mine, theirs) = ($"roster-{Guid.NewGuid():N}", $"roster-{Guid.NewGuid():N}");
-        await members.InsertAsync(tenant, "Office", [("operator", null)], mine, employeeId: null);
+        await members.InsertAsync(tenant, Person.Office(mine, ("operator", null)));
         await members.FieldUserAsync(tenant, ("operator", null));
-        await members.InsertAsync(await members.TenantAsync(), "Office", [("operator", null)], theirs, employeeId: null);
+        await members.InsertAsync(await members.TenantAsync(), Person.Office(theirs, ("operator", null)));
 
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
@@ -77,7 +77,7 @@ public sealed class UserNamesTests(IdentityHost host) : IClassFixture<IdentityHo
         var members = new TenantMembers(host);
         var tenant = await members.TenantAsync();
         var mine = $"plan-{Guid.NewGuid():N}";
-        var office = await members.InsertAsync(tenant, "Office", [("operator", null)], mine, employeeId: null);
+        var office = await members.InsertAsync(tenant, Person.Office(mine, ("operator", null)));
         var mechanic = await members.FieldUserAsync(tenant, ("mechanic", null));
         var theirs = await members.FieldUserAsync(await members.TenantAsync(), ("mechanic", null));
 

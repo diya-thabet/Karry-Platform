@@ -29,6 +29,9 @@ public sealed record ApiCall
     /// <summary>The address the request is sent to, when it matters (<c>Host</c>).</summary>
     public string? Address { get; init; }
 
+    /// <summary>The support session an operator works in: company and session (<c>Karry-Support-Session</c>).</summary>
+    public string? SupportSession { get; init; }
+
     public static ApiCall Get(string path) => new() { Method = HttpMethod.Get, Path = path };
 
     public static ApiCall Post(string path, object? body = null) => new() { Method = HttpMethod.Post, Path = path, Body = body };
@@ -49,6 +52,11 @@ public sealed record ApiCall
         if (IfMatch is not null)
         {
             request.Headers.TryAddWithoutValidation("If-Match", IfMatch);
+        }
+
+        if (SupportSession is not null)
+        {
+            request.Headers.Add("Karry-Support-Session", SupportSession);
         }
 
         if (Method != HttpMethod.Get)

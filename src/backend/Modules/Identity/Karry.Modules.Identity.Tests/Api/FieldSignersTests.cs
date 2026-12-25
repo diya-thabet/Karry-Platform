@@ -26,8 +26,8 @@ public sealed class FieldSignersTests(IdentityHost host) : IClassFixture<Identit
         var onSite = await members.FieldUserAsync(tenant, ("operator", Site));
         var companyWide = await members.FieldUserAsync(tenant, ("operator", null));
         var elsewhere = await members.FieldUserAsync(tenant, ("operator", OtherSite));
-        var office = await members.InsertAsync(tenant, "Office", [("operator", Site)], $"signers-{Guid.NewGuid():N}", employeeId: null);
-        var noEmployeeId = await members.InsertAsync(tenant, "Field", [("operator", Site)], subject: null, employeeId: null);
+        var office = await members.InsertAsync(tenant, Person.Office($"signers-{Guid.NewGuid():N}", ("operator", Site)));
+        var noEmployeeId = await members.InsertAsync(tenant, Person.Field(null, ("operator", Site)));
         var invited = await members.FieldUserAsync(tenant, ("operator", Site));
         var deactivated = await members.FieldUserAsync(tenant, ("operator", Site));
         var deactivatedAt = new DateTimeOffset(2026, 11, 20, 9, 30, 0, TimeSpan.Zero);

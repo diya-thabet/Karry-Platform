@@ -67,8 +67,7 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
         await host.RunIdentityEventsAsync();
 
         (await ScalarAsync<long>($"SELECT count(*) FROM identity.users WHERE tenant_id = '{tenant}' AND kind = 'Office' AND status = 'Invited' AND subject IS NOT NULL")).Should().Be(2);
-        var accepted = await api.SendAsync(HttpMethod.Post, "/api/v1/identity/invitations/accept", null,
-            new { token = host.Sender.TokenFor(email), password = "Correct-Horse-Battery-9" });
+        var accepted = await api.SendAsync(ApiCall.Post("/api/v1/identity/invitations/accept", new { token = host.Sender.TokenFor(email), password = "Correct-Horse-Battery-9" }));
         accepted.StatusCode.Should().Be(HttpStatusCode.NoContent, "the delivered link is the reissued one, linked to the new account");
         host.Sender.Sent.Should().Contain(m => m.Destination == phone);
         await host.RunIdentityEventsAsync();
@@ -76,9 +75,9 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
 
         var operatorId = await ScalarAsync<Guid>($"SELECT id FROM identity.users WHERE tenant_id = '{tenant}' AND employee_id = 'OP-1'");
         (await PinSetAsync(operatorId, admin)).Should().BeFalse("the portal shows who still needs a PIN");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{operatorId}/pin", admin, new { pin = "111111" }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{operatorId}/pin", new { pin = "111111" }) with { Token = admin }),
             HttpStatusCode.BadRequest, "identity.pin_too_simple");
-        (await api.SendAsync(HttpMethod.Put, $"/api/v1/identity/users/{operatorId}/pin", admin, new { pin = "583920" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await api.SendAsync(ApiCall.Put($"/api/v1/identity/users/{operatorId}/pin", new { pin = "583920" }) with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await PinSetAsync(operatorId, admin)).Should().BeTrue();
         (await ScalarAsync<string>($"SELECT pin_hash FROM identity.users WHERE id = '{operatorId}'")).Should().NotBeNullOrEmpty().And.NotContain("583920");
         var ledger = await api.LedgerAsync(tenant);
@@ -102,7 +101,7 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
             .Should().Contain(Roles.Operator).And.Contain(Roles.Weighmaster, "a role is added; the file never removes one");
 
         var ali = await ScalarAsync<Guid>($"SELECT id FROM identity.users WHERE tenant_id = '{tenant}' AND employee_id = 'OP-2'");
-        (await api.SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{ali}/deactivate", admin)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await api.SendAsync(ApiCall.Post($"/api/v1/identity/users/{ali}/deactivate") with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var refused = await imports.ImportAsync(tenant, "users", Workbook(rows), Ct);
         (await imports.IssuesAsync(tenant, refused, "error", Ct)).Should().ContainSingle().Which.Should().Be((3, "E3", "identity.user_deactivated"));
     }
@@ -123,13 +122,26 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
         fieldOnly.GetProperty("created").GetInt32().Should().Be(5, "field users are unlimited on every plan");
     }
 
-    private static Row Office(string first, string? email, string role) => new(first, "Import", email, null, null, role, null);
+    private static Row Office(string first, string? email, string role) => new() { FirstName = first, Email = email, Role = role };
 
-    private static Row Field(string first, string employeeId, string role) => new(first, "Import", null, null, employeeId, role, null);
+    private static Row Field(string first, string employeeId, string role) => new() { FirstName = first, EmployeeId = employeeId, Role = role };
 
-    private sealed record Row(string? FirstName, string? LastName, string? Email, string? Phone, string? EmployeeId, string? Role, string? Site)
+    /// <summary>A row of the users file, in the columns of <see cref="Headers"/>.</summary>
+    private sealed record Row
     {
-        public string?[] Cells => [FirstName, LastName, Email, Phone, EmployeeId, Role, Site];
+        public required string FirstName { get; init; }
+
+        public string? Email { get; init; }
+
+        public string? Phone { get; init; }
+
+        public string? EmployeeId { get; init; }
+
+        public required string Role { get; init; }
+
+        public string? Site { get; init; }
+
+        public string?[] Cells => [FirstName, "Import", Email, Phone, EmployeeId, Role, Site];
     }
 
     private static byte[] Workbook(params Row[] rows)
@@ -163,13 +175,13 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
     {
         var tenant = await api.TenantAsync();
         var subject = $"admin-{Guid.NewGuid():N}";
-        await api.InsertAsync(tenant, "Office", [(Roles.TenantAdmin, null)], subject, employeeId: null);
+        await api.InsertAsync(tenant, Person.Office(subject, (Roles.TenantAdmin, null)));
         return (tenant, TestTokens.ForTenant(tenant, subject), new ImportDriver(host.Client, host.RunImportsAsync, subject));
     }
 
     private async Task<bool> PinSetAsync(Guid user, string token)
     {
-        using var response = await api.SendAsync(HttpMethod.Get, $"/api/v1/identity/users/{user}", token);
+        using var response = await api.SendAsync(ApiCall.Get($"/api/v1/identity/users/{user}") with { Token = token });
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("pinSet").GetBoolean();
     }
 

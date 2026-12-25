@@ -3,6 +3,7 @@ using System.Text.Json;
 using Karry.BuildingBlocks.Authorization;
 using Karry.Modules.Identity.Application;
 using Karry.Modules.Identity.Domain;
+using Karry.Testing;
 
 namespace Karry.Modules.Identity.Tests.Api;
 
@@ -27,12 +28,12 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
     {
         var (_, admin) = await AdminAsync();
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Delete, $"{Roles_}/{Roles.Operator}", admin), HttpStatusCode.UnprocessableEntity,
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Delete($"{Roles_}/{Roles.Operator}") with { Token = admin }), HttpStatusCode.UnprocessableEntity,
             "identity.default_role_undeletable");
         await TenantMembers.ExpectProblemAsync(
-            await api.SendAsync(HttpMethod.Put, $"{Roles_}/{Roles.Operator}", admin, new { name = "Operator", permissions = new[] { IdentityPermissions.UsersRead } }),
+            await api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Operator}", new { name = "Operator", permissions = new[] { IdentityPermissions.UsersRead } }) with { Token = admin }),
             HttpStatusCode.UnprocessableEntity, "identity.default_role_readonly");
-        var operatorRole = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, $"{Roles_}/{Roles.Operator}", admin), HttpStatusCode.OK);
+        var operatorRole = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get($"{Roles_}/{Roles.Operator}") with { Token = admin }), HttpStatusCode.OK);
         operatorRole.GetProperty("isDefault").GetBoolean().Should().BeTrue();
         operatorRole.GetProperty("permissions").EnumerateArray().Should().BeEmpty();
     }
@@ -44,11 +45,11 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
         var (tenant, admin, subject) = await AdminWithSubjectAsync();
         var body = new { name = "User managers", permissions = new[] { IdentityPermissions.UsersRead, IdentityPermissions.UsersManage } };
 
-        var refused = await api.SendAsync(HttpMethod.Post, Roles_, admin, body);
+        var refused = await api.SendAsync(ApiCall.Post(Roles_, body) with { Token = admin });
         await TenantMembers.ExpectProblemAsync(refused, HttpStatusCode.Unauthorized, PermissionMiddleware.StepUpCode);
         refused.Headers.WwwAuthenticate.ToString().Should().Contain("insufficient_user_authentication").And.Contain("max_age=300");
 
-        var created = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, Roles_, api.Recent(tenant, subject), body), HttpStatusCode.Created);
+        var created = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post(Roles_, body) with { Token = api.Recent(tenant, subject) }), HttpStatusCode.Created);
         created.GetProperty("privileged").GetBoolean().Should().BeTrue("it holds a privileged permission");
         created.GetProperty("code").GetString().Should().StartWith(CustomRole.CodePrefix);
     }
@@ -59,8 +60,8 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
         var (_, admin, _) = await AdminWithSubjectAsync();
 
         var clone = await TenantMembers.JsonAsync(
-            await api.SendAsync(HttpMethod.Post, Roles_, admin, new { name = "Night executive", basedOn = Roles.Executive }), HttpStatusCode.Created);
-        var executive = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, $"{Roles_}/{Roles.Executive}", admin), HttpStatusCode.OK);
+            await api.SendAsync(ApiCall.Post(Roles_, new { name = "Night executive", basedOn = Roles.Executive }) with { Token = admin }), HttpStatusCode.Created);
+        var executive = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get($"{Roles_}/{Roles.Executive}") with { Token = admin }), HttpStatusCode.OK);
 
         clone.GetProperty("basedOn").GetString().Should().Be(Roles.Executive);
         clone.GetProperty("isDefault").GetBoolean().Should().BeFalse();
@@ -73,15 +74,15 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
     {
         var (_, admin) = await AdminAsync();
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, Roles_, admin, new { name = "X", permissions = UnknownPermission }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(Roles_, new { name = "X", permissions = UnknownPermission }) with { Token = admin }),
             HttpStatusCode.BadRequest, "identity.permission_unknown");
         await TenantMembers.ExpectProblemAsync(
-            await api.SendAsync(HttpMethod.Put, $"{Roles_}/{Roles.Operator}/field-levels", admin, new { fieldLevels = new Dictionary<string, string> { ["probe.quote.margin"] = "masked" } }),
+            await api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Operator}/field-levels", new { fieldLevels = new Dictionary<string, string> { ["probe.quote.margin"] = "masked" } }) with { Token = admin }),
             HttpStatusCode.BadRequest, "identity.field_unknown");
         await TenantMembers.ExpectProblemAsync(
-            await api.SendAsync(HttpMethod.Put, $"{Roles_}/{Roles.Operator}/field-levels", admin, new { fieldLevels = new Dictionary<string, string> { [ProbeModule.UnitPrice] = "2" } }),
+            await api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Operator}/field-levels", new { fieldLevels = new Dictionary<string, string> { [ProbeModule.UnitPrice] = "2" } }) with { Token = admin }),
             HttpStatusCode.BadRequest, "identity.field_level_invalid");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, Roles_, admin, new { name = "Y", basedOn = "custom-nope" }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(Roles_, new { name = "Y", basedOn = "custom-nope" }) with { Token = admin }),
             HttpStatusCode.BadRequest, "identity.role_unknown");
     }
 
@@ -90,8 +91,8 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
     {
         var (_, admin) = await AdminAsync();
 
-        (await api.SendAsync(HttpMethod.Post, Roles_, admin, new { name = "Dispatch" })).StatusCode.Should().Be(HttpStatusCode.Created);
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, Roles_, admin, new { name = "Dispatch" }), HttpStatusCode.Conflict, "identity.role_exists");
+        (await api.SendAsync(ApiCall.Post(Roles_, new { name = "Dispatch" }) with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.Created);
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(Roles_, new { name = "Dispatch" }) with { Token = admin }), HttpStatusCode.Conflict, "identity.role_exists");
     }
 
     [Fact]
@@ -103,12 +104,12 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
             new { name = "Role managers", permissions = new[] { IdentityPermissions.RolesRead, IdentityPermissions.RolesManage } });
         var manager = await api.MemberAsync(tenant, host.Clock.GetUtcNow(), (managers, null));
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, Roles_, manager, new { name = "Back door", permissions = new[] { IdentityPermissions.UsersManage } }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(Roles_, new { name = "Back door", permissions = new[] { IdentityPermissions.UsersManage } }) with { Token = manager }),
             HttpStatusCode.Forbidden, "identity.escalation");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, Roles_, manager, new { name = "Admin copy", basedOn = Roles.TenantAdmin }),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(Roles_, new { name = "Admin copy", basedOn = Roles.TenantAdmin }) with { Token = manager }),
             HttpStatusCode.Forbidden, "identity.escalation");
         // Rights they hold themselves are fine (the refusals above were about the rights, not the caller).
-        (await api.SendAsync(HttpMethod.Post, Roles_, manager, new { name = "Role viewers", permissions = new[] { IdentityPermissions.RolesRead } }))
+        (await api.SendAsync(ApiCall.Post(Roles_, new { name = "Role viewers", permissions = new[] { IdentityPermissions.RolesRead } }) with { Token = manager }))
             .StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -119,14 +120,14 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
         var viewers = await CreateAsync(admin, new { name = "User viewers", permissions = new[] { IdentityPermissions.UsersRead } });
         var viewer = await api.MemberAsync(tenant, (viewers, null));
 
-        (await api.SendAsync(HttpMethod.Get, "/api/v1/identity/users", viewer)).StatusCode.Should().Be(HttpStatusCode.OK);
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Get, Roles_, viewer));
+        (await api.SendAsync(ApiCall.Get("/api/v1/identity/users") with { Token = viewer })).StatusCode.Should().Be(HttpStatusCode.OK);
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Get(Roles_) with { Token = viewer }));
 
-        (await api.SendAsync(HttpMethod.Put, $"{Roles_}/{viewers}", admin, new { name = "User viewers", permissions = Array.Empty<string>() }))
+        (await api.SendAsync(ApiCall.Put($"{Roles_}/{viewers}", new { name = "User viewers", permissions = Array.Empty<string>() }) with { Token = admin }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         // No 30 s wait on the instance that made the change.
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/identity/users", viewer));
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Get("/api/v1/identity/users") with { Token = viewer }));
     }
 
     [Fact]
@@ -138,7 +139,7 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
         (await QuoteAsync(commercial)).GetProperty("unitPrice").GetDecimal().Should().Be(7_431_517.25m, "commercial reads prices by default");
 
         var masked = new { fieldLevels = new Dictionary<string, string> { [ProbeModule.UnitPrice] = "masked" } };
-        var levels = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Put, $"{Roles_}/{Roles.Commercial}/field-levels", admin, masked), HttpStatusCode.OK);
+        var levels = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Commercial}/field-levels", masked) with { Token = admin }), HttpStatusCode.OK);
         levels.GetProperty("fieldLevels").GetProperty(ProbeModule.UnitPrice).GetString().Should().Be("masked");
 
         var quote = await QuoteAsync(commercial);
@@ -147,9 +148,9 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
 
         // Showing it again is a privileged change.
         var shown = new { fieldLevels = new Dictionary<string, string>() };
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Put, $"{Roles_}/{Roles.Commercial}/field-levels", admin, shown),
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Commercial}/field-levels", shown) with { Token = admin }),
             HttpStatusCode.Unauthorized, PermissionMiddleware.StepUpCode);
-        (await api.SendAsync(HttpMethod.Put, $"{Roles_}/{Roles.Commercial}/field-levels", api.Recent(tenant, subject), shown)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Commercial}/field-levels", shown) with { Token = api.Recent(tenant, subject) })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await QuoteAsync(commercial)).GetProperty("unitPrice").GetDecimal().Should().Be(7_431_517.25m);
     }
 
@@ -175,9 +176,9 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
         var free = await CreateAsync(admin, new { name = "Spare" });
         await api.FieldUserAsync(tenant, (held, null));
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Delete, $"{Roles_}/{held}", admin), HttpStatusCode.Conflict, "identity.role_in_use");
-        (await api.SendAsync(HttpMethod.Delete, $"{Roles_}/{free}", admin)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Get, $"{Roles_}/{free}", admin), HttpStatusCode.NotFound, "identity.role_not_found");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Delete($"{Roles_}/{held}") with { Token = admin }), HttpStatusCode.Conflict, "identity.role_in_use");
+        (await api.SendAsync(ApiCall.Delete($"{Roles_}/{free}") with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Get($"{Roles_}/{free}") with { Token = admin }), HttpStatusCode.NotFound, "identity.role_not_found");
     }
 
     [Fact]
@@ -188,8 +189,8 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
         var loaders = await CreateAsync(admin, new { name = "Loaders", office = false });
         var clerks = await CreateAsync(admin, new { name = "Clerks", office = true });
 
-        (await api.SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", admin, FieldUser(loaders))).StatusCode.Should().Be(HttpStatusCode.Created);
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", admin, FieldUser(clerks)),
+        (await api.SendAsync(ApiCall.Post("/api/v1/identity/field-users", FieldUser(loaders)) with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.Created);
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post("/api/v1/identity/field-users", FieldUser(clerks)) with { Token = admin }),
             HttpStatusCode.BadRequest, "identity.role_needs_account");
     }
 
@@ -199,11 +200,10 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
     {
         var (tenant, admin) = await AdminAsync();
         var code = await CreateAsync(admin, new { name = "Auditors", permissions = new[] { IdentityPermissions.RolesRead } });
-        (await api.SendAsync(HttpMethod.Put, $"{Roles_}/{code}", admin, new { name = "Auditors", permissions = new[] { IdentityPermissions.RolesRead, IdentityPermissions.UsersRead } }))
+        (await api.SendAsync(ApiCall.Put($"{Roles_}/{code}", new { name = "Auditors", permissions = new[] { IdentityPermissions.RolesRead, IdentityPermissions.UsersRead } }) with { Token = admin }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
-        (await api.SendAsync(HttpMethod.Put, $"{Roles_}/{Roles.Operator}/field-levels", admin,
-            new { fieldLevels = new Dictionary<string, string> { [ProbeModule.UnitPrice] = "hidden" } })).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await api.SendAsync(HttpMethod.Delete, $"{Roles_}/{code}", admin)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Operator}/field-levels", new { fieldLevels = new Dictionary<string, string> { [ProbeModule.UnitPrice] = "hidden" } }) with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await api.SendAsync(ApiCall.Delete($"{Roles_}/{code}") with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         var ledger = (await api.LedgerAsync(tenant)).Where(e => e.Type.Contains("role", StringComparison.Ordinal) || e.Type.Contains("field_levels", StringComparison.Ordinal)).ToList();
 
@@ -222,8 +222,8 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
     {
         var (_, admin) = await AdminAsync();
 
-        var catalog = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/identity/permissions", admin), HttpStatusCode.OK);
-        var roles = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Roles_, admin), HttpStatusCode.OK);
+        var catalog = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get("/api/v1/identity/permissions") with { Token = admin }), HttpStatusCode.OK);
+        var roles = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Roles_) with { Token = admin }), HttpStatusCode.OK);
 
         catalog.GetProperty("permissions").EnumerateArray().Should().Contain(p => p.GetProperty("code").GetString() == IdentityPermissions.UsersManage
             && p.GetProperty("privileged").GetBoolean() && p.GetProperty("scope").GetString() == "site");
@@ -237,20 +237,20 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
     {
         var (_, admin) = await AdminAsync();
         var code = await CreateAsync(admin, new { name = "Night commercial", basedOn = Roles.Commercial });
-        var opened = await api.SendAsync(HttpMethod.Get, $"{Roles_}/{code}", admin);
+        var opened = await api.SendAsync(ApiCall.Get($"{Roles_}/{code}") with { Token = admin });
         var version = opened.Headers.ETag!.Tag;
         var role = await TenantMembers.JsonAsync(opened, HttpStatusCode.OK);
         role.GetProperty("version").GetString().Should().Be(version);
         var permissions = Strings(role, "permissions");
 
-        var first = await Change(admin, code, new { name = "Night sales", permissions }, version);
+        var first = await api.SendAsync(ApiCall.Put($"{Roles_}/{code}", new { name = "Night sales", permissions }) with { Token = admin, IfMatch = version });
         first.StatusCode.Should().Be(HttpStatusCode.OK);
-        await TenantMembers.ExpectProblemAsync(await Change(admin, code, new { name = "Late sales", permissions }, version), HttpStatusCode.Conflict, "request.version_conflict");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Put($"{Roles_}/{code}", new { name = "Late sales", permissions }) with { Token = admin, IfMatch = version }), HttpStatusCode.Conflict, "request.version_conflict");
         await TenantMembers.ExpectProblemAsync(
-            await api.SendAsync(HttpMethod.Delete, $"{Roles_}/{code}", admin, headers: new Dictionary<string, string> { ["If-Match"] = version }),
+            await api.SendAsync(ApiCall.Delete($"{Roles_}/{code}") with { Token = admin, IfMatch = version }),
             HttpStatusCode.Conflict, "request.version_conflict");
 
-        (await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, $"{Roles_}/{code}", admin), HttpStatusCode.OK))
+        (await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get($"{Roles_}/{code}") with { Token = admin }), HttpStatusCode.OK))
             .GetProperty("name").GetString().Should().Be("Night sales", "the newer change is kept and the role still exists");
     }
 
@@ -261,24 +261,18 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
         // A default role the company never changed has version 0; its first change creates the settings, which then carry
         // the version. Many first changes at once: exactly one applies (the others meet its row), never a 500.
         var (_, admin) = await AdminAsync();
-        var opened = await api.SendAsync(HttpMethod.Get, $"{Roles_}/{Roles.Commercial}", admin);
+        var opened = await api.SendAsync(ApiCall.Get($"{Roles_}/{Roles.Commercial}") with { Token = admin });
         opened.Headers.ETag!.Tag.Should().Be("\"0\"");
         var masked = new { fieldLevels = new Dictionary<string, string> { [ProbeModule.UnitPrice] = "masked" } };
 
-        var changes = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => FieldLevels(admin, Roles.Commercial, masked, "\"0\"")));
+        var changes = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Commercial}/field-levels", masked) with { Token = admin, IfMatch = "\"0\"" })));
 
         changes.Count(c => c.StatusCode == HttpStatusCode.OK).Should().Be(1);
         changes.Count(c => c.StatusCode == HttpStatusCode.Conflict).Should().Be(5);
-        var current = (await api.SendAsync(HttpMethod.Get, $"{Roles_}/{Roles.Commercial}", admin)).Headers.ETag!.Tag;
+        var current = (await api.SendAsync(ApiCall.Get($"{Roles_}/{Roles.Commercial}") with { Token = admin })).Headers.ETag!.Tag;
         current.Should().NotBe("\"0\"");
-        (await FieldLevels(admin, Roles.Commercial, masked, current)).StatusCode.Should().Be(HttpStatusCode.OK, "from the current version");
+        (await api.SendAsync(ApiCall.Put($"{Roles_}/{Roles.Commercial}/field-levels", masked) with { Token = admin, IfMatch = current })).StatusCode.Should().Be(HttpStatusCode.OK, "from the current version");
     }
-
-    private Task<HttpResponseMessage> Change(string token, string code, object body, string ifMatch) =>
-        api.SendAsync(HttpMethod.Put, $"{Roles_}/{code}", token, body, new Dictionary<string, string> { ["If-Match"] = ifMatch });
-
-    private Task<HttpResponseMessage> FieldLevels(string token, string code, object body, string ifMatch) =>
-        api.SendAsync(HttpMethod.Put, $"{Roles_}/{code}/field-levels", token, body, new Dictionary<string, string> { ["If-Match"] = ifMatch });
 
     private async Task<(Guid Tenant, string Token)> AdminAsync()
     {
@@ -291,15 +285,15 @@ public sealed class RoleTests(IdentityHost host) : IClassFixture<IdentityHost>
     {
         var tenant = await api.TenantAsync();
         var subject = $"admin-{Guid.NewGuid():N}";
-        await api.InsertAsync(tenant, "Office", [(Roles.TenantAdmin, null)], subject, employeeId: null);
-        return (tenant, Karry.Testing.TestTokens.ForTenant(tenant, subject), subject);
+        await api.InsertAsync(tenant, Person.Office(subject, (Roles.TenantAdmin, null)));
+        return (tenant, TestTokens.ForTenant(tenant, subject), subject);
     }
 
     private async Task<string> CreateAsync(string token, object body) =>
-        (await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, Roles_, token, body), HttpStatusCode.Created)).GetProperty("code").GetString()!;
+        (await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post(Roles_, body) with { Token = token }), HttpStatusCode.Created)).GetProperty("code").GetString()!;
 
     private async Task<JsonElement> QuoteAsync(string token) =>
-        await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/probe/quote", token), HttpStatusCode.OK);
+        await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get("/api/v1/probe/quote") with { Token = token }), HttpStatusCode.OK);
 
     private static List<string> Strings(JsonElement element, string property) =>
         [.. element.GetProperty(property).EnumerateArray().Select(e => e.GetString()!)];

@@ -26,7 +26,7 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
     {
         var company = await CompanyAsync();
 
-        var created = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", company.Admin, new { siteId = company.Site }), HttpStatusCode.Created);
+        var created = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post($"{Devices}/enrollments", new { siteId = company.Site }) with { Token = company.Admin }), HttpStatusCode.Created);
         var code = created.GetProperty("code").GetString()!;
         created.GetProperty("url").GetString().Should().Be($"https://{company.Slug}.field.karry.test/enroll#{code}");
         created.GetProperty("expiresAt").GetDateTimeOffset().Should().Be(host.Clock.GetUtcNow().AddMinutes(15));
@@ -43,7 +43,7 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
         self.GetProperty("deviceId").GetGuid().Should().Be(tablet.Id);
         self.GetProperty("status").GetString().Should().Be("active");
 
-        var list = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Devices, company.Admin), HttpStatusCode.OK);
+        var list = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Devices) with { Token = company.Admin }), HttpStatusCode.OK);
         list.EnumerateArray().Should().ContainSingle().Which.GetProperty("name").GetString().Should().Be("Tablette pesage");
         (await api.LedgerAsync(company.Id)).Select(e => e.Type).Should().Contain(["identity.device_enrollment_created.v1", "identity.device_enrolled.v1"]);
         (await api.LedgerAsync(company.Id)).Select(e => e.Payload.ToString()).Should().NotContain(p => p.Contains(code, StringComparison.Ordinal));
@@ -56,15 +56,15 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
         var company = await CompanyAsync();
 
         var created = await TenantMembers.JsonAsync(
-            await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", company.Admin, new { siteId = company.Site, role = "weighbridge" }), HttpStatusCode.Created);
+            await api.SendAsync(ApiCall.Post($"{Devices}/enrollments", new { siteId = company.Site, role = "weighbridge" }) with { Token = company.Admin }), HttpStatusCode.Created);
         await TenantMembers.ExpectProblemAsync(
-            await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", company.Admin, new { siteId = company.Site, role = "printer" }), HttpStatusCode.BadRequest, "devices.role_invalid");
+            await api.SendAsync(ApiCall.Post($"{Devices}/enrollments", new { siteId = company.Site, role = "printer" }) with { Token = company.Admin }), HttpStatusCode.BadRequest, "devices.role_invalid");
         using var desk = new TestTablet(host.Client, host.Clock.GetUtcNow);
         var enrolled = await TenantMembers.JsonAsync(await desk.EnrollAsync(company.Slug, created.GetProperty("code").GetString()!), HttpStatusCode.Created);
 
         (created.GetProperty("role").GetString(), enrolled.GetProperty("role").GetString()).Should().Be(("weighbridge", "weighbridge"));
         (await TenantMembers.JsonAsync(await desk.SendAsync(HttpMethod.Get, $"{Devices}/me"), HttpStatusCode.OK)).GetProperty("role").GetString().Should().Be("weighbridge");
-        (await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Devices, company.Admin), HttpStatusCode.OK)).EnumerateArray().Single().GetProperty("role").GetString()
+        (await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Devices) with { Token = company.Admin }), HttpStatusCode.OK)).EnumerateArray().Single().GetProperty("role").GetString()
             .Should().Be("weighbridge");
         var tablet = await EnrolAsync(company, company.Site);
         (await TenantMembers.JsonAsync(await tablet.SendAsync(HttpMethod.Get, $"{Devices}/me"), HttpStatusCode.OK)).GetProperty("role").GetString().Should().Be("field", "a code without a role is for a field tablet");
@@ -114,7 +114,7 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
                 await TenantMembers.ExpectProblemAsync(refused, HttpStatusCode.UnprocessableEntity, "devices.enrollment_expired");
             }
 
-            (await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Devices, company.Admin), HttpStatusCode.OK)).GetArrayLength().Should().Be(1);
+            (await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Devices) with { Token = company.Admin }), HttpStatusCode.OK)).GetArrayLength().Should().Be(1);
         }
         finally
         {
@@ -144,18 +144,18 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
         await EnrolAsync(company, company.Site);
         await EnrolAsync(company, otherSite);
 
-        (await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", manager, new { siteId = company.Site })).StatusCode.Should().Be(HttpStatusCode.Created);
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", manager, new { siteId = otherSite }), HttpStatusCode.Forbidden, "identity.scope_exceeded");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", company.Admin, new { siteId = Guid.CreateVersion7() }), HttpStatusCode.BadRequest, "devices.site_invalid");
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", operatorToken, new { siteId = company.Site }));
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Get, Devices, operatorToken));
+        (await api.SendAsync(ApiCall.Post($"{Devices}/enrollments", new { siteId = company.Site }) with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.Created);
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"{Devices}/enrollments", new { siteId = otherSite }) with { Token = manager }), HttpStatusCode.Forbidden, "identity.scope_exceeded");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"{Devices}/enrollments", new { siteId = Guid.CreateVersion7() }) with { Token = company.Admin }), HttpStatusCode.BadRequest, "devices.site_invalid");
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Post($"{Devices}/enrollments", new { siteId = company.Site }) with { Token = operatorToken }));
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Get(Devices) with { Token = operatorToken }));
 
-        var seen = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Devices, manager), HttpStatusCode.OK);
+        var seen = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Devices) with { Token = manager }), HttpStatusCode.OK);
         seen.EnumerateArray().Select(d => d.GetProperty("siteId").GetGuid()).Should().Equal(company.Site);
-        var all = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Devices, company.Admin), HttpStatusCode.OK);
+        var all = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Devices) with { Token = company.Admin }), HttpStatusCode.OK);
         all.GetArrayLength().Should().Be(2);
         var foreign = all.EnumerateArray().Single(d => d.GetProperty("siteId").GetGuid() == otherSite).GetProperty("id").GetGuid();
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"{Devices}/{foreign}/revoke", manager), HttpStatusCode.NotFound, "devices.not_found");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"{Devices}/{foreign}/revoke") with { Token = manager }), HttpStatusCode.NotFound, "devices.not_found");
     }
 
     [Fact]
@@ -248,8 +248,8 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
 
         (await tablet.SendAsync(HttpMethod.Get, "/api/v1/identity/users")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await tablet.SendAsync(HttpMethod.Get, Devices)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await api.SendAsync(HttpMethod.Get, $"{Devices}/me", company.Admin)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        (await api.SendAsync(HttpMethod.Post, $"{Devices}/unlock", company.Admin, new { employeeId = "X", pin = "804613" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await api.SendAsync(ApiCall.Get($"{Devices}/me") with { Token = company.Admin })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await api.SendAsync(ApiCall.Post($"{Devices}/unlock", new { employeeId = "X", pin = "804613" }) with { Token = company.Admin })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -259,9 +259,9 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
         var company = await CompanyAsync();
         using var lost = await EnrolAsync(company, company.Site);
 
-        var revoked = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, $"{Devices}/{lost.Id}/revoke", company.Admin), HttpStatusCode.OK);
+        var revoked = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post($"{Devices}/{lost.Id}/revoke") with { Token = company.Admin }), HttpStatusCode.OK);
         revoked.GetProperty("status").GetString().Should().Be("revoked");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"{Devices}/{lost.Id}/revoke", company.Admin), HttpStatusCode.Conflict, "devices.already_revoked");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"{Devices}/{lost.Id}/revoke") with { Token = company.Admin }), HttpStatusCode.Conflict, "devices.already_revoked");
         await TenantMembers.ExpectProblemAsync(await lost.SendAsync(HttpMethod.Get, $"{Devices}/me"), HttpStatusCode.Unauthorized, "devices.revoked");
         await TenantMembers.ExpectProblemAsync(await lost.SendAsync(HttpMethod.Post, $"{Devices}/unlock", new { employeeId = "X", pin = "804613" }), HttpStatusCode.Unauthorized, "devices.revoked");
         (await api.LedgerAsync(company.Id)).Should().ContainSingle(e => e.Type == "identity.device_revoked.v1");
@@ -270,7 +270,7 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
         using var again = await EnrolAsync(company, company.Site);
         again.Id.Should().NotBe(lost.Id);
         (await again.SendAsync(HttpMethod.Get, $"{Devices}/me")).StatusCode.Should().Be(HttpStatusCode.OK);
-        var list = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Devices, company.Admin), HttpStatusCode.OK);
+        var list = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Devices) with { Token = company.Admin }), HttpStatusCode.OK);
         list.EnumerateArray().Select(d => d.GetProperty("status").GetString()).Should().BeEquivalentTo(["active", "revoked"]);
     }
 
@@ -330,7 +330,7 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
     }
 
     private async Task<string> CodeAsync(Company company, Guid? site = null) =>
-        (await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, $"{Devices}/enrollments", company.Admin, new { siteId = site ?? company.Site }), HttpStatusCode.Created))
+        (await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post($"{Devices}/enrollments", new { siteId = site ?? company.Site }) with { Token = company.Admin }), HttpStatusCode.Created))
             .GetProperty("code").GetString()!;
 
     private async Task<TestTablet> EnrolAsync(Company company, Guid site)
@@ -344,7 +344,7 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
     private async Task<(Guid Id, string EmployeeId)> FieldUserAsync(Company company, Guid site, string? pin)
     {
         var employeeId = $"OP-{Guid.NewGuid():N}"[..16].ToUpperInvariant();
-        var id = await api.InsertAsync(company.Id, "Field", [(Roles.Operator, site)], subject: null, employeeId);
+        var id = await api.InsertAsync(company.Id, Person.Field(employeeId, (Roles.Operator, site)));
         if (pin is not null)
         {
             var salt = RandomNumberGenerator.GetBytes(16);

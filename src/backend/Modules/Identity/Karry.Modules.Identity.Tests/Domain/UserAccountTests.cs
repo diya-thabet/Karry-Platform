@@ -12,12 +12,16 @@ public sealed class UserAccountTests
     private static readonly RoleAssignment[] Weighmaster = [new(Roles.Weighmaster, Guid.CreateVersion7())];
     private static readonly RoleAssignment[] Admin = [new(Roles.TenantAdmin, null)];
 
+    /// <summary>A valid invitation by e-mail, and a valid field user; the tests change what they are about.</summary>
+    private static readonly NewOfficeUser Amel = new(" Amel ", "Ben  Salah", "amel@example.tn", null, Weighmaster, "admin-sub");
+    private static readonly NewFieldUser Karim = new("Karim", "Trabelsi", " EMP-042 ", "804613", Weighmaster, "admin-sub");
+
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 10, 24, 8, 0, 0, TimeSpan.Zero));
 
     [Fact]
     public void An_invitation_by_email_creates_an_invited_user_and_a_seven_day_single_use_token()
     {
-        var (user, invitation, token) = Invite(email: "  Amel.Ben@Example.TN ", roles: Admin);
+        var (user, invitation, token) = Invite(Amel with { Email = "  Amel.Ben@Example.TN ", Roles = Admin });
 
         user.Should().BeEquivalentTo(new { Status = UserStatus.Invited, Kind = UserKind.Office, Email = "amel.ben@example.tn", Phone = (string?)null, DisplayName = "Amel Ben Salah" });
         user.RequiresMfa(Roles.Find).Should().BeTrue("tenant admin is privileged");
@@ -31,7 +35,7 @@ public sealed class UserAccountTests
     [Fact]
     public void Ledger_events_carry_identifiers_only_never_personal_data()
     {
-        var (user, _, token) = Invite(email: "amel@example.tn", roles: Admin);
+        var (user, _, token) = Invite(Amel with { Roles = Admin });
 
         var json = JsonSerializer.Serialize(user.DomainEvents.Single(), user.DomainEvents.Single().GetType());
 
@@ -68,45 +72,32 @@ public sealed class UserAccountTests
         other.Accept(invitation, clock).Error!.Code.Should().Be("identity.invitation_used");
     }
 
-    [Theory]
-    [InlineData("+21612345678", null)]
-    [InlineData(null, "identity.contact_required")]
-    [InlineData("0612345678", "identity.phone_invalid")]
-    [InlineData("+2161234", "identity.phone_invalid")]
-    public void Phone_invitations_need_an_international_number(string? phone, string? error)
+    public static TheoryData<NewOfficeUser, string> RefusedInvitations => new()
     {
-        var result = UserAccount.Invite(clock, Tenant, new NewOfficeUser("Amel", "Ben Salah", null, phone, Admin, "admin-sub"));
-
-        if (error is null)
-        {
-            result.Value.Invitation.Channel.Should().Be(InvitationChannel.Phone);
-            result.Value.User.Phone.Should().Be(phone);
-        }
-        else
-        {
-            result.Error!.Code.Should().Be(error);
-        }
-    }
+        { Amel with { Email = null }, "identity.contact_required" },
+        { Amel with { Email = null, Phone = "0612345678" }, "identity.phone_invalid" },
+        { Amel with { Email = null, Phone = "+2161234" }, "identity.phone_invalid" },
+        { Amel with { FirstName = "" }, "identity.name_invalid" },
+        { Amel with { LastName = "   " }, "identity.name_invalid" },
+        { Amel with { Roles = [] }, "identity.roles_required" },
+        { Amel with { Roles = [new("god", null)] }, "identity.role_unknown" },
+        { Amel with { Roles = [new(Roles.SiteManager, Guid.Empty)] }, "identity.site_invalid" },
+        { Amel with { Phone = "+21612345678" }, "identity.contact_required" },
+        { Amel with { Email = "not-an-email" }, "identity.email_invalid" },
+    };
 
     [Theory]
-    [InlineData("", "Ben", "identity.name_invalid")]
-    [InlineData("Amel", "   ", "identity.name_invalid")]
-    [InlineData("Amel", "Ben", null)]
-    public void Names_are_required(string first, string last, string? error)
-    {
-        var result = UserAccount.Invite(clock, Tenant, new NewOfficeUser(first, last, "a@example.tn", null, Admin, null));
-
-        (result.IsSuccess ? null : result.Error.Code).Should().Be(error);
-    }
+    [MemberData(nameof(RefusedInvitations))]
+    public void An_invitation_needs_a_name_one_valid_contact_known_roles_and_a_site_where_one_is_named(NewOfficeUser invited, string error) =>
+        UserAccount.Invite(clock, Tenant, invited).Error!.Code.Should().Be(error);
 
     [Fact]
-    public void Roles_must_be_known_and_site_scopes_must_name_a_site()
+    public void An_invitation_by_phone_needs_an_international_number()
     {
-        UserAccount.Invite(clock, Tenant, new NewOfficeUser("A", "B", "a@example.tn", null, [], null)).Error!.Code.Should().Be("identity.roles_required");
-        UserAccount.Invite(clock, Tenant, new NewOfficeUser("A", "B", "a@example.tn", null, [new("god", null)], null)).Error!.Code.Should().Be("identity.role_unknown");
-        UserAccount.Invite(clock, Tenant, new NewOfficeUser("A", "B", "a@example.tn", null, [new(Roles.SiteManager, Guid.Empty)], null)).Error!.Code.Should().Be("identity.site_invalid");
-        UserAccount.Invite(clock, Tenant, new NewOfficeUser("A", "B", "both@example.tn", "+21612345678", Admin, null)).Error!.Code.Should().Be("identity.contact_required");
-        UserAccount.Invite(clock, Tenant, new NewOfficeUser("A", "B", "not-an-email", null, Admin, null)).Error!.Code.Should().Be("identity.email_invalid");
+        var result = UserAccount.Invite(clock, Tenant, Amel with { Email = null, Phone = "+21612345678" }).Value;
+
+        result.Invitation.Channel.Should().Be(InvitationChannel.Phone);
+        result.User.Phone.Should().Be("+21612345678");
     }
 
     [Theory]
@@ -119,13 +110,13 @@ public sealed class UserAccountTests
     [Trait("Story", "US-P1-IAM-02")]
     public void Privileged_roles_require_a_second_factor(string role, bool mfa)
     {
-        Invite(roles: [new(role, null)]).User.RequiresMfa(Roles.Find).Should().Be(mfa);
+        Invite(Amel with { Roles = [new(role, null)] }).User.RequiresMfa(Roles.Find).Should().Be(mfa);
     }
 
     [Fact]
     public void A_field_user_is_active_at_once_with_a_hashed_pin()
     {
-        var user = UserAccount.CreateFieldUser(clock, Tenant, new NewFieldUser("Karim", "Trabelsi", " EMP-042 ", "804613", Weighmaster, "admin-sub")).Value;
+        var user = UserAccount.CreateFieldUser(clock, Tenant, Karim).Value;
 
         user.Should().BeEquivalentTo(new { Kind = UserKind.Field, Status = UserStatus.Active, EmployeeId = "EMP-042", Email = (string?)null, Subject = (string?)null });
         user.PinHash.Should().StartWith("pbkdf2-sha256$600000$").And.NotContain("804613");
@@ -134,25 +125,23 @@ public sealed class UserAccountTests
         user.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<FieldUserCreated>();
     }
 
-    [Theory]
-    [InlineData("12345", "identity.pin_invalid")]
-    [InlineData("1234567", "identity.pin_invalid")]
-    [InlineData("12a456", "identity.pin_invalid")]
-    [InlineData("000000", "identity.pin_too_simple")]
-    [InlineData("123456", "identity.pin_too_simple")]
-    [InlineData("987654", "identity.pin_too_simple")]
-    public void Pins_must_be_six_digits_and_not_trivial(string pin, string error)
+    public static TheoryData<NewFieldUser, string> RefusedFieldUsers => new()
     {
-        UserAccount.CreateFieldUser(clock, Tenant, new NewFieldUser("K", "T", "EMP-1", pin, Weighmaster, null)).Error!.Code.Should().Be(error);
-    }
+        { Karim with { Pin = "12345" }, "identity.pin_invalid" },
+        { Karim with { Pin = "1234567" }, "identity.pin_invalid" },
+        { Karim with { Pin = "12a456" }, "identity.pin_invalid" },
+        { Karim with { Pin = "000000" }, "identity.pin_too_simple" },
+        { Karim with { Pin = "123456" }, "identity.pin_too_simple" },
+        { Karim with { Pin = "987654" }, "identity.pin_too_simple" },
+        { Karim with { Roles = Admin }, "identity.role_needs_account" },
+        { Karim with { EmployeeId = "EMP 1" }, "identity.employee_id_invalid" },
+        { Karim with { EmployeeId = new string('E', 33) }, "identity.employee_id_invalid" },
+    };
 
-    [Fact]
-    public void Field_users_cannot_hold_office_roles_and_need_a_valid_employee_id()
-    {
-        UserAccount.CreateFieldUser(clock, Tenant, new NewFieldUser("K", "T", "EMP-1", "804613", Admin, null)).Error!.Code.Should().Be("identity.role_needs_account");
-        UserAccount.CreateFieldUser(clock, Tenant, new NewFieldUser("K", "T", "EMP 1", "804613", Weighmaster, null)).Error!.Code.Should().Be("identity.employee_id_invalid");
-        UserAccount.CreateFieldUser(clock, Tenant, new NewFieldUser("K", "T", new string('E', 33), "804613", Weighmaster, null)).Error!.Code.Should().Be("identity.employee_id_invalid");
-    }
+    [Theory]
+    [MemberData(nameof(RefusedFieldUsers))]
+    public void A_field_user_needs_a_six_digit_pin_that_is_not_trivial_a_field_role_and_a_valid_employee_id(NewFieldUser created, string error) =>
+        UserAccount.CreateFieldUser(clock, Tenant, created).Error!.Code.Should().Be(error);
 
     [Theory]
     [InlineData(null)]
@@ -203,6 +192,5 @@ public sealed class UserAccountTests
         Invitation.TenantOf(token).Should().BeNull();
     }
 
-    private (UserAccount User, Invitation Invitation, string Token) Invite(string email = "amel@example.tn", RoleAssignment[]? roles = null) =>
-        UserAccount.Invite(clock, Tenant, new NewOfficeUser(" Amel ", "Ben  Salah", email, null, roles ?? Weighmaster, "admin-sub")).Value;
+    private (UserAccount User, Invitation Invitation, string Token) Invite(NewOfficeUser? invited = null) => UserAccount.Invite(clock, Tenant, invited ?? Amel).Value;
 }
