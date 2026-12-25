@@ -78,26 +78,8 @@ public sealed partial class Plan : AggregateRoot<PlanId>
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(draft);
-        var (code, name, features, limits, prices) = draft;
-        if (code is null || !CodePattern().IsMatch(code))
-        {
-            return Error.Validation("billing.plan_code_invalid", "A plan code is 2–40 lowercase letters, digits or hyphens, starting with a letter.");
-        }
-
-        if (latest is not null && !string.Equals(latest.Code, code, StringComparison.Ordinal))
-        {
-            throw new ArgumentException("The latest version belongs to another plan.", nameof(latest));
-        }
-
-        if (NameOf(name) is not { } trimmed)
-        {
-            return Error.Validation("billing.plan_name_invalid", $"A plan name is 2–{NameMaxLength} characters.");
-        }
-
-        var featureList = (features ?? []).ToList();
-        var limitMap = limits ?? new Dictionary<string, int>();
-        var priceList = (prices ?? []).ToList();
-        if ((FeatureProblem(featureList) ?? LimitProblem(limitMap) ?? ValidatePrices(priceList)) is { } problem)
+        var listed = draft with { Features = [.. draft.Features ?? []], Limits = draft.Limits ?? new Dictionary<string, int>(), Prices = [.. draft.Prices ?? []] };
+        if (Problem(latest, listed) is { } problem)
         {
             return problem;
         }
@@ -105,16 +87,37 @@ public sealed partial class Plan : AggregateRoot<PlanId>
         var now = clock.GetUtcNow();
         var plan = new Plan(EntityId.New<PlanId>(clock))
         {
-            Code = code,
+            Code = listed.Code!,
             Version = (latest?.Version ?? 0) + 1,
-            Name = trimmed,
-            Features = [.. featureList.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-            Limits = limitMap.OrderBy(l => l.Key, StringComparer.Ordinal).ToDictionary(l => l.Key, l => l.Value, StringComparer.Ordinal),
-            Prices = [.. priceList.OrderBy(p => p.Currency, StringComparer.Ordinal).ThenBy(p => p.Period)],
+            Name = NameOf(listed.Name)!,
+            Features = [.. listed.Features.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+            Limits = listed.Limits.OrderBy(l => l.Key, StringComparer.Ordinal).ToDictionary(l => l.Key, l => l.Value, StringComparer.Ordinal),
+            Prices = [.. listed.Prices.OrderBy(p => p.Currency, StringComparer.Ordinal).ThenBy(p => p.Period)],
             PublishedAt = now,
         };
         plan.Raise(new PlanPublished(plan.Id.Value, plan.Code, plan.Version, actor) { OccurredAt = now });
         return plan;
+    }
+
+    /// <summary>The first thing wrong with a draft: its code, name, features, limits, then prices.</summary>
+    private static Error? Problem(Plan? latest, PlanDraft draft)
+    {
+        if (draft.Code is null || !CodePattern().IsMatch(draft.Code))
+        {
+            return Error.Validation("billing.plan_code_invalid", "A plan code is 2–40 lowercase letters, digits or hyphens, starting with a letter.");
+        }
+
+        if (latest is not null && !string.Equals(latest.Code, draft.Code, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("The latest version belongs to another plan.", nameof(latest));
+        }
+
+        if (NameOf(draft.Name) is null)
+        {
+            return Error.Validation("billing.plan_name_invalid", $"A plan name is 2–{NameMaxLength} characters.");
+        }
+
+        return FeatureProblem(draft.Features!) ?? LimitProblem(draft.Limits!) ?? PriceProblem(draft.Prices!);
     }
 
     /// <summary>The name trimmed: 2 to <see cref="NameMaxLength"/> characters, no control character; null otherwise.</summary>
@@ -129,7 +132,7 @@ public sealed partial class Plan : AggregateRoot<PlanId>
         return trimmed.Any(char.IsControl) ? null : trimmed;
     }
 
-    private static Error? FeatureProblem(List<string> features) =>
+    private static Error? FeatureProblem(IEnumerable<string> features) =>
         features.FirstOrDefault(f => !SharedKernel.Entitlements.Features.IsKnown(f)) is { } unknown
             ? Error.Validation("billing.feature_unknown", $"Unknown feature '{unknown}'.")
             : null;
@@ -147,7 +150,7 @@ public sealed partial class Plan : AggregateRoot<PlanId>
             : null;
     }
 
-    private static Error? ValidatePrices(List<PlanPrice> prices)
+    private static Error? PriceProblem(IEnumerable<PlanPrice> prices)
     {
         foreach (var price in prices)
         {

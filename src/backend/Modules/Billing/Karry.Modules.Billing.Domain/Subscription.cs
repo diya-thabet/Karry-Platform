@@ -256,14 +256,14 @@ public sealed class Subscription : AggregateRoot<SubscriptionId>, ITenantOwned
             return Error.BusinessRule("billing.reactivation_window_passed", $"An expired trial can be reactivated within {ReactivationDays} days only.");
         }
 
-        return MoveTo(SubscriptionStatus.Active, "operator", actor, clock.GetUtcNow());
+        return MoveTo(new Move(SubscriptionStatus.Active, "operator", clock.GetUtcNow()), actor);
     }
 
     /// <summary>A payment failed or an invoice is overdue: Active → PastDue, and the unpaid days start counting.</summary>
     public Result<bool> RecordMissedPayment(TimeProvider clock, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        var moved = MoveTo(SubscriptionStatus.PastDue, "operator", actor, clock.GetUtcNow());
+        var moved = MoveTo(new Move(SubscriptionStatus.PastDue, "operator", clock.GetUtcNow()), actor);
         if (moved.IsSuccess)
         {
             UnpaidSince = clock.GetUtcNow();
@@ -287,7 +287,7 @@ public sealed class Subscription : AggregateRoot<SubscriptionId>, ITenantOwned
             return Invalid(Status, SubscriptionStatus.Active);
         }
 
-        var moved = MoveTo(SubscriptionStatus.Active, "payment_recorded", actor, clock.GetUtcNow());
+        var moved = MoveTo(new Move(SubscriptionStatus.Active, "payment_recorded", clock.GetUtcNow()), actor);
         if (moved.IsSuccess)
         {
             UnpaidSince = null;
@@ -301,7 +301,7 @@ public sealed class Subscription : AggregateRoot<SubscriptionId>, ITenantOwned
     {
         ArgumentNullException.ThrowIfNull(clock);
         return Status is SubscriptionStatus.Active or SubscriptionStatus.Suspended
-            ? MoveTo(SubscriptionStatus.Cancelled, "operator", actor, clock.GetUtcNow())
+            ? MoveTo(new Move(SubscriptionStatus.Cancelled, "operator", clock.GetUtcNow()), actor)
             : Invalid(Status, SubscriptionStatus.Cancelled);
     }
 
@@ -316,7 +316,7 @@ public sealed class Subscription : AggregateRoot<SubscriptionId>, ITenantOwned
         var changed = false;
         while (Due(now) is { } next)
         {
-            MoveTo(next.To, next.Reason, actor: null, next.At);
+            MoveTo(next, actor: null);
             changed = true;
         }
 
@@ -349,32 +349,36 @@ public sealed class Subscription : AggregateRoot<SubscriptionId>, ITenantOwned
         return true;
     }
 
-    /// <summary>The time rule's next move, once its instant has come.</summary>
-    private (SubscriptionStatus To, string Reason, DateTimeOffset At)? Due(DateTimeOffset now) =>
-        Next() is { } due && now >= due.At ? due : null;
+    /// <summary>A change of status: to which one, why, and from when.</summary>
+    private readonly record struct Move(SubscriptionStatus To, string Reason, DateTimeOffset At);
 
-    /// <summary>The move the time rules make next from the current status, and when; none for a status they leave alone.</summary>
-    private (SubscriptionStatus To, string Reason, DateTimeOffset At)? Next() => Status switch
+    /// <summary>What unpaid days lead to, from each status waiting for money.</summary>
+    private static readonly Dictionary<SubscriptionStatus, (SubscriptionStatus To, int Days)> UnpaidMoves = new()
     {
-        SubscriptionStatus.Trial when TrialEndsAt is { } end => (SubscriptionStatus.Expired, "trial_ended", end),
-        SubscriptionStatus.PastDue => UnpaidFor(SubscriptionStatus.Restricted, RestrictedAfterUnpaidDays),
-        SubscriptionStatus.Restricted => UnpaidFor(SubscriptionStatus.Suspended, SuspendedAfterUnpaidDays),
-        SubscriptionStatus.Suspended => UnpaidFor(SubscriptionStatus.Cancelled, CancelledAfterUnpaidDays),
-        SubscriptionStatus.Expired => DeletedAfter("expired", DeletedAfterExpiredDays),
-        SubscriptionStatus.Cancelled => DeletedAfter("cancelled", DeletedAfterCancelledDays),
-        _ => null,
+        [SubscriptionStatus.PastDue] = (SubscriptionStatus.Restricted, RestrictedAfterUnpaidDays),
+        [SubscriptionStatus.Restricted] = (SubscriptionStatus.Suspended, SuspendedAfterUnpaidDays),
+        [SubscriptionStatus.Suspended] = (SubscriptionStatus.Cancelled, CancelledAfterUnpaidDays),
     };
 
-    private (SubscriptionStatus To, string Reason, DateTimeOffset At) UnpaidFor(SubscriptionStatus to, int days) =>
-        (to, $"unpaid_{days}_days", Unpaid(days));
+    /// <summary>The time rule's next move, once its instant has come.</summary>
+    private Move? Due(DateTimeOffset now) => Next() is { } due && now >= due.At ? due : null;
 
-    private (SubscriptionStatus To, string Reason, DateTimeOffset At) DeletedAfter(string status, int days) =>
-        (SubscriptionStatus.Deleted, $"{status}_{days}_days", StatusSince.AddDays(days));
-
-    private DateTimeOffset Unpaid(int days) => (UnpaidSince ?? StatusSince).AddDays(days);
-
-    private Result<bool> MoveTo(SubscriptionStatus to, string reason, string? actor, DateTimeOffset at)
+    /// <summary>The move the time rules make next from the current status, and when; none for a status they leave alone.</summary>
+    private Move? Next() => Status switch
     {
+        SubscriptionStatus.Trial when TrialEndsAt is { } end => new Move(SubscriptionStatus.Expired, "trial_ended", end),
+        SubscriptionStatus.Expired => DeletedAfter("expired", DeletedAfterExpiredDays),
+        SubscriptionStatus.Cancelled => DeletedAfter("cancelled", DeletedAfterCancelledDays),
+        _ => UnpaidMoves.TryGetValue(Status, out var unpaid)
+            ? new Move(unpaid.To, $"unpaid_{unpaid.Days}_days", (UnpaidSince ?? StatusSince).AddDays(unpaid.Days))
+            : null,
+    };
+
+    private Move DeletedAfter(string status, int days) => new(SubscriptionStatus.Deleted, $"{status}_{days}_days", StatusSince.AddDays(days));
+
+    private Result<bool> MoveTo(Move move, string? actor)
+    {
+        var to = move.To;
         if (!Allowed.Contains((Status, to)))
         {
             return Invalid(Status, to);
@@ -382,13 +386,13 @@ public sealed class Subscription : AggregateRoot<SubscriptionId>, ITenantOwned
 
         var from = Status;
         Status = to;
-        StatusSince = at;
+        StatusSince = move.At;
         if (to == SubscriptionStatus.Active)
         {
             TrialEndsAt = null;
         }
 
-        Raise(new SubscriptionStatusChanged(Id.Value, Name(from), Name(to), reason, actor) { OccurredAt = at });
+        Raise(new SubscriptionStatusChanged(Id.Value, Name(from), Name(to), move.Reason, actor) { OccurredAt = move.At });
         return true;
     }
 

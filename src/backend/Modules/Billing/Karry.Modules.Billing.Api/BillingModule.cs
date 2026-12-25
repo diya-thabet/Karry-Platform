@@ -175,73 +175,70 @@ public sealed class BillingModule : IModule
         [FromServices] ITenantContext tenant, [FromServices] BuildingBlocks.Entitlements.IEntitlementResolver resolver, CancellationToken cancellationToken)
     {
         var id = tenant.Current ?? throw new InvalidOperationException("Tenant-scoped endpoint reached without a tenant.");
-        return TypedResults.Ok(EntitlementsResponse.Of(await resolver.ResolveAsync(id, cancellationToken).ConfigureAwait(false)));
+        return TypedResults.Ok((await resolver.ResolveAsync(id, cancellationToken).ConfigureAwait(false)).ToResponse());
     }
 
     private static async Task<Results<Ok<SubscriptionResponse>, ProblemHttpResult>> CurrentSubscriptionAsync(
         [FromServices] SubscriptionOperations operations, CancellationToken cancellationToken) =>
         await operations.CurrentAsync(cancellationToken).ConfigureAwait(false) is { } subscription
-            ? TypedResults.Ok(SubscriptionResponse.Of(subscription))
+            ? TypedResults.Ok(subscription.ToResponse())
             : SubscriptionOperations.NotFound.ToProblem();
 
     private static async Task<Ok<InvoiceListResponse>> CurrentInvoicesAsync([FromServices] SubscriptionOperations operations, CancellationToken cancellationToken) =>
         TypedResults.Ok(InvoiceListResponse.Of(await operations.InvoicesAsync(cancellationToken).ConfigureAwait(false)));
 
     private static Task<Results<Ok<SubscriptionResponse>, ProblemHttpResult>> OperatorSubscriptionAsync(
-        Guid tenantId, HttpResponse response, [FromServices] IServiceScopeFactory scopes, CancellationToken cancellationToken) =>
-        InTenantAsync(scopes, tenantId, async operations => await operations.CurrentAsync(cancellationToken).ConfigureAwait(false) is { } subscription
+        Guid tenantId, [AsParameters] OperatorCall call) =>
+        InTenantAsync(call, tenantId, async operations => await operations.CurrentAsync(call.Aborted).ConfigureAwait(false) is { } subscription
             ? Result.Success(subscription)
-            : SubscriptionOperations.NotFound, Tagged(response), cancellationToken);
+            : SubscriptionOperations.NotFound, Tagged(call));
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the operator's form was filled from; newer terms or state are a 409 (H-C1).</summary>
     private static async Task<Results<Ok<SubscriptionResponse>, ProblemHttpResult>> ChangeSubscriptionAsync(
-        Guid tenantId, ChangeSubscription request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response, ClaimsPrincipal caller,
-        [FromServices] IServiceScopeFactory scopes, CancellationToken cancellationToken)
+        Guid tenantId, ChangeSubscription request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] OperatorCall call)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         return expected.IsSuccess
-            ? await InTenantAsync(scopes, tenantId, operations => operations.ChangeAsync(request, Actor(caller), cancellationToken, expected.Value), Tagged(response), cancellationToken)
+            ? await InTenantAsync(call, tenantId, operations => operations.ChangeAsync(request, call.Actor, call.Aborted, expected.Value), Tagged(call))
                 .ConfigureAwait(false)
             : expected.Error.ToProblem();
     }
 
     private static Task<Results<Ok<SubscriptionResponse>, ProblemHttpResult>> ActOnSubscriptionAsync(
-        Guid tenantId, SubscriptionAction request, HttpResponse response, ClaimsPrincipal caller, [FromServices] IServiceScopeFactory scopes, CancellationToken cancellationToken) =>
-        InTenantAsync(scopes, tenantId, operations => operations.ActAsync(request, Actor(caller), cancellationToken), Tagged(response), cancellationToken);
+        Guid tenantId, SubscriptionAction request, [AsParameters] OperatorCall call) =>
+        InTenantAsync(call, tenantId, operations => operations.ActAsync(request, call.Actor, call.Aborted), Tagged(call));
 
     /// <summary>The subscription as an answer, with its version as <c>ETag</c>.</summary>
-    private static Func<Subscription, SubscriptionResponse> Tagged(HttpResponse response) => subscription =>
+    private static Func<Subscription, SubscriptionResponse> Tagged(OperatorCall call) => subscription =>
     {
-        response.SetETag(subscription.Version);
-        return SubscriptionResponse.Of(subscription);
+        call.Context.Response.SetETag(subscription.Version);
+        return subscription.ToResponse();
     };
 
     private static Task<Results<Ok<InvoiceListResponse>, ProblemHttpResult>> OperatorInvoicesAsync(
-        Guid tenantId, [FromServices] IServiceScopeFactory scopes, CancellationToken cancellationToken) =>
-        InTenantAsync(scopes, tenantId, async operations => Result.Success(await operations.InvoicesAsync(cancellationToken).ConfigureAwait(false)),
-            InvoiceListResponse.Of, cancellationToken);
+        Guid tenantId, [AsParameters] OperatorCall call) =>
+        InTenantAsync(call, tenantId, async operations => Result.Success(await operations.InvoicesAsync(call.Aborted).ConfigureAwait(false)), InvoiceListResponse.Of);
 
     private static Task<Results<Ok<InvoiceResponse>, ProblemHttpResult>> RecordInvoiceAsync(
-        Guid tenantId, RecordInvoice request, ClaimsPrincipal caller, [FromServices] IServiceScopeFactory scopes, CancellationToken cancellationToken) =>
-        InTenantAsync(scopes, tenantId, operations => operations.RecordInvoiceAsync(request, Actor(caller), cancellationToken), InvoiceResponse.Of, cancellationToken);
+        Guid tenantId, RecordInvoice request, [AsParameters] OperatorCall call) =>
+        InTenantAsync(call, tenantId, operations => operations.RecordInvoiceAsync(request, call.Actor, call.Aborted), BillingResponses.ToResponse);
 
     private static Task<Results<Ok<InvoiceResponse>, ProblemHttpResult>> PayInvoiceAsync(
-        Guid tenantId, Guid invoiceId, PayInvoice request, ClaimsPrincipal caller, [FromServices] IServiceScopeFactory scopes, CancellationToken cancellationToken) =>
-        InTenantAsync(scopes, tenantId, operations => operations.PayInvoiceAsync(new InvoiceId(invoiceId), request, Actor(caller), cancellationToken),
-            InvoiceResponse.Of, cancellationToken);
+        Guid tenantId, Guid invoiceId, PayInvoice request, [AsParameters] OperatorCall call) =>
+        InTenantAsync(call, tenantId, operations => operations.PayInvoiceAsync(new InvoiceId(invoiceId), request, call.Actor, call.Aborted), BillingResponses.ToResponse);
 
     /// <summary>
     /// An operator request for one tenant, in its own scope: the work runs as that tenant (RLS, query filter, its
     /// ledger) while the request itself stays a platform request (its idempotency record has no tenant). An unknown
     /// tenant is 404.
     /// </summary>
-    private static async Task<Results<Ok<TResponse>, ProblemHttpResult>> InTenantAsync<TValue, TResponse>(IServiceScopeFactory scopes, Guid tenantId,
-        Func<SubscriptionOperations, Task<Result<TValue>>> work, Func<TValue, TResponse> respond, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<TResponse>, ProblemHttpResult>> InTenantAsync<TValue, TResponse>(OperatorCall call, Guid tenantId,
+        Func<SubscriptionOperations, Task<Result<TValue>>> work, Func<TValue, TResponse> respond)
     {
-        await using var scope = scopes.CreateAsyncScope();
+        await using var scope = call.Scopes.CreateAsyncScope();
         var tenant = new TenantId(tenantId);
         if (tenantId == Guid.Empty
-            || await scope.ServiceProvider.GetRequiredService<ITenantDirectory>().FindAsync(tenant, cancellationToken).ConfigureAwait(false) is null)
+            || await scope.ServiceProvider.GetRequiredService<ITenantDirectory>().FindAsync(tenant, call.Aborted).ConfigureAwait(false) is null)
         {
             return Error.NotFound("billing.tenant_not_found", "No company has this ID.").ToProblem();
         }
@@ -251,12 +248,10 @@ public sealed class BillingModule : IModule
         return result.IsSuccess ? TypedResults.Ok(respond(result.Value)) : result.Error.ToProblem();
     }
 
-    private static string? Actor(ClaimsPrincipal caller) => caller.FindFirst("sub")?.Value;
-
     private static async Task<Ok<PlanListResponse>> ListPlansAsync([FromServices] IPlanStore plans, CancellationToken cancellationToken)
     {
         var latest = await plans.LatestAsync(cancellationToken).ConfigureAwait(false);
-        return TypedResults.Ok(new PlanListResponse([.. latest.Select(PlanResponse.Of)]));
+        return TypedResults.Ok(new PlanListResponse([.. latest.Select(BillingResponses.ToResponse)]));
     }
 
     private static async Task<Results<Ok<PlanListResponse>, ProblemHttpResult>> PlanVersionsAsync(
@@ -265,7 +260,7 @@ public sealed class BillingModule : IModule
         var versions = await plans.VersionsAsync(code, cancellationToken).ConfigureAwait(false);
         return versions.Count == 0
             ? Error.NotFound("billing.plan_not_found", "No plan has this code.").ToProblem()
-            : TypedResults.Ok(new PlanListResponse([.. versions.Select(PlanResponse.Of)]));
+            : TypedResults.Ok(new PlanListResponse([.. versions.Select(BillingResponses.ToResponse)]));
     }
 
     private static async Task<Results<Created<PlanResponse>, ProblemHttpResult>> PublishPlanAsync(
@@ -273,82 +268,15 @@ public sealed class BillingModule : IModule
     {
         var result = await handler.HandleAsync(request, caller.FindFirst("sub")?.Value, cancellationToken).ConfigureAwait(false);
         return result.IsSuccess
-            ? TypedResults.Created($"/api/v1/billing/plans/{result.Value.Code}", PlanResponse.Of(result.Value))
+            ? TypedResults.Created($"/api/v1/billing/plans/{result.Value.Code}", result.Value.ToResponse())
             : result.Error.ToProblem();
     }
 }
 
-public sealed record PlanListResponse(IReadOnlyList<PlanResponse> Items);
-
-/// <summary>
-/// One plan version. <c>Limits</c>: a limit not listed is unlimited. <c>Prices</c>: empty for plans quoted by sales.
-/// </summary>
-public sealed record PlanResponse(Guid Id, string Code, int Version, string Name, IReadOnlyList<string> Features,
-    IReadOnlyDictionary<string, int> Limits, IReadOnlyList<PlanPriceDto> Prices, DateTimeOffset PublishedAt)
+/// <summary>What the host gives an operator's handler on one company: the request (its caller, answer and cancellation) and scopes.</summary>
+internal readonly record struct OperatorCall(HttpContext Context, [property: FromServices] IServiceScopeFactory Scopes)
 {
-    public static PlanResponse Of(Plan plan)
-    {
-        ArgumentNullException.ThrowIfNull(plan);
-        return new(plan.Id.Value, plan.Code, plan.Version, plan.Name, plan.Features, plan.Limits,
-            [.. plan.Prices.Select(PlanPriceDto.Of)], plan.PublishedAt);
-    }
+    public string? Actor => Context.User.FindFirst("sub")?.Value;
+
+    public CancellationToken Aborted => Context.RequestAborted;
 }
-
-/// <summary>
-/// A tenant's subscription. <c>Status</c>: trial, active, past_due, restricted, suspended, cancelled, expired,
-/// deleted. <c>Period</c>: monthly or annual. Limits and features are resolved with the entitlements (slice 3).
-/// </summary>
-public sealed record SubscriptionResponse(Guid Id, string Status, DateTimeOffset StatusSince, DateTimeOffset? TrialEndsAt, DateTimeOffset? UnpaidSince,
-    string PlanCode, int PlanVersion, string Period, int Sites, int ExtraAssets, IReadOnlyDictionary<string, int> AddOns,
-    IReadOnlyList<string> ExtraFeatures, IReadOnlyDictionary<string, int> LimitOverrides, string Version)
-{
-    public static SubscriptionResponse Of(Subscription subscription)
-    {
-        ArgumentNullException.ThrowIfNull(subscription);
-        var terms = subscription.Terms;
-        return new(subscription.Id.Value, Subscription.Name(subscription.Status), subscription.StatusSince, subscription.TrialEndsAt,
-            subscription.UnpaidSince, terms.PlanCode, terms.PlanVersion, PlanPriceDto.PeriodName(terms.Period), terms.Sites, terms.ExtraAssets,
-            terms.AddOns, terms.ExtraFeatures, terms.LimitOverrides, RecordVersionHttp.ETag(subscription.Version));
-    }
-}
-
-public sealed record InvoiceListResponse(IReadOnlyList<InvoiceResponse> Items)
-{
-    public static InvoiceListResponse Of(IReadOnlyList<Invoice> invoices) => new([.. invoices.Select(InvoiceResponse.Of)]);
-}
-
-/// <summary>An invoice Karry issued (decimal amount in its currency's minor units; negative for a credit note).</summary>
-public sealed record InvoiceResponse(Guid Id, string Number, decimal Amount, string Currency, DateOnly IssuedOn, DateOnly DueOn, DateOnly? PaidOn)
-{
-    public static InvoiceResponse Of(Invoice invoice)
-    {
-        ArgumentNullException.ThrowIfNull(invoice);
-        return new(invoice.Id.Value, invoice.Number, invoice.Amount, invoice.Currency, invoice.IssuedOn, invoice.DueOn, invoice.PaidOn);
-    }
-}
-
-/// <summary>
-/// What the company may use now: plan, state, feature codes and limits (tenant-wide totals; a limit not listed is
-/// unlimited). The apps show or lock features with it; the API checks every call.
-/// </summary>
-public sealed record EntitlementsResponse(string PlanCode, int PlanVersion, string Status, DateTimeOffset? TrialEndsAt, IReadOnlyList<string> Features,
-    IReadOnlyDictionary<string, long> Limits)
-{
-    public static EntitlementsResponse Of(SharedKernel.Entitlements.TenantEntitlements entitlements)
-    {
-        ArgumentNullException.ThrowIfNull(entitlements);
-        return new(entitlements.PlanCode, entitlements.PlanVersion, entitlements.Status, entitlements.TrialEndsAt,
-            [.. entitlements.Features.Order(StringComparer.Ordinal)],
-            entitlements.Limits.Keys.Order(StringComparer.Ordinal).ToDictionary(l => l, l => entitlements.TotalLimit(l)!.Value, StringComparer.Ordinal));
-    }
-}
-
-/// <summary>
-/// The company's usage now. <c>State</c>: within, over (above the limit: banner, nothing blocked) or blocked (at the
-/// ceiling, the limit plus its 10 % grace: no more creation; field capture never). <c>SnapshotOn</c>: the last daily
-/// snapshot.
-/// </summary>
-public sealed record UsageResponse(IReadOnlyList<UsageLineResponse> Items, DateOnly? SnapshotOn);
-
-/// <summary>One metric: the live count, the tenant-wide limit and ceiling (null: unlimited), and its state.</summary>
-public sealed record UsageLineResponse(string Metric, long Usage, long? Limit, long? Ceiling, string State);
