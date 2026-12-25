@@ -30,13 +30,13 @@ public sealed class TruckImport(
 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("plate", "Plate", "Plaque", Required: true, Example: "123 TU 4567"),
-        new("hauler", "Hauler", "Transporteur", Required: false, List: "haulers", Example: "Transports Ben Salah"),
-        new("tareKg", "Registered tare (kg)", "Tare enregistrée (kg)", Required: false, Example: "14200"),
-        new("tareOn", "Tare date", "Date de la tare", Required: false, Example: "2026-11-02"),
-        new("tareMethod", "Tare method", "Méthode de la tare", Required: false, List: "tareMethods", Example: "weighed"),
-        new("maxPayloadKg", "Legal payload (kg)", "Charge utile légale (kg)", Required: false, Example: "26000"),
-        new("axles", "Axles", "Essieux", Required: false, Example: "2+3"),
+        new("plate", "Plate", "Plaque") { Required = true, Example = "123 TU 4567" },
+        new("hauler", "Hauler", "Transporteur") { List = "haulers", Example = "Transports Ben Salah" },
+        new("tareKg", "Registered tare (kg)", "Tare enregistrée (kg)") { Example = "14200" },
+        new("tareOn", "Tare date", "Date de la tare") { Example = "2026-11-02" },
+        new("tareMethod", "Tare method", "Méthode de la tare") { List = "tareMethods", Example = "weighed" },
+        new("maxPayloadKg", "Legal payload (kg)", "Charge utile légale (kg)") { Example = "26000" },
+        new("axles", "Axles", "Essieux") { Example = "2+3" },
     ];
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

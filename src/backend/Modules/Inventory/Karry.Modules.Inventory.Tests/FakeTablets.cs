@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using Karry.BuildingBlocks.Devices;
 using Karry.Modules.Identity.Contracts;
 using Karry.Testing;
@@ -16,7 +17,7 @@ public sealed class FakeTablets : IDeviceDirectory, IFieldSigners, IReviewers
     {
         ArgumentNullException.ThrowIfNull(tablet);
         var (x, y) = tablet.PublicKey;
-        keys[tablet.Id] = new DeviceKey(tablet.Id, tablet.Site, x, y, Revoked: false);
+        keys[tablet.Id] = new DeviceKey(tablet.Id, tablet.Site, new ECPoint { X = x, Y = y }, Revoked: false);
     }
 
     public void TurnAway(Guid person) => refused[person] = true;

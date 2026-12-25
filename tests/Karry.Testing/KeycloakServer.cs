@@ -131,26 +131,26 @@ public sealed class KeycloakServer : IAsyncDisposable
     }
 
     /// <summary>Creates an enabled user with a password and the given attributes and realm roles; returns its ID.</summary>
-    public async Task<string> CreateUserAsync(string username, string password, IReadOnlyDictionary<string, string>? attributes = null,
-        IReadOnlyCollection<string>? realmRoles = null, CancellationToken cancellationToken = default)
+    public async Task<string> CreateUserAsync(TestUser user, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(user);
         using var created = await AdminAsync(HttpMethod.Post, "users", new
         {
-            username,
-            email = $"{username}@example.test",
+            username = user.Username,
+            email = $"{user.Username}@example.test",
             firstName = "Test",
             lastName = "User",
             enabled = true,
-            attributes = (attributes ?? new Dictionary<string, string>()).ToDictionary(a => a.Key, a => new[] { a.Value }),
-            credentials = new[] { new { type = "password", value = password, temporary = false } },
+            attributes = user.Attributes.ToDictionary(a => a.Key, a => new[] { a.Value }),
+            credentials = new[] { new { type = "password", value = user.Password, temporary = false } },
         }, cancellationToken).ConfigureAwait(false);
         if (created.StatusCode != HttpStatusCode.Created)
         {
-            throw new InvalidOperationException($"Creating user {username} failed: {(int)created.StatusCode} {await created.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)}");
+            throw new InvalidOperationException($"Creating user {user.Username} failed: {(int)created.StatusCode} {await created.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false)}");
         }
 
         var id = created.Headers.Location!.Segments[^1];
-        foreach (var role in realmRoles ?? [])
+        foreach (var role in user.RealmRoles)
         {
             using var found = await AdminAsync(HttpMethod.Get, $"roles/{role}", cancellationToken: cancellationToken).ConfigureAwait(false);
             var representation = await found.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonObject>(cancellationToken).ConfigureAwait(false);

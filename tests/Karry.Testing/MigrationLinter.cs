@@ -1,5 +1,3 @@
-using Npgsql;
-
 namespace Karry.Testing;
 
 /// <summary>
@@ -10,8 +8,6 @@ namespace Karry.Testing;
 public static class MigrationLinter
 {
     public const string DeclarationsFile = "deploy/database/global-reference-tables.txt";
-
-    private static readonly string[] SystemSchemas = ["public", "information_schema", "pg_catalog", "pg_toast", "timescaledb_information", "timescaledb_experimental", "_timescaledb_catalog", "_timescaledb_internal", "_timescaledb_config", "_timescaledb_cache", "_timescaledb_functions", "toolkit_experimental", "topology", "tiger", "tiger_data"];
 
     private const string CurrentTenant = "(NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid";
     private const string TenantPolicy = "(tenant_id = " + CurrentTenant + ")";
@@ -41,86 +37,39 @@ public static class MigrationLinter
 
     public static async Task<IReadOnlyList<string>> LintAsync(string adminConnectionString, IReadOnlyList<Declaration> declarations)
     {
-        var violations = new List<string>();
-        foreach (var bad in declarations.Where(d => d.Table.Length == 0 || d.Kind is not ("global" or "platform-rows") || d.Reason.Length < 10))
-        {
-            violations.Add($"{bad.Schema}.{bad.Table}: declaration needs 'schema.table | global|platform-rows | reason'.");
-        }
-
-        var tables = await ReadTablesAsync(adminConnectionString).ConfigureAwait(false);
-        foreach (var table in tables)
-        {
-            var declaration = declarations.FirstOrDefault(d => d.Table == table.Name && (d.Schema == table.Schema || d.Schema == "*"));
-            var name = $"{table.Schema}.{table.Name}";
-            switch (declaration?.Kind)
-            {
-                case "global":
-                    break;
-                case "platform-rows":
-                    Require(table.TenantColumn is "uuid" or "uuid?", $"{name}: platform-rows table needs a uuid tenant_id column.");
-                    RequireRls(table, name, platformRows: true);
-                    break;
-                default:
-                    Require(table.TenantColumn == "uuid", $"{name}: tenant table needs `tenant_id uuid NOT NULL` (or a declaration in {DeclarationsFile}).");
-                    RequireRls(table, name, platformRows: false);
-                    break;
-            }
-        }
-
-        foreach (var declaration in declarations.Where(d => d.Table.Length > 0))
-        {
-            var exists = tables.Any(t => t.Name == declaration.Table && (declaration.Schema == "*" || t.Schema == declaration.Schema));
-            Require(exists, $"{declaration.Schema}.{declaration.Table}: declared in {DeclarationsFile} but no such table (stale entry).");
-        }
-
-        return violations;
-
-        void Require(bool condition, string message)
-        {
-            if (!condition)
-            {
-                violations.Add(message);
-            }
-        }
-
-        void RequireRls(TableInfo table, string name, bool platformRows)
-        {
-            Require(table.RlsEnabled, $"{name}: row-level security not enabled.");
-            Require(table.RlsForced, $"{name}: row-level security not FORCEd (the owner would bypass it).");
-            // Exactly the policies EnableTenantRls creates, as PostgreSQL stores (deparses) them.
-            var expected = platformRows ? PlatformRowsPolicy : TenantPolicy;
-            var policyOk = table.Using == expected && table.WithCheck == expected;
-            Require(policyOk, $"{name}: needs the tenant_isolation policy (USING = WITH CHECK on nullif(current_setting('app.tenant_id', true), '')).");
-        }
+        var tables = await TenantTables.ReadAsync(adminConnectionString).ConfigureAwait(false);
+        return
+        [
+            .. declarations.Where(d => !IsComplete(d)).Select(d => $"{d.Schema}.{d.Table}: declaration needs 'schema.table | global|platform-rows | reason'."),
+            .. tables.SelectMany(table => ViolationsOf(table, declarations.FirstOrDefault(d => Covers(d, table))?.Kind)),
+            .. declarations.Where(d => d.Table.Length > 0 && !tables.Any(t => Covers(d, t)))
+                .Select(d => $"{d.Schema}.{d.Table}: declared in {DeclarationsFile} but no such table (stale entry)."),
+        ];
     }
 
-    private sealed record TableInfo(string Schema, string Name, string? TenantColumn, bool RlsEnabled, bool RlsForced, string? Using, string? WithCheck);
+    private static bool IsComplete(Declaration declaration) =>
+        declaration.Kind is "global" or "platform-rows" && declaration.Table.Length > 0 && declaration.Reason.Length >= 10;
 
-    private static async Task<List<TableInfo>> ReadTablesAsync(string connectionString)
+    private static bool Covers(Declaration declaration, TenantTable table) =>
+        declaration.Table == table.Name && (declaration.Schema == "*" || declaration.Schema == table.Schema);
+
+    private static IEnumerable<string> ViolationsOf(TenantTable table, string? kind) => kind switch
     {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync().ConfigureAwait(false);
-        await using var command = new NpgsqlCommand(
-            """
-            SELECT n.nspname, c.relname,
-                   (SELECT CASE WHEN a.attnotnull THEN 'uuid' ELSE 'uuid?' END FROM pg_attribute a
-                     WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND a.atttypid = 'uuid'::regtype AND NOT a.attisdropped),
-                   c.relrowsecurity, c.relforcerowsecurity, p.qual, p.with_check
-            FROM pg_class c
-            JOIN pg_namespace n ON n.oid = c.relnamespace
-            LEFT JOIN pg_policies p ON p.schemaname = n.nspname AND p.tablename = c.relname AND p.policyname = 'tenant_isolation'
-            WHERE c.relkind IN ('r', 'p') AND c.relname <> '__ef_migrations_history' AND NOT (n.nspname = ANY(@system))
-            ORDER BY 1, 2
-            """, connection);
-        command.Parameters.AddWithValue("system", SystemSchemas);
-        await using var reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
-        var tables = new List<TableInfo>();
-        while (await reader.ReadAsync().ConfigureAwait(false))
-        {
-            tables.Add(new TableInfo(reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.GetBoolean(3), reader.GetBoolean(4), reader.IsDBNull(5) ? null : reader.GetString(5), reader.IsDBNull(6) ? null : reader.GetString(6)));
-        }
+        "global" => [],
+        "platform-rows" => Unless(table.TenantColumn is "uuid" or "uuid?", $"{table.FullName}: platform-rows table needs a uuid tenant_id column.")
+            .Concat(RlsViolationsOf(table, PlatformRowsPolicy)),
+        _ => Unless(table.TenantColumn == "uuid", $"{table.FullName}: tenant table needs `tenant_id uuid NOT NULL` (or a declaration in {DeclarationsFile}).")
+            .Concat(RlsViolationsOf(table, TenantPolicy)),
+    };
 
-        return tables;
-    }
+    /// <summary>The policy must be exactly the one EnableTenantRls creates, as PostgreSQL stores (deparses) it.</summary>
+    private static IEnumerable<string> RlsViolationsOf(TenantTable table, string policy) =>
+    [
+        .. Unless(table.RlsEnabled, $"{table.FullName}: row-level security not enabled."),
+        .. Unless(table.RlsForced, $"{table.FullName}: row-level security not FORCEd (the owner would bypass it)."),
+        .. Unless(table.Using == policy && table.WithCheck == policy,
+            $"{table.FullName}: needs the tenant_isolation policy (USING = WITH CHECK on nullif(current_setting('app.tenant_id', true), ''))."),
+    ];
+
+    private static IEnumerable<string> Unless(bool condition, string violation) => condition ? [] : [violation];
 }

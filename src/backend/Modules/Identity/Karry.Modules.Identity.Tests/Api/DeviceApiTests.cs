@@ -171,25 +171,25 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
 
         await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", $"{Devices}/unlock")), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
         await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("POST", me)), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
-        await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, lifetime: TimeSpan.FromMinutes(6))), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
+        await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, new AssertionChange { Lifetime = TimeSpan.FromMinutes(6) })), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
         var tampered = tablet.Assertion("GET", me);
         await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tampered[..^4] + (tampered[^4] == 'A' ? "BAAA" : "AAAA")), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
         await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, "not.a.jws"), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
 
         // Another company's ID in the assertion: the device is looked up there and not found.
         var other = await CompanyAsync();
-        await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, tenant: other.Id)), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
+        await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, new AssertionChange { Tenant = other.Id })), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
 
         // A clock far off either way: refused with the server's time, so the tablet can correct its offset.
         foreach (var offset in new[] { TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(-10) })
         {
-            var response = await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, issuedAt: host.Clock.GetUtcNow() + offset));
+            var response = await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, new AssertionChange { IssuedAt = host.Clock.GetUtcNow() + offset }));
             var problem = await TenantMembers.JsonAsync(response, HttpStatusCode.Unauthorized);
             problem.GetProperty("code").GetString().Should().Be("devices.clock_skew");
             problem.GetProperty("serverTime").GetDateTimeOffset().Should().Be(host.Clock.GetUtcNow());
         }
 
-        (await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, issuedAt: host.Clock.GetUtcNow().AddSeconds(50)))).StatusCode.Should().Be(HttpStatusCode.OK, "a minute of leeway");
+        (await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, new AssertionChange { IssuedAt = host.Clock.GetUtcNow().AddSeconds(50) }))).StatusCode.Should().Be(HttpStatusCode.OK, "a minute of leeway");
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
             new { alg = "ES256", typ = "karry-device+jwt", kid = neighbour.Id.ToString("D") }, // signed by this tablet, claims to be the neighbour
         })
         {
-            await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, header: header)), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
+            await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.Assertion("GET", me, new AssertionChange { Header = header })), HttpStatusCode.Unauthorized, "devices.assertion_invalid");
         }
 
         await TenantMembers.ExpectProblemAsync(await tablet.SendWithAsync(HttpMethod.Get, me, tablet.DerAssertion("GET", me)), HttpStatusCode.Unauthorized, "devices.assertion_invalid");

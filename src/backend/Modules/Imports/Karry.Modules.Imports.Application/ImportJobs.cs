@@ -372,7 +372,7 @@ public sealed partial class ImportRunner(
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private static ImportIssue FileIssue(string code) => new(0, null, null, code, ImportSeverity.Error);
+    private static ImportIssue FileIssue(string code) => new() { Row = 0, Code = code, Severity = ImportSeverity.Error };
 
     private static int ColumnOrder(IImportTarget? target, string? column)
     {

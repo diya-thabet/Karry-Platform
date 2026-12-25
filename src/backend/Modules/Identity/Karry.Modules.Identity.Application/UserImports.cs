@@ -51,13 +51,13 @@ public sealed class UserImport(
 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("firstName", "First name", "Prénom", Required: true, Example: "Sami"),
-        new("lastName", "Last name", "Nom", Required: true, Example: "Ben Salah"),
-        new("email", "E-mail (office)", "E-mail (bureau)", Required: false, Example: "sami@example.tn"),
-        new("phone", "Phone (office)", "Téléphone (bureau)", Required: false, Example: "+21612345678"),
-        new("employeeId", "Employee ID (field)", "Matricule (terrain)", Required: false, Example: "OP-042"),
-        new("role", "Role", "Rôle", Required: true, List: "roles", Example: "operator"),
-        new("site", "Site", "Site", Required: false, List: "sites"),
+        new("firstName", "First name", "Prénom") { Required = true, Example = "Sami" },
+        new("lastName", "Last name", "Nom") { Required = true, Example = "Ben Salah" },
+        new("email", "E-mail (office)", "E-mail (bureau)") { Example = "sami@example.tn" },
+        new("phone", "Phone (office)", "Téléphone (bureau)") { Example = "+21612345678" },
+        new("employeeId", "Employee ID (field)", "Matricule (terrain)") { Example = "OP-042" },
+        new("role", "Role", "Rôle") { Required = true, List = "roles", Example = "operator" },
+        new("site", "Site", "Site") { List = "sites" },
     ];
 
     /// <summary>The roles a file may give (not privileged), and the codes of the active sites the importer manages.</summary>

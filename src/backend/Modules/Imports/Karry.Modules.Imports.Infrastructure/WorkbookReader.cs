@@ -108,7 +108,7 @@ public sealed class WorkbookReader : IWorkbookReader
         var positions = Positions(sheet, lastColumn, columns, issues);
         foreach (var missing in columns.Where(c => c.Required && !positions.ContainsValue(c)))
         {
-            issues.Add(new ImportIssue(1, missing.Key, null, "imports.column_missing", ImportSeverity.Error, Args("header", missing.English)));
+            issues.Add(new ImportIssue { Row = 1, Column = missing.Key, Code = "imports.column_missing", Severity = ImportSeverity.Error, Args = Args("header", missing.English) });
         }
 
         return new WorkbookContent(Rows(sheet, lastRow, positions, issues), issues);
@@ -147,11 +147,11 @@ public sealed class WorkbookReader : IWorkbookReader
             var reference = cell.Address.ToStringRelative();
             if (!byHeader.TryGetValue(Header(text), out var column))
             {
-                issues.Add(new ImportIssue(1, null, reference, "imports.column_unknown", ImportSeverity.Warning, Args("header", text)));
+                issues.Add(new ImportIssue { Row = 1, Cell = reference, Code = "imports.column_unknown", Severity = ImportSeverity.Warning, Args = Args("header", text) });
             }
             else if (positions.ContainsValue(column))
             {
-                issues.Add(new ImportIssue(1, column.Key, reference, "imports.column_duplicate", ImportSeverity.Error, Args("header", text)));
+                issues.Add(new ImportIssue { Row = 1, Column = column.Key, Cell = reference, Code = "imports.column_duplicate", Severity = ImportSeverity.Error, Args = Args("header", text) });
             }
             else
             {
@@ -188,7 +188,7 @@ public sealed class WorkbookReader : IWorkbookReader
             cells[column.Key] = new ImportCell(reference, text);
             if (problem is not null)
             {
-                issues.Add(new ImportIssue(row.RowNumber(), column.Key, reference, problem.Value.Code, problem.Value.Severity));
+                issues.Add(new ImportIssue { Row = row.RowNumber(), Column = column.Key, Cell = reference, Code = problem.Value.Code, Severity = problem.Value.Severity });
             }
         }
 

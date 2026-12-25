@@ -100,7 +100,12 @@ public sealed class OrganizationHost : IAsyncLifetime
         builder.Services.AddIdempotency(Database.App);
         builder.Services.AddSingleton<IObjectStore>(Files);
         builder.Services.AddModules(builder.Configuration, [new TenancyModule(), new OrganizationModule(), new Trust.Api.TrustModule(), new Imports.Api.ImportsModule()]);
-        builder.Services.TreatEveryoneAs(DefaultRoles.TenantAdmin, Roles, SiteOf, new Dictionary<string, string> { [ManagerAndExecutive] = DefaultRoles.Executive });
+        builder.Services.TreatEveryoneAs(new TestRoles(DefaultRoles.TenantAdmin)
+        {
+            BySubject = Roles,
+            SiteOf = SiteOf,
+            AlsoTenantWide = new Dictionary<string, string> { [ManagerAndExecutive] = DefaultRoles.Executive },
+        });
         builder.Services.AddSingleton(Limits);
         builder.Services.AddSingleton<Contracts.ISiteCurrencyUse>(Valued);
         builder.Services.AddScoped<ILimitGuard, SiteLimitGuard>();

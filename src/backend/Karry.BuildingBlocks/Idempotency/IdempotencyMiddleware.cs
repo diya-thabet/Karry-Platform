@@ -37,7 +37,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clo
         }
 
         var key = context.Request.Headers[IdempotencyOptions.HeaderName].ToString();
-        if (string.IsNullOrWhiteSpace(key) || key.Length > IdempotencyOptions.MaxKeyLength || key.Any(char.IsControl))
+        if (!IsUsable(key))
         {
             await WriteProblemAsync(context, Error.Validation("idempotency.key_required",
                 $"This operation requires an {IdempotencyOptions.HeaderName} header (1-{IdempotencyOptions.MaxKeyLength} printable characters).")).ConfigureAwait(false);
@@ -46,17 +46,28 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clo
 
         // Keys belong to the tenant (and the user, from P1.8); the table is RLS-protected by tenant as well.
         var tenant = context.RequestServices.GetRequiredService<ITenantContext>().Current;
-        var scope = tenant?.ToString() ?? PlatformScope;
-        var fingerprint = await FingerprintAsync(context.Request).ConfigureAwait(false);
+        var request = new KeyedRequest(tenant, key, await FingerprintAsync(context.Request).ConfigureAwait(false));
         var db = context.RequestServices.GetRequiredService<PlatformDbContext>();
-        var now = clock.GetUtcNow();
+        await (await TryReserveAsync(db, request, context.RequestAborted).ConfigureAwait(false)
+            ? ExecuteAsync(context, db, request)
+            : RespondToDuplicateAsync(context, db, request)).ConfigureAwait(false);
+    }
 
-        if (!await TryReserveAsync(db, tenant, scope, key, fingerprint, now, context.RequestAborted).ConfigureAwait(false))
-        {
-            await RespondToDuplicateAsync(context, db, scope, key, fingerprint).ConfigureAwait(false);
-            return;
-        }
+    /// <summary>A request with its key: whose key it is, and what was asked with it.</summary>
+    private sealed record KeyedRequest(TenantId? Tenant, string Key, string Fingerprint)
+    {
+        public string Scope { get; } = Tenant?.ToString() ?? PlatformScope;
+    }
 
+    private static bool IsUsable(string key) =>
+        !string.IsNullOrWhiteSpace(key) && key.Length <= IdempotencyOptions.MaxKeyLength && !key.Any(char.IsControl);
+
+    private static IQueryable<IdempotencyRecord> RecordOf(PlatformDbContext db, KeyedRequest request) =>
+        db.IdempotencyRecords.Where(r => r.Scope == request.Scope && r.Key == request.Key);
+
+    /// <summary>Runs the first request with a key and keeps its response for the next ones.</summary>
+    private async Task ExecuteAsync(HttpContext context, PlatformDbContext db, KeyedRequest request)
+    {
         var originalBody = context.Response.Body;
         await using var captured = new MemoryStream();
         context.Response.Body = captured;
@@ -71,8 +82,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clo
             context.Response.Body = originalBody;
             if (completed)
             {
-                await db.IdempotencyRecords
-                    .Where(r => r.Scope == scope && r.Key == key)
+                await RecordOf(db, request)
                     .ExecuteUpdateAsync(set => set
                         .SetProperty(r => r.StatusCode, context.Response.StatusCode)
                         .SetProperty(r => r.ContentType, context.Response.ContentType)
@@ -82,8 +92,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clo
             else
             {
                 // Server error or exception: release the key so the client can retry.
-                await db.IdempotencyRecords.Where(r => r.Scope == scope && r.Key == key)
-                    .ExecuteDeleteAsync(CancellationToken.None).ConfigureAwait(false);
+                await RecordOf(db, request).ExecuteDeleteAsync(CancellationToken.None).ConfigureAwait(false);
             }
         }
 
@@ -91,37 +100,36 @@ public sealed class IdempotencyMiddleware(RequestDelegate next, TimeProvider clo
         await captured.CopyToAsync(originalBody, context.RequestAborted).ConfigureAwait(false);
     }
 
-    private async Task<bool> TryReserveAsync(
-        PlatformDbContext db, TenantId? tenant, string scope, string key, string fingerprint, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<bool> TryReserveAsync(PlatformDbContext db, KeyedRequest request, CancellationToken cancellationToken)
     {
         // Expired records, and first requests abandoned by a crashed process, no longer hold their key.
+        var now = clock.GetUtcNow();
         var abandonedBefore = now - options.InProgressTimeout;
-        await db.IdempotencyRecords
-            .Where(r => r.Scope == scope && r.Key == key && (r.ExpiresAt <= now || (r.StatusCode == null && r.CreatedAt <= abandonedBefore)))
+        await RecordOf(db, request)
+            .Where(r => r.ExpiresAt <= now || (r.StatusCode == null && r.CreatedAt <= abandonedBefore))
             .ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
 
         var expiresAt = now + options.Retention;
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO platform.idempotency_records (scope, key, tenant_id, request_fingerprint, created_at, expires_at)
-            VALUES ({scope}, {key}, {tenant?.Value}, {fingerprint}, {now}, {expiresAt})
+            VALUES ({request.Scope}, {request.Key}, {request.Tenant?.Value}, {request.Fingerprint}, {now}, {expiresAt})
             ON CONFLICT (scope, key) DO NOTHING
             """,
             cancellationToken).ConfigureAwait(false);
         return inserted == 1;
     }
 
-    private static async Task RespondToDuplicateAsync(HttpContext context, PlatformDbContext db, string scope, string key, string fingerprint)
+    private static async Task RespondToDuplicateAsync(HttpContext context, PlatformDbContext db, KeyedRequest request)
     {
-        var record = await db.IdempotencyRecords.AsNoTracking()
-            .SingleOrDefaultAsync(r => r.Scope == scope && r.Key == key, context.RequestAborted).ConfigureAwait(false);
+        var record = await RecordOf(db, request).AsNoTracking().SingleOrDefaultAsync(context.RequestAborted).ConfigureAwait(false);
 
         if (record is null)
         {
             // The first request failed and released the key in between: ask the client to retry.
             await WriteProblemAsync(context, Error.Conflict("idempotency.request_in_progress", "A request with this key was just processed; retry.")).ConfigureAwait(false);
         }
-        else if (!string.Equals(record.RequestFingerprint, fingerprint, StringComparison.Ordinal))
+        else if (!string.Equals(record.RequestFingerprint, request.Fingerprint, StringComparison.Ordinal))
         {
             await WriteProblemAsync(context, Error.BusinessRule("idempotency.key_reused",
                 $"This {IdempotencyOptions.HeaderName} was already used for a different request.")).ConfigureAwait(false);

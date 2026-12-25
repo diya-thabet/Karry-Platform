@@ -16,37 +16,56 @@ public sealed class QuantityJsonConverter : JsonConverter<Quantity>
             throw new JsonException("A quantity is an object {value, unit, state}.");
         }
 
-        decimal? value = null;
-        string? unit = null;
-        string? state = null;
+        var fields = new Fields();
         while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
         {
             var name = reader.GetString();
             reader.Read();
-            switch (name)
+            fields.Read(name, ref reader);
+        }
+
+        return fields.Build();
+    }
+
+    /// <summary>The members of a quantity as they are read, in any order.</summary>
+    private sealed class Fields
+    {
+        private decimal? value;
+        private string? unit;
+        private string? state;
+
+        public void Read(string? name, ref Utf8JsonReader reader)
+        {
+            switch (name, reader.TokenType)
             {
-                case "value" when reader.TokenType == JsonTokenType.Number:
+                case ("value", JsonTokenType.Number):
                     value = reader.GetDecimal();
                     break;
-                case "unit" when reader.TokenType == JsonTokenType.String:
+                case ("unit", JsonTokenType.String):
                     unit = reader.GetString();
                     break;
-                case "state" when reader.TokenType is JsonTokenType.String or JsonTokenType.Null:
-                    state = reader.TokenType == JsonTokenType.Null ? null : reader.GetString();
+                case ("state", JsonTokenType.String):
+                    state = reader.GetString();
+                    break;
+                case ("state", JsonTokenType.Null):
+                    state = null;
                     break;
                 default:
                     throw new JsonException($"Unexpected '{name}' in a quantity.");
             }
         }
 
-        var parsedUnit = Unit.Find(unit) ?? throw new JsonException($"Unknown unit '{unit}'.");
-        var parsedState = state is null ? (MaterialState?)null : MaterialStates.Find(state) ?? throw new JsonException($"Unknown material state '{state}'.");
-        if (value is null || parsedUnit.HasState != parsedState.HasValue)
+        public Quantity Build()
         {
-            throw new JsonException("A quantity needs a value, and a state exactly when the unit is m3.");
+            var parsedUnit = Unit.Find(unit) ?? throw new JsonException($"Unknown unit '{unit}'.");
+            var parsedState = StateOf(state);
+            return value is { } number && parsedUnit.HasState == parsedState.HasValue
+                ? new Quantity(number, parsedUnit, parsedState)
+                : throw new JsonException("A quantity needs a value, and a state exactly when the unit is m3.");
         }
 
-        return new Quantity(value.Value, parsedUnit, parsedState);
+        private static MaterialState? StateOf(string? code) =>
+            code is null ? null : MaterialStates.Find(code) ?? throw new JsonException($"Unknown material state '{code}'.");
     }
 
     public override void Write(Utf8JsonWriter writer, Quantity value, JsonSerializerOptions options)

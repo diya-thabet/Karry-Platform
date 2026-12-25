@@ -1,4 +1,5 @@
 using System.Buffers.Text;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Karry.BuildingBlocks.Devices;
 using Karry.BuildingBlocks.Persistence;
@@ -144,7 +145,7 @@ public sealed class CountersignTests(CountersignServices stack) : IClassFixture<
             .AddTrustServerSigning(new ConfigurationBuilder().AddInMemoryCollection(settings).Build())
             .AddSingleton<ITenantDirectory>(new OneTenant(Tenant))
             .AddSingleton<IDeviceDirectory>(new OneDevice(new DeviceKey(device, Guid.Empty,
-                Base64Url.DecodeFromChars(key.GetProperty("x").GetString()), Base64Url.DecodeFromChars(key.GetProperty("y").GetString()), false)))
+                new ECPoint { X = Base64Url.DecodeFromChars(key.GetProperty("x").GetString()), Y = Base64Url.DecodeFromChars(key.GetProperty("y").GetString()) }, false)))
             .BuildServiceProvider();
     }
 

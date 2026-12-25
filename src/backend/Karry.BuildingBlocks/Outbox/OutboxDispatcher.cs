@@ -113,7 +113,7 @@ public sealed partial class OutboxDispatcher<TContext>(
         {
             var context = new DomainEventContext(message.Id, db);
             await ((Task)HandleTypedMethod.MakeGenericMethod(domainEvent.GetType())
-                .Invoke(null, [scope.ServiceProvider, db, domainEvent, context, now, cancellationToken])!).ConfigureAwait(false);
+                .Invoke(null, [new Delivery(scope.ServiceProvider, db, context, now), domainEvent, cancellationToken])!).ConfigureAwait(false);
 
             message.Attempts++;
             message.ProcessedAt = now;
@@ -127,7 +127,7 @@ public sealed partial class OutboxDispatcher<TContext>(
             activity?.SetStatus(ActivityStatusCode.Error);
             activity?.SetTag("exception.type", ex.GetType().FullName);
             await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
-            await RecordFailureAsync(db.Schema, message.Id, ex, now, cancellationToken).ConfigureAwait(false);
+            await RecordFailureAsync(message.Id, ex, now, cancellationToken).ConfigureAwait(false);
             return true;
         }
     }
@@ -170,10 +170,13 @@ public sealed partial class OutboxDispatcher<TContext>(
             .ConfigureAwait(false);
     }
 
-    private static async Task HandleTypedAsync<TEvent>(
-        IServiceProvider services, TContext db, TEvent domainEvent, DomainEventContext context, DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>One message on its way to its subscribers: their services, the unit of work and the time of the attempt.</summary>
+    private sealed record Delivery(IServiceProvider Services, TContext Db, DomainEventContext Context, DateTimeOffset Now);
+
+    private static async Task HandleTypedAsync<TEvent>(Delivery delivery, TEvent domainEvent, CancellationToken cancellationToken)
         where TEvent : DomainEvent
     {
+        var (services, db, context, now) = delivery;
         foreach (var handler in services.GetServices<IDomainEventSubscriber<TEvent>>())
         {
             var handlerName = handler.GetType().FullName!;
@@ -190,7 +193,7 @@ public sealed partial class OutboxDispatcher<TContext>(
         }
     }
 
-    private async Task RecordFailureAsync(string module, Guid messageId, Exception exception, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task RecordFailureAsync(Guid messageId, Exception exception, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TContext>();
@@ -210,7 +213,7 @@ public sealed partial class OutboxDispatcher<TContext>(
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        metrics.Record(module, message.DeadLetteredAt is null ? Retried : DeadLettered);
+        metrics.Record(db.Schema, message.DeadLetteredAt is null ? Retried : DeadLettered);
     }
 
     private static string Truncate(string value, int length) => value.Length <= length ? value : value[..length];

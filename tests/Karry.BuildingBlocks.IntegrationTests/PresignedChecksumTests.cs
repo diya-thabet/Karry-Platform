@@ -34,29 +34,18 @@ public sealed class PresignedChecksumTests(SeaweedFs seaweed) : IClassFixture<Se
         (await ReadAsync(s3, target)).Should().Equal(Photo);
     }
 
-    [Fact]
-    public async Task A_put_whose_bytes_differ_from_the_signed_checksum_is_refused_and_nothing_is_stored()
+    [Theory]
+    [InlineData(false, HttpStatusCode.BadRequest, "BadDigest")]
+    [InlineData(true, HttpStatusCode.Forbidden, "SignatureDoesNotMatch")]
+    public async Task Other_bytes_are_refused_with_the_signed_checksum_header_or_a_changed_one_and_nothing_is_stored(bool headerChanged, HttpStatusCode refused, string code)
     {
         using var s3 = Client();
         var target = await NewKeyAsync(s3);
 
-        using var response = await PutAsync(Presign(s3, target, Sha256(Photo)), Other, Sha256(Photo));
+        using var response = await PutAsync(Presign(s3, target, Sha256(Photo)), Other, Sha256(headerChanged ? Other : Photo));
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("<Code>BadDigest</Code>");
-        (await ReadAsync(s3, target)).Should().BeNull();
-    }
-
-    [Fact]
-    public async Task A_put_that_changes_the_signed_checksum_header_is_refused()
-    {
-        using var s3 = Client();
-        var target = await NewKeyAsync(s3);
-
-        using var response = await PutAsync(Presign(s3, target, Sha256(Photo)), Other, Sha256(Other));
-
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("<Code>SignatureDoesNotMatch</Code>");
+        response.StatusCode.Should().Be(refused);
+        (await response.Content.ReadAsStringAsync(Ct)).Should().Contain($"<Code>{code}</Code>");
         (await ReadAsync(s3, target)).Should().BeNull();
     }
 

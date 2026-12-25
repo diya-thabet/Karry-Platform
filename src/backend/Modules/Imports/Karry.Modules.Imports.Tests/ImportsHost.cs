@@ -34,9 +34,9 @@ public class ProbeTarget(ImportsHost host, ITenantContext tenant) : IImportTarge
 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("code", "Code", "Code", Required: true),
-        new("name", "Name", "Nom", Required: true, Example: "Sonde"),
-        new("site", "Site", "Site", Required: false, List: "sites"),
+        new("code", "Code", "Code") { Required = true },
+        new("name", "Name", "Nom") { Required = true, Example = "Sonde" },
+        new("site", "Site", "Site") { List = "sites" },
     ];
 
     public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

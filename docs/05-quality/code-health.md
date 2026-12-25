@@ -4,7 +4,7 @@ area: quality
 tags: [code-health, codescene, sonarcloud, refactoring, hotspots, technical-debt, quality-gates]
 source: "Owner request 2026-11-28 (sub-phase P3.Q)"
 status: live
-last_updated: 2026-12-02
+last_updated: 2026-12-25
 ---
 
 # Code health
@@ -77,7 +77,27 @@ A file scored `0` is not scored (index files, configurations, interface-only fil
   cross-module tests (`tests/Karry*/**`), security and load tests, tooling, deploy and CI workflows. Add one per new
   module (Fuel, P3.10).
 
-## 4. Backlog (analysis of 28 Nov, job 8644925)
+## 4. Every file at 10 (owner, 2026-12-25)
+
+Start: 2,053 files scored one by one, **315 below 10**, the lowest 9.02, 95 not scored (interfaces and small files).
+Main causes: more than four arguments, methods with nine branches or more, files that mostly pass plain text and numbers.
+
+Order, 20 to 30 files a pull request, each module with its tests: shared building blocks; Identity, Assets, Billing,
+Organization; the other backend modules; portal, tablet and packages; tools; signatures, encryption and sync last.
+
+Rules: behaviour does not change, and a bug found on the way gets its own pull request; the OpenAPI document and the EF
+models stay identical; a type stored as JSON is pinned by a test first; a score is never raised with filler code, changed
+limits or exclusions. A file that would get worse at 10 is listed below with the reason.
+
+| Batch | What changed |
+|---|---|
+| 1, shared building blocks | `PermissionMiddleware`, plan, subscription and idempotency checks and `ModuleDbContext.SaveChangesAsync` are named steps in the same order; `ImportColumn`, `ImportIssue`, `TenantEntitlements` are records with named values; `DeviceKey` holds an `ECPoint`; `MaterialDensities.WithMoisture`; storage, entitlement codes and access types have one type per file; test helpers take `TestRoles`, `TestUser`, `AssertionChange` |
+
+Left from batch 1: `JsonCanonicalizer` and the ledger writer (with the signatures), the shared `Error` type (a code and a
+message are text by nature), and test files whose only finding is the share of plain values. `RequestLimitTests` has a race
+of its own (the server closes an oversized upload while the client still sends): about one run in six on Windows.
+
+## 5. Backlog (analysis of 28 Nov, job 8644925)
 
 **Since the analysis of 1 Dec (job 8694072):** steps 17–22 took the files below 9 by CodeScene's per-file review.
 

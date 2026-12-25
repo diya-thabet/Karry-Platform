@@ -88,18 +88,18 @@ public sealed class TestTablet(HttpClient client, Func<DateTimeOffset> now) : ID
     public Task<HttpResponseMessage> SendWithAsync(HttpMethod method, string path, string assertion, object? body = null) => SendRawAsync(method, path, assertion, body);
 
     /// <summary>
-    /// A compact JWS ES256 for one request, issued now by the given clock unless told otherwise; <paramref name="header"/>
-    /// replaces the protected header (still signed by this tablet's key), to try what an attacker would.
+    /// A compact JWS ES256 for one request, issued now by the given clock unless <paramref name="changed"/> says
+    /// otherwise, to try what an attacker would (it is still signed by this tablet's key).
     /// </summary>
-    public string Assertion(string method, string path, DateTimeOffset? issuedAt = null, TimeSpan? lifetime = null, Guid? tenant = null, object? header = null)
+    public string Assertion(string method, string path, AssertionChange? changed = null)
     {
-        var iat = issuedAt ?? now();
-        var protectedHeader = Part(header ?? new { alg = "ES256", typ = "karry-device+jwt", kid = Id.ToString("D") });
+        var iat = changed?.IssuedAt ?? now();
+        var protectedHeader = Part(changed?.Header ?? new { alg = "ES256", typ = "karry-device+jwt", kid = Id.ToString("D") });
         var payload = Part(new
         {
-            tid = (tenant ?? Tenant).ToString("D"),
+            tid = (changed?.Tenant ?? Tenant).ToString("D"),
             iat = iat.ToUnixTimeSeconds(),
-            exp = (iat + (lifetime ?? TimeSpan.FromMinutes(5))).ToUnixTimeSeconds(),
+            exp = (iat + (changed?.Lifetime ?? TimeSpan.FromMinutes(5))).ToUnixTimeSeconds(),
             jti = Guid.NewGuid().ToString("N"),
             htm = method,
             htu = path,

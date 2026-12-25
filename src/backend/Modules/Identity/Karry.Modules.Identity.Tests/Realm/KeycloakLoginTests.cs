@@ -261,7 +261,7 @@ public sealed class KeycloakLoginTests(KeycloakFixture keycloak) : IClassFixture
             all["tenant_id"] = tenant;
         }
 
-        await Server.CreateUserAsync(username, Password, all, roles, Cancel);
+        await Server.CreateUserAsync(new TestUser(username, Password) { Attributes = all, RealmRoles = roles ?? [] }, Cancel);
         return username;
     }
 

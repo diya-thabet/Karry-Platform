@@ -97,7 +97,7 @@ public sealed class MaintenanceHost : IAsyncLifetime, IEntitlementResolver
     public ValueTask<TenantEntitlements> ResolveAsync(TenantId tenant, CancellationToken cancellationToken)
     {
         HashSet<string> features = WithoutMaintenance.Contains(tenant.Value) ? [] : [Features.Maintenance];
-        return ValueTask.FromResult(new TenantEntitlements("test", 1, "active", null, features, new Dictionary<string, int>(), 1, 0));
+        return ValueTask.FromResult(new TenantEntitlements { PlanCode = "test", PlanVersion = 1, Status = "active", Features = features, Sites = 1 });
     }
 
     public async ValueTask DisposeAsync()

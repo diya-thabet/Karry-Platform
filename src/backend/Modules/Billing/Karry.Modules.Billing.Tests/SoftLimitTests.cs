@@ -48,8 +48,15 @@ public sealed class SoftLimitTests
     [Fact]
     public void Sites_are_held_against_the_sites_bought_and_assets_against_the_plan_per_site()
     {
-        var entitlements = new TenantEntitlements("professional", 1, "active", null, new HashSet<string>(),
-            new Dictionary<string, int> { [Limits.AssetsPerSite] = 50, [Limits.OfficeUsers] = 15 }, Sites: 3, ExtraAssets: 10);
+        var entitlements = new TenantEntitlements
+        {
+            PlanCode = "professional",
+            PlanVersion = 1,
+            Status = "active",
+            Limits = new Dictionary<string, int> { [Limits.AssetsPerSite] = 50, [Limits.OfficeUsers] = 15 },
+            Sites = 3,
+            ExtraAssets = 10,
+        };
 
         entitlements.MetricLimit(Metrics.Sites).Should().Be(3, "ADR-0024: the sites bought");
         entitlements.MetricLimit(Metrics.Assets).Should().Be(160);

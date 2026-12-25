@@ -15,6 +15,6 @@ public sealed class MessagePlans : IEntitlementResolver
         var limits = Monthly.TryGetValue(tenant.Value, out var limit)
             ? new Dictionary<string, int> { [Limits.MessagesPerMonth] = limit }
             : [];
-        return ValueTask.FromResult(new TenantEntitlements("test", 1, "active", null, new HashSet<string>(), limits, 1, 0));
+        return ValueTask.FromResult(new TenantEntitlements { PlanCode = "test", PlanVersion = 1, Status = "active", Limits = limits, Sites = 1 });
     }
 }

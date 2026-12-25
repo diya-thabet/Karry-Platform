@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Devices;
@@ -24,7 +25,7 @@ public sealed class TestDevices : IDeviceDirectory
     {
         ArgumentNullException.ThrowIfNull(tablet);
         var (x, y) = tablet.PublicKey;
-        keys[tablet.Id] = new DeviceKey(tablet.Id, tablet.Site, x, y, Revoked: false);
+        keys[tablet.Id] = new DeviceKey(tablet.Id, tablet.Site, new ECPoint { X = x, Y = y }, Revoked: false);
     }
 
     public Task<DeviceKey?> FindAsync(Guid deviceId, CancellationToken cancellationToken) => Task.FromResult(keys.GetValueOrDefault(deviceId));

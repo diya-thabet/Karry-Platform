@@ -32,10 +32,10 @@ public sealed class ProductImport(IProductStore store, IMaterialDirectory materi
 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("code", "Code", "Code", Required: true, Example: "G-8/16"),
-        new("name", "Name", "Nom", Required: true, Example: "Gravier 8/16"),
-        new("material", "Material (code)", "Matériau (code)", Required: true, List: "materials", Example: "G-8/16"),
-        new("saleUnit", "Sale unit", "Unité de vente", Required: false, List: "units", Example: "t"),
+        new("code", "Code", "Code") { Required = true, Example = "G-8/16" },
+        new("name", "Name", "Nom") { Required = true, Example = "Gravier 8/16" },
+        new("material", "Material (code)", "Matériau (code)") { Required = true, List = "materials", Example = "G-8/16" },
+        new("saleUnit", "Sale unit", "Unité de vente") { List = "units", Example = "t" },
     ];
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

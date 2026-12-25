@@ -83,81 +83,88 @@ public abstract partial class ModuleDbContext : DbContext
 
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        // Third check on writes (after the query filter and RLS WITH CHECK): never save a row for another tenant.
-        foreach (var entry in ChangeTracker.Entries<ITenantOwned>().Where(e => e.State is EntityState.Added or EntityState.Modified))
-        {
-            if (entry.Entity.TenantId.Value != CurrentTenantId)
-            {
-                throw new InvalidOperationException(
-                    $"{entry.Entity.GetType().Name} belongs to another tenant than the current unit of work; refusing to save.");
-            }
-        }
-
+        RefuseRowsOfAnotherTenant();
         var aggregates = ChangeTracker.Entries<IHasDomainEvents>()
             .Select(entry => entry.Entity)
             .Where(aggregate => aggregate.DomainEvents.Count > 0)
             .ToList();
+        var ledger = aggregates.SelectMany(AddToOutbox).ToList();
 
-        var ledger = new List<LedgerRecord>();
-        foreach (var aggregate in aggregates)
+        // Without a ledger entry, one SaveChanges = one transaction (or the caller's): changes and outbox rows commit or
+        // roll back together.
+        var saved = ledger.Count == 0
+            ? await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false)
+            : await SaveWithLedgerAsync(ledger, acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
+        aggregates.ForEach(aggregate => aggregate.ClearDomainEvents());
+        return saved;
+    }
+
+    /// <summary>Third check on writes (after the query filter and RLS WITH CHECK): never save a row for another tenant.</summary>
+    private void RefuseRowsOfAnotherTenant()
+    {
+        var foreign = ChangeTracker.Entries<ITenantOwned>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .FirstOrDefault(e => e.Entity.TenantId.Value != CurrentTenantId);
+        if (foreign is not null)
         {
-            var tenant = AuditTenantOf(aggregate);
-            foreach (var domainEvent in aggregate.DomainEvents)
+            throw new InvalidOperationException(
+                $"{foreign.Entity.GetType().Name} belongs to another tenant than the current unit of work; refusing to save.");
+        }
+    }
+
+    /// <summary>Adds the outbox rows of an aggregate's events; returns what the ledger of its tenant must record.</summary>
+    private List<LedgerRecord> AddToOutbox(IHasDomainEvents aggregate)
+    {
+        var tenant = AuditTenantOf(aggregate);
+        var ledger = new List<LedgerRecord>();
+        foreach (var domainEvent in aggregate.DomainEvents)
+        {
+            var type = EventTypeAttribute.NameOf(domainEvent.GetType());
+            var payload = EventSerializer.Serialize(domainEvent);
+            OutboxMessages.Add(new OutboxMessage
             {
-                var type = EventTypeAttribute.NameOf(domainEvent.GetType());
-                var payload = EventSerializer.Serialize(domainEvent);
-                OutboxMessages.Add(new OutboxMessage
-                {
-                    Id = domainEvent.EventId,
-                    Type = type,
-                    Source = Schema,
-                    TenantId = tenant?.Value,
-                    AggregateKey = aggregate.AggregateKey,
-                    OccurredAt = domainEvent.OccurredAt,
-                    NextAttemptAt = domainEvent.OccurredAt,
-                    Payload = payload,
-                });
-                if (tenant is { } owner)
-                {
-                    ledger.Add(new LedgerRecord(owner, domainEvent.EventId, type, payload, domainEvent.OccurredAt, AuditSubject.Of(domainEvent)));
-                }
+                Id = domainEvent.EventId,
+                Type = type,
+                Source = Schema,
+                TenantId = tenant?.Value,
+                AggregateKey = aggregate.AggregateKey,
+                OccurredAt = domainEvent.OccurredAt,
+                NextAttemptAt = domainEvent.OccurredAt,
+                Payload = payload,
+            });
+            if (tenant is { } owner)
+            {
+                ledger.Add(new LedgerRecord(owner, domainEvent.EventId, type, payload, domainEvent.OccurredAt, AuditSubject.Of(domainEvent)));
             }
         }
 
-        if (ledger.Count == 0)
-        {
-            // One SaveChanges = one transaction (or the caller's): changes and outbox rows commit or roll back together.
-            var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
-            aggregates.ForEach(aggregate => aggregate.ClearDomainEvents());
-            return saved;
-        }
+        return ledger;
+    }
 
-        // Business change + outbox rows + ledger entries in ONE transaction (ADR-0008, US-P1-AUD-01 AC1): the ledger is
-        // appended after the change is written and before the commit; any failure rolls all three back.
+    /// <summary>
+    /// Business change + outbox rows + ledger entries in ONE transaction (ADR-0008, US-P1-AUD-01 AC1): the ledger is
+    /// appended after the change is written and before the commit; any failure rolls all three back.
+    /// </summary>
+    private async Task<int> SaveWithLedgerAsync(List<LedgerRecord> ledger, bool acceptAllChangesOnSuccess, CancellationToken cancellationToken)
+    {
         var writer = Service<ILedgerWriter>()
             ?? throw new InvalidOperationException("Tenant events must be recorded in the audit ledger, but no ILedgerWriter is registered.");
-        var ownTransaction = Database.CurrentTransaction is null
-            ? await Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false)
-            : null;
-        try
+        if (Database.CurrentTransaction is not null)
+        {
+            return await WriteAsync().ConfigureAwait(false); // the caller's transaction: the caller commits it
+        }
+
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var saved = await WriteAsync().ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return saved;
+
+        async Task<int> WriteAsync()
         {
             var written = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
             await writer.AppendAsync(Database.GetDbConnection(), Database.CurrentTransaction!.GetDbTransaction(), TenantContext?.Current,
                 ledger, cancellationToken).ConfigureAwait(false);
-            if (ownTransaction is not null)
-            {
-                await ownTransaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            aggregates.ForEach(aggregate => aggregate.ClearDomainEvents());
             return written;
-        }
-        finally
-        {
-            if (ownTransaction is not null)
-            {
-                await ownTransaction.DisposeAsync().ConfigureAwait(false);
-            }
         }
     }
 

@@ -42,8 +42,11 @@ public sealed partial class AuditSubjectAttribute : Attribute
 /// Who did what to which entity, on which site, read from an event through its <see cref="AuditSubjectAttribute"/>.
 /// The site lets site-scoped roles read the audit log of their sites only; entries without one are tenant-wide.
 /// </summary>
-public sealed record AuditSubject(string Entity, string? EntityId, string? Actor, Guid? SiteId = null)
+public sealed record AuditSubject(string Entity, string? EntityId, string? Actor)
 {
+    /// <summary>The site the event concerns; null for the whole company.</summary>
+    public Guid? SiteId { get; init; }
+
     /// <summary>The property naming who acted, on events that have one (the caller's subject, or a system name).</summary>
     public const string ActorProperty = "Actor";
 
@@ -68,17 +71,21 @@ public sealed record AuditSubject(string Entity, string? EntityId, string? Actor
             ?? throw new InvalidOperationException($"{type.FullName} has no [AuditSubject(\"entity\", nameof(Id))] attribute; every ledgered event names its subject.");
         var id = type.GetProperty(subject.IdProperty)
             ?? throw new InvalidOperationException($"{type.FullName} has no property {subject.IdProperty} named by its [AuditSubject].");
-        var actor = type.GetProperty(ActorProperty) is { PropertyType: var actorType } property && actorType == typeof(string) ? property : null;
+        var actor = type.GetProperty(ActorProperty) is { } property && property.PropertyType == typeof(string) ? property : null;
+        var site = SiteOf(type, subject, id);
+        return e => new AuditSubject(subject.Entity, Text(id.GetValue(e)), actor?.GetValue(e) as string) { SiteId = site?.GetValue(e) as Guid? };
+    }
+
+    /// <summary>The property holding the site of an event; null when it has none, or one that is not a site ID (a code, a snapshot).</summary>
+    private static PropertyInfo? SiteOf(Type type, AuditSubjectAttribute subject, PropertyInfo id)
+    {
         var site = subject.Site is { } named
             ? type.GetProperty(named) ?? throw new InvalidOperationException($"{type.FullName} has no property {named} named as its site by its [AuditSubject].")
             : subject.Entity == SiteEntity ? id : type.GetProperty(SiteProperty);
-        if (site is not null && site.PropertyType != typeof(Guid) && site.PropertyType != typeof(Guid?))
-        {
-            site = null; // a site named otherwise (a code, a snapshot) is not a site ID
-        }
-
-        return e => new AuditSubject(subject.Entity, Text(id.GetValue(e)), actor?.GetValue(e) as string, site?.GetValue(e) as Guid?);
+        return site is not null && HoldsAnId(site) ? site : null;
     }
+
+    private static bool HoldsAnId(PropertyInfo property) => (Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType) == typeof(Guid);
 
     private static string? Text(object? value) => value switch
     {

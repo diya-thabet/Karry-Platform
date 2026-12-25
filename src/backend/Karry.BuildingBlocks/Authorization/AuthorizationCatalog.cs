@@ -43,13 +43,13 @@ public sealed class AuthorizationCatalog
         {
             foreach (var permission in module.Permissions)
             {
-                Check(problems, module.Name, permission.Code, permission.Module, permission.DefaultRoles);
+                problems.AddRange(ProblemsOf(module, new Declaration(permission.Code, permission.Module, permission.DefaultRoles)));
                 permissions.Add(permission);
             }
 
             foreach (var field in module.SensitiveFields)
             {
-                Check(problems, module.Name, field.Code, field.Module, field.Defaults.Keys);
+                problems.AddRange(ProblemsOf(module, new Declaration(field.Code, field.Module, field.Defaults.Keys)));
                 fields.Add(field);
             }
         }
@@ -64,13 +64,19 @@ public sealed class AuthorizationCatalog
         return new AuthorizationCatalog(permissions, fields);
     }
 
-    private static void Check(List<string> problems, string module, string code, string prefix, IEnumerable<string> roles)
+    /// <summary>What a module declares: a code, the module its name starts with, and the roles that hold it by default.</summary>
+    private sealed record Declaration(string Code, string Module, IEnumerable<string> Roles);
+
+    private static IEnumerable<string> ProblemsOf(IModule module, Declaration declared)
     {
-        if (prefix != module)
+        if (declared.Module != module.Name)
         {
-            problems.Add($"'{code}' is declared by module '{module}' but names module '{prefix}'.");
+            yield return $"'{declared.Code}' is declared by module '{module.Name}' but names module '{declared.Module}'.";
         }
 
-        problems.AddRange(roles.Where(role => !DefaultRoles.All.Contains(role, StringComparer.Ordinal)).Select(role => $"'{code}' names unknown default role '{role}'."));
+        foreach (var role in declared.Roles.Where(role => !DefaultRoles.All.Contains(role, StringComparer.Ordinal)))
+        {
+            yield return $"'{declared.Code}' names unknown default role '{role}'.";
+        }
     }
 }

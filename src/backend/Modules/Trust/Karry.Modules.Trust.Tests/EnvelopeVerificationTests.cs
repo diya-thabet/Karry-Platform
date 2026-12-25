@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Karry.BuildingBlocks.Api;
 using Karry.BuildingBlocks.Devices;
@@ -120,7 +121,7 @@ public sealed class EnvelopeVerificationTests(CountersignServices stack) : IClas
             var key = Vectors.GetProperty("devicePublicKey");
             var device = Guid.Parse(Vectors.GetProperty("valid")[0].GetProperty("envelope").GetProperty("signer").GetProperty("deviceId").GetString()!);
             builder.Services.AddSingleton<IDeviceDirectory>(new OneDevice(new DeviceKey(device, Guid.Empty,
-                Base64Url.DecodeFromChars(key.GetProperty("x").GetString()), Base64Url.DecodeFromChars(key.GetProperty("y").GetString()), false)));
+                new ECPoint { X = Base64Url.DecodeFromChars(key.GetProperty("x").GetString()), Y = Base64Url.DecodeFromChars(key.GetProperty("y").GetString()) }, false)));
             builder.Services.AddSingleton<ITenantDirectory>(new OneTenant(new TenantId(Tenant)));
             var app = builder.Build();
             app.UseKarryApiConventions();

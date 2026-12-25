@@ -115,8 +115,7 @@ public static class StepUp
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
         var result = await next(context).ConfigureAwait(false);
-        if (UnwrapProblem(result) is { } problem && problem.ProblemDetails.Extensions.TryGetValue("code", out var code)
-            && code as string == PermissionMiddleware.StepUpCode)
+        if (UnwrapProblem(result) is { } problem && AsksToStepUp(problem))
         {
             var seconds = (long)AuthorizationEndpointExtensions.DefaultStepUpWindow.TotalSeconds;
             problem.ProblemDetails.Extensions["maxAge"] = seconds;
@@ -125,6 +124,9 @@ public static class StepUp
 
         return result;
     }
+
+    private static bool AsksToStepUp(Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult problem) =>
+        problem.ProblemDetails.Extensions.TryGetValue("code", out var code) && code as string == PermissionMiddleware.StepUpCode;
 
     private static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult? UnwrapProblem(object? result) => result switch
     {

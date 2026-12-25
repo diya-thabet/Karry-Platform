@@ -38,16 +38,16 @@ public sealed class AssetImport(
     /// <summary>The columns of the assets file, in template order (the demo fleet file uses them too).</summary>
     public static IReadOnlyList<ImportColumn> AssetColumns { get; } =
     [
-        new("code", "Code", "Code", Required: true, Example: "PEL-01"),
-        new("name", "Name", "Nom", Required: true, Example: "Pelle CAT 336"),
-        new("type", "Type", "Type", Required: true, List: "types", Example: "excavator"),
-        new("site", "Site", "Site", Required: true, List: "sites"),
-        new("make", "Make", "Marque", Required: false, Example: "Caterpillar"),
-        new("model", "Model", "Modèle", Required: false, Example: "336"),
-        new("serialNumber", "Serial number", "N° de série", Required: false),
-        new("plate", "Plate", "Immatriculation", Required: false),
-        new("year", "Year", "Année", Required: false, ImportColumnType.Number, Example: "2019"),
-        new("acquiredOn", "Acquired on", "Date d'acquisition", Required: false, ImportColumnType.Date, Example: "2019-03-15"),
+        new("code", "Code", "Code") { Required = true, Example = "PEL-01" },
+        new("name", "Name", "Nom") { Required = true, Example = "Pelle CAT 336" },
+        new("type", "Type", "Type") { Required = true, List = "types", Example = "excavator" },
+        new("site", "Site", "Site") { Required = true, List = "sites" },
+        new("make", "Make", "Marque") { Example = "Caterpillar" },
+        new("model", "Model", "Modèle") { Example = "336" },
+        new("serialNumber", "Serial number", "N° de série"),
+        new("plate", "Plate", "Immatriculation"),
+        new("year", "Year", "Année") { Type = ImportColumnType.Number, Example = "2019" },
+        new("acquiredOn", "Acquired on", "Date d'acquisition") { Type = ImportColumnType.Date, Example = "2019-03-15" },
     ];
 
     /// <summary>The type codes, and the codes of the active sites the importer manages.</summary>
@@ -213,10 +213,10 @@ public sealed class MeterImport(IAssetStore store, IMeterStore meters, AssetOper
 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("asset", "Asset code", "Code engin", Required: true, Example: "PEL-01"),
-        new("meter", "Meter", "Compteur", Required: true, List: "meters", Example: "hours"),
-        new("reading", "Reading", "Relevé", Required: true, ImportColumnType.Number, Example: "4250.5"),
-        new("readOn", "Read on", "Date du relevé", Required: false, ImportColumnType.Date, Example: "2026-10-01"),
+        new("asset", "Asset code", "Code engin") { Required = true, Example = "PEL-01" },
+        new("meter", "Meter", "Compteur") { Required = true, List = "meters", Example = "hours" },
+        new("reading", "Reading", "Relevé") { Required = true, Type = ImportColumnType.Number, Example = "4250.5" },
+        new("readOn", "Read on", "Date du relevé") { Type = ImportColumnType.Date, Example = "2026-10-01" },
     ];
 
     public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

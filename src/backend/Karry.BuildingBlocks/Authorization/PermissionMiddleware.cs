@@ -4,6 +4,7 @@ using Karry.BuildingBlocks.Devices;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.SharedKernel.Results;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -30,84 +31,95 @@ public sealed partial class PermissionMiddleware(RequestDelegate next, ILogger<P
     public async Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var endpoint = context.GetEndpoint();
-        var metadata = endpoint?.Metadata;
-        var services = context.RequestServices;
-        if (metadata?.GetMetadata<TenantRequired>() is null || metadata.GetMetadata<AllowWithoutTenant>() is not null)
-        {
-            await next(context).ConfigureAwait(false);
-            return;
-        }
+        var refusal = context.GetEndpoint() is { } endpoint && ActsForACompany(endpoint) ? await RefusalAsync(context, endpoint).ConfigureAwait(false) : null;
+        await (refusal is null ? next(context) : refusal.ExecuteAsync(context)).ConfigureAwait(false);
+    }
 
+    private static bool ActsForACompany(Endpoint endpoint) =>
+        endpoint.Metadata.GetMetadata<TenantRequired>() is not null && endpoint.Metadata.GetMetadata<AllowWithoutTenant>() is null;
+
+    /// <summary>Why the caller may not use the endpoint; null when they may.</summary>
+    private async Task<ProblemHttpResult?> RefusalAsync(HttpContext context, Endpoint endpoint)
+    {
         // Tablets hold no roles: a device endpoint needs an enrolled device, and an active one unless it quarantines.
-        if (metadata.GetMetadata<DeviceEndpoint>() is { } deviceEndpoint)
+        if (endpoint.Metadata.GetMetadata<DeviceEndpoint>() is { } deviceEndpoint)
         {
-            if (DeviceCaller.From(context.User) is not { } device)
-            {
-                await Forbidden(ForbiddenCode, "Only an enrolled tablet can do this.").ExecuteAsync(context).ConfigureAwait(false);
-                return;
-            }
-
-            if (device.Revoked && !deviceEndpoint.AllowRevoked)
-            {
-                await TypedResults.Problem(
-                    title: "This tablet has been revoked.", statusCode: StatusCodes.Status401Unauthorized,
-                    type: ProblemTypes.For(RevokedDeviceCode).ToString(),
-                    extensions: new Dictionary<string, object?> { ["code"] = RevokedDeviceCode }).ExecuteAsync(context).ConfigureAwait(false);
-                return;
-            }
-
-            await next(context).ConfigureAwait(false);
-            return;
+            return RefusalOfDevice(DeviceCaller.From(context.User), deviceEndpoint);
         }
 
-        var required = metadata.GetOrderedMetadata<PermissionRequirement>();
-        if (required.Count == 0 && metadata.GetMetadata<AnyTenantMember>() is null)
+        var required = endpoint.Metadata.GetOrderedMetadata<PermissionRequirement>();
+        if (required.Count == 0 && endpoint.Metadata.GetMetadata<AnyTenantMember>() is null)
         {
-            LogUndeclared(logger, endpoint!.DisplayName);
-            await Forbidden(UndeclaredCode, "This operation declares no permission and is refused.").ExecuteAsync(context).ConfigureAwait(false);
-            return;
+            LogUndeclared(logger, endpoint.DisplayName);
+            return Forbidden(UndeclaredCode, "This operation declares no permission and is refused.");
         }
 
-        var catalog = services.GetService<AuthorizationCatalog>() ?? AuthorizationCatalog.Empty;
+        var catalog = context.RequestServices.GetService<AuthorizationCatalog>() ?? AuthorizationCatalog.Empty;
         var subject = context.User.FindFirst("sub")?.Value;
         var signedInAt = SignedInAt(context);
+        var access = await AccessAsync(context, catalog, subject).ConfigureAwait(false);
+        context.RequestServices.GetRequiredService<ICallerAccess>().Set(access, subject, signedInAt);
+        return required.Select(requirement => RefusalOf(requirement, catalog, access, endpoint)).FirstOrDefault(refused => refused is not null)
+            ?? RefusalOfOldSignIn(context, endpoint, signedInAt);
+    }
+
+    private static ProblemHttpResult? RefusalOfDevice(DeviceCaller? caller, DeviceEndpoint endpoint)
+    {
+        if (caller is not { } device)
+        {
+            return Forbidden(ForbiddenCode, "Only an enrolled tablet can do this.");
+        }
+
+        return device.Revoked && !endpoint.AllowRevoked
+            ? TypedResults.Problem(
+                title: "This tablet has been revoked.", statusCode: StatusCodes.Status401Unauthorized,
+                type: ProblemTypes.For(RevokedDeviceCode).ToString(),
+                extensions: new Dictionary<string, object?> { ["code"] = RevokedDeviceCode })
+            : null;
+    }
+
+    /// <summary>What the caller may do in the company of the request; nothing when any part of it is unknown.</summary>
+    private static async Task<CallerAccess> AccessAsync(HttpContext context, AuthorizationCatalog catalog, string? subject)
+    {
+        var services = context.RequestServices;
+
         // A Karry operator in a support session holds no role in the company: the built-in support access applies.
-        var access = services.GetService<SupportCallContext>()?.Current is not null
-            ? CallerAccess.Support(catalog)
-            : services.GetService<ITenantContext>()?.Current is { } tenant && !string.IsNullOrEmpty(subject)
-                && services.GetService<IAccessResolver>() is { } resolver
-                ? CallerAccess.From(catalog, await resolver.AssignmentsAsync(tenant, subject, context.RequestAborted).ConfigureAwait(false))
-                : CallerAccess.Nobody;
-        services.GetRequiredService<ICallerAccess>().Set(access, subject, signedInAt);
-
-        foreach (var requirement in required)
+        if (services.GetService<SupportCallContext>()?.Current is not null)
         {
-            if (catalog.Permission(requirement.Permission) is null)
-            {
-                LogUnknown(logger, endpoint!.DisplayName, requirement.Permission);
-                await Forbidden(UndeclaredCode, "This operation requires a permission that no module declares.").ExecuteAsync(context).ConfigureAwait(false);
-                return;
-            }
-
-            if (!access.Has(requirement.Permission))
-            {
-                await Forbidden(ForbiddenCode, "You do not have permission to do this.", requirement.Permission).ExecuteAsync(context).ConfigureAwait(false);
-                return;
-            }
+            return CallerAccess.Support(catalog);
         }
 
-        if (metadata.GetMetadata<RecentSignInRequirement>() is { } recent)
+        if (services.GetService<ITenantContext>()?.Current is not { } tenant || string.IsNullOrEmpty(subject))
         {
-            var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
-            if (signedInAt is not { } at || now - at > recent.MaxAge)
-            {
-                await StepUp(context, recent.MaxAge).ConfigureAwait(false);
-                return;
-            }
+            return CallerAccess.Nobody;
         }
 
-        await next(context).ConfigureAwait(false);
+        return services.GetService<IAccessResolver>() is { } resolver
+            ? CallerAccess.From(catalog, await resolver.AssignmentsAsync(tenant, subject, context.RequestAborted).ConfigureAwait(false))
+            : CallerAccess.Nobody;
+    }
+
+    private ProblemHttpResult? RefusalOf(PermissionRequirement requirement, AuthorizationCatalog catalog, CallerAccess access, Endpoint endpoint)
+    {
+        if (catalog.Permission(requirement.Permission) is null)
+        {
+            LogUnknown(logger, endpoint.DisplayName, requirement.Permission);
+            return Forbidden(UndeclaredCode, "This operation requires a permission that no module declares.");
+        }
+
+        return access.Has(requirement.Permission) ? null : Forbidden(ForbiddenCode, "You do not have permission to do this.", requirement.Permission);
+    }
+
+    /// <summary>The step-up challenge, when the endpoint asks for a recent sign-in and the caller's is not.</summary>
+    private static ProblemHttpResult? RefusalOfOldSignIn(HttpContext context, Endpoint endpoint, DateTimeOffset? signedInAt)
+    {
+        if (endpoint.Metadata.GetMetadata<RecentSignInRequirement>() is not { } recent)
+        {
+            return null;
+        }
+
+        var now = (context.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        return signedInAt is { } at && now - at <= recent.MaxAge ? null : StepUp(context, recent.MaxAge);
     }
 
     private static DateTimeOffset? SignedInAt(HttpContext context) =>
@@ -116,7 +128,7 @@ public sealed partial class PermissionMiddleware(RequestDelegate next, ILogger<P
             ? DateTimeOffset.FromUnixTimeSeconds(seconds)
             : null;
 
-    private static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult Forbidden(string code, string title, string? permission = null)
+    private static ProblemHttpResult Forbidden(string code, string title, string? permission = null)
     {
         var problem = Error.Forbidden(code, title).ToProblem();
         if (permission is not null)
@@ -128,15 +140,14 @@ public sealed partial class PermissionMiddleware(RequestDelegate next, ILogger<P
     }
 
     /// <summary>401 with the RFC 9470 challenge, so a client knows to re-authenticate (max_age) and retry.</summary>
-    private static Task StepUp(HttpContext context, TimeSpan maxAge)
+    private static ProblemHttpResult StepUp(HttpContext context, TimeSpan maxAge)
     {
         context.Response.Headers.WWWAuthenticate = Challenge((long)maxAge.TotalSeconds);
-        var problem = TypedResults.Problem(
+        return TypedResults.Problem(
             title: "Confirm your identity to make this change.",
             statusCode: StatusCodes.Status401Unauthorized,
             type: ProblemTypes.For(StepUpCode).ToString(),
             extensions: new Dictionary<string, object?> { ["code"] = StepUpCode, ["maxAge"] = (long)maxAge.TotalSeconds });
-        return problem.ExecuteAsync(context);
     }
 
     /// <summary>The RFC 9470 challenge: the client re-authenticates with <c>max_age</c> and retries.</summary>

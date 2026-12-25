@@ -41,18 +41,18 @@ public sealed class SiteImport(
 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("code", "Code", "Code", Required: true, Example: "CAR-NORD"),
-        new("name", "Name", "Nom", Required: true, Example: "Carrière Nord"),
-        new("type", "Type", "Type", Required: true, List: "types", Example: "quarry"),
-        new("address", "Address", "Adresse", Required: true, Example: "Route de Zaghouan km 12"),
-        new("city", "City", "Ville", Required: true, Example: "Zaghouan"),
-        new("region", "Region", "Gouvernorat / région", Required: false),
-        new("postalCode", "Postal code", "Code postal", Required: false),
-        new("country", "Country", "Pays", Required: true, Example: "TN"),
-        new("latitude", "Latitude", "Latitude", Required: true, ImportColumnType.Number, Example: "36.4029"),
-        new("longitude", "Longitude", "Longitude", Required: true, ImportColumnType.Number, Example: "10.1429"),
-        new("timeZone", "Time zone", "Fuseau horaire", Required: false, Example: "Africa/Tunis"),
-        new("currency", "Currency", "Devise", Required: false, List: "currencies"),
+        new("code", "Code", "Code") { Required = true, Example = "CAR-NORD" },
+        new("name", "Name", "Nom") { Required = true, Example = "Carrière Nord" },
+        new("type", "Type", "Type") { Required = true, List = "types", Example = "quarry" },
+        new("address", "Address", "Adresse") { Required = true, Example = "Route de Zaghouan km 12" },
+        new("city", "City", "Ville") { Required = true, Example = "Zaghouan" },
+        new("region", "Region", "Gouvernorat / région"),
+        new("postalCode", "Postal code", "Code postal"),
+        new("country", "Country", "Pays") { Required = true, Example = "TN" },
+        new("latitude", "Latitude", "Latitude") { Required = true, Type = ImportColumnType.Number, Example = "36.4029" },
+        new("longitude", "Longitude", "Longitude") { Required = true, Type = ImportColumnType.Number, Example = "10.1429" },
+        new("timeZone", "Time zone", "Fuseau horaire") { Example = "Africa/Tunis" },
+        new("currency", "Currency", "Devise") { List = "currencies" },
     ];
 
     public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

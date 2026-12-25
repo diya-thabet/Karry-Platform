@@ -35,18 +35,18 @@ public sealed class CustomerImport(ICustomerStore store, ISiteDirectory sites, I
 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("code", "Code", "Code", Required: true, Example: "CLI-0042"),
-        new("legalName", "Legal name", "Raison sociale", Required: true, Example: "Carrières du Nord SARL"),
-        new("taxId", "Tax ID", "Matricule fiscal", Required: false, Example: "1234567A"),
-        new("paymentTermsDays", "Payment terms (days)", "Délai de paiement (jours)", Required: false, ImportColumnType.Number, Example: "30"),
-        new("basis", "Invoicing basis", "Base de facturation", Required: false, List: "bases", Example: "t"),
-        new("address", "Billing address", "Adresse de facturation", Required: false, Example: "12 rue du Port"),
-        new("city", "City", "Ville", Required: false, Example: "Bizerte"),
-        new("country", "Country", "Pays", Required: false, Example: "TN"),
-        new("contactName", "Contact name", "Nom du contact", Required: false, Example: "Awa Diallo"),
-        new("contactPhone", "Contact phone", "Téléphone du contact", Required: false, Example: "+216 71 000 000"),
-        new("contactEmail", "Contact e-mail", "E-mail du contact", Required: false, Example: "achats@nord.example"),
-        new("sites", "Allowed sites (codes)", "Sites autorisés (codes)", Required: false, List: "sites", Example: "NORD"),
+        new("code", "Code", "Code") { Required = true, Example = "CLI-0042" },
+        new("legalName", "Legal name", "Raison sociale") { Required = true, Example = "Carrières du Nord SARL" },
+        new("taxId", "Tax ID", "Matricule fiscal") { Example = "1234567A" },
+        new("paymentTermsDays", "Payment terms (days)", "Délai de paiement (jours)") { Type = ImportColumnType.Number, Example = "30" },
+        new("basis", "Invoicing basis", "Base de facturation") { List = "bases", Example = "t" },
+        new("address", "Billing address", "Adresse de facturation") { Example = "12 rue du Port" },
+        new("city", "City", "Ville") { Example = "Bizerte" },
+        new("country", "Country", "Pays") { Example = "TN" },
+        new("contactName", "Contact name", "Nom du contact") { Example = "Awa Diallo" },
+        new("contactPhone", "Contact phone", "Téléphone du contact") { Example = "+216 71 000 000" },
+        new("contactEmail", "Contact e-mail", "E-mail du contact") { Example = "achats@nord.example" },
+        new("sites", "Allowed sites (codes)", "Sites autorisés (codes)") { List = "sites", Example = "NORD" },
     ];
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken)

@@ -290,7 +290,7 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
         var slow = host.Clock.GetUtcNow() - TimeSpan.FromMinutes(2);
 
         // Signed by a clock two minutes slow; the command waits. The gap is closed by an upload with a right clock.
-        var response = await tablet.SendWithAsync(HttpMethod.Post, Batches, tablet.Assertion("POST", Batches, issuedAt: slow), new { commands = new[] { ahead } });
+        var response = await tablet.SendWithAsync(HttpMethod.Post, Batches, tablet.Assertion("POST", Batches, new AssertionChange { IssuedAt = slow }), new { commands = new[] { ahead } });
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var measured = await ClockAsync(tablet.Id);
         await UploadAsync(tablet, [tablet.Command(1, new { n = 1 })]);
