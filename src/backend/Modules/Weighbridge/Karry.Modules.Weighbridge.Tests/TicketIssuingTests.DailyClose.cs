@@ -8,7 +8,9 @@ using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Contracts;
 using Karry.Modules.Weighbridge.Domain;
 using Karry.SharedKernel.Tenancy;
+using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using static Karry.Modules.Weighbridge.Tests.WeighbridgeCalls;
 
 namespace Karry.Modules.Weighbridge.Tests;
 
@@ -37,11 +39,11 @@ public sealed partial class TicketIssuingTests
 
         var close = CloseRecord(day, read);
         (await HandleAsync(quarry, Signed(quarry, close, DailyCloseRecord.Type, "closeId"), CloseDay.Name)).Should().BeOfType<HandlerOutcome.Accepted>();
-        var portal = await Json(await SendAsync(HttpMethod.Get, PortalClose(quarry.Site, day), quarry.Office));
+        var portal = await Json(await host.SendAsync(ApiCall.Get(PortalClose(quarry.Site, day)) with { Token = quarry.Office.Token }));
         portal.GetProperty("close").GetProperty("totals").GetProperty("netKg").GetInt64().Should().Be(52_960, "the portal reads the day's close");
-        (await Json(await SendAsync(HttpMethod.Get, PortalClose(quarry.Site, day.AddDays(-1)), quarry.Office))).GetProperty("close").ValueKind.Should().Be(JsonValueKind.Null);
+        (await Json(await host.SendAsync(ApiCall.Get(PortalClose(quarry.Site, day.AddDays(-1))) with { Token = quarry.Office.Token }))).GetProperty("close").ValueKind.Should().Be(JsonValueKind.Null);
         (await DayAsync(quarry, day)).GetProperty("close").GetProperty("totalsHash").GetString().Should().Be(read.GetProperty("totalsHash").GetString());
-        (await ScalarAsync($"SELECT string_agg(event_type, ',') FROM audit.ledger_entries WHERE tenant_id = '{quarry.Tenant}' AND event_type LIKE 'weighbridge.day%'"))
+        (await host.ScalarAsync<string>($"SELECT string_agg(event_type, ',') FROM audit.ledger_entries WHERE tenant_id = '{quarry.Tenant}' AND event_type LIKE 'weighbridge.day%'"))
             .Should().Be("weighbridge.day_closed.v1");
         (await HandleAsync(quarry, Signed(quarry, CloseRecord(day, read), DailyCloseRecord.Type, "closeId"), CloseDay.Name))
             .Should().Be(new HandlerOutcome.Rejected(DailyCloseRules.DayClosed.Code, false), "a site's day is closed at most once");
@@ -51,7 +53,7 @@ public sealed partial class TicketIssuingTests
 
         var lateId = late["ticketId"]!.GetValue<string>();
         outcome.Should().BeEquivalentTo(new HandlerOutcome.Conflict(Guid.Parse(lateId), [TicketFlags.AfterClose]), "a signed sale is never lost");
-        (await ScalarAsync($"SELECT flags::text FROM verification.review_items WHERE record_id = '{lateId}'")).Should().Contain(TicketFlags.AfterClose);
+        (await host.ScalarAsync<string>($"SELECT flags::text FROM verification.review_items WHERE record_id = '{lateId}'")).Should().Contain(TicketFlags.AfterClose);
         (await DayAsync(quarry, day)).GetProperty("close").GetProperty("totals").GetProperty("tickets").GetInt32().Should().Be(2, "the close keeps what was signed");
         var facts = await CloseFactsAsync(quarry, Guid.Parse(close["closeId"]!.GetValue<string>()));
         (facts!.Tickets, facts.NetKg, facts.AfterClose, facts.Day).Should().Be((2, 52_960L, 1, day), "the late ticket is listed beside the close, never in it");

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Weighbridge.Domain;
-using Npgsql;
+using Karry.Testing;
 
 namespace Karry.Modules.Weighbridge.Tests;
 
@@ -17,8 +17,7 @@ public sealed partial class TicketIssuingTests
         var plates = 0;
 
         // A truck per case: two departures of one truck minutes apart are themselves an anomaly (RULE-WB-03).
-        Task<Guid> TruckAsync(decimal tareKg, decimal? payloadKg = null) => CreatedAsync("/api/v1/weighbridge/trucks", quarry.Office,
-            new { plate = $"200 TU {++plates}", tare = new { kg = tareKg, on = Today, method = "weighed" }, maxPayloadKg = payloadKg });
+        Task<Guid> TruckAsync(decimal tareKg, decimal? payloadKg = null) => host.CreatedAsync(ApiCall.Post("/api/v1/weighbridge/trucks", new { plate = $"200 TU {++plates}", tare = new { kg = tareKg, on = Today, method = "weighed" }, maxPayloadKg = payloadKg }) with { Token = quarry.Office.Token });
         var block = await quarry.ReserveAsync(host, size: 20);
         var planted = new List<string>();
 
@@ -65,7 +64,7 @@ public sealed partial class TicketIssuingTests
 
         // A photo from elsewhere than the desk's camera, then a blocked customer served on an override.
         await WeighAsync(block.First + 5, _ => { }, "RULE-WB-05", "RULE-WB-05");
-        (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{quarry.Customer}/block", quarry.Office, new { reason = "Impayés" })).EnsureSuccessStatusCode();
+        (await host.SendAsync(ApiCall.Post($"/api/v1/sales/customers/{quarry.Customer}/block", new { reason = "Impayés" }) with { Token = quarry.Office.Token })).EnsureSuccessStatusCode();
         await WeighAsync(block.First + 6, r => r["override"] = new JsonObject { ["by"] = "site-manager-1", ["reason"] = "Paid in cash" }, "RULE-WB-07");
 
         // One truck gone three times: the late middle ticket makes the last one follow it, five minutes after.
@@ -79,7 +78,7 @@ public sealed partial class TicketIssuingTests
             record["secondPass"] = Pass(40_730, left.AddMinutes(minutes));
         }
 
-        (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{quarry.Customer}/unblock", quarry.Office, new { })).EnsureSuccessStatusCode();
+        (await host.SendAsync(ApiCall.Post($"/api/v1/sales/customers/{quarry.Customer}/unblock", new { }) with { Token = quarry.Office.Token })).EnsureSuccessStatusCode();
         await WeighAsync(block.First + 7, r => LeaveAt(r, 0));
         var third = Record(quarry, TicketNumber.Final(block.First + 8));
         LeaveAt(third, 30);
@@ -107,7 +106,7 @@ public sealed partial class TicketIssuingTests
         // The site's only shift starts six hours from now (the quarry is on UTC).
         string[] week = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
         var shifts = new[] { new { code = "LATER", name = "Plus tard", start = Clock(6), end = Clock(8), days = week } };
-        (await SendAsync(HttpMethod.Put, $"/api/v1/organization/sites/{quarry.Site}/shift-patterns/{Today}", quarry.Office, new { shifts })).EnsureSuccessStatusCode();
+        (await host.SendAsync(ApiCall.Put($"/api/v1/organization/sites/{quarry.Site}/shift-patterns/{Today}", new { shifts }) with { Token = quarry.Office.Token })).EnsureSuccessStatusCode();
 
         var record = Record(quarry, TicketNumber.Final(block.First));
         await IssuedAsync(quarry, record);
@@ -142,51 +141,12 @@ public sealed partial class TicketIssuingTests
         (await SiteFlagsAsync(quarry.Tenant)).Should().Equal($"{quarry.Site} RULE-WB-06 {quarry.Weighmaster}");
     }
 
-    private async Task<IReadOnlyList<string>> ReviewFlagsAsync(Guid tenant)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(
-            $"SELECT record_id::text || ' ' || flag FROM verification.review_items, jsonb_array_elements_text(flags) AS flag WHERE tenant_id = '{tenant}'", connection);
-        await using var reader = await command.ExecuteReaderAsync(Ct);
-        var flags = new List<string>();
-        while (await reader.ReadAsync(Ct))
-        {
-            flags.Add(reader.GetString(0));
-        }
+    private Task<IReadOnlyList<string>> ReviewFlagsAsync(Guid tenant) => host.TextsAsync(
+        $"SELECT record_id::text || ' ' || flag FROM verification.review_items, jsonb_array_elements_text(flags) AS flag WHERE tenant_id = '{tenant}'");
 
-        return flags;
-    }
+    private Task<IReadOnlyList<string>> SiteFlagsAsync(Guid tenant) => host.TextsAsync(
+        $"SELECT subject_id::text || ' ' || rule || ' ' || key FROM integrity.flags WHERE tenant_id = '{tenant}' AND subject_type = 'site' AND closed_at IS NULL");
 
-    private async Task<IReadOnlyList<string>> SiteFlagsAsync(Guid tenant)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(
-            $"SELECT subject_id::text || ' ' || rule || ' ' || key FROM integrity.flags WHERE tenant_id = '{tenant}' AND subject_type = 'site' AND closed_at IS NULL", connection);
-        await using var reader = await command.ExecuteReaderAsync(Ct);
-        var flags = new List<string>();
-        while (await reader.ReadAsync(Ct))
-        {
-            flags.Add(reader.GetString(0));
-        }
-
-        return flags;
-    }
-
-    private async Task<IReadOnlyList<string>> TicketFlagsAsync(Guid tenant)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(
-            $"SELECT subject_id::text || ' ' || rule FROM integrity.flags WHERE tenant_id = '{tenant}' AND subject_type = 'scale_ticket' AND closed_at IS NULL", connection);
-        await using var reader = await command.ExecuteReaderAsync(Ct);
-        var flags = new List<string>();
-        while (await reader.ReadAsync(Ct))
-        {
-            flags.Add(reader.GetString(0));
-        }
-
-        return flags;
-    }
+    private Task<IReadOnlyList<string>> TicketFlagsAsync(Guid tenant) => host.TextsAsync(
+        $"SELECT subject_id::text || ' ' || rule FROM integrity.flags WHERE tenant_id = '{tenant}' AND subject_type = 'scale_ticket' AND closed_at IS NULL");
 }

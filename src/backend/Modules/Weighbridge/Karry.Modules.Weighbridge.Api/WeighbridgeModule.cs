@@ -130,8 +130,7 @@ public sealed class WeighbridgeModule : IModule
     }
 
     private static async Task<Results<Ok<HaulerResponse>, ProblemHttpResult>> ChangeHaulerAsync(
-        Guid haulerId, HaulerInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] HaulerOperations haulers, CancellationToken cancellationToken)
+        [FromRoute(Name = "haulerId")] Guid haulerId, HaulerInput request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] HaulerCall call)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         if (!expected.IsSuccess)
@@ -139,27 +138,26 @@ public sealed class WeighbridgeModule : IModule
             return expected.Error.ToProblem();
         }
 
-        var result = await haulers.ChangeAsync(new HaulerId(haulerId), request, cancellationToken, expected.Value).ConfigureAwait(false);
+        var result = await call.Haulers.ChangeAsync(new HaulerId(haulerId), request, call.CancellationToken, expected.Value).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
-        response.SetETag(result.Value.Version);
+        call.Response.SetETag(result.Value.Version);
         return TypedResults.Ok(HaulerResponse.From(result.Value));
     }
 
     /// <summary><c>plate</c>: any part of it; <c>status</c>: active, unverified or archived; at most 50, exact plate first.</summary>
     private static async Task<Results<Ok<TruckListResponse>, ProblemHttpResult>> SearchTrucksAsync(
-        [FromServices] TruckOperations trucks, CancellationToken cancellationToken, string? plate = null, string? status = null, Guid? haulerId = null)
+        [FromServices] TruckOperations trucks, [AsParameters] TruckSearchQuery query, CancellationToken cancellationToken)
     {
-        var found = await trucks.SearchAsync(plate, status, haulerId, cancellationToken).ConfigureAwait(false);
+        var found = await trucks.SearchAsync(new TruckSearchInput(query.Plate, query.Status, query.HaulerId), cancellationToken).ConfigureAwait(false);
         return found.IsSuccess ? TypedResults.Ok(new TruckListResponse([.. found.Value.Select(TruckResponse.From)])) : found.Error.ToProblem();
     }
 
-    private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> GetTruckAsync(
-        Guid truckId, HttpResponse response, [FromServices] TruckOperations trucks, CancellationToken cancellationToken) =>
-        Respond(await trucks.GetAsync(new TruckId(truckId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> GetTruckAsync([AsParameters] TruckCall call) =>
+        Respond(await call.Trucks.GetAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static async Task<Results<Created<TruckResponse>, ProblemHttpResult>> RegisterTruckAsync(
         TruckInput request, [FromServices] TruckOperations trucks, CancellationToken cancellationToken) =>
@@ -170,26 +168,22 @@ public sealed class WeighbridgeModule : IModule
         Created(await trucks.CreateUnknownAsync(request, cancellationToken).ConfigureAwait(false));
 
     private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> ChangeTruckAsync(
-        Guid truckId, TruckInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] TruckOperations trucks, CancellationToken cancellationToken)
+        [AsParameters] TruckCall call, TruckInput request, [FromHeader(Name = "If-Match")] string? ifMatch)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         return expected.IsSuccess
-            ? Respond(await trucks.ChangeAsync(new TruckId(truckId), request, cancellationToken, expected.Value).ConfigureAwait(false), response)
+            ? Respond(await call.Trucks.ChangeAsync(call.Id(), request, call.CancellationToken, expected.Value).ConfigureAwait(false), call.Response)
             : expected.Error.ToProblem();
     }
 
-    private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> VerifyTruckAsync(
-        Guid truckId, HttpResponse response, [FromServices] TruckOperations trucks, CancellationToken cancellationToken) =>
-        Respond(await trucks.VerifyAsync(new TruckId(truckId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> VerifyTruckAsync([AsParameters] TruckCall call) =>
+        Respond(await call.Trucks.VerifyAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
-    private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> ArchiveTruckAsync(
-        Guid truckId, HttpResponse response, [FromServices] TruckOperations trucks, CancellationToken cancellationToken) =>
-        Respond(await trucks.ArchiveAsync(new TruckId(truckId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> ArchiveTruckAsync([AsParameters] TruckCall call) =>
+        Respond(await call.Trucks.ArchiveAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
-    private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> RestoreTruckAsync(
-        Guid truckId, HttpResponse response, [FromServices] TruckOperations trucks, CancellationToken cancellationToken) =>
-        Respond(await trucks.RestoreAsync(new TruckId(truckId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<TruckResponse>, ProblemHttpResult>> RestoreTruckAsync([AsParameters] TruckCall call) =>
+        Respond(await call.Trucks.RestoreAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static Results<Created<TruckResponse>, ProblemHttpResult> Created(Result<Truck> result) =>
         result.IsSuccess
@@ -207,6 +201,31 @@ public sealed class WeighbridgeModule : IModule
         return TypedResults.Ok(TruckResponse.From(result.Value));
     }
 }
+
+/// <summary>What the host gives a handler of one hauler: the operations, the response (its <c>ETag</c>), the cancellation.</summary>
+internal readonly record struct HaulerCall([property: FromServices] HaulerOperations Haulers, HttpResponse Response, CancellationToken CancellationToken);
+
+/// <summary>What every call on one truck needs: the truck addressed, the response (its <c>ETag</c>), the operations.</summary>
+internal sealed class TruckCall
+{
+    [FromRoute(Name = "truckId")]
+    public Guid TruckId { get; init; }
+
+    public HttpResponse Response { get; init; } = null!;
+
+    [FromServices]
+    public TruckOperations Trucks { get; init; } = null!;
+
+    public CancellationToken CancellationToken { get; init; }
+
+    public TruckId Id() => new(TruckId);
+}
+
+/// <summary>The search, as the query string names it (all optional).</summary>
+internal readonly record struct TruckSearchQuery(
+    [property: FromQuery(Name = "plate")] string? Plate,
+    [property: FromQuery(Name = "status")] string? Status,
+    [property: FromQuery(Name = "haulerId")] Guid? HaulerId);
 
 public sealed record HaulerListResponse(IReadOnlyList<HaulerResponse> Items);
 
