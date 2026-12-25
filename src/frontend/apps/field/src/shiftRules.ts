@@ -93,8 +93,10 @@ function daysIn(year: number, month: number): number {
 
 const between = (value: number, min: number, max: number) => value >= min && value <= max;
 
+type Triple = [number, number, number];
+
 /** A calendar date and a time of day that exist (no 31 April, no 24:00). */
-const isDateTime = (year: number, month: number, day: number, time: [number, number, number]) =>
+const isDateTime = ([year, month, day]: Triple, time: Triple) =>
   between(month, 1, 12) && between(day, 1, daysIn(year, month)) && between(time[0], 0, 23) && time.slice(1).every((part) => between(part, 0, 59));
 
 /** An offset of at most ±14:00 with whole minutes below 60. */
@@ -114,7 +116,7 @@ export function instantTicks(text: unknown): bigint | null {
   const [year, month, day, hour, minute, second] = [m[1], m[2], m[3], m[4], m[5], m[6]].map(Number) as [number, number, number, number, number, number];
   const offsetHours = m[9] === undefined ? 0 : Number(m[9]);
   const offsetMinutes = m[10] === undefined ? 0 : Number(m[10]);
-  if (!isDateTime(year, month, day, [hour, minute, second]) || !isOffset(offsetHours, offsetMinutes)) {
+  if (!isDateTime([year, month, day], [hour, minute, second]) || !isOffset(offsetHours, offsetMinutes)) {
     return null;
   }
 
@@ -126,15 +128,24 @@ export function instantTicks(text: unknown): bigint | null {
   return BigInt(date.getTime()) * 10_000n + fraction - offset;
 }
 
+/** A segment that ended: its times in ticks and its meter values in tenths. */
+export interface MeteredSegment {
+  startedAt: bigint;
+  startTenths: number;
+  endedAt: bigint;
+  endTenths: number;
+}
+
 /** The flags of an end (ADR-0034 §6): end not after start; Δ negative or, on an hour meter, beyond the real length + 0.5 h. */
-export function endFlags(meterKind: MeterKind, startedAt: bigint, startTenths: number, endedAt: bigint, endTenths: number): string[] {
+export function endFlags(meterKind: MeterKind, { startedAt, startTenths, endedAt, endTenths }: MeteredSegment): string[] {
   const raised: string[] = [];
   if (endedAt <= startedAt) {
     raised.push(flags.endBeforeStart);
   }
 
   const delta = endTenths - startTenths;
-  if (delta < 0 || (meterKind === "hours" && beyondLength(delta, startedAt, endedAt))) {
+  const tooLong = meterKind === "hours" && beyondLength(delta, startedAt, endedAt);
+  if (delta < 0 || tooLong) {
     raised.push(flags.delta);
   }
 

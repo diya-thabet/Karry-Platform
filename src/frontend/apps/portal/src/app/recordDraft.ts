@@ -7,6 +7,8 @@ export interface VersionedRecord {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const changedSince = (base: VersionedRecord | null, record: VersionedRecord) => base !== null && record.version !== base.version;
+
 /**
  * The draft of a form editing a record that other people may change meanwhile (H-C1, finding C-2).
  *
@@ -22,7 +24,7 @@ export function useRecordDraft<R extends VersionedRecord, D>(record: R | null, t
   const [base, setBase] = useState(record);
   const [draft, setDraft] = useState(() => toDraft(record));
 
-  if (record && base && record.version !== base.version) {
+  if (record && changedSince(base, record)) {
     const theirs = toDraft(record);
     if (same(theirs, toDraft(base))) {
       setBase(record);

@@ -119,23 +119,26 @@ function numberingRoutes(s: FakeState): Route[] {
       const all = url.searchParams.get("includeClosed") === "true";
       return json(200, { items: s.numberBlocks.filter((b) => all || b.status === "open") });
     }),
-    on("POST", new RegExp(`${base}/number-blocks/([^/]+)/void$`), ({ body }, [id = ""]) => {
-      const index = s.numberBlocks.findIndex((b) => b.id === id);
-      const found = s.numberBlocks[index];
-      if (!found) {
-        return problem(404, "weighbridge.block_not_found");
-      }
-
-      const reason = ((body as { reason: string | null }).reason ?? "").trim();
-      if (found.status !== "open" || reason === "") {
-        return problem(found.status === "open" ? 400 : 409, found.status === "open" ? "weighbridge.void_reason_invalid" : "weighbridge.block_closed");
-      }
-
-      s.numberBlocks[index] = { ...found, status: "voided", closedAt: "2026-12-03T10:00:00Z" };
-      return json(200, { blockId: id, first: found.next, last: found.last, reason });
-    }),
+    voidBlock(s),
   ];
 }
+
+/** Voids what a block has left: refused without a reason or once the block is closed. */
+const voidBlock = (s: FakeState) => on("POST", new RegExp(`${base}/number-blocks/([^/]+)/void$`), ({ body }, [id = ""]) => {
+  const index = s.numberBlocks.findIndex((b) => b.id === id);
+  const found = s.numberBlocks[index];
+  if (!found) {
+    return problem(404, "weighbridge.block_not_found");
+  }
+
+  const reason = ((body as { reason: string | null }).reason ?? "").trim();
+  if (found.status !== "open" || reason === "") {
+    return problem(found.status === "open" ? 400 : 409, found.status === "open" ? "weighbridge.void_reason_invalid" : "weighbridge.block_closed");
+  }
+
+  s.numberBlocks[index] = { ...found, status: "voided", closedAt: "2026-12-03T10:00:00Z" };
+  return json(200, { blockId: id, first: found.next, last: found.last, reason });
+});
 
 /** A ticket's filters as the API applies them: site, customer and product, issued from (inclusive) to (exclusive). */
 function ticketMatches(url: URL) {

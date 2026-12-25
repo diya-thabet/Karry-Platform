@@ -35,8 +35,38 @@ export function PoliciesPage() {
   );
 }
 
-function PolicyCard({ policy }: { policy: ReviewPolicy }) {
+function useDateTime() {
+  const { i18n } = useTranslation();
+  return (value: string | null | undefined) => (value
+    ? new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+    : "—");
+}
+
+/** The versions published so far, newest first. */
+function PolicyHistory({ versions }: { versions: ReviewPolicyVersion[] }) {
   const { t, i18n } = useTranslation();
+  const at = useDateTime();
+  const number = (value: number | string) => new Intl.NumberFormat(intlLocale(i18n.language)).format(Number(value));
+  return (
+    <DataTable<ReviewPolicyVersion>
+      caption={t("portal.reviewPolicies.history")}
+      rows={[...versions].reverse()}
+      rowKey={(v) => String(v.version)}
+      empty={<EmptyState title={t("portal.reviewPolicies.defaults")} />}
+      columns={[
+        { key: "version", header: t("portal.reviewPolicies.version"), cell: (v) => number(v.version) },
+        { key: "from", header: t("portal.reviewPolicies.from"), cell: (v) => at(v.effectiveFrom) },
+        { key: "auto", header: t("portal.reviewPolicies.autoApprove"), cell: (v) => t(v.autoApprove ? "portal.reviewPolicies.yes" : "portal.reviewPolicies.no") },
+        { key: "sla", header: t("portal.reviewPolicies.slaHours"), cell: (v) => number(v.slaHours) },
+        { key: "by", header: t("portal.reviewPolicies.by"), cell: (v) => v.publishedBy ?? "—" },
+      ]}
+    />
+  );
+}
+
+function PolicyCard({ policy }: { policy: ReviewPolicy }) {
+  const { t } = useTranslation();
+  const at = useDateTime();
   const api = useApi();
   const withStepUp = useWithStepUp();
   const queryClient = useQueryClient();
@@ -44,14 +74,13 @@ function PolicyCard({ policy }: { policy: ReviewPolicy }) {
   const { can } = useAccess();
   const editable = can(PoliciesManagePermission);
   const current = policy.current;
-  const number = (value: number | string) => new Intl.NumberFormat(intlLocale(i18n.language)).format(Number(value));
   const [autoApprove, setAutoApprove] = useState(current.autoApprove);
   const [hours, setHours] = useState(String(current.fourEyesHours));
   const [percent, setPercent] = useState(String(Math.round(Number(current.fourEyesShare) * 100)));
   const [sla, setSla] = useState(String(current.slaHours));
   const [escalateTo, setEscalateTo] = useState(current.escalateTo);
   const parsed = { hours: policyInput.hours(hours), share: policyInput.percent(percent), sla: policyInput.sla(sla) };
-  const valid = parsed.hours !== null && parsed.share !== null && parsed.sla !== null;
+  const valid = Object.values(parsed).every((value) => value !== null);
 
   const publish = useMutation({
     mutationFn: () => withStepUp(async () => (await api.PUT("/api/v1/verification/policies/{recordType}", {
@@ -67,10 +96,6 @@ function PolicyCard({ policy }: { policy: ReviewPolicy }) {
       toast({ status: "ok", title: t("portal.reviewPolicies.published", { version: published.version }) });
     },
   });
-
-  const at = (value: string | null | undefined) => (value
-    ? new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
-    : "—");
 
   return (
     <Card>
@@ -110,21 +135,7 @@ function PolicyCard({ policy }: { policy: ReviewPolicy }) {
           </div>
         )}
 
-        {policy.versions.length > 0 && (
-          <DataTable<ReviewPolicyVersion>
-            caption={t("portal.reviewPolicies.history")}
-            rows={[...policy.versions].reverse()}
-            rowKey={(v) => String(v.version)}
-            empty={<EmptyState title={t("portal.reviewPolicies.defaults")} />}
-            columns={[
-              { key: "version", header: t("portal.reviewPolicies.version"), cell: (v) => number(v.version) },
-              { key: "from", header: t("portal.reviewPolicies.from"), cell: (v) => at(v.effectiveFrom) },
-              { key: "auto", header: t("portal.reviewPolicies.autoApprove"), cell: (v) => t(v.autoApprove ? "portal.reviewPolicies.yes" : "portal.reviewPolicies.no") },
-              { key: "sla", header: t("portal.reviewPolicies.slaHours"), cell: (v) => number(v.slaHours) },
-              { key: "by", header: t("portal.reviewPolicies.by"), cell: (v) => v.publishedBy ?? "—" },
-            ]}
-          />
-        )}
+        {policy.versions.length > 0 && <PolicyHistory versions={policy.versions} />}
       </form>
     </Card>
   );

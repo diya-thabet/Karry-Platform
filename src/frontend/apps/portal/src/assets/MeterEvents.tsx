@@ -16,6 +16,12 @@ const needsBefore = (kind: string) => kind === "replaced" || kind === "reset";
 const allowsBefore = (kind: string) => needsBefore(kind) || kind === "failed";
 const needsAfter = (kind: string) => kind !== "failed";
 
+/** A value typed for the meter; null while it is empty or not a reading. */
+const valueOf = (typed: string) => (typed.trim() === "" ? null : readingText(typed));
+
+/** The value before is wanted for this kind, or one was typed, and it is not a reading. */
+const beforeMissing = (kind: string, typed: string) => valueOf(typed) === null && (needsBefore(kind) || typed.trim() !== "");
+
 /**
  * The events of a meter (US-P2-AST-01, 02): replaced, reset, failed, repaired, each with when, the values, why and the
  * photos that show it. A person who manages the machine records one here; it cannot be changed afterwards.
@@ -78,11 +84,11 @@ function RecordMeterEvent({ asset, meter }: { asset: Asset; meter: Meter }) {
   const [checked, setChecked] = useState(false);
 
   const occurredAt = localInstant(at);
-  const beforeValue = before.trim() === "" ? null : readingText(before);
-  const afterValue = after.trim() === "" ? null : readingText(after);
+  const beforeValue = valueOf(before);
+  const afterValue = valueOf(after);
   const problems = {
     at: occurredAt === null ? t("portal.meterEvents.occurredAtInvalid") : undefined,
-    before: (needsBefore(kind) && beforeValue === null) || (before.trim() !== "" && beforeValue === null) ? t("portal.assets.readingInvalid") : undefined,
+    before: beforeMissing(kind, before) ? t("portal.assets.readingInvalid") : undefined,
     after: needsAfter(kind) && afterValue === null ? t("portal.assets.readingInvalid") : undefined,
     reason: reason.trim().length < reasonMin ? t("portal.meterEvents.reasonInvalid", { min: reasonMin }) : undefined,
     photos: photos.length === 0 ? t("portal.meterEvents.photosMissing") : undefined,
@@ -197,24 +203,7 @@ function RecordMeterEvent({ asset, meter }: { asset: Asset; meter: Meter }) {
         <div className="flex flex-col gap-2 md:col-span-2">
           <span className="font-semibold">{t("portal.meterEvents.photos")}</span>
           <p className="text-sm text-text-muted">{t("portal.meterEvents.photosHint", { max: maxPhotos })}</p>
-          {photos.length > 0 && (
-            <ul className="flex flex-wrap gap-2" aria-label={t("portal.meterEvents.photos")}>
-              {photos.map((photo, index) => (
-                <li key={photo} className="flex items-center gap-2 rounded-md border-[length:var(--karry-border-width)] border-divider px-2 py-1 text-sm">
-                  {t("portal.meterEvents.photoN", { n: index + 1 })}
-                  <Button variant="ghost" onClick={() => { setPhotos((current) => current.filter((p) => p !== photo)); }}>
-                    {t("portal.meterEvents.removePhoto", { n: index + 1 })}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {photos.length < maxPhotos && (
-            <label className={`${buttonVariants({ variant: "secondary" })} w-fit cursor-pointer focus-within:outline focus-within:outline-2`}>
-              {upload.isPending ? t("common.loading") : t("portal.meterEvents.addPhotos")}
-              <input type="file" accept={photoTypes} multiple className="sr-only" onChange={onFiles} />
-            </label>
-          )}
+          <EvidencePhotos photos={photos} uploading={upload.isPending} onFiles={onFiles} onRemove={(photo) => { setPhotos((current) => current.filter((p) => p !== photo)); }} />
           {checked && problems.photos && <p role="alert" className="text-sm text-danger">{problems.photos}</p>}
         </div>
         <div className="md:col-span-2">
@@ -222,5 +211,32 @@ function RecordMeterEvent({ asset, meter }: { asset: Asset; meter: Meter }) {
         </div>
       </form>
     </details>
+  );
+}
+
+/** The photos taken as evidence, each removable, and the button that adds more until the most an event takes. */
+function EvidencePhotos({ photos, uploading, onFiles, onRemove }: { photos: string[]; uploading: boolean; onFiles: (event: ChangeEvent<HTMLInputElement>) => void; onRemove: (photo: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {photos.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label={t("portal.meterEvents.photos")}>
+          {photos.map((photo, index) => (
+            <li key={photo} className="flex items-center gap-2 rounded-md border-[length:var(--karry-border-width)] border-divider px-2 py-1 text-sm">
+              {t("portal.meterEvents.photoN", { n: index + 1 })}
+              <Button variant="ghost" onClick={() => { onRemove(photo); }}>
+                {t("portal.meterEvents.removePhoto", { n: index + 1 })}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {photos.length < maxPhotos && (
+        <label className={`${buttonVariants({ variant: "secondary" })} w-fit cursor-pointer focus-within:outline focus-within:outline-2`}>
+          {uploading ? t("common.loading") : t("portal.meterEvents.addPhotos")}
+          <input type="file" accept={photoTypes} multiple className="sr-only" onChange={onFiles} />
+        </label>
+      )}
+    </>
   );
 }

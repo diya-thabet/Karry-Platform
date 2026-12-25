@@ -1,11 +1,11 @@
 import { maxBlobBytes, sha256Hex } from "@karry/offline";
-import { browserCamera, encodeFrame, fitWithin, maxPhotoEdge, photoReference, takePhoto, targetPhotoBytes, thumbnailEdge, type FrameEncoder } from "./camera";
+import { browserCamera, encodeFrame, fitWithin, maxPhotoEdge, photoReference, takePhoto, targetPhotoBytes, thumbnailEdge, type Frame, type FrameEncoder } from "./camera";
 
-const frame = {} as CanvasImageSource;
+const frame: Frame = { source: {} as CanvasImageSource, width: 1600, height: 1200 };
 
 /** An encoder answering `bytes(type, quality)` bytes of that type, or another type where the browser writes none. */
 function encoder(bytes: (type: string, quality: number) => number, writes: string[] = ["image/webp", "image/jpeg"]) {
-  return vi.fn<FrameEncoder>((_source, _width, _height, type, quality) => {
+  return vi.fn<FrameEncoder>((_frame, type, quality) => {
     const answered = writes.includes(type) ? type : "image/png";
     return Promise.resolve(new Blob([new Uint8Array(bytes(type, quality)).fill(7)], { type: answered }));
   });
@@ -13,10 +13,10 @@ function encoder(bytes: (type: string, quality: number) => number, writes: strin
 
 describe("the photo's size (ADR-0032 §5)", () => {
   it("scales the long edge down to 1600 px, never up, keeping the shape", () => {
-    expect(fitWithin(4000, 3000)).toEqual({ width: maxPhotoEdge, height: 1200 });
-    expect(fitWithin(3000, 4000)).toEqual({ width: 1200, height: maxPhotoEdge });
-    expect(fitWithin(1280, 720)).toEqual({ width: 1280, height: 720 });
-    expect(fitWithin(1920, 1080, thumbnailEdge)).toEqual({ width: 160, height: 90 });
+    expect(fitWithin({ width: 4000, height: 3000 })).toEqual({ width: maxPhotoEdge, height: 1200 });
+    expect(fitWithin({ width: 3000, height: 4000 })).toEqual({ width: 1200, height: maxPhotoEdge });
+    expect(fitWithin({ width: 1280, height: 720 })).toEqual({ width: 1280, height: 720 });
+    expect(fitWithin({ width: 1920, height: 1080 }, thumbnailEdge)).toEqual({ width: 160, height: 90 });
   });
 
   it("names a photo in a record as the server reads it", () => {
@@ -28,34 +28,34 @@ describe("encoding a frame", () => {
   it("keeps the first WebP quality that fits about 200 KB", async () => {
     const encode = encoder((_, q) => (q > 0.8 ? targetPhotoBytes + 1 : targetPhotoBytes));
 
-    const photo = await encodeFrame(frame, 1600, 1200, encode);
+    const photo = await encodeFrame(frame, encode);
 
     expect(photo.contentType).toBe("image/webp");
     expect(photo.content.byteLength).toBe(targetPhotoBytes);
-    expect(encode.mock.calls.map((c) => c[4])).toEqual([0.82, 0.72]);
+    expect(encode.mock.calls.map((c) => c[2])).toEqual([0.82, 0.72]);
   });
 
   it("writes JPEG where the browser writes no WebP", async () => {
     const encode = encoder(() => 150_000, ["image/jpeg"]);
 
-    const photo = await encodeFrame(frame, 1600, 1200, encode);
+    const photo = await encodeFrame(frame, encode);
 
     expect(photo.contentType).toBe("image/jpeg");
-    expect(encode.mock.calls.map((c) => c[3])).toEqual(["image/webp", "image/jpeg"]);
+    expect(encode.mock.calls.map((c) => c[1])).toEqual(["image/webp", "image/jpeg"]);
   });
 
   it("keeps the smallest photo when none reaches the target, as long as it fits one blob", async () => {
     const encode = encoder((_, q) => Math.round(500_000 * q));
 
-    const photo = await encodeFrame(frame, 1600, 1200, encode);
+    const photo = await encodeFrame(frame, encode);
 
     expect(photo.contentType).toBe("image/webp");
     expect(photo.content.byteLength).toBe(250_000);
   });
 
   it("refuses a photo that cannot fit one blob", async () => {
-    await expect(encodeFrame(frame, 1600, 1200, encoder(() => maxBlobBytes + 1))).rejects.toThrow();
-    await expect(encodeFrame(frame, 1600, 1200, encoder(() => 100, []))).rejects.toThrow();
+    await expect(encodeFrame(frame, encoder(() => maxBlobBytes + 1))).rejects.toThrow();
+    await expect(encodeFrame(frame, encoder(() => 100, []))).rejects.toThrow();
   });
 });
 
@@ -71,7 +71,7 @@ describe("taking a photo", () => {
     expect(photo.capture).toEqual({
       sha256: await sha256Hex(photo.content), capturedAt: "2026-11-09T06:02:11.250Z", deviceId: "d1", appVersion: "1.4.0", width: 1600, height: 900,
     });
-    expect(encode.mock.calls.at(-1)?.slice(1, 3)).toEqual([160, 90]);
+    expect(encode.mock.calls.at(-1)?.[0]).toEqual({ source: video, width: 160, height: 90 });
     expect(photo.thumbnail.byteLength).toBeGreaterThan(0);
   });
 });

@@ -1,37 +1,11 @@
 import { type BrowserContext, type Page } from "@playwright/test";
+import { field, password, pin, portal } from "./demoStack";
 import { expect } from "./guard";
 
+export { field, password, pin, portal } from "./demoStack";
+export { meterNow, shownAs, shownRange } from "./meterValues";
+
 // Steps of the field tablet shared by the browser tests (demo data of `Karry.Host seed-demo`, local stack only).
-export const password = process.env.KARRY_DEMO_PASSWORD ?? "karry-demo-local-only";
-export const pin = process.env.KARRY_DEMO_PIN ?? "804613";
-export const portal = (slug: string) => `http://${slug}.localhost:5173`;
-export const field = (slug: string) => `http://${slug}.localhost:${process.env.KARRY_E2E_FIELD_PORT ?? "5174"}`;
-
-/**
- * A meter value for a test's shifts: tenths of an hour since 1970, so each test (and each run on the same database)
- * starts at or above where the earlier ones ended on the shared machine PEL-01 (a start below the last end is refused).
- */
-export function meterNow(): string {
-  const tenths = Math.floor(Date.now() / 360_000);
-  return `${String(Math.floor(tenths / 10))}.${String(tenths % 10)}`;
-}
-
-/**
- * A row's "start → end" as the portal writes it in French ("492 135,5 → 492 135,5 h"): thousands apart by any space
- * (Intl uses a narrow no-break space), a decimal comma. Finds a test's entries among those of the other specs.
- */
-export function shownAs(value: string): RegExp {
-  return shownRange(value, value);
-}
-
-/** A row's "start → end" when they differ (a corrected entry), written as {@link shownAs} writes one value. */
-export function shownRange(start: string, end: string): RegExp {
-  const number = (value: string) => {
-    const [whole = "", tenths = "0"] = value.split(".");
-    return `${whole.replace(/\B(?=(\d{3})+(?!\d))/gu, " ").split(" ").join("\\s?")}(,${tenths})?`;
-  };
-  return new RegExp(`${number(start)}\\s*→\\s*${number(end)}\\s*h`, "u");
-}
 
 export async function signIn(page: Page, username: string) {
   await page.locator("#username").fill(username);

@@ -86,7 +86,7 @@ export function useStoreDraft<D extends StoreDraft>(environment: FormEnvironment
     if (state !== null) {
       const draft = { ...state.draft, ...next };
       setState({ ...state, draft });
-      void saveDraft(db, session.userId, form.name, draft, clockOf(environment));
+      void saveDraft(db, { operatorId: session.userId, form: form.name }, draft, clockOf(environment));
     }
   };
   const discard = useCallback(() => discardDraft(db, session.userId, form.name), [db, session.userId, form]);

@@ -86,11 +86,11 @@ async function unlockOffline(db: KarryOfflineDb, employeeId: string, pin: string
 
   const record: UnlockRecord = (await db.unlocks.get(user.id)) ?? { userId: user.id, lastOnlineAt: null, failures: 0, lockedUntil: null };
   const hours = (await db.settings.get("this"))?.offlineSessionHours ?? 72;
-  if (record.lastOnlineAt === null || serverNow - Date.parse(record.lastOnlineAt) > hours * 60 * 60 * 1000 || record.failures >= failuresBeforeOnline) {
+  if (needsServer(record, hours, serverNow)) {
     return "online";
   }
 
-  if (record.lockedUntil !== null && serverNow < Date.parse(record.lockedUntil)) {
+  if (isLocked(record, serverNow)) {
     return "locked";
   }
 
@@ -99,6 +99,22 @@ async function unlockOffline(db: KarryOfflineDb, employeeId: string, pin: string
     return { userId: user.id, name: user.name, employeeId: user.employeeId, checkedBy: "tablet" };
   }
 
+  return countWrong(db, record, serverNow);
+}
+
+/** The server must check the PIN: never unlocked online here, not within the offline window, or too many wrong PINs. */
+function needsServer(record: UnlockRecord, hours: number, serverNow: number): boolean {
+  if (record.lastOnlineAt === null || record.failures >= failuresBeforeOnline) {
+    return true;
+  }
+
+  return serverNow - Date.parse(record.lastOnlineAt) > hours * 60 * 60 * 1000;
+}
+
+const isLocked = (record: UnlockRecord, serverNow: number) => record.lockedUntil !== null && serverNow < Date.parse(record.lockedUntil);
+
+/** Notes one more wrong PIN: every fifth in a row locks for a while, the tenth asks for the server. */
+async function countWrong(db: KarryOfflineDb, record: UnlockRecord, serverNow: number): Promise<UnlockFailure> {
   const failures = record.failures + 1;
   const locks = failures % failuresBeforeLock === 0;
   await db.unlocks.put({ ...record, failures, lockedUntil: locks ? new Date(serverNow + lockMs).toISOString() : record.lockedUntil });

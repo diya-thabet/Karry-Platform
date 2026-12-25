@@ -36,6 +36,17 @@ function show(Story: () => React.JSX.Element, theme: (typeof themeNames)[number]
   );
 }
 
+/** What axe finds serious or critical, with the elements concerned. */
+async function seriousViolations(context: Document | HTMLElement): Promise<string[]> {
+  const result = await axe.run(context, { resultTypes: ["violations"] });
+  return result.violations
+    .filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${v.id} (${v.impact ?? "?"}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+}
+
+/** Lets portals and effects settle. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
 describe("accessibility of every story in every theme (TC-P1-OFF-006)", () => {
   it("finds the stories", () => {
     expect(stories.length).toBeGreaterThanOrEqual(15);
@@ -45,13 +56,9 @@ describe("accessibility of every story in every theme (TC-P1-OFF-006)", () => {
     "%s · %s: no serious or critical axe violation",
     async (theme, _id, { Story, density }) => {
       show(Story, theme, density);
-      await new Promise((resolve) => setTimeout(resolve, 50)); // let portals and effects settle
+      await settled();
 
-      const result = await axe.run(document.body, { resultTypes: ["violations"] });
-      const serious = result.violations
-        .filter((v) => v.impact === "serious" || v.impact === "critical")
-        .map((v) => `${v.id} (${v.impact ?? "?"}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
-      expect(serious).toEqual([]);
+      expect(await seriousViolations(document.body)).toEqual([]);
     },
   );
 });
@@ -64,14 +71,10 @@ describe("right to left: Arabic and N'Ko", () => {
     async (language, _id, { Story, density }) => {
       await i18n.changeLanguage(language);
       show(Story, "light", density);
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await settled();
 
       expect(document.documentElement.dir).toBe("rtl");
-      const result = await axe.run(document, { resultTypes: ["violations"] });
-      const serious = result.violations
-        .filter((v) => v.impact === "serious" || v.impact === "critical")
-        .map((v) => `${v.id} (${v.impact ?? "?"}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
-      expect(serious).toEqual([]);
+      expect(await seriousViolations(document)).toEqual([]);
     },
   );
 

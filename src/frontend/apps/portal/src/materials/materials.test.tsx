@@ -6,7 +6,7 @@ import { createI18n } from "@karry/i18n";
 import { App } from "../App";
 import { fakeApi, material } from "../testing/fakeApi";
 import { addDays, todayIn } from "../sites/api";
-import { decimalText, looseFromSwell, shiftDecimal, swellPercent } from "./api";
+import { decimalText, looseFromSwell, shiftDecimal, swellPercent } from "./decimals";
 
 const manager = ["materials.catalog.read", "materials.catalog.manage"];
 const reader = ["materials.catalog.read"];

@@ -153,7 +153,7 @@ async function correctionOf(db: PassOneEnvironment["db"], ticket: DeskTicketReco
 
 /** The chosen truck and what comes next: its first pass (correcting a reversed ticket, maybe), or (open already) its second pass. */
 function ChosenTruck({ environment, truck, open, weighing, onWeigh, onDone }: {
-  environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: { now: boolean; correcting: Correcting | null }; onWeigh: () => void;
+  environment: PassOneEnvironment; truck: TruckRow; open: OpenTruckRecord | undefined; weighing: Weighing; onWeigh: () => void;
   onDone: { elapsed: () => number; kept: () => void; cancelled: () => void; signed: (ticket: DeskTicketRecord) => void };
 }) {
   const { t } = useTranslation();
@@ -193,25 +193,16 @@ function useDeskClock(db: PassOneEnvironment["db"]) {
   };
 }
 
-/**
- * The weighbridge desk (P3.5, ADR-0045 §1): opened instead of the shift screens on a device enrolled as a desk. A wide
- * layout from 1024 px (the weighing on the left, the open trucks and the tablet's state on the right), one column
- * below; keyboard first: Enter in the plate field takes the first truck found and starts its first pass.
- */
-export function Desk({ who, lock, environment, status }: {
-  /** Who is unlocked, shown on every screen (T-01). */
-  who: string;
-  lock: () => void;
-  environment: PassOneEnvironment;
-  /** The tablet's state: updates, storage, reference data and outbox. */
-  status: ReactNode;
-}) {
-  const { t } = useTranslation();
-  const { db } = environment;
-  const [signing] = useState(() => ({ db, userId: environment.userId, appVersion: environment.appVersion }));
+/** Whether the chosen truck is on the scale now, and the reversed ticket this weighing corrects, if any. */
+interface Weighing {
+  now: boolean;
+  correcting: Correcting | null;
+}
+
+/** The desk's work: the truck chosen, the trucks between their two passes and the ticket just signed. */
+function useWeighing(db: PassOneEnvironment["db"]) {
   const [truck, setTruck] = useState<TruckRow | null>(null);
-  const [weighing, setWeighing] = useState(false);
-  const [correcting, setCorrecting] = useState<Correcting | null>(null);
+  const [weighing, setWeighing] = useState<Weighing>({ now: false, correcting: null });
   const [open, setOpen] = useState<OpenTruckRecord[]>([]);
   const [signed, setSigned] = useState<DeskTicketRecord | null>(null);
   const refresh = useCallback(() => { void openTrucks(db).then(setOpen); }, [db]);
@@ -219,15 +210,44 @@ export function Desk({ who, lock, environment, status }: {
   const search = useCallback((text: string) => searchTrucks(db, text), [db]);
   const clock = useDeskClock(db);
   const chosenOpen = truck ? open.find((o) => o.truckId === truck.id) : undefined;
-  const show = (chosen: TruckRow | null, weigh: boolean) => { setTruck(chosen); setWeighing(weigh); };
-  const select = (chosen: TruckRow | null, weigh: boolean, correction: Correcting | null = null) => { clock.begin(); setCorrecting(correction); show(chosen, weigh); };
-  const correct: CorrectTicket = ({ ticket }) => { void correctionOf(db, ticket).then((found) => { if (found) { select(found.truck, true, found.correcting); } }); };
-  const done = {
-    elapsed: clock.elapsed,
-    kept: () => { clock.stop(); setWeighing(false); refresh(); },
-    cancelled: () => { clock.stop(); setWeighing(false); refresh(); },
-    signed: (ticket: DeskTicketRecord) => { void clock.signed(ticket, chosenOpen).then(setSigned); show(null, false); refresh(); },
+  const begin = (chosen: TruckRow | null, next: Weighing) => { clock.begin(); setTruck(chosen); setWeighing(next); };
+  const setNow = (now: boolean) => { setWeighing((current) => ({ ...current, now })); };
+  const stop = () => { clock.stop(); setNow(false); refresh(); };
+  return {
+    truck, chosenOpen, weighing, open, signed, search,
+    select: (chosen: TruckRow | null, now: boolean) => { begin(chosen, { now, correcting: null }); },
+    correct: ({ ticket }: Parameters<CorrectTicket>[0]) => {
+      void correctionOf(db, ticket).then((found) => { if (found) { begin(found.truck, { now: true, correcting: found.correcting }); } });
+    },
+    weigh: () => { setNow(true); },
+    done: {
+      elapsed: clock.elapsed,
+      kept: stop,
+      cancelled: stop,
+      signed: (ticket: DeskTicketRecord) => { void clock.signed(ticket, chosenOpen).then(setSigned); setTruck(null); setNow(false); refresh(); },
+    },
   };
+}
+
+export interface DeskProps {
+  /** Who is unlocked, shown on every screen (T-01). */
+  who: string;
+  lock: () => void;
+  environment: PassOneEnvironment;
+  /** The tablet's state: updates, storage, reference data and outbox. */
+  status: ReactNode;
+}
+
+/**
+ * The weighbridge desk (P3.5, ADR-0045 §1): opened instead of the shift screens on a device enrolled as a desk. A wide
+ * layout from 1024 px (the weighing on the left, the open trucks and the tablet's state on the right), one column
+ * below; keyboard first: Enter in the plate field takes the first truck found and starts its first pass.
+ */
+export function Desk({ who, lock, environment, status }: DeskProps) {
+  const { t } = useTranslation();
+  const { db } = environment;
+  const [signing] = useState(() => ({ db, userId: environment.userId, appVersion: environment.appVersion }));
+  const { truck, chosenOpen, weighing, open, signed, search, select, correct, weigh, done } = useWeighing(db);
 
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col gap-6 p-4">
@@ -249,8 +269,7 @@ export function Desk({ who, lock, environment, status }: {
           {signed && <SignedNotice ticket={signed} />}
           <PlateSearch search={search} onSelect={select} />
           {truck && (
-            <ChosenTruck environment={environment} truck={truck} open={chosenOpen} weighing={{ now: weighing, correcting }}
-              onWeigh={() => { setWeighing(true); }} onDone={done} />
+            <ChosenTruck environment={environment} truck={truck} open={chosenOpen} weighing={weighing} onWeigh={weigh} onDone={done} />
           )}
         </main>
         <aside aria-label={t("field.desk.state")} className="flex flex-col gap-4">

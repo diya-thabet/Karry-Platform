@@ -57,13 +57,7 @@ export async function hashTenant(tenantId: string): Promise<string> {
 export function scrub<T extends Sentry.ErrorEvent>(event: T): T {
   delete event.user;
   if (event.request) {
-    delete event.request.cookies;
-    delete event.request.headers;
-    delete event.request.data;
-    delete event.request.query_string;
-    if (event.request.url) {
-      event.request.url = pathOnly(event.request.url);
-    }
+    scrubRequest(event.request);
   }
 
   for (const breadcrumb of event.breadcrumbs ?? []) {
@@ -73,6 +67,16 @@ export function scrub<T extends Sentry.ErrorEvent>(event: T): T {
   }
 
   return event;
+}
+
+function scrubRequest(request: NonNullable<Sentry.ErrorEvent["request"]>): void {
+  delete request.cookies;
+  delete request.headers;
+  delete request.data;
+  delete request.query_string;
+  if (request.url) {
+    request.url = pathOnly(request.url);
+  }
 }
 
 function pathOnly(url: string): string {

@@ -41,7 +41,9 @@ export function SubscriptionGate({ children }: { children: ReactNode }) {
   const { status } = useEntitlements();
   const { can } = useAccess();
   const path = useRouterState({ select: (state) => state.location.pathname });
-  if (!status || !endedStates.has(status) || (path === "/settings/plan" && can(BillingReadPermission))) {
+  const ended = status ? endedStates.has(status) : false;
+  const onPlan = path === "/settings/plan" && can(BillingReadPermission);
+  if (!ended || onPlan) {
     return <>{children}</>;
   }
 

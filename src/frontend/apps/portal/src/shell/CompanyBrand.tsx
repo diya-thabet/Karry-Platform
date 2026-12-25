@@ -44,8 +44,9 @@ export function CompanyLanguage() {
   const { tenant } = useCurrentTenant();
   const language = tenant?.language;
   useEffect(() => {
-    if (savedLanguage() === null && isLanguage(language) && i18n.language !== language) {
-      void i18n.changeLanguage(language); // the page's lang and dir follow
+    const wanted = savedLanguage() === null && isLanguage(language) ? language : null;
+    if (wanted && i18n.language !== wanted) {
+      void i18n.changeLanguage(wanted); // the page's lang and dir follow
     }
   }, [i18n, language]);
   return null;

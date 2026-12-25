@@ -102,7 +102,7 @@ export function StartShift({ environment, onDone, onCancel }: { environment: For
     const site = await db.sites.get(device.siteId);
     const patterns = await db.shiftPatterns.where("siteId").equals(device.siteId).toArray();
     const days = new Set((await db.nonWorkingDays.where("siteId").equals(device.siteId).toArray()).map((d) => d.date));
-    const shift = site ? shiftAt(site.timeZone, patterns, days, now().getTime()) : null;
+    const shift = site ? shiftAt({ timeZone: site.timeZone, versions: patterns, nonWorkingDays: days }, now().getTime()) : null;
     const inUseBy = state.open && state.open.operatorId !== session.userId
       ? ((await db.users.get(state.open.operatorId))?.name ?? t("field.start.someone"))
       : null;
@@ -147,7 +147,7 @@ export function StartShift({ environment, onDone, onCancel }: { environment: For
     if (restored && (machineId !== null || value !== "" || remarks !== "" || photo !== null)) {
       const values: StartDraft = { machineId, value, fuel, remarks, photo };
       const at = now();
-      void write(() => (closed.current ? Promise.resolve() : saveDraft(db, session.userId, form, values, at)));
+      void write(() => (closed.current ? Promise.resolve() : saveDraft(db, { operatorId: session.userId, form }, values, at)));
     }
     // Saved at every change of the form; the clock is not a reason to save.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -67,7 +67,7 @@ export function BoardPage() {
     refetchInterval: refresh,
   });
 
-  const board = boardOf(shifts.data ?? [], machines.data ?? [], entries.data ?? [], items.data ?? [], new Date());
+  const board = boardOf({ shifts: shifts.data ?? [], machines: machines.data ?? [], entries: entries.data ?? [], items: items.data ?? [] }, new Date());
   const time = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { timeStyle: "short" }).format(new Date(value));
   const number = (value: number | string) => new Intl.NumberFormat(intlLocale(i18n.language), { maximumFractionDigits: 1 }).format(Number(value));
   const failed = shifts.isError || machines.isError || entries.isError || items.isError;

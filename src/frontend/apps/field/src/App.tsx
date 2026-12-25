@@ -10,7 +10,7 @@ import { findMachine, type QrScanner } from "./machines";
 import { OutboxStatus } from "./OutboxStatus";
 import { ReferenceStatus } from "./ReferenceStatus";
 import type { Position } from "./signShiftEntry";
-import { findActiveShift, type ActiveShift } from "./endRules";
+import { findActiveShift, type ActiveShift } from "./activeShift";
 import { EndShift } from "./EndShift";
 import { History } from "./History";
 import { Notices } from "./Notices";

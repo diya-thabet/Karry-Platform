@@ -13,13 +13,12 @@ import { NoticeChoices } from "./NoticeChoices";
  * person is told: the channels they may turn off (ADR-0039 §2).
  */
 export function NotificationsPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const api = useApi();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const notices = useMyNotices();
-  const items = notices.data?.items ?? [];
-  const at = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  const { items, unread } = notices.data ?? { items: [], unread: 0 };
 
   const read = useMutation({
     mutationFn: async (notice: Notice) => (await api.POST("/api/v1/notifications/{notificationId}/read", { params: { path: { notificationId: notice.id } } })).data,
@@ -46,30 +45,44 @@ export function NotificationsPage() {
       <PageHeader
         title={t("portal.notices.title")}
         description={t("portal.notices.description")}
-        actions={(notices.data?.unread ?? 0) > 0 && (
+        actions={unread > 0 && (
           <Button variant="secondary" loading={readAll.isPending} onClick={() => { readAll.mutate(); }}>{t("portal.notices.readAll")}</Button>
         )}
       />
       {notices.isError && <ErrorState onRetry={() => void notices.refetch()} />}
       {notices.isSuccess && items.length === 0 && <EmptyState title={t("portal.notices.none")} />}
-      {items.length > 0 && (
-        <ul className="flex flex-col divide-y divide-divider rounded-xl border border-divider bg-surface" aria-label={t("portal.notices.title")}>
-          {items.map((notice) => (
-            <li key={notice.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              {!notice.readAt && <StatusChip status="warning">{t("portal.notices.unread")}</StatusChip>}
-              <span className={`min-w-0 flex-1 ${notice.readAt ? "text-text-muted" : "font-semibold"}`}>{noticeText(t, notice)}</span>
-              <span className="text-sm text-text-muted">{at(notice.createdAt)}</span>
-              {(portalLink(notice.link) !== null || !notice.readAt) && (
-                <Button variant="secondary" onClick={() => { open(notice); }}>
-                  {portalLink(notice.link) ? t("portal.notices.open") : t("portal.notices.markRead")}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {items.length > 0 && <NoticeList notices={items} onOpen={open} />}
       <NoticeChoices />
       <BrowserAlerts />
     </div>
+  );
+}
+
+function NoticeList({ notices, onOpen }: { notices: Notice[]; onOpen: (notice: Notice) => void }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="flex flex-col divide-y divide-divider rounded-xl border border-divider bg-surface" aria-label={t("portal.notices.title")}>
+      {notices.map((notice) => <NoticeRow key={notice.id} notice={notice} onOpen={() => { onOpen(notice); }} />)}
+    </ul>
+  );
+}
+
+/** One notice in the reader's words; its button opens the page it points to, or marks it read when it points nowhere here. */
+function NoticeRow({ notice, onOpen }: { notice: Notice; onOpen: () => void }) {
+  const { t, i18n } = useTranslation();
+  const at = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  const page = portalLink(notice.link);
+  const unread = !notice.readAt;
+  return (
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
+      {unread && <StatusChip status="warning">{t("portal.notices.unread")}</StatusChip>}
+      <span className={`min-w-0 flex-1 ${unread ? "font-semibold" : "text-text-muted"}`}>{noticeText(t, notice)}</span>
+      <span className="text-sm text-text-muted">{at(notice.createdAt)}</span>
+      {(page !== null || unread) && (
+        <Button variant="secondary" onClick={onOpen}>
+          {page ? t("portal.notices.open") : t("portal.notices.markRead")}
+        </Button>
+      )}
+    </li>
   );
 }

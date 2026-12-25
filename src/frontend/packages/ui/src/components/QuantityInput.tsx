@@ -72,6 +72,69 @@ function Toggle<T extends string>(props: { label: string | undefined; options: r
   );
 }
 
+interface ChoiceProps<T> {
+  label: string | undefined;
+  onChange: ((value: T) => void) | undefined;
+  disabled: boolean | undefined;
+}
+
+/** The unit next to the number: fixed when there is one, a toggle when there are more. */
+function UnitChoice({ label, units, selected, onChange, disabled }: ChoiceProps<string> & { units: readonly QuantityUnit[]; selected: QuantityUnit | undefined }) {
+  if (units.length > 1) {
+    return <Toggle label={label} options={units.map((u) => ({ value: u.value, text: u.symbol, name: u.label }))} selected={selected?.value} onSelect={onChange} disabled={disabled} />;
+  }
+
+  return selected && (
+    <span className="flex min-w-14 items-center justify-center rounded-md bg-background px-2 font-semibold text-text" aria-label={selected.label}>
+      {selected.symbol}
+    </span>
+  );
+}
+
+/** The material state of a volume: a toggle when it can be changed, its name otherwise. */
+function StateChoice({ label, states = [], selected, onChange, disabled }: ChoiceProps<MaterialState> & { states: readonly QuantityStateOption[] | undefined; selected: MaterialState | undefined }) {
+  if (states.length === 0) {
+    return null;
+  }
+
+  return states.length > 1 && onChange
+    ? <Toggle label={label} options={states.map((s) => ({ value: s.value, text: s.label, name: s.label }))} selected={selected} onSelect={onChange} disabled={disabled} />
+    : <p className="text-sm font-semibold text-text-muted" data-material-state={selected}>{states.find((s) => s.value === selected)?.label ?? selected}</p>;
+}
+
+/** The factors behind a converted value, shown on tap. Always mounted: they stay open while the value is recalculated. */
+function Factors({ label, factors = [] }: { label: string | undefined; factors: readonly QuantityFactor[] | undefined }) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  if (factors.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        className="self-start text-sm font-semibold text-primary underline-offset-4 hover:underline"
+        aria-expanded={shown}
+        aria-controls={id}
+        onClick={() => { setShown((before) => !before); }}
+      >
+        {label}
+      </button>
+      {shown && (
+        <dl id={id} className="grid grid-cols-[auto_1fr] gap-x-4 text-sm">
+          {factors.map((factor) => (
+            <div key={factor.name} className="contents" data-factor={factor.name}>
+              <dt className="text-text-muted">{factor.label}</dt>
+              <dd className="tabular-nums">{factor.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
 /**
  * Quantity entry and display (US-P1-OFF-05, US-P1-UNI-01 AC4): a decimal keypad on tablets, the unit always visible
  * and announced, a unit toggle and for volumes the material state. A converted value can reveal the factors behind it
@@ -82,10 +145,7 @@ export function QuantityInput({
   factors, factorsLabel, className, readOnly, disabled, ...props
 }: QuantityInputProps) {
   const ids = useFieldIds(error, description);
-  const factorsId = useId();
-  const [showFactors, setShowFactors] = useState(false);
   const selected = units.find((u) => u.value === unit) ?? units[0];
-  const withState = selected?.hasState === true && states !== undefined && states.length > 0;
 
   return (
     <FieldFrame label={label} description={description} error={error} {...ids}>
@@ -103,40 +163,10 @@ export function QuantityInput({
           aria-invalid={error ? true : undefined}
           {...props}
         />
-        {units.length > 1
-          ? <Toggle label={unitGroupLabel} options={units.map((u) => ({ value: u.value, text: u.symbol, name: u.label }))} selected={selected?.value} onSelect={onUnitChange} disabled={disabled} />
-          : selected && (
-            <span className="flex min-w-14 items-center justify-center rounded-md bg-background px-2 font-semibold text-text" aria-label={selected.label}>
-              {selected.symbol}
-            </span>
-          )}
+        <UnitChoice label={unitGroupLabel} units={units} selected={selected} onChange={onUnitChange} disabled={disabled} />
       </div>
-      {withState && (states.length > 1 && onStateChange
-        ? <Toggle label={stateGroupLabel} options={states.map((s) => ({ value: s.value, text: s.label, name: s.label }))} selected={state} onSelect={onStateChange} disabled={disabled} />
-        : <p className="text-sm font-semibold text-text-muted" data-material-state={state}>{states.find((s) => s.value === state)?.label ?? state}</p>)}
-      {factors && factors.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <button
-            type="button"
-            className="self-start text-sm font-semibold text-primary underline-offset-4 hover:underline"
-            aria-expanded={showFactors}
-            aria-controls={factorsId}
-            onClick={() => { setShowFactors((shown) => !shown); }}
-          >
-            {factorsLabel}
-          </button>
-          {showFactors && (
-            <dl id={factorsId} className="grid grid-cols-[auto_1fr] gap-x-4 text-sm">
-              {factors.map((factor) => (
-                <div key={factor.name} className="contents" data-factor={factor.name}>
-                  <dt className="text-text-muted">{factor.label}</dt>
-                  <dd className="tabular-nums">{factor.value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-      )}
+      {selected?.hasState === true && <StateChoice label={stateGroupLabel} states={states} selected={state} onChange={onStateChange} disabled={disabled} />}
+      <Factors label={factorsLabel} factors={factors} />
     </FieldFrame>
   );
 }

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import type { ApiClient } from "@karry/api-client";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, DataTable, EmptyState, ErrorState, PageHeader, SelectField, Sheet, StatusChip, TextField, useToast } from "@karry/ui";
 import { Trail } from "../shell/Trail";
@@ -27,6 +28,29 @@ function recentDays(now = new Date()): { from: string; to: string } {
 /** A CSV cell: quoted when it holds a separator, a quote or a line break. */
 function cell(value: string): string {
   return /[";\n\r]/.test(value) ? `"${value.replace(/"/g, "\"\"")}"` : value;
+}
+
+/** A meter value with its unit for the export; empty while there is none. */
+const reading = (entry: ShiftEntry, value: number | string | null) => (value === null ? "" : `${String(value)} ${entry.unit}`);
+
+/** The filters of the list, as the API takes them. */
+interface EntriesQuery {
+  assetId?: string;
+  siteId?: string;
+  from?: string;
+  to?: string;
+}
+
+/** Every entry of the filters, page after page, up to the most an export takes. */
+async function allEntries(api: ApiClient, query: EntriesQuery): Promise<ShiftEntry[]> {
+  const all: ShiftEntry[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = (await api.GET("/api/v1/fieldops/entries", { params: { query: { ...query, limit: 200, ...(cursor ? { cursor } : {}) } } })).data;
+    all.push(...(page?.items ?? []));
+    cursor = page?.nextCursor ?? undefined;
+  } while (cursor && all.length < exportMax);
+  return all;
 }
 
 /**
@@ -81,23 +105,12 @@ export function EntryHistory({ assetId }: { assetId?: string }) {
   const rows = entries.data?.pages.flatMap((page) => page.items) ?? [];
 
   const exported = useMutation({
-    mutationFn: async () => {
-      const all: ShiftEntry[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = (await api.GET("/api/v1/fieldops/entries", { params: { query: { ...query, limit: 200, ...(cursor ? { cursor } : {}) } } })).data;
-        all.push(...(page?.items ?? []));
-        cursor = page?.nextCursor ?? undefined;
-      } while (cursor && all.length < exportMax);
-      return all;
-    },
+    mutationFn: () => allEntries(api, query),
     onSuccess: (all) => {
       const header = [t("portal.review.machine"), t("portal.review.site"), t("roles.operator"), t("portal.review.startPhoto"), t("portal.review.endPhoto"),
         t("portal.review.detail.delta"), t("portal.history.status"), t("portal.review.flags")];
       const lines = all.map((entry) => [
-        code(entry.assetId), siteName(entry.siteId), person(entry.operatorId),
-        `${String(entry.startValue)} ${entry.unit}`, entry.endValue === null ? "" : `${String(entry.endValue)} ${entry.unit}`,
-        entry.usage === null ? "" : `${String(entry.usage)} ${entry.unit}`,
+        code(entry.assetId), siteName(entry.siteId), person(entry.operatorId), reading(entry, entry.startValue), reading(entry, entry.endValue), reading(entry, entry.usage),
         t(entry.status === "closed" ? "portal.board.state.ended" : "portal.board.state.running"),
         entry.flags.map((flag) => { const key = flagKey(flag); return key ? t(key) : flag; }).join(" | "),
       ].map(cell).join(";"));

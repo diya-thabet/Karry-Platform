@@ -11,9 +11,10 @@ import { useRecordDraft } from "../app/recordDraft";
 import { Trail } from "../shell/Trail";
 import { addDays, todayIn } from "../sites/api";
 import {
-  decimalText, looseFromSwell, materialKey, materialKinds, materialsKey, MaterialsManagePermission, materialStates, quantityUnits, shiftDecimal,
-  stateOptions, statesOf, swellPercent, useMaterials, versionOn, type DensityInput, type DensityVersion, type Material, type MaterialInput,
+  materialKey, materialKinds, materialsKey, MaterialsManagePermission, materialStates, quantityUnits,
+  stateOptions, statesOf, useMaterials, versionOn, type DensityInput, type DensityVersion, type Material, type MaterialInput,
 } from "./api";
+import { decimalText, looseFromSwell, shiftDecimal, swellPercent } from "./decimals";
 
 /** Numbers as the person reads them (decimal comma in French); the API's values stay exact underneath. */
 function useNumber() {
@@ -143,7 +144,8 @@ function densityBody(draft: DensityDraft): DensityInput | null {
   const moisture = decimalText(draft.moisture.trim() === "" ? "0" : draft.moisture);
   const typed = [draft.bank, draft.loose, draft.compacted].filter((text) => text.trim() !== "");
   const allRead = [bank, loose, compacted].filter((value) => value !== null).length === typed.length;
-  if (typed.length === 0 || !allRead || moisture === null) {
+  const usable = typed.length > 0 && allRead;
+  if (!usable || moisture === null) {
     return null;
   }
 

@@ -34,11 +34,21 @@ export interface Photo {
   capture: CaptureRecord;
 }
 
-/** Draws `source` at `width` × `height` and encodes it; null when the browser cannot write `type`. */
-export type FrameEncoder = (source: CanvasImageSource, width: number, height: number, type: PhotoType, quality: number) => Promise<Blob | null>;
+export interface Size {
+  width: number;
+  height: number;
+}
 
-/** The size of a `width` × `height` frame scaled down (never up) so its long edge is at most `edge`. */
-export function fitWithin(width: number, height: number, edge: number = maxPhotoEdge): { width: number; height: number } {
+/** What is drawn, and the size it is drawn at. */
+export interface Frame extends Size {
+  source: CanvasImageSource;
+}
+
+/** Draws the frame and encodes it; null when the browser cannot write `type`. */
+export type FrameEncoder = (frame: Frame, type: PhotoType, quality: number) => Promise<Blob | null>;
+
+/** The size scaled down (never up) so its long edge is at most `edge`. */
+export function fitWithin({ width, height }: Size, edge: number = maxPhotoEdge): Size {
   const scale = Math.min(1, edge / Math.max(width, height));
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
@@ -46,10 +56,6 @@ export function fitWithin(width: number, height: number, edge: number = maxPhoto
 /** The reference to a photo in a record (`startPhoto`, `endPhoto`), as the server reads it. */
 export const photoReference = (sha256: string) => `sha256:${sha256}`;
 
-/**
- * Encodes a frame: WebP first, JPEG where the browser writes no WebP (it then answers another type), each quality in
- * turn until the photo is at most `targetPhotoBytes`; else the smallest one, as long as it fits one blob.
- */
 interface Encoded {
   content: Uint8Array;
   contentType: PhotoType;
@@ -86,8 +92,12 @@ async function encodeAs(type: PhotoType, encodeAt: (type: PhotoType, quality: nu
   return { within: null, smallest };
 }
 
-export async function encodeFrame(source: CanvasImageSource, width: number, height: number, encode: FrameEncoder): Promise<Encoded> {
-  const encodeAt = (type: PhotoType, quality: number) => encode(source, width, height, type, quality);
+/**
+ * Encodes a frame: WebP first, JPEG where the browser writes no WebP (it then answers another type), each quality in
+ * turn until the photo is at most `targetPhotoBytes`; else the smallest one, as long as it fits one blob.
+ */
+export async function encodeFrame(frame: Frame, encode: FrameEncoder): Promise<Encoded> {
+  const encodeAt = (type: PhotoType, quality: number) => encode(frame, type, quality);
   let smallest: Encoded | null = null;
   for (const type of ["image/webp", "image/jpeg"] as const) {
     const attempt = await encodeAs(type, encodeAt);
@@ -116,17 +126,16 @@ export async function takePhoto(video: HTMLVideoElement, context: { deviceId: st
   }
 
   const encode = context.encode ?? canvasEncoder;
-  const { width, height } = fitWithin(video.videoWidth, video.videoHeight);
+  const size = fitWithin({ width: video.videoWidth, height: video.videoHeight });
   const capturedAt = (context.now ?? (() => new Date()))().toISOString();
-  const { content, contentType } = await encodeFrame(video, width, height, encode);
-  const small = fitWithin(width, height, thumbnailEdge);
-  const thumbnail = await encodeFrame(video, small.width, small.height, encode);
-  const capture = { sha256: await sha256Hex(content), capturedAt, deviceId: context.deviceId, appVersion: context.appVersion, width, height };
+  const { content, contentType } = await encodeFrame({ source: video, ...size }, encode);
+  const thumbnail = await encodeFrame({ source: video, ...fitWithin(size, thumbnailEdge) }, encode);
+  const capture = { sha256: await sha256Hex(content), capturedAt, deviceId: context.deviceId, appVersion: context.appVersion, ...size };
   return { content, contentType, thumbnail: thumbnail.content, capture };
 }
 
 /** The browser's encoder: a canvas of the photo's size, written with `toBlob` (which leaves out any metadata). */
-export const canvasEncoder: FrameEncoder = (source, width, height, type, quality) => {
+export const canvasEncoder: FrameEncoder = ({ source, width, height }, type, quality) => {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;

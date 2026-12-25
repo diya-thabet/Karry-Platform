@@ -1,6 +1,7 @@
 // The field tablet's database (Dexie schema v2), its reference data (ADR-0028 §5) and its outbox of signed commands with their evidence (P2.2).
 // Source-first internal package: apps import TypeScript directly, no build step.
-export { applyChanges, assetByLabel, lastRefresh, plateKey, searchAssets, searchTrucks, userByEmployeeId, words, type ChangeSet } from "./reference";
+export { applyChanges, lastRefresh, type ChangeSet } from "./reference";
+export { assetByLabel, plateKey, searchAssets, searchTrucks, userByEmployeeId, words } from "./search";
 export { calibrationInForce, litresAt } from "./fuel";
 export { markNoticeRead, unreadNotices, watchNotices } from "./notices";
 export {

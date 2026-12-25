@@ -2,23 +2,31 @@
 
 // src/canonicalize.ts
 function canonicalize(value) {
-  if (value === null || typeof value === "boolean" || typeof value === "string") {
-    return JSON.stringify(value);
+  if (value === null) {
+    return "null";
   }
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) {
-      throw new TypeError("RFC 8785: NaN and Infinity are not JSON.");
-    }
-    return JSON.stringify(value);
+  switch (typeof value) {
+    case "boolean":
+    case "string":
+      return JSON.stringify(value);
+    case "number":
+      return numberText(value);
+    case "object":
+      return Array.isArray(value) ? arrayText(value) : objectText(value);
+    default:
+      throw new TypeError(`RFC 8785: a ${typeof value} is not JSON.`);
   }
-  if (Array.isArray(value)) {
-    return `[${value.map((item) => canonicalize(item === void 0 ? null : item)).join(",")}]`;
+}
+function numberText(value) {
+  if (!Number.isFinite(value)) {
+    throw new TypeError("RFC 8785: NaN and Infinity are not JSON.");
   }
-  if (typeof value === "object") {
-    const entries = Object.entries(value).filter(([, item]) => item !== void 0).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
-    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalize(item)}`).join(",")}}`;
-  }
-  throw new TypeError(`RFC 8785: a ${typeof value} is not JSON.`);
+  return JSON.stringify(value);
+}
+var arrayText = (items) => `[${items.map((item) => canonicalize(item === void 0 ? null : item)).join(",")}]`;
+function objectText(value) {
+  const entries = Object.entries(value).filter(([, item]) => item !== void 0).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalize(item)}`).join(",")}}`;
 }
 
 // src/encoding.ts
@@ -125,7 +133,7 @@ function shape(value, required, optional = []) {
   return required.every((k) => keys.includes(k)) && keys.every((k) => required.includes(k) || optional.includes(k));
 }
 function isEvidence(value) {
-  if (!Array.isArray(value) || value.length === 0 || value.length > maxEnvelopeEvidence) {
+  if (!Array.isArray(value) || !isWithin(value.length, 1, maxEnvelopeEvidence)) {
     return false;
   }
   return value.every(isHash) && new Set(value).size === value.length;

@@ -59,6 +59,8 @@ Screens (`.tsx`) are kept thin. Rules are plain TypeScript files that are easy t
 | File | Holds |
 |---|---|
 | `startRules.ts`, `endRules.ts`, `shiftRules.ts` | shift entry checks |
+| `activeShift.ts` | the shift the operator is running |
+| `shifts.ts`, `zoneClock.ts`, `isoTime.ts` | the site's shift calendar and its local time |
 | `checklistRules.ts` | checklist answers |
 | `refuelRules.ts`, `fuelStock.ts` | fuel |
 | `passOneRules.ts`, `passTwoRules.ts` | weighing |

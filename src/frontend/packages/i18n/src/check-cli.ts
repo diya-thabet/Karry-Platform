@@ -10,10 +10,15 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 // User-facing text lives in the apps and the design system only.
 const sources = ["apps", "packages/ui"].flatMap((folder) => files(join(root, folder)));
 
+// A function, not a constant: `sources` above calls `files` before a constant here would have its value.
+function isBuilt(name: string): boolean {
+  return ["node_modules", "dist", "storybook-static"].includes(name);
+}
+
 function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
-    if (name === "node_modules" || name === "dist" || name === "storybook-static") return [];
+    if (isBuilt(name)) return [];
     if (statSync(path).isDirectory()) return files(path);
     return /\.(ts|tsx)$/.test(name) && !/\.(test|stories)\.tsx?$/.test(name) ? [path] : [];
   });

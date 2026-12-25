@@ -39,11 +39,6 @@ function Outcome({ result }: { result: PassTwoResult }) {
   );
 }
 
-/**
- * The second pass of an open truck (US-P3-WB-01): the first pass recalled, the weight with the weight field focused,
- * the indicator photo, and before signing the net with the server's refusals (shared vectors), the desk's warnings,
- * and a blocked customer's override (RULE-WB-07: who and why).
- */
 /** A blocked customer's override (RULE-WB-07): the site manager who allows it, and why. */
 function OverrideFields({ input, change }: { input: PassTwoInput; change: (values: Partial<PassTwoInput>) => void }) {
   const { t } = useTranslation();
@@ -82,18 +77,39 @@ function OrderLine({ progress }: { progress: OrderAtDesk }) {
   );
 }
 
+/** The customer of the open truck, once read; null for none or one the desk no longer has. */
+function useCustomer(db: PassOneEnvironment["db"], customerId: string | null) {
+  const [customer, setCustomer] = useState<CustomerRow | null>(null);
+  useEffect(() => {
+    if (customerId) {
+      void db.customers.get(customerId).then((found) => { setCustomer(found ?? null); });
+    }
+  }, [db, customerId]);
+  return customer;
+}
+
+/** The customer may not be served, and why. */
+function CustomerBlocked({ customer }: { customer: CustomerRow }) {
+  const { t } = useTranslation();
+  return <p className="font-medium text-danger">{t("field.desk.customerBlocked", { name: customer.legalName, reason: customer.blockedReason ?? "" })}</p>;
+}
+
+/** Something was typed and it is not a weight. */
+const isUnreadable = (typed: string, result: PassTwoResult | null) => typed.trim() !== "" && result === null;
+
+/**
+ * The second pass of an open truck (US-P3-WB-01): the first pass recalled, the weight with the weight field focused,
+ * the indicator photo, and before signing the net with the server's refusals (shared vectors), the desk's warnings,
+ * and a blocked customer's override (RULE-WB-07: who and why).
+ */
 export function PassTwo({ environment, open, truck, onSigned }: {
   environment: PassOneEnvironment; open: OpenTruckRecord; truck: TruckRow; onSigned: (ticket: DeskTicketRecord) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [customer, setCustomer] = useState<CustomerRow | null>(null);
-  useEffect(() => {
-    if (open.customerId) {
-      void environment.db.customers.get(open.customerId).then((found) => { setCustomer(found ?? null); });
-    }
-  }, [environment.db, open.customerId]);
+  const customer = useCustomer(environment.db, open.customerId);
   const [input, setInput] = useState<PassTwoInput>({ weight: "", photo: null, overrideBy: "", overrideReason: "" });
   const change = (values: Partial<PassTwoInput>) => { setInput((current) => ({ ...current, ...values })); };
+  const blocked = customer?.blocked ? customer : null;
   const progress = useOrderAtDesk(environment, open.orderId);
   const result = withOrder(passTwoResult(open, truck, customer, input), progress);
   const first = new Intl.NumberFormat(intlLocale(i18n.language)).format(Number(open.firstPass.kg));
@@ -103,12 +119,12 @@ export function PassTwo({ environment, open, truck, onSigned }: {
       <h2 className="text-2xl font-semibold">{t("field.desk.passTwoOf", { plate: open.plate })}</h2>
       <p>{t("field.desk.firstWas", { value: first, at: new Date(open.firstPass.at), direction: t(`field.desk.direction.${open.direction}`) })}</p>
       {progress && <OrderLine progress={progress} />}
-      {customer?.blocked && <p className="font-medium text-danger">{t("field.desk.customerBlocked", { name: customer.legalName, reason: customer.blockedReason ?? "" })}</p>}
+      {blocked && <CustomerBlocked customer={blocked} />}
       <TextField autoFocus label={t("field.desk.weight")} description={t("field.desk.weightHint")} inputMode="numeric" autoComplete="off"
         value={input.weight} className="text-2xl" onChange={(e) => { change({ weight: e.target.value }); }}
-        error={input.weight.trim() !== "" && result === null ? t("field.desk.weightInvalid") : undefined} />
+        error={isUnreadable(input.weight, result) ? t("field.desk.weightInvalid") : undefined} />
       <IndicatorPhoto environment={environment} photo={input.photo} onPhoto={(photo) => { change({ photo }); }} />
-      {customer?.blocked && <OverrideFields input={input} change={change} />}
+      {blocked && <OverrideFields input={input} change={change} />}
       {result && <Outcome result={result} />}
       <PricePreview db={environment.db} userId={environment.userId} open={open} customer={customer} net={result?.check.net ?? null} />
       <TicketSigning environment={environment} sale={{ open, customer, result }} input={input} onSigned={onSigned} />
