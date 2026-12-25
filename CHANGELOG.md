@@ -7,6 +7,10 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Added
 
+- Stock can be moved from one bin of a store to another, and stock that came before the store had bins can be put in one,
+  so that it can be issued.
+- The currency of a site or of the company cannot change while stock, or goods on the road, are valued in the present one.
+  Before, the change was accepted and nothing could be received afterwards.
 - Goods can be sent from one store to another in the portal: prepared, dispatched, then received into the other store's
   bins. A transfer past its expected day is shown as late.
 - What is missing, damaged or extra when a transfer arrives is written down. Someone who neither sent nor received it says

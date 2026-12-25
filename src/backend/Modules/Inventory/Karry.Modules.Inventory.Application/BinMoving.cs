@@ -18,6 +18,9 @@ public sealed class BinMoving(IStockStore stock, IBinStore bins, BinShifting shi
 {
     public const int MaxLines = 100;
 
+    /// <summary>The list shows the latest ones; every one is in the audit trail.</summary>
+    public const int ListLimit = 200;
+
     public async Task<Result<BinMove>> MoveAsync(WarehouseId warehouse, BinMoveRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

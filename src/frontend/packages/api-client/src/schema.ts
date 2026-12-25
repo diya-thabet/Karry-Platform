@@ -1476,6 +1476,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/warehouses/{warehouseId}/bin-moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListBinMoves"];
+        put?: never;
+        post: operations["MoveBetweenBins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/warehouses/{warehouseId}/issues": {
         parameters: {
             query?: never;
@@ -5021,6 +5037,63 @@ export interface components {
         };
         BinListResponse: {
             items: components["schemas"]["BinResponse"][];
+        };
+        /** @description A line as it was moved, with the codes the bins had. */
+        BinMoveLine: {
+            /** Format: uuid */
+            itemId: string;
+            itemCode: string;
+            /** Format: double */
+            quantity: number | string;
+            unit: string;
+            lot?: null | string;
+            serials?: string[];
+            /**
+             * Format: uuid
+             * @description Null when it was not in a bin yet.
+             */
+            fromBinId?: null | string;
+            fromBin?: null | string;
+            /** Format: uuid */
+            toBinId: string;
+            toBin: string;
+        };
+        /** @description What is moved, as a person gives it: how many of an item, from where to which bin. */
+        BinMoveLineInput: {
+            /** Format: uuid */
+            itemId?: string;
+            /**
+             * Format: double
+             * @description In the item's base unit; for an item followed by serial number, how many are named.
+             */
+            quantity?: number | string;
+            /**
+             * Format: uuid
+             * @description The bin it is in; null for stock that was never placed (it came before the store had bins).
+             */
+            fromBinId?: null | string;
+            /** Format: uuid */
+            toBinId?: null | string;
+            /** @description For an item followed by lot. */
+            lot?: null | string;
+            /** @description For an item followed by serial number: the pieces, one number each. */
+            serials?: null | string[];
+        };
+        BinMoveListResponse: {
+            items: components["schemas"]["BinMoveResponse"][];
+        };
+        /** @description What is asked when stock is put in other bins. */
+        BinMoveRequest: {
+            lines?: null | components["schemas"]["BinMoveLineInput"][];
+        };
+        /** @description What was put where, by whom. */
+        BinMoveResponse: {
+            /** Format: uuid */
+            id: string;
+            lines: components["schemas"]["BinMoveLine"][];
+            /** Format: date-time */
+            movedAt: string;
+            movedBy?: null | string;
         };
         BinResponse: {
             /** Format: uuid */
@@ -15015,6 +15088,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BinResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListBinMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinMoveListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MoveBetweenBins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BinMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BinMoveResponse"];
                 };
             };
             /** @description Bad Request */

@@ -158,6 +158,45 @@ namespace Karry.Modules.Inventory.Infrastructure.Migrations
                     b.ToTable("bins", "inventory");
                 });
 
+            modelBuilder.Entity("Karry.Modules.Inventory.Domain.BinMove", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<DateTimeOffset>("MovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("moved_at");
+
+                    b.Property<string>("MovedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("moved_by");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("warehouse_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bin_moves");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_bin_moves_tenant_id");
+
+                    b.HasIndex("TenantId", "WarehouseId", "MovedAt")
+                        .HasDatabaseName("ix_bin_moves_tenant_id_warehouse_id_moved_at");
+
+                    b.ToTable("bin_moves", "inventory");
+                });
+
             modelBuilder.Entity("Karry.Modules.Inventory.Domain.GoodsReceipt", b =>
                 {
                     b.Property<Guid>("Id")

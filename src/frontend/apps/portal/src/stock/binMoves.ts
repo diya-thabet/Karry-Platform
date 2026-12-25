@@ -27,7 +27,7 @@ export function lyingWhere(row: StockRow | undefined, lot: string): { bin: strin
 export function toMove(rows: readonly MoveRow[], items: readonly Item[]): BinMoveInput {
   const lines = toLines(rows, items).map(({ itemId = "", quantity, lot, serials }, index) => {
     const { binId = "", toBinId = "" } = rows[index] ?? {};
-    return { itemId, quantity, lot: lot ?? null, serials: serials ?? null, fromBinId: binId === Unplaced || binId === "" ? null : binId, toBinId: toBinId || null };
+    return { itemId, quantity: quantity ?? "0", lot: lot ?? null, serials: serials ?? null, fromBinId: binId === Unplaced || binId === "" ? null : binId, toBinId: toBinId || null };
   });
   return { lines };
 }
