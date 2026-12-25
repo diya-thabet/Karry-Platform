@@ -21,6 +21,49 @@ import {
 const card = "flex flex-col gap-6 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)] md:p-6";
 const link = "font-semibold text-primary underline-offset-4 hover:underline";
 
+interface SavedRecord { id: string }
+
+interface RecordRequests<R> {
+  create: () => Promise<R | undefined>;
+  update: (record: R, header: { "If-Match"?: string }) => Promise<R | undefined>;
+  read: (record: R) => Promise<R | undefined>;
+}
+
+/** Saving a record (a new one is created, a known one updated from the version it was read at) and re-reading it. */
+function recordCalls<R extends SavedRecord>(record: R | null, { create, update, read }: RecordRequests<R>) {
+  const send = async (ifMatch: string | undefined) => record ? update(record, ifMatch ? { "If-Match": ifMatch } : {}) : create();
+  const latest = async () => record ? read(record) : undefined;
+  return { send, latest };
+}
+
+interface RecordPlace {
+  listKey: readonly unknown[];
+  recordKey: (id: string) => readonly unknown[];
+  open: (navigate: ReturnType<typeof useNavigate>, id: string) => Promise<void>;
+}
+
+/** The lists and the record's cache after a save, and the new record's page. */
+function useRecordCache<R extends SavedRecord>({ listKey, recordKey, open }: RecordPlace) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const refresh = async (saved: R) => {
+    await queryClient.invalidateQueries({ queryKey: listKey });
+    queryClient.setQueryData(recordKey(saved.id), saved);
+  };
+  const opened = (created: R) => open(navigate, created.id);
+  return { refresh, opened };
+}
+
+/** After a change of the price lists: read them again and say what was done. */
+function usePriceListsChanged() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  return async (title: string) => {
+    await queryClient.invalidateQueries({ queryKey: priceListsKey });
+    toast({ status: "ok", title });
+  };
+}
+
 function useFormats() {
   const { i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
@@ -311,27 +354,17 @@ function customerBody({ customer, code, draft, limit, currency }: CustomerBodyPa
 
 /** Creating, updating and re-reading a customer. */
 function customerCalls(api: Api, customer: Customer | null, body: () => CustomerInput) {
-  const send = async (ifMatch: string | undefined) => customer
-    ? (await api.PUT("/api/v1/sales/customers/{customerId}", {
-      params: { path: { customerId: customer.id }, header: ifMatch ? { "If-Match": ifMatch } : {} },
-      body: body(),
-    })).data
-    : (await api.POST("/api/v1/sales/customers", { body: body() })).data;
-  const latest = async () => customer ? (await api.GET("/api/v1/sales/customers/{customerId}", { params: { path: { customerId: customer.id } } })).data : undefined;
-  return { send, latest };
+  return recordCalls(customer, {
+    create: async () => (await api.POST("/api/v1/sales/customers", { body: body() })).data,
+    update: async ({ id }, header) => (await api.PUT("/api/v1/sales/customers/{customerId}", { params: { path: { customerId: id }, header }, body: body() })).data,
+    read: async ({ id }) => (await api.GET("/api/v1/sales/customers/{customerId}", { params: { path: { customerId: id } } })).data,
+  });
 }
 
-/** The customer lists and the customer's cache after a save, and the new customer's page. */
-function useCustomerCache() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const refresh = async (saved: Customer) => {
-    await queryClient.invalidateQueries({ queryKey: customersKey });
-    queryClient.setQueryData(customerKey(saved.id), saved);
-  };
-  const opened = async (created: Customer) => { await navigate({ to: "/settings/customers/$customerId", params: { customerId: created.id } }); };
-  return { refresh, opened };
-}
+/** Where a saved customer is cached, and its page. */
+const customerPlace: RecordPlace = {
+  listKey: customersKey, recordKey: customerKey, open: (navigate, id) => navigate({ to: "/settings/customers/$customerId", params: { customerId: id } }),
+};
 
 type SetCustomerField = (key: keyof Omit<CustomerDraft, "sites">, value: string) => void;
 
@@ -371,7 +404,7 @@ function CustomerForm({ customer }: { customer: Customer | null }) {
   const set: SetCustomerField = (key, value) => { setDraft((current) => ({ ...current, [key]: value })); };
   const limit = useCreditLimit(customer, tenant?.currency);
   const calls = customerCalls(api, customer, () => customerBody({ customer, code, draft, limit: limit.sent, currency: limit.currency }));
-  const saving = useVersionedSave({ record: customer, version, accept, ...calls, ...useCustomerCache() });
+  const saving = useVersionedSave({ record: customer, version, accept, ...calls, ...useRecordCache<Customer>(customerPlace) });
 
   return (
     <div className="flex flex-col gap-6">
@@ -608,24 +641,17 @@ export function ProductPage({ productId }: { productId?: string }) {
 
 /** Creating, updating and re-reading a product. */
 function productCalls(api: Api, product: Product | null, body: () => ProductInput) {
-  const send = async (ifMatch: string | undefined) => product
-    ? (await api.PUT("/api/v1/sales/products/{productId}", { params: { path: { productId: product.id }, header: ifMatch ? { "If-Match": ifMatch } : {} }, body: body() })).data
-    : (await api.POST("/api/v1/sales/products", { body: body() })).data;
-  const latest = async () => product ? (await api.GET("/api/v1/sales/products/{productId}", { params: { path: { productId: product.id } } })).data : undefined;
-  return { send, latest };
+  return recordCalls(product, {
+    create: async () => (await api.POST("/api/v1/sales/products", { body: body() })).data,
+    update: async ({ id }, header) => (await api.PUT("/api/v1/sales/products/{productId}", { params: { path: { productId: id }, header }, body: body() })).data,
+    read: async ({ id }) => (await api.GET("/api/v1/sales/products/{productId}", { params: { path: { productId: id } } })).data,
+  });
 }
 
-/** The product lists and the product's cache after a save, and the new product's page. */
-function useProductCache() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const refresh = async (saved: Product) => {
-    await queryClient.invalidateQueries({ queryKey: productsKey });
-    queryClient.setQueryData(productKey(saved.id), saved);
-  };
-  const opened = async (created: Product) => { await navigate({ to: "/settings/products/$productId", params: { productId: created.id } }); };
-  return { refresh, opened };
-}
+/** Where a saved product is cached, and its page. */
+const productPlace: RecordPlace = {
+  listKey: productsKey, recordKey: productKey, open: (navigate, id) => navigate({ to: "/settings/products/$productId", params: { productId: id } }),
+};
 
 const productDraft = (record: Product | null) => ({ name: record?.name ?? "", materialId: record?.materialId ?? "", saleUnit: record?.saleUnit ?? "t" });
 
@@ -642,7 +668,7 @@ function ProductForm({ product }: { product: Product | null }) {
   const editable = manages && product?.status !== "archived";
   const [code, setCode] = useState(product?.code ?? "");
   const { draft, setDraft, version, accept } = useRecordDraft(product, productDraft);
-  const cache = useProductCache();
+  const cache = useRecordCache<Product>(productPlace);
   const calls = productCalls(api, product, () => productBody(product, code, draft));
   const saving = useVersionedSave({ record: product, version, accept, ...calls, ...cache });
 
@@ -794,14 +820,10 @@ function useWithdrawPriceList() {
   const { t } = useTranslation();
   const api = useApi();
   const withStepUp = useWithStepUp();
-  const queryClient = useQueryClient();
-  const toast = useToast();
+  const changed = usePriceListsChanged();
   return useMutation({
     mutationFn: async (id: string) => withStepUp(async () => (await api.POST("/api/v1/sales/price-lists/{priceListId}/withdraw", { params: { path: { priceListId: id } } })).data),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: priceListsKey });
-      toast({ status: "ok", title: t("portal.sales.prices.withdrawn") });
-    },
+    onSuccess: () => changed(t("portal.sales.prices.withdrawn")),
   });
 }
 
@@ -893,15 +915,13 @@ function useCreatePriceList(onCreated: () => void) {
   const { t } = useTranslation();
   const api = useApi();
   const withStepUp = useWithStepUp();
-  const queryClient = useQueryClient();
-  const toast = useToast();
+  const changed = usePriceListsChanged();
   return useMutation({
     mutationFn: async (body: PriceListInput) => withStepUp(async () => (await api.POST("/api/v1/sales/price-lists", { body })).data),
     onSuccess: async (created) => {
       if (created) {
         onCreated();
-        await queryClient.invalidateQueries({ queryKey: priceListsKey });
-        toast({ status: "ok", title: t("portal.sales.prices.created") });
+        await changed(t("portal.sales.prices.created"));
       }
     },
   });

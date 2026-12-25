@@ -1,11 +1,11 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { ArrowLeft, Camera as CameraIcon, CircleCheck, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useTranslation } from "@karry/i18n";
 import { Button, TextField } from "@karry/ui";
 import { PhotoCapture, preloadParts, SignStep } from "./lazyParts";
 import { PartBoundary } from "./PartBoundary";
 import type { Photo } from "./camera";
-import { assessEnd, estimatedEndValue, type ActiveShift } from "./endRules";
+import { assessEnd, estimatedEndValue, type ActiveShift, type EndBlock } from "./endRules";
 import { meterText, stoppageReasons, type Stoppage, type StoppageReason } from "./shiftRules";
 import { signEnd } from "./signShiftEntry";
 import type { FormEnvironment } from "./StartShift";
@@ -48,7 +48,7 @@ export function EndShift({ environment, active, onDone, onCancel }: {
   const assessment = assessEnd({ value: endValue, meterKind: active.meterKind, startedAt: open.startedAt, startValue: open.startValue, endedAt: now() });
   const stoppagesValid = stoppages.every(validStoppage);
   const ready = photo !== null && assessment.block === null && stoppagesValid;
-  const delta = assessment.deltaTenths === null ? null : `${assessment.deltaTenths < 0 ? "-" : ""}${meterText(Math.abs(assessment.deltaTenths))}`;
+  const delta = deltaText(assessment.deltaTenths);
 
   const sign = async (signature: { strokesJson: string; png: Uint8Array }) => {
     if (!photo) {
@@ -70,10 +70,6 @@ export function EndShift({ environment, active, onDone, onCancel }: {
     }
   };
 
-  const change = (index: number, next: Partial<StoppageDraft>) => {
-    setStoppages((list) => list.map((s, i) => (i === index ? { ...s, ...next } : s)));
-  };
-
   return (
     <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 p-4">
       <header className="flex flex-wrap items-center gap-3">
@@ -92,59 +88,13 @@ export function EndShift({ environment, active, onDone, onCancel }: {
 
       {!reviewing && (
         <>
-          {capturing
-            ? (
-                <PartBoundary fallback={<p role="alert" className="font-medium text-danger">{t("field.start.partMissing")}</p>}>
-                <Suspense fallback={<p>{t("field.start.loading")}</p>}>
-                  <PhotoCapture camera={environment.camera} take={environment.take} label={t("field.start.photo")}
-                    onPhoto={(taken) => { setPhoto(taken); setCapturing(false); }} onCancel={() => { setCapturing(false); }} />
-                </Suspense>
-                </PartBoundary>
-              )
-            : (
-                <Button block variant={photo ? "secondary" : "primary"} onClick={() => { setCapturing(true); }} className="min-h-16 text-xl">
-                  {photo ? <RotateCcw aria-hidden className="size-6" /> : <CameraIcon aria-hidden className="size-6" />}
-                  {t(photo ? "field.start.retakePhoto" : "field.start.takePhoto")}
-                </Button>
-              )}
-          {photo && !capturing && <p className="flex items-center gap-2 font-medium text-success"><CircleCheck aria-hidden className="size-5" />{t("field.start.photoTaken")}</p>}
+          <MeterPhoto environment={environment} photo={photo} onPhoto={setPhoto} capturing={capturing} setCapturing={setCapturing} />
 
-          {active.meterFailed && <p role="note" className="rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-4 text-lg font-medium">{t("field.end.failedMeter")}</p>}
-          <TextField
-            label={active.meterFailed ? t(active.meterKind === "km" ? "field.end.distance" : "field.end.operatingTime", { unit }) : t("field.end.value", { unit })}
-            description={active.meterFailed ? t("field.end.operatingHelp") : t("field.start.valueHelp")} inputMode="decimal" autoComplete="off"
-            value={value} onChange={(e) => { setValue(e.target.value); }} className="text-2xl" />
-          {active.meterFailed && endValue !== "" && <p className="text-xl font-semibold">{t("field.end.estimatedEnd", { value: endValue, unit })}</p>}
-          {!active.meterFailed && delta !== null && <p className="text-xl font-semibold">{t("field.end.delta", { delta, unit })}</p>}
-          {value.trim() !== "" && assessment.block !== null && (
-            <p role="alert" className="font-medium text-danger">{t(`field.end.block.${assessment.block}`, { start: open.startValue, unit })}</p>
-          )}
+          <EndValue active={active} value={value} onChange={setValue} endValue={endValue} delta={delta} block={assessment.block} />
 
           <FuelLevel percent={fuel} onChange={setFuel} />
 
-          <section aria-label={t("field.end.stoppages")} className="flex flex-col gap-3">
-            <h2 className="text-xl font-semibold">{t("field.end.stoppages")}</h2>
-            {stoppages.map((stoppage, index) => (
-              <div key={index} role="group" aria-label={t("field.end.stoppage", { n: index + 1 })} className="flex flex-col gap-2 rounded-xl border-[length:var(--karry-border-width)] border-divider p-3">
-                <div className="flex flex-wrap gap-2">
-                  {stoppageReasons.map((reason) => (
-                    <Button key={reason} variant={stoppage.reason === reason ? "primary" : "secondary"} aria-pressed={stoppage.reason === reason}
-                      onClick={() => { change(index, { reason }); }}>{t(`field.end.reason.${reason}`)}</Button>
-                  ))}
-                </div>
-                <TextField label={t("field.end.minutes")} inputMode="numeric" value={stoppage.minutes} onChange={(e) => { change(index, { minutes: e.target.value }); }} />
-                {!validStoppage(stoppage) && <p className="text-text-muted">{t("field.end.stoppageHelp")}</p>}
-                <Button variant="secondary" onClick={() => { setStoppages((list) => list.filter((_, i) => i !== index)); }}>
-                  <Trash2 aria-hidden className="size-5" />{t("field.end.removeStoppage")}
-                </Button>
-              </div>
-            ))}
-            {stoppages.length < 20 && (
-              <Button variant="secondary" onClick={() => { setStoppages((list) => [...list, { reason: null, minutes: "" }]); }}>
-                <Plus aria-hidden className="size-5" />{t("field.end.addStoppage")}
-              </Button>
-            )}
-          </section>
+          <Stoppages stoppages={stoppages} setStoppages={setStoppages} />
 
           <label className="flex flex-col gap-2 font-medium">
             {t("field.start.remarks")}
@@ -161,20 +111,151 @@ export function EndShift({ environment, active, onDone, onCancel }: {
         <Suspense fallback={<p>{t("field.start.loading")}</p>}>
           <SignStep disabled={signing} onConfirm={sign}
             signer={t("field.start.signer", { name: session.name, at: now() })}
-            summary={(
-              <dl className="grid grid-cols-2 gap-1">
-                <dt>{t("field.start.machine")}</dt><dd className="font-semibold">{machine.code}</dd>
-                <dt>{t("field.start.summaryValue")}</dt><dd className="font-semibold">{open.startValue} {unit}</dd>
-                <dt>{t("field.end.summaryValue")}</dt><dd className="font-semibold">{endValue} {unit}{active.meterFailed ? ` (${t("field.estimated")})` : ""}</dd>
-                <dt>{t("field.end.summaryDelta")}</dt><dd className="font-semibold">{delta} {unit}</dd>
-                <dt>{t("field.start.summaryFuel")}</dt><dd className="font-semibold">{fuel} %</dd>
-              </dl>
-            )} />
+            summary={<EndSummary active={active} endValue={endValue} delta={delta} fuel={fuel} />} />
           {failed && <p role="alert" className="font-medium text-danger">{t("field.end.failed")}</p>}
           <Button variant="secondary" disabled={signing} onClick={() => { setReviewing(false); }}>{t("field.start.back")}</Button>
         </Suspense>
         </PartBoundary>
       )}
     </div>
+  );
+}
+
+/** Δ with its sign, as the operator reads it. */
+function deltaText(tenths: number | null): string | null {
+  return tenths === null ? null : `${tenths < 0 ? "-" : ""}${meterText(Math.abs(tenths))}`;
+}
+
+/** The meter's photo: the camera while it is open, else the button that opens it. */
+function MeterPhoto({ environment, photo, onPhoto, capturing, setCapturing }: {
+  environment: FormEnvironment; photo: Photo | null; onPhoto: (photo: Photo) => void; capturing: boolean; setCapturing: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  if (capturing) {
+    return (
+      <PartBoundary fallback={<p role="alert" className="font-medium text-danger">{t("field.start.partMissing")}</p>}>
+      <Suspense fallback={<p>{t("field.start.loading")}</p>}>
+        <PhotoCapture camera={environment.camera} take={environment.take} label={t("field.start.photo")}
+          onPhoto={(taken) => { onPhoto(taken); setCapturing(false); }} onCancel={() => { setCapturing(false); }} />
+      </Suspense>
+      </PartBoundary>
+    );
+  }
+
+  return (
+    <>
+      <Button block variant={photo ? "secondary" : "primary"} onClick={() => { setCapturing(true); }} className="min-h-16 text-xl">
+        {photo ? <RotateCcw aria-hidden className="size-6" /> : <CameraIcon aria-hidden className="size-6" />}
+        {t(photo ? "field.start.retakePhoto" : "field.start.takePhoto")}
+      </Button>
+      {photo && <p className="flex items-center gap-2 font-medium text-success"><CircleCheck aria-hidden className="size-5" />{t("field.start.photoTaken")}</p>}
+    </>
+  );
+}
+
+interface EndValueProps {
+  active: ActiveShift;
+  value: string;
+  onChange: (value: string) => void;
+  endValue: string;
+  delta: string | null;
+  block: EndBlock | null;
+}
+
+/** The end value, or the operating time when the meter failed; Δ (or the estimated end) at once, or why it is refused. */
+function EndValue({ active, value, onChange, endValue, delta, block }: EndValueProps) {
+  const { t } = useTranslation();
+  const { open, unit } = active;
+  return (
+    <>
+      {active.meterFailed
+        ? <OperatingTime active={active} value={value} onChange={onChange} endValue={endValue} />
+        : <MeterValue unit={unit} value={value} onChange={onChange} delta={delta} />}
+      {value.trim() !== "" && block !== null && (
+        <p role="alert" className="font-medium text-danger">{t(`field.end.block.${block}`, { start: open.startValue, unit })}</p>
+      )}
+    </>
+  );
+}
+
+function MeterValue({ unit, value, onChange, delta }: { unit: string; value: string; onChange: (value: string) => void; delta: string | null }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <TextField label={t("field.end.value", { unit })} description={t("field.start.valueHelp")} inputMode="decimal" autoComplete="off"
+        value={value} onChange={(e) => { onChange(e.target.value); }} className="text-2xl" />
+      {delta !== null && <p className="text-xl font-semibold">{t("field.end.delta", { delta, unit })}</p>}
+    </>
+  );
+}
+
+function OperatingTime({ active, value, onChange, endValue }: Pick<EndValueProps, "active" | "value" | "onChange" | "endValue">) {
+  const { t } = useTranslation();
+  const { unit } = active;
+  return (
+    <>
+      <p role="note" className="rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-4 text-lg font-medium">{t("field.end.failedMeter")}</p>
+      <TextField label={t(active.meterKind === "km" ? "field.end.distance" : "field.end.operatingTime", { unit })} description={t("field.end.operatingHelp")}
+        inputMode="decimal" autoComplete="off" value={value} onChange={(e) => { onChange(e.target.value); }} className="text-2xl" />
+      {endValue !== "" && <p className="text-xl font-semibold">{t("field.end.estimatedEnd", { value: endValue, unit })}</p>}
+    </>
+  );
+}
+
+function Stoppages({ stoppages, setStoppages }: { stoppages: StoppageDraft[]; setStoppages: Dispatch<SetStateAction<StoppageDraft[]>> }) {
+  const { t } = useTranslation();
+  const change = (index: number, next: Partial<StoppageDraft>) => {
+    setStoppages((list) => list.map((s, i) => (i === index ? { ...s, ...next } : s)));
+  };
+
+  return (
+    <section aria-label={t("field.end.stoppages")} className="flex flex-col gap-3">
+      <h2 className="text-xl font-semibold">{t("field.end.stoppages")}</h2>
+      {stoppages.map((stoppage, index) => (
+        <StoppageFields key={index} stoppage={stoppage} number={index + 1} onChange={(next) => { change(index, next); }}
+          onRemove={() => { setStoppages((list) => list.filter((_, i) => i !== index)); }} />
+      ))}
+      {stoppages.length < 20 && (
+        <Button variant="secondary" onClick={() => { setStoppages((list) => [...list, { reason: null, minutes: "" }]); }}>
+          <Plus aria-hidden className="size-5" />{t("field.end.addStoppage")}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function StoppageFields({ stoppage, number, onChange, onRemove }: {
+  stoppage: StoppageDraft; number: number; onChange: (next: Partial<StoppageDraft>) => void; onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div role="group" aria-label={t("field.end.stoppage", { n: number })} className="flex flex-col gap-2 rounded-xl border-[length:var(--karry-border-width)] border-divider p-3">
+      <div className="flex flex-wrap gap-2">
+        {stoppageReasons.map((reason) => (
+          <Button key={reason} variant={stoppage.reason === reason ? "primary" : "secondary"} aria-pressed={stoppage.reason === reason}
+            onClick={() => { onChange({ reason }); }}>{t(`field.end.reason.${reason}`)}</Button>
+        ))}
+      </div>
+      <TextField label={t("field.end.minutes")} inputMode="numeric" value={stoppage.minutes} onChange={(e) => { onChange({ minutes: e.target.value }); }} />
+      {!validStoppage(stoppage) && <p className="text-text-muted">{t("field.end.stoppageHelp")}</p>}
+      <Button variant="secondary" onClick={onRemove}>
+        <Trash2 aria-hidden className="size-5" />{t("field.end.removeStoppage")}
+      </Button>
+    </div>
+  );
+}
+
+/** What the operator signs: the machine, start, end, Δ and fuel. */
+function EndSummary({ active, endValue, delta, fuel }: { active: ActiveShift; endValue: string; delta: string | null; fuel: number }) {
+  const { t } = useTranslation();
+  const { machine, open, unit } = active;
+  return (
+    <dl className="grid grid-cols-2 gap-1">
+      <dt>{t("field.start.machine")}</dt><dd className="font-semibold">{machine.code}</dd>
+      <dt>{t("field.start.summaryValue")}</dt><dd className="font-semibold">{open.startValue} {unit}</dd>
+      <dt>{t("field.end.summaryValue")}</dt><dd className="font-semibold">{endValue} {unit}{active.meterFailed ? ` (${t("field.estimated")})` : ""}</dd>
+      <dt>{t("field.end.summaryDelta")}</dt><dd className="font-semibold">{delta} {unit}</dd>
+      <dt>{t("field.start.summaryFuel")}</dt><dd className="font-semibold">{fuel} %</dd>
+    </dl>
   );
 }

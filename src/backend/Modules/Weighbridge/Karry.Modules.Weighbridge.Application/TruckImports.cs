@@ -22,6 +22,8 @@ public sealed class TruckImport(
 {
     public static readonly Error Archived = Error.Conflict("weighbridge.truck_archived", "This truck is archived: restore it before changing it.");
 
+    private static readonly string[] TareCells = ["tareKg", "tareOn", "tareMethod"];
+
     public string Kind => "trucks";
 
     public string Permission => WeighbridgePermissions.TrucksManage;
@@ -84,28 +86,39 @@ public sealed class TruckImport(
         foreach (var row in rows)
         {
             var reader = new RowReader(row);
-            reader.Required(Columns);
-            var plate = reader.Text("plate", TruckRules.Plate);
-            var truck = plate is null ? null : existing.GetValueOrDefault(TruckRules.Key(plate));
-            reader.AddIf(truck is { Status: TruckStatus.Archived }, "plate", Archived);
-            var details = Details(reader, truck?.Details, context);
-            if (!planner.Accept(reader) || plate is null || details is null)
+            var read = Read(reader, existing, context);
+            var accepted = planner.Accept(reader) ? read : null;
+            if (accepted is null)
             {
                 continue;
             }
 
-            if (truck is null)
+            if (accepted.Truck is not { } truck)
             {
-                registrations.Add((plate, details));
-                planner.Plan(row, plate, ImportAction.Create);
+                registrations.Add((accepted.Plate, accepted.Details));
+                planner.Plan(row, accepted.Plate, ImportAction.Create);
                 continue;
             }
 
-            planner.Plan(row, truck.Plate, truck.Change(clock, details, caller.Subject));
+            planner.Plan(row, truck.Plate, truck.Change(clock, accepted.Details, caller.Subject));
         }
 
         return (planner.Validation, registrations);
     }
+
+    /// <summary>One row as read; an archived truck is an issue. Null when the plate or a detail does not read.</summary>
+    private TruckRow? Read(RowReader reader, Dictionary<string, Truck> existing, TruckContext context)
+    {
+        reader.Required(Columns);
+        var plate = reader.Text("plate", TruckRules.Plate);
+        var truck = plate is null ? null : existing.GetValueOrDefault(TruckRules.Key(plate));
+        reader.AddIf(truck is { Status: TruckStatus.Archived }, "plate", Archived);
+        var details = Details(reader, truck?.Details, context);
+        return (plate, details) is ({ } known, { } complete) ? new TruckRow(known, truck, complete) : null;
+    }
+
+    /// <summary>A row's plate, the registered truck it names (none: a new one) and the truck's details after the import.</summary>
+    private sealed record TruckRow(string Plate, Truck? Truck, TruckDetails Details);
 
     /// <summary>What every row is checked against: the company's active haulers by name key, and today on its clock.</summary>
     private sealed record TruckContext(Dictionary<string, Hauler> Haulers, DateOnly Today);
@@ -144,7 +157,7 @@ public sealed class TruckImport(
     /// </summary>
     private static RegisteredTare? TareOf(RowReader reader, DateOnly today, RegisteredTare? current, int start)
     {
-        if (reader["tareKg"] is null && reader["tareOn"] is null && reader["tareMethod"] is null)
+        if (Array.TrueForAll(TareCells, cell => reader[cell] is null))
         {
             return current;
         }
@@ -157,9 +170,18 @@ public sealed class TruckImport(
             return tare.IsSuccess ? tare.Value : null;
         }
 
-        var column = kg is null || !TruckRules.Payload(kg).IsSuccess ? "tareKg" : on is null || on > today ? "tareOn" : "tareMethod";
-        reader.Add(column, tare.Error!);
+        reader.Add(WrongTareCell(kg, on, today), tare.Error!);
         return null;
+    }
+
+    private static string WrongTareCell(decimal? kg, DateOnly? on, DateOnly today)
+    {
+        if (kg is null || !TruckRules.Payload(kg).IsSuccess)
+        {
+            return "tareKg";
+        }
+
+        return on is null || on > today ? "tareOn" : "tareMethod";
     }
 
     private static T? Checked<T>(RowReader reader, string column, Result<T?> result)

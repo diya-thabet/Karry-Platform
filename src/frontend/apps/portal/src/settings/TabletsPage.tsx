@@ -17,6 +17,8 @@ const devicesKey = ["identity", "devices"] as const;
 const deviceRoles = ["field", "weighbridge", "store"] as const;
 type DeviceRole = (typeof deviceRoles)[number];
 
+const siteLabel = (site: { code: string; name: string } | undefined) => (site ? `${site.code} · ${site.name}` : "—");
+
 /**
  * Site tablets (US-P1-OFF-02, ADR-0028): the tablets of the sites the person manages, a 15-minute enrollment code
  * (QR code and typed code) for one site, and revocation of a lost tablet.
@@ -34,10 +36,6 @@ export function TabletsPage() {
   const sites = useSites(true);
   const [enrolling, setEnrolling] = useState(false);
   const [revoking, setRevoking] = useState<Device | null>(null);
-  const siteLabel = (id: string) => {
-    const site = sites.data?.find((s) => s.id === id);
-    return site ? `${site.code} · ${site.name}` : "—";
-  };
   const dateTime = (value: string | null) =>
     value ? new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—";
 
@@ -60,14 +58,9 @@ export function TabletsPage() {
             {
               key: "name",
               header: t("portal.tablets.name"),
-              cell: (d) => (
-                <span className="flex flex-col">
-                  <span className="font-medium">{d.name}</span>
-                  {(d.model ?? d.platform) && <span className="text-sm text-text-muted">{[d.model, d.platform].filter(Boolean).join(" · ")}</span>}
-                </span>
-              ),
+              cell: (d) => <DeviceName device={d} />,
             },
-            { key: "site", header: t("portal.tablets.site"), cell: (d) => siteLabel(d.siteId) },
+            { key: "site", header: t("portal.tablets.site"), cell: (d) => siteLabel(sites.data?.find((s) => s.id === d.siteId)) },
             { key: "role", header: t("portal.tablets.role"), cell: (d) => t(`portal.tablets.role.${d.role ?? "field"}`) },
             { key: "version", header: t("portal.tablets.appVersion"), cell: (d) => d.appVersion ?? "—" },
             { key: "enrolled", header: t("portal.tablets.enrolledAt"), cell: (d) => dateTime(d.enrolledAt) },
@@ -97,26 +90,19 @@ export function TabletsPage() {
   );
 }
 
-/** Chooses the site, then shows the code once: QR code for the tablet's camera, the same code to type, and its expiry. */
-function EnrollDialog({ onClose }: { onClose: () => void }) {
-  const { t, i18n } = useTranslation();
-  const api = useApi();
-  const queryClient = useQueryClient();
-  const sites = useSites(false);
-  const active = (sites.data ?? []).filter((s) => s.status === "active");
-  const [siteId, setSiteId] = useState<string | undefined>();
-  const [role, setRole] = useState<DeviceRole>("field");
+function DeviceName({ device }: { device: Device }) {
+  const details = [device.model, device.platform].filter(Boolean).join(" · ");
+  return (
+    <span className="flex flex-col">
+      <span className="font-medium">{device.name}</span>
+      {(device.model ?? device.platform) && <span className="text-sm text-text-muted">{details}</span>}
+    </span>
+  );
+}
+
+/** The code stops working at its expiry: the dialog says so instead of showing a dead QR code. */
+function useExpiry(enrollment: Enrollment | undefined) {
   const [expired, setExpired] = useState(false);
-  const chosen = siteId ?? (active.length === 1 ? active[0]?.id : undefined);
-
-  const create = useMutation({
-    mutationFn: async (target: { site: string; role: DeviceRole }) =>
-      (await api.POST("/api/v1/identity/devices/enrollments", { body: { siteId: target.site, role: target.role } })).data,
-    onSuccess: () => { setExpired(false); },
-  });
-  const enrollment: Enrollment | undefined = create.data;
-
-  // The code stops working at its expiry: the dialog says so instead of showing a dead QR code.
   useEffect(() => {
     if (!enrollment) {
       return undefined;
@@ -126,14 +112,33 @@ function EnrollDialog({ onClose }: { onClose: () => void }) {
     return () => { clearTimeout(timer); };
   }, [enrollment]);
 
+  return { expired, renew: () => { setExpired(false); } };
+}
+
+/** Chooses the site, then shows the code once: QR code for the tablet's camera, the same code to type, and its expiry. */
+function EnrollDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const sites = useSites(false);
+  const active = (sites.data ?? []).filter((s) => s.status === "active");
+  const [siteId, setSiteId] = useState<string | undefined>();
+  const [role, setRole] = useState<DeviceRole>("field");
+  const chosen = siteId ?? (active.length === 1 ? active[0]?.id : undefined);
+
+  const create = useMutation({
+    mutationFn: async (target: { site: string; role: DeviceRole }) =>
+      (await api.POST("/api/v1/identity/devices/enrollments", { body: { siteId: target.site, role: target.role } })).data,
+    onSuccess: () => { renew(); },
+  });
+  const enrollment: Enrollment | undefined = create.data;
+  const { expired, renew } = useExpiry(enrollment);
+
   const close = () => {
     // A tablet may have enrolled while the dialog was open.
     void queryClient.invalidateQueries({ queryKey: devicesKey });
     onClose();
   };
-  const until = enrollment
-    ? new Intl.DateTimeFormat(intlLocale(i18n.language), { hour: "2-digit", minute: "2-digit" }).format(new Date(enrollment.expiresAt))
-    : "";
 
   return (
     <Dialog
@@ -144,10 +149,8 @@ function EnrollDialog({ onClose }: { onClose: () => void }) {
       closeLabel={t("common.close")}
       footer={enrollment
         ? (
-            <>
-              {expired && <Button variant="secondary" loading={create.isPending} onClick={() => { create.mutate({ site: enrollment.siteId, role: (enrollment.role ?? "field") as DeviceRole }); }}>{t("portal.tablets.newCode")}</Button>}
-              <Button onClick={close}>{t("portal.tablets.done")}</Button>
-            </>
+            <CodeActions expired={expired} renewing={create.isPending} onDone={close}
+              onRenew={() => { create.mutate({ site: enrollment.siteId, role: (enrollment.role ?? "field") as DeviceRole }); }} />
           )
         : (
             <>
@@ -174,20 +177,41 @@ function EnrollDialog({ onClose }: { onClose: () => void }) {
           />
         </>
       )}
-      {enrollment && !expired && (
-        <div className="flex flex-col items-center gap-4">
-          <QrCode value={enrollment.url} label={t("portal.tablets.qr")} />
-          <p className="whitespace-nowrap text-center font-mono text-xl font-semibold tracking-wider sm:text-2xl sm:tracking-widest" translate="no" aria-label={t("portal.tablets.code")}>{enrollment.code}</p>
-          <p className="text-sm text-text-muted">{t("portal.tablets.validUntil", { time: until })}</p>
-          <ol className="list-decimal self-stretch ps-5 text-sm">
-            <li>{t("portal.tablets.step1")}</li>
-            <li>{t("portal.tablets.step2")}</li>
-            <li>{t("portal.tablets.step3")}</li>
-          </ol>
-        </div>
-      )}
-      {enrollment && expired && <StatusChip status="warning">{t("portal.tablets.expired")}</StatusChip>}
+      {enrollment && <EnrollmentCode enrollment={enrollment} expired={expired} />}
     </Dialog>
+  );
+}
+
+/** Once the code is shown: done, or a new one when it expired. */
+function CodeActions({ expired, renewing, onRenew, onDone }: { expired: boolean; renewing: boolean; onRenew: () => void; onDone: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {expired && <Button variant="secondary" loading={renewing} onClick={onRenew}>{t("portal.tablets.newCode")}</Button>}
+      <Button onClick={onDone}>{t("portal.tablets.done")}</Button>
+    </>
+  );
+}
+
+/** The code to scan or type, until when, and what to do on the tablet; once expired, only that. */
+function EnrollmentCode({ enrollment, expired }: { enrollment: Enrollment; expired: boolean }) {
+  const { t, i18n } = useTranslation();
+  if (expired) {
+    return <StatusChip status="warning">{t("portal.tablets.expired")}</StatusChip>;
+  }
+
+  const until = new Intl.DateTimeFormat(intlLocale(i18n.language), { hour: "2-digit", minute: "2-digit" }).format(new Date(enrollment.expiresAt));
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <QrCode value={enrollment.url} label={t("portal.tablets.qr")} />
+      <p className="whitespace-nowrap text-center font-mono text-xl font-semibold tracking-wider sm:text-2xl sm:tracking-widest" translate="no" aria-label={t("portal.tablets.code")}>{enrollment.code}</p>
+      <p className="text-sm text-text-muted">{t("portal.tablets.validUntil", { time: until })}</p>
+      <ol className="list-decimal self-stretch ps-5 text-sm">
+        <li>{t("portal.tablets.step1")}</li>
+        <li>{t("portal.tablets.step2")}</li>
+        <li>{t("portal.tablets.step3")}</li>
+      </ol>
+    </div>
   );
 }
 
