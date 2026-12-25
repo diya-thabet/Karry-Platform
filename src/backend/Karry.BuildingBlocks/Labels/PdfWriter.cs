@@ -85,36 +85,3 @@ internal sealed class PdfWriter
 
     private static void Write(Stream output, byte[] bytes) => output.Write(bytes);
 }
-
-/// <summary>Drawing operations of one page.</summary>
-internal sealed class PdfPage
-{
-    private readonly StringBuilder content = new();
-
-    public string Content => content.ToString();
-
-    /// <summary>A black rectangle.</summary>
-    public void Fill(double x, double y, double width, double height) =>
-        content.Append(CultureInfo.InvariantCulture, $"{x:0.###} {y:0.###} {width:0.###} {height:0.###} re f\n");
-
-    /// <summary>One line of text from its baseline at (<paramref name="x"/>, <paramref name="y"/>); <paramref name="bold"/> for Helvetica-Bold.</summary>
-    public void Text(double x, double y, double size, string text, bool bold = false) =>
-        content.Append(CultureInfo.InvariantCulture, $"BT /{(bold ? "F2" : "F1")} {size:0.##} Tf {x:0.###} {y:0.###} Td ({Escape(text)}) Tj ET\n");
-
-    /// <summary>Characters outside Latin-1 become "?"; the string delimiters and backslash are escaped.</summary>
-    private static string Escape(string text)
-    {
-        var escaped = new StringBuilder(text.Length);
-        foreach (var c in text)
-        {
-            escaped.Append(c switch
-            {
-                '(' or ')' or '\\' => $"\\{c}",
-                < ' ' or > 'ÿ' => "?",
-                _ => c.ToString(),
-            });
-        }
-
-        return escaped.ToString();
-    }
-}

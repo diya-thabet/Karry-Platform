@@ -28,7 +28,7 @@ public sealed class ApiTokenValidationTests(KeycloakFixture keycloak) : IClassFi
     {
         var tenant = Guid.NewGuid();
         var username = $"a{Guid.NewGuid():N}"[..20];
-        await keycloak.Server.CreateUserAsync(username, Password, new Dictionary<string, string> { ["tenant_id"] = tenant.ToString() }, cancellationToken: Cancel);
+        await keycloak.Server.CreateUserAsync(new TestUser(username, Password) { Attributes = new Dictionary<string, string> { ["tenant_id"] = tenant.ToString() } }, Cancel);
         using var browser = new KeycloakBrowser(keycloak.Server, "karry-portal", "http://localhost:5173");
         var final = await browser.LoginAsync(await browser.StartAsync(cancellationToken: Cancel), username, Password, Cancel);
         var token = (await browser.ExchangeAsync(final, Cancel)).Body.GetProperty("access_token").GetString()!;
@@ -56,7 +56,7 @@ public sealed class ApiTokenValidationTests(KeycloakFixture keycloak) : IClassFi
         // Hardening plan H-I1 on tokens Keycloak really issued (TokenValidationTests covers the full matrix offline).
         var tenant = Guid.NewGuid();
         var username = $"a{Guid.NewGuid():N}"[..20];
-        await keycloak.Server.CreateUserAsync(username, Password, new Dictionary<string, string> { ["tenant_id"] = tenant.ToString() }, cancellationToken: Cancel);
+        await keycloak.Server.CreateUserAsync(new TestUser(username, Password) { Attributes = new Dictionary<string, string> { ["tenant_id"] = tenant.ToString() } }, Cancel);
         using var browser = new KeycloakBrowser(keycloak.Server, "karry-portal", "http://localhost:5173");
         var final = await browser.LoginAsync(await browser.StartAsync(cancellationToken: Cancel), username, Password, Cancel);
         var token = (await browser.ExchangeAsync(final, Cancel)).Body.GetProperty("access_token").GetString()!;

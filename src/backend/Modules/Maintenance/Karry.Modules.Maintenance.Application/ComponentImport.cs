@@ -43,18 +43,18 @@ public sealed class ComponentImport(
 
     public override IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("name", "Name", "Nom", Required: true, Example: "Dents de godet"),
-        new("category", "Kind of part", "Nature", Required: true, List: "categories", Example: "wear-part"),
-        new("assetTypes", "Machine types (; between)", "Types d’engin (; entre)", Required: true, Example: "excavator; wheel-loader"),
-        new("criticality", "Criticality", "Criticité", Required: true, List: "criticalities", Example: "A"),
-        new("hours", "Life in hours", "Durée en heures", Required: false, ImportColumnType.Number, Example: "500"),
-        new("km", "Life in km", "Durée en km", Required: false, ImportColumnType.Number),
-        new("days", "Life in days", "Durée en jours", Required: false, ImportColumnType.Number),
-        new("tonnes", "Life in tonnes", "Durée en tonnes", Required: false, ImportColumnType.Number),
-        new("leadTimeDays", "Lead time (days)", "Délai d’approvisionnement (jours)", Required: false, ImportColumnType.Number, Example: "21"),
-        new("supplier", "Supplier", "Fournisseur", Required: false),
-        new("partNumbers", "Part numbers (; between)", "Références (; entre)", Required: false),
-        new("abrasionSensitive", "Sensitive to abrasion", "Sensible à l’abrasion", Required: false, List: "yesNo", Example: "yes"),
+        new("name", "Name", "Nom") { Required = true, Example = "Dents de godet" },
+        new("category", "Kind of part", "Nature") { Required = true, List = "categories", Example = "wear-part" },
+        new("assetTypes", "Machine types (; between)", "Types d’engin (; entre)") { Required = true, Example = "excavator; wheel-loader" },
+        new("criticality", "Criticality", "Criticité") { Required = true, List = "criticalities", Example = "A" },
+        new("hours", "Life in hours", "Durée en heures") { Type = ImportColumnType.Number, Example = "500" },
+        new("km", "Life in km", "Durée en km") { Type = ImportColumnType.Number },
+        new("days", "Life in days", "Durée en jours") { Type = ImportColumnType.Number },
+        new("tonnes", "Life in tonnes", "Durée en tonnes") { Type = ImportColumnType.Number },
+        new("leadTimeDays", "Lead time (days)", "Délai d’approvisionnement (jours)") { Type = ImportColumnType.Number, Example = "21" },
+        new("supplier", "Supplier", "Fournisseur"),
+        new("partNumbers", "Part numbers (; between)", "Références (; entre)"),
+        new("abrasionSensitive", "Sensitive to abrasion", "Sensible à l’abrasion") { List = "yesNo", Example = "yes" },
     ];
 
     public override Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

@@ -139,7 +139,7 @@ public sealed class EntitlementMiddlewareTests : IAsyncLifetime
     private sealed class Resolver(HashSet<string> features) : IEntitlementResolver
     {
         public ValueTask<TenantEntitlements> ResolveAsync(TenantId tenant, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(new TenantEntitlements("professional", 1, "active", null, features, new Dictionary<string, int>(), 1, 0));
+            ValueTask.FromResult(new TenantEntitlements { PlanCode = "professional", PlanVersion = 1, Status = "active", Features = features, Sites = 1 });
     }
 
     private sealed class EveryoneHoldsEverything : IAccessResolver

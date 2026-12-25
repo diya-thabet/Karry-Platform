@@ -15,13 +15,13 @@ public sealed class OpeningImport(OpeningBalances openings, OpeningSheet reading
 
     public override IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("store", "Store", "Magasin", Required: true, Example: "Magasin central"),
-        new("item", "Item code", "Code article", Required: true, Example: "FIL-01"),
-        new("quantity", "Quantity", "Quantité", Required: false, ImportColumnType.Number, Example: "12"),
-        new("unitPrice", "Unit cost", "Coût unitaire", Required: true, ImportColumnType.Number, Example: "4.5"),
-        new("bin", "Bin", "Emplacement", Required: false, Example: "A-01"),
-        new("lot", "Lot", "Lot", Required: false, Example: "L-2026-01"),
-        new("serial", "Serial number (one per row)", "Numéro de série (un par ligne)", Required: false, Example: "SN-0001"),
+        new("store", "Store", "Magasin") { Required = true, Example = "Magasin central" },
+        new("item", "Item code", "Code article") { Required = true, Example = "FIL-01" },
+        new("quantity", "Quantity", "Quantité") { Type = ImportColumnType.Number, Example = "12" },
+        new("unitPrice", "Unit cost", "Coût unitaire") { Required = true, Type = ImportColumnType.Number, Example = "4.5" },
+        new("bin", "Bin", "Emplacement") { Example = "A-01" },
+        new("lot", "Lot", "Lot") { Example = "L-2026-01" },
+        new("serial", "Serial number (one per row)", "Numéro de série (un par ligne)") { Example = "SN-0001" },
     ];
 
     public override Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

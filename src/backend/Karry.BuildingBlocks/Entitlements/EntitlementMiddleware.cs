@@ -48,28 +48,27 @@ public sealed class EntitlementMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var metadata = context.GetEndpoint()?.Metadata;
-        var required = metadata?.GetOrderedMetadata<FeatureRequirement>() ?? [];
-        if (required.Count == 0 || metadata!.GetMetadata<AllowWithoutTenant>() is not null)
-        {
-            await next(context).ConfigureAwait(false);
-            return;
-        }
+        var required = RequiredBy(context.GetEndpoint());
+        var missing = required.Count == 0 ? null : FirstMissing(required, await EntitlementsAsync(context).ConfigureAwait(false));
+        await (missing is null ? next(context) : RefuseAsync(context, missing)).ConfigureAwait(false);
+    }
 
+    private static IReadOnlyList<FeatureRequirement> RequiredBy(Endpoint? endpoint) =>
+        endpoint is null || endpoint.Metadata.GetMetadata<AllowWithoutTenant>() is not null ? [] : endpoint.Metadata.GetOrderedMetadata<FeatureRequirement>();
+
+    private static async Task<TenantEntitlements?> EntitlementsAsync(HttpContext context)
+    {
         var services = context.RequestServices;
-        var entitlements = services.GetService<ITenantContext>()?.Current is { } tenant && services.GetService<IEntitlementResolver>() is { } resolver
+        return services.GetService<ITenantContext>()?.Current is { } tenant && services.GetService<IEntitlementResolver>() is { } resolver
             ? await resolver.ResolveAsync(tenant, context.RequestAborted).ConfigureAwait(false)
             : null;
-        foreach (var requirement in required)
-        {
-            if (entitlements is null || !entitlements.Includes(requirement.Feature))
-            {
-                await Error.Forbidden(FeatureNotInPlanCode, "This feature is not included in your company's plan.")
-                    .With("feature", requirement.Feature).ToProblem().ExecuteAsync(context).ConfigureAwait(false);
-                return;
-            }
-        }
-
-        await next(context).ConfigureAwait(false);
     }
+
+    /// <summary>The first feature the plan does not include; every one is missing when the plan is not known.</summary>
+    private static FeatureRequirement? FirstMissing(IReadOnlyList<FeatureRequirement> required, TenantEntitlements? entitlements) =>
+        required.FirstOrDefault(requirement => entitlements is null || !entitlements.Includes(requirement.Feature));
+
+    private static Task RefuseAsync(HttpContext context, FeatureRequirement missing) =>
+        Error.Forbidden(FeatureNotInPlanCode, "This feature is not included in your company's plan.")
+            .With("feature", missing.Feature).ToProblem().ExecuteAsync(context);
 }

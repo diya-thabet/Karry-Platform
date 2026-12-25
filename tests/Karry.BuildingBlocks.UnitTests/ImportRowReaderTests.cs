@@ -33,7 +33,7 @@ public sealed class ImportRowReaderTests
     [Fact]
     public void Required_cells_rules_and_lookups_add_the_modules_own_errors()
     {
-        var columns = new[] { new ImportColumn("code", "Code", "Code", Required: true), new ImportColumn("site", "Site", "Site", Required: true) };
+        var columns = new[] { new ImportColumn("code", "Code", "Code") { Required = true }, new ImportColumn("site", "Site", "Site") { Required = true } };
         var reader = new RowReader(Row(3, ("code", "bad code"), ("site", " nord "), ("other", "SUD")));
         var sites = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase) { ["NORD"] = Guid.Empty };
 

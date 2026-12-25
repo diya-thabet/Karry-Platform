@@ -36,7 +36,16 @@ public static class EntitlementRules
             limits[limit] = value;
         }
 
-        return new TenantEntitlements(plan.Code, plan.Version, Subscription.Name(subscription?.Status ?? SubscriptionStatus.Trial),
-            subscription?.TrialEndsAt, features, limits, terms.Sites, terms.ExtraAssets);
+        return new TenantEntitlements
+        {
+            PlanCode = plan.Code,
+            PlanVersion = plan.Version,
+            Status = Subscription.Name(subscription?.Status ?? SubscriptionStatus.Trial),
+            TrialEndsAt = subscription?.TrialEndsAt,
+            Features = features,
+            Limits = limits,
+            Sites = terms.Sites,
+            ExtraAssets = terms.ExtraAssets,
+        };
     }
 }

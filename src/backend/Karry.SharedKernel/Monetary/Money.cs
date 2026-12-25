@@ -71,7 +71,7 @@ public readonly record struct Money : IComparable<Money>
     public IReadOnlyList<Money> Allocate(IReadOnlyList<decimal> ratios)
     {
         ArgumentNullException.ThrowIfNull(ratios);
-        if (ratios.Count == 0 || ratios.Any(r => r < 0m) || ratios.Sum() <= 0m)
+        if (!CanShare(ratios))
         {
             throw new ArgumentException("Ratios must be non-negative and sum to more than zero.", nameof(ratios));
         }
@@ -96,6 +96,9 @@ public readonly record struct Money : IComparable<Money>
         var currency = Currency;
         return [.. floored.Select(units => new Money(units / unit, currency))];
     }
+
+    /// <summary>Ratios share an amount when none is negative and they sum to more than zero (so there is at least one).</summary>
+    private static bool CanShare(IReadOnlyList<decimal> ratios) => ratios.All(r => r >= 0m) && ratios.Sum() > 0m;
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Amount} {Currency.Code}");
 

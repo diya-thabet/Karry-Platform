@@ -28,7 +28,7 @@ public sealed class EvidenceStoreTests(SeaweedFs seaweed) : IClassFixture<Seawee
         var key = Key(photo);
         (await store.HeadAsync(key, Ct)).Should().BeNull("the first call creates the bucket");
 
-        (await PutAsync(store.PresignPut(key, Checksum(photo), "image/jpeg", DateTimeOffset.UtcNow.AddMinutes(5)), photo)).Should().Be(HttpStatusCode.OK);
+        (await PutAsync(store.PresignPut(key, new UploadContent(Checksum(photo), "image/jpeg"), DateTimeOffset.UtcNow.AddMinutes(5)), photo)).Should().Be(HttpStatusCode.OK);
 
         using var s3 = Admin();
         var config = await s3.GetObjectLockConfigurationAsync(new GetObjectLockConfigurationRequest { BucketName = bucket }, Ct);
@@ -52,7 +52,7 @@ public sealed class EvidenceStoreTests(SeaweedFs seaweed) : IClassFixture<Seawee
         var (store, _) = Store();
         using var __ = store;
         var photo = Photo();
-        var put = store.PresignPut(Key(photo), Checksum(photo), "image/jpeg", DateTimeOffset.UtcNow.AddMinutes(5));
+        var put = store.PresignPut(Key(photo), new UploadContent(Checksum(photo), "image/jpeg"), DateTimeOffset.UtcNow.AddMinutes(5));
         (await store.HeadAsync(Key(photo), Ct)).Should().BeNull("the first call creates the bucket");
 
         (await PreflightAsync(put.Url, "http://carriere-nord.localhost:5174")).Should().Be("http://carriere-nord.localhost:5174");

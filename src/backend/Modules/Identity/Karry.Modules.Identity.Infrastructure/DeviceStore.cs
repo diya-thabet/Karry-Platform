@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Karry.BuildingBlocks.Devices;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Application;
@@ -75,7 +76,7 @@ internal sealed class DeviceStore(IdentityDbContext db, ITenantContext tenantCon
             .Where(d => d.Id == id)
             .Select(d => new { d.SiteId, d.PublicKeyX, d.PublicKeyY, d.Status, d.Role })
             .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        return device is null ? null : new DeviceKey(deviceId, device.SiteId, device.PublicKeyX, device.PublicKeyY, device.Status == DeviceStatus.Revoked) { Role = device.Role };
+        return device is null ? null : new DeviceKey(deviceId, device.SiteId, new ECPoint { X = device.PublicKeyX, Y = device.PublicKeyY }, device.Status == DeviceStatus.Revoked) { Role = device.Role };
     }
 
     /// <summary>

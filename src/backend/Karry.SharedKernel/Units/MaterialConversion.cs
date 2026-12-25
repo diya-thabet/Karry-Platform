@@ -7,8 +7,13 @@ namespace Karry.SharedKernel.Units;
 /// product never in the bench has no bank density), and the moisture content as a mass fraction. The swell factor is
 /// not stored: it is <c>ρ_bank / ρ_loose − 1</c>, so a state change through mass always agrees with it.
 /// </summary>
-public sealed record MaterialDensities(decimal? Bank, decimal? Loose, decimal? Compacted, decimal Moisture)
+public sealed record MaterialDensities(decimal? Bank, decimal? Loose, decimal? Compacted)
 {
+    public required decimal Moisture { get; init; }
+
+    /// <summary>The same densities with the moisture of a measured sample; unchanged when none was measured.</summary>
+    public MaterialDensities WithMoisture(decimal? measured) => measured is { } moisture ? this with { Moisture = moisture } : this;
+
     public decimal? Of(MaterialState state) => state switch
     {
         MaterialState.Bank => Bank,
@@ -43,9 +48,9 @@ public static class MaterialConversion
 
     /// <summary>
     /// <paramref name="quantity"/> in <paramref name="unit"/> (and <paramref name="state"/> for m³). A different
-    /// moisture than the material's default can be given (a measured sample).
+    /// moisture than the material's default (a measured sample) is given with <see cref="MaterialDensities.WithMoisture"/>.
     /// </summary>
-    public static Result<Conversion> Convert(Quantity quantity, Unit unit, MaterialState? state, MaterialDensities densities, decimal? moisture = null)
+    public static Result<Conversion> Convert(Quantity quantity, Unit unit, MaterialState? state, MaterialDensities densities)
     {
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(densities);
@@ -59,12 +64,12 @@ public static class MaterialConversion
             return new Conversion(quantity.To(unit), []);
         }
 
-        if (!Physical(quantity.Unit.Dimension) || !Physical(unit.Dimension))
-        {
-            return NotConvertible;
-        }
+        return Physical(quantity.Unit.Dimension) && Physical(unit.Dimension) ? ThroughMass(quantity, unit, state, densities) : NotConvertible;
+    }
 
-        var converting = new Converting(quantity, densities, moisture ?? densities.Moisture);
+    private static Result<Conversion> ThroughMass(Quantity quantity, Unit unit, MaterialState? state, MaterialDensities densities)
+    {
+        var converting = new Converting(quantity, densities);
         var tonnes = Tonnes(converting);
         if (!tonnes.IsSuccess)
         {
@@ -81,8 +86,10 @@ public static class MaterialConversion
     }
 
     /// <summary>A conversion under way: what is converted, with which densities and moisture, and the factors used so far.</summary>
-    private sealed record Converting(Quantity Quantity, MaterialDensities Densities, decimal Moisture)
+    private sealed record Converting(Quantity Quantity, MaterialDensities Densities)
     {
+        public decimal Moisture => Densities.Moisture;
+
         public List<ConversionFactor> Factors { get; } = [];
     }
 

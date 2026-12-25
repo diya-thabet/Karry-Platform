@@ -82,40 +82,38 @@ public sealed class TenantCommandInterceptor(ITenantContext tenant) : DbCommandI
 
     private void Apply(DbCommand command)
     {
-        ArgumentNullException.ThrowIfNull(command);
-        if (tenant.Current is not { } current)
-        {
-            return;
-        }
-
-        if (command.Transaction is null)
-        {
-            command.CommandText = SetLocalStatement(current.Value) + command.CommandText;
-        }
-        else if (MarkPrepared(command.Transaction))
-        {
-            using var set = SetCommand(command, current.Value);
-            set.ExecuteNonQuery();
-        }
+        using var set = Prepare(command);
+        set?.ExecuteNonQuery();
     }
 
     private async Task ApplyAsync(DbCommand command, CancellationToken cancellationToken)
     {
+        await using var set = Prepare(command);
+        if (set is not null)
+        {
+            await set.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Prefixes a command that has no transaction; for the first command of a transaction, the statement to run before
+    /// it. Null when nothing is left to run.
+    /// </summary>
+    private DbCommand? Prepare(DbCommand command)
+    {
         ArgumentNullException.ThrowIfNull(command);
         if (tenant.Current is not { } current)
         {
-            return;
+            return null;
         }
 
         if (command.Transaction is null)
         {
             command.CommandText = SetLocalStatement(current.Value) + command.CommandText;
+            return null;
         }
-        else if (MarkPrepared(command.Transaction))
-        {
-            await using var set = SetCommand(command, current.Value);
-            await set.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
+
+        return MarkPrepared(command.Transaction) ? SetCommand(command, current.Value) : null;
     }
 
     /// <summary>A new transaction (possibly a recycled object) has no tenant yet.</summary>

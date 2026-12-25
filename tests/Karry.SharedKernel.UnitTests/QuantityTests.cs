@@ -20,7 +20,7 @@ public sealed class QuantityTests
     // 1 kg to 100,000 t with 3 decimals: a sample bag to a month of production.
     private static readonly Gen<decimal> Tonnes = Gen.Long[1, 100_000_000L].Select(kg => kg / 1000m);
 
-    private static MaterialDensities Uniform(decimal density, decimal moisture) => new(density, density, density, moisture);
+    private static MaterialDensities Uniform(decimal density, decimal moisture) => new(density, density, density) { Moisture = moisture };
 
     private static decimal Rounded(decimal value, int decimals) => decimal.Round(value, decimals, MidpointRounding.AwayFromZero);
 
@@ -28,7 +28,7 @@ public sealed class QuantityTests
     [Trait("GoldenExample", "GE-01")]
     public void GE01_invoice_volume_from_weighbridge_mass()
     {
-        var gravel = new MaterialDensities(Bank: null, Loose: 1.50m, Compacted: null, Moisture: 0.02m);
+        var gravel = new MaterialDensities(Bank: null, Loose: 1.50m, Compacted: null) { Moisture = 0.02m };
 
         var conversion = MaterialConversion.Convert(Quantity.Tonnes(28.40m), Unit.CubicMetre, MaterialState.Loose, gravel).Value;
 
@@ -43,7 +43,7 @@ public sealed class QuantityTests
     public void GE02_loose_to_bank_via_swell_factor()
     {
         // Blasted limestone, s = 0.60: any bank and loose densities with ρ_bank / ρ_loose = 1.60.
-        var limestone = new MaterialDensities(Bank: 2.56m, Loose: 1.60m, Compacted: null, Moisture: 0.03m);
+        var limestone = new MaterialDensities(Bank: 2.56m, Loose: 1.60m, Compacted: null) { Moisture = 0.03m };
         limestone.Swell.Should().Be(0.60m);
 
         var conversion = MaterialConversion.Convert(Quantity.CubicMetres(18.562m, MaterialState.Loose), Unit.CubicMetre, MaterialState.Bank, limestone).Value;
@@ -150,7 +150,7 @@ public sealed class QuantityTests
     [Fact]
     public void Conversions_without_a_meaning_or_a_density_are_refused()
     {
-        var gravel = new MaterialDensities(null, 1.50m, null, 0.02m);
+        var gravel = new MaterialDensities(null, 1.50m, null) { Moisture = 0.02m };
 
         MaterialConversion.Convert(new Quantity(100m, Unit.Litre), Unit.Tonne, null, gravel).Error.Should().Be(MaterialConversion.NotConvertible);
         MaterialConversion.Convert(new Quantity(8m, Unit.Hour), Unit.Day, null, gravel).Error.Should().Be(MaterialConversion.NotConvertible);
@@ -165,9 +165,9 @@ public sealed class QuantityTests
     [Fact]
     public void A_measured_moisture_replaces_the_default()
     {
-        var gravel = new MaterialDensities(null, 1.50m, null, 0.02m);
+        var gravel = new MaterialDensities(null, 1.50m, null) { Moisture = 0.02m };
 
-        var wet = MaterialConversion.Convert(Quantity.CubicMetres(10m, MaterialState.Loose), Unit.Tonne, null, gravel, moisture: 0.10m).Value;
+        var wet = MaterialConversion.Convert(Quantity.CubicMetres(10m, MaterialState.Loose), Unit.Tonne, null, gravel.WithMoisture(0.10m)).Value;
 
         wet.Result.Should().Be(Quantity.Tonnes(16.5m), "10 × 1.50 × 1.10");
         wet.Factors.Should().Contain(new ConversionFactor("moisture", 0.10m, "fraction"));
@@ -206,7 +206,7 @@ public sealed class QuantityTests
     {
         Gen.Select(Tonnes, Density, Density, Moisture).Sample((bankVolume, bank, loose, moisture) =>
         {
-            var material = new MaterialDensities(bank, loose, null, moisture);
+            var material = new MaterialDensities(bank, loose, null) { Moisture = moisture };
 
             var result = MaterialConversion.Convert(Quantity.CubicMetres(bankVolume, MaterialState.Bank), Unit.CubicMetre, MaterialState.Loose, material).Value.Result;
 

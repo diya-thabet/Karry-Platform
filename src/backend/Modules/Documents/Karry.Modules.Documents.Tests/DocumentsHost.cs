@@ -176,7 +176,7 @@ public sealed class Field : ISiteDirectory, IShiftEntriesOfShift, IReviewOutcome
 
     public Task<BlobHead?> HeadAsync(string key, CancellationToken cancellationToken) => Task.FromResult<BlobHead?>(null);
 
-    public PresignedPut PresignPut(string key, string sha256, string contentType, DateTimeOffset expiresAt) => throw new NotSupportedException();
+    public PresignedPut PresignPut(string key, UploadContent content, DateTimeOffset expiresAt) => throw new NotSupportedException();
 
     public Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken) =>
         Task.FromResult(Evidence.TryGetValue(key, out var bytes) ? new StoredObject(bytes, "image/png") : null);

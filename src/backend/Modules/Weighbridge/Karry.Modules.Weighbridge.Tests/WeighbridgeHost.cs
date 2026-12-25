@@ -139,7 +139,7 @@ public sealed class TestDevices : Karry.BuildingBlocks.Devices.IDeviceDirectory
     {
         ArgumentNullException.ThrowIfNull(desk);
         var (x, y) = desk.PublicKey;
-        keys[desk.Id] = new Karry.BuildingBlocks.Devices.DeviceKey(desk.Id, desk.Site, x, y, Revoked: false);
+        keys[desk.Id] = new Karry.BuildingBlocks.Devices.DeviceKey(desk.Id, desk.Site, new System.Security.Cryptography.ECPoint { X = x, Y = y }, Revoked: false);
     }
 
     public Task<Karry.BuildingBlocks.Devices.DeviceKey?> FindAsync(Guid deviceId, CancellationToken cancellationToken) =>

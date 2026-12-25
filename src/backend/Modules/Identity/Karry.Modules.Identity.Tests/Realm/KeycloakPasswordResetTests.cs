@@ -170,7 +170,7 @@ public sealed partial class KeycloakPasswordResetTests(KeycloakFixture keycloak)
     private async Task<string> NewUserAsync(bool privileged = false)
     {
         var username = $"u{Guid.NewGuid():N}"[..20];
-        await Server.CreateUserAsync(username, Password, realmRoles: privileged ? ["mfa-required"] : null, cancellationToken: Cancel);
+        await Server.CreateUserAsync(new TestUser(username, Password) { RealmRoles = privileged ? ["mfa-required"] : [] }, Cancel);
         return username;
     }
 

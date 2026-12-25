@@ -115,25 +115,25 @@ public sealed class TokenValidationTests : IAsyncLifetime
         (await CallAsync(token)).Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    public static TheoryData<string> Algorithms => ["none", "HS256", "RS512", "PS256"];
+    private static readonly Dictionary<string, Func<string>> Forged = new()
+    {
+        ["none"] = () => Unsigned(Token()),
+
+        // The classic confusion attack: HMAC with the public key's bytes as the secret.
+        ["HS256"] = () => SignedWith(new SymmetricSecurityKey(Rsa.ExportSubjectPublicKeyInfo()) { KeyId = Key.KeyId }, SecurityAlgorithms.HmacSha256),
+        ["RS512"] = () => SignedWith(Key, SecurityAlgorithms.RsaSha512),
+        ["PS256"] = () => SignedWith(Key, SecurityAlgorithms.RsaSsaPssSha256),
+    };
+
+    public static TheoryData<string> Algorithms => [.. Forged.Keys];
+
+    private static string SignedWith(SecurityKey key, string algorithm) => Token(d => d.SigningCredentials = new SigningCredentials(key, algorithm));
 
     /// <summary>Only RS256: an unsigned token, one signed with a secret, or with another algorithm of the same key.</summary>
     [Theory]
     [MemberData(nameof(Algorithms))]
-    public async Task Only_the_realms_signature_algorithm_is_accepted(string algorithm)
-    {
-        var token = algorithm switch
-        {
-            "none" => Unsigned(Token()),
-            // The classic confusion attack: HMAC with the public key's bytes as the secret.
-            "HS256" => Token(d => d.SigningCredentials = new SigningCredentials(
-                new SymmetricSecurityKey(Rsa.ExportSubjectPublicKeyInfo()) { KeyId = Key.KeyId }, SecurityAlgorithms.HmacSha256)),
-            "RS512" => Token(d => d.SigningCredentials = new SigningCredentials(Key, SecurityAlgorithms.RsaSha512)),
-            _ => Token(d => d.SigningCredentials = new SigningCredentials(Key, SecurityAlgorithms.RsaSsaPssSha256)),
-        };
-
-        (await CallAsync(token)).Should().Be(HttpStatusCode.Unauthorized, algorithm);
-    }
+    public async Task Only_the_realms_signature_algorithm_is_accepted(string algorithm) =>
+        (await CallAsync(Forged[algorithm]())).Should().Be(HttpStatusCode.Unauthorized, algorithm);
 
     [Fact]
     public async Task A_token_whose_claims_were_changed_after_signing_is_refused()

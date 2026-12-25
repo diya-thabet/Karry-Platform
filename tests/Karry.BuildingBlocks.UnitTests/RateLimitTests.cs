@@ -42,12 +42,12 @@ public sealed class RateLimitTests
 
         for (var i = 0; i < 3; i++)
         {
-            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", bearer: alice)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", new Caller { Bearer = alice })).StatusCode);
         }
 
-        using var refused = await host.GetAsync("/me", bearer: alice);
+        using var refused = await host.GetAsync("/me", new Caller { Bearer = alice });
         await AssertRateLimitedAsync(refused);
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", bearer: Person("bob", TenantA))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", new Caller { Bearer = Person("bob", TenantA) })).StatusCode);
     }
 
     [Fact]
@@ -57,17 +57,17 @@ public sealed class RateLimitTests
 
         for (var i = 0; i < 3; i++)
         {
-            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", bearer: Person("alice", TenantA))).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", new Caller { Bearer = Person("alice", TenantA) })).StatusCode);
         }
 
         for (var i = 0; i < 2; i++)
         {
-            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", bearer: Person("bob", TenantA))).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", new Caller { Bearer = Person("bob", TenantA) })).StatusCode);
         }
 
         // Bob is under his own limit, but company A has used its five.
-        await AssertRateLimitedAsync(await host.GetAsync("/me", bearer: Person("bob", TenantA)));
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", bearer: Person("carol", TenantB))).StatusCode);
+        await AssertRateLimitedAsync(await host.GetAsync("/me", new Caller { Bearer = Person("bob", TenantA) }));
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", new Caller { Bearer = Person("carol", TenantB) })).StatusCode);
     }
 
     [Fact]
@@ -79,11 +79,11 @@ public sealed class RateLimitTests
 
         for (var i = 0; i < 3; i++)
         {
-            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/device", device: flooding.Sign("GET", "/device"))).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/device", new Caller { Device = flooding.Sign("GET", "/device") })).StatusCode);
         }
 
-        await AssertRateLimitedAsync(await host.GetAsync("/device", device: flooding.Sign("GET", "/device")));
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/device", device: other.Sign("GET", "/device"))).StatusCode);
+        await AssertRateLimitedAsync(await host.GetAsync("/device", new Caller { Device = flooding.Sign("GET", "/device") }));
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/device", new Caller { Device = other.Sign("GET", "/device") })).StatusCode);
     }
 
     [Fact]
@@ -96,10 +96,10 @@ public sealed class RateLimitTests
 
         for (var i = 0; i < 5; i++)
         {
-            Assert.Equal(HttpStatusCode.Unauthorized, (await host.GetAsync("/device", device: forger.Sign("GET", "/device"))).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await host.GetAsync("/device", new Caller { Device = forger.Sign("GET", "/device") })).StatusCode);
         }
 
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/device", device: tablet.Sign("GET", "/device"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/device", new Caller { Device = tablet.Sign("GET", "/device") })).StatusCode);
     }
 
     [Fact]
@@ -109,14 +109,14 @@ public sealed class RateLimitTests
 
         for (var i = 0; i < 3; i++)
         {
-            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", address: "203.0.113.7")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", new Caller { Address = "203.0.113.7" })).StatusCode);
         }
 
-        await AssertRateLimitedAsync(await host.GetAsync("/public", address: "203.0.113.7"));
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", address: "198.51.100.20")).StatusCode);
+        await AssertRateLimitedAsync(await host.GetAsync("/public", new Caller { Address = "203.0.113.7" }));
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", new Caller { Address = "198.51.100.20" })).StatusCode);
 
         // A signed-in person behind the same address counts against their own limit, not the anonymous one.
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", address: "203.0.113.7", bearer: Person("alice", TenantA))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", new Caller { Address = "203.0.113.7", Bearer = Person("alice", TenantA) })).StatusCode);
     }
 
     [Fact]
@@ -126,12 +126,12 @@ public sealed class RateLimitTests
 
         for (var i = 0; i < 4; i++)
         {
-            Assert.Equal(HttpStatusCode.Unauthorized, (await host.GetAsync("/me", address: "203.0.113.9", bearer: "not-a-token")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await host.GetAsync("/me", new Caller { Address = "203.0.113.9", Bearer = "not-a-token" })).StatusCode);
         }
 
-        await AssertRateLimitedAsync(await host.GetAsync("/me", address: "203.0.113.9", bearer: "not-a-token"));
-        await AssertRateLimitedAsync(await host.GetAsync("/me", address: "203.0.113.9", bearer: Person("alice", TenantA)));
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", address: "198.51.100.20", bearer: Person("alice", TenantA))).StatusCode);
+        await AssertRateLimitedAsync(await host.GetAsync("/me", new Caller { Address = "203.0.113.9", Bearer = "not-a-token" }));
+        await AssertRateLimitedAsync(await host.GetAsync("/me", new Caller { Address = "203.0.113.9", Bearer = Person("alice", TenantA) }));
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/me", new Caller { Address = "198.51.100.20", Bearer = Person("alice", TenantA) })).StatusCode);
     }
 
     [Fact]
@@ -142,16 +142,16 @@ public sealed class RateLimitTests
         // Behind the load balancer (10.0.0.5), each caller counts against their own address.
         for (var i = 0; i < 2; i++)
         {
-            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", address: "10.0.0.5", forwardedFor: "203.0.113.7")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", new Caller { Address = "10.0.0.5", ForwardedFor = "203.0.113.7" })).StatusCode);
         }
 
-        await AssertRateLimitedAsync(await host.GetAsync("/public", address: "10.0.0.5", forwardedFor: "203.0.113.7"));
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", address: "10.0.0.5", forwardedFor: "198.51.100.20")).StatusCode);
+        await AssertRateLimitedAsync(await host.GetAsync("/public", new Caller { Address = "10.0.0.5", ForwardedFor = "203.0.113.7" }));
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", new Caller { Address = "10.0.0.5", ForwardedFor = "198.51.100.20" })).StatusCode);
 
         // A caller outside the known networks cannot escape its limit by inventing addresses.
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", address: "192.0.2.50", forwardedFor: "198.51.100.1")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", address: "192.0.2.50", forwardedFor: "198.51.100.2")).StatusCode);
-        await AssertRateLimitedAsync(await host.GetAsync("/public", address: "192.0.2.50", forwardedFor: "198.51.100.3"));
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", new Caller { Address = "192.0.2.50", ForwardedFor = "198.51.100.1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await host.GetAsync("/public", new Caller { Address = "192.0.2.50", ForwardedFor = "198.51.100.2" })).StatusCode);
+        await AssertRateLimitedAsync(await host.GetAsync("/public", new Caller { Address = "192.0.2.50", ForwardedFor = "198.51.100.3" }));
     }
 
     [Fact]
@@ -275,20 +275,21 @@ public sealed class RateLimitTests
             return tablet;
         }
 
-        public async Task<HttpResponseMessage> GetAsync(string path, string address = "192.0.2.1", string? bearer = null, string? device = null, string? forwardedFor = null)
+        public async Task<HttpResponseMessage> GetAsync(string path, Caller? from = null)
         {
+            var caller = from ?? new Caller();
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
-            request.Headers.Add(AddressHeader, address);
-            if (forwardedFor is not null)
+            request.Headers.Add(AddressHeader, caller.Address);
+            if (caller.ForwardedFor is { } forwardedFor)
             {
                 request.Headers.Add("X-Forwarded-For", forwardedFor);
             }
 
-            if (bearer is not null)
+            if (caller.Bearer is { } bearer)
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
             }
-            else if (device is not null)
+            else if (caller.Device is { } device)
             {
                 request.Headers.Authorization = new AuthenticationHeaderValue(DeviceAuthenticationHandler.SchemeName, device);
             }
@@ -301,6 +302,18 @@ public sealed class RateLimitTests
             client.Dispose();
             await app.DisposeAsync();
         }
+    }
+
+    /// <summary>Who calls, and from where.</summary>
+    private sealed record Caller
+    {
+        public string Address { get; init; } = "192.0.2.1";
+
+        public string? Bearer { get; init; }
+
+        public string? Device { get; init; }
+
+        public string? ForwardedFor { get; init; }
     }
 
     private sealed record HostTablet(Guid Id, Guid Tenant, ECDsa Key)
@@ -323,8 +336,7 @@ public sealed class RateLimitTests
 
         public void Add(HostTablet tablet)
         {
-            var point = tablet.Key.ExportParameters(false).Q;
-            keys[tablet.Id] = new DeviceKey(tablet.Id, Guid.CreateVersion7(), point.X!, point.Y!, Revoked: false);
+            keys[tablet.Id] = new DeviceKey(tablet.Id, Guid.CreateVersion7(), tablet.Key.ExportParameters(false).Q, Revoked: false);
         }
 
         public Task<DeviceKey?> FindAsync(Guid deviceId, CancellationToken cancellationToken) => Task.FromResult(keys.GetValueOrDefault(deviceId));

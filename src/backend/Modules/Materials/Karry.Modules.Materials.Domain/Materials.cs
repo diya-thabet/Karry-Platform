@@ -39,7 +39,7 @@ public sealed record DensityVersion(DateOnly EffectiveFrom, decimal? Bank, decim
 {
     /// <summary>Derived, so never serialized: its swell can have 28 digits (2.65 / 1.70 − 1), which the ledger refuses as a number.</summary>
     [JsonIgnore]
-    public MaterialDensities Densities => new(Bank, Loose, Compacted, Moisture);
+    public MaterialDensities Densities => new(Bank, Loose, Compacted) { Moisture = Moisture };
 }
 
 /// <summary>The material as stored in the ledger.</summary>

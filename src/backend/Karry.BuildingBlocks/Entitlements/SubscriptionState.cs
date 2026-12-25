@@ -81,24 +81,26 @@ public sealed class SubscriptionStateMiddleware(RequestDelegate next)
     public async Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var endpoint = context.GetEndpoint();
+        var refusal = context.GetEndpoint() is { } endpoint && endpoint.Metadata.GetMetadata<AllowWithoutTenant>() is null
+            ? await RefusalAsync(context, endpoint).ConfigureAwait(false)
+            : null;
+        await (refusal is null ? next(context) : refusal.ToProblem().ExecuteAsync(context)).ConfigureAwait(false);
+    }
+
+    /// <summary>Why the state of the company's subscription refuses the call; null when it does not.</summary>
+    private static async Task<Error?> RefusalAsync(HttpContext context, Endpoint endpoint)
+    {
         var services = context.RequestServices;
-        if (endpoint is null || endpoint.Metadata.GetMetadata<AllowWithoutTenant>() is not null
-            || services.GetService<ITenantContext>()?.Current is not { } tenant || services.GetService<IEntitlementResolver>() is not { } resolver)
+        if (services.GetService<ITenantContext>()?.Current is not { } tenant || services.GetService<IEntitlementResolver>() is not { } resolver)
         {
-            await next(context).ConfigureAwait(false);
-            return;
+            return null;
         }
 
         var status = (await resolver.ResolveAsync(tenant, context.RequestAborted).ConfigureAwait(false)).Status;
         var access = endpoint.Metadata.GetMetadata<SubscriptionAccessKind>()?.Access ?? SubscriptionAccess.Office;
-        if (SubscriptionRules.Refusal(status, access, SubscriptionRules.IsRead(context.Request.Method)) is { } code)
-        {
-            await Error.Forbidden(code, Message(code)).With("subscriptionStatus", status).ToProblem().ExecuteAsync(context).ConfigureAwait(false);
-            return;
-        }
-
-        await next(context).ConfigureAwait(false);
+        return SubscriptionRules.Refusal(status, access, SubscriptionRules.IsRead(context.Request.Method)) is { } code
+            ? Error.Forbidden(code, Message(code)).With("subscriptionStatus", status)
+            : null;
     }
 
     private static string Message(string code) => code switch

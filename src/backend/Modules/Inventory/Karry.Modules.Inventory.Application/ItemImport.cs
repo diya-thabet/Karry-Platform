@@ -38,15 +38,15 @@ public sealed class ItemImport(IStockItemStore store, ICallerAccess caller, IEnt
 
     public override IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("code", "Code", "Code", Required: true, Example: "FIL-01"),
-        new("name", "Name", "Nom", Required: true, Example: "Filtre à huile"),
-        new("category", "Category", "Catégorie", Required: true, List: "categories", Example: "filter"),
-        new("unit", "Unit", "Unité", Required: true, List: "units", Example: "pcs"),
-        new("tracking", "Followed by", "Suivi par", Required: false, List: "trackings", Example: "none"),
-        new("criticality", "Criticality", "Criticité", Required: false, List: "criticalities", Example: "B"),
-        new("partNumbers", "Part numbers (; between)", "Références (; entre)", Required: false),
-        new("packName", "Pack", "Conditionnement", Required: false, Example: "Carton"),
-        new("packQuantity", "Units in a pack", "Unités par conditionnement", Required: false, ImportColumnType.Number, Example: "12"),
+        new("code", "Code", "Code") { Required = true, Example = "FIL-01" },
+        new("name", "Name", "Nom") { Required = true, Example = "Filtre à huile" },
+        new("category", "Category", "Catégorie") { Required = true, List = "categories", Example = "filter" },
+        new("unit", "Unit", "Unité") { Required = true, List = "units", Example = "pcs" },
+        new("tracking", "Followed by", "Suivi par") { List = "trackings", Example = "none" },
+        new("criticality", "Criticality", "Criticité") { List = "criticalities", Example = "B" },
+        new("partNumbers", "Part numbers (; between)", "Références (; entre)"),
+        new("packName", "Pack", "Conditionnement") { Example = "Carton" },
+        new("packQuantity", "Units in a pack", "Unités par conditionnement") { Type = ImportColumnType.Number, Example = "12" },
     ];
 
     public override Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

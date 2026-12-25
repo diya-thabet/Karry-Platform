@@ -250,7 +250,7 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
         public HashSet<Guid> Revoked { get; } = [];
 
         public Task<DeviceKey?> FindAsync(Guid deviceId, CancellationToken cancellationToken) =>
-            Task.FromResult(Keys.TryGetValue(deviceId, out var key) ? new DeviceKey(deviceId, Guid.Empty, key.X, key.Y, Revoked.Contains(deviceId)) : null);
+            Task.FromResult(Keys.TryGetValue(deviceId, out var key) ? new DeviceKey(deviceId, Guid.Empty, new ECPoint { X = key.X, Y = key.Y }, Revoked.Contains(deviceId)) : null);
 
         public Task<bool> RememberAssertionAsync(Guid deviceId, string assertionId, DateTimeOffset expiresAt, CancellationToken cancellationToken) =>
             Task.FromResult(true);

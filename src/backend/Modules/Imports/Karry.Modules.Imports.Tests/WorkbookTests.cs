@@ -16,11 +16,11 @@ public sealed class WorkbookTests
 {
     private static readonly ImportColumn[] Columns =
     [
-        new("code", "Code", "Code", Required: true),
-        new("name", "Name", "Nom", Required: true),
-        new("hours", "Hours", "Heures", Required: false, ImportColumnType.Number),
-        new("acquiredOn", "Acquired on", "Date d'acquisition", Required: false, ImportColumnType.Date),
-        new("site", "Site", "Site", Required: false, List: "sites", Example: "CAR-NORD"),
+        new("code", "Code", "Code") { Required = true },
+        new("name", "Name", "Nom") { Required = true },
+        new("hours", "Hours", "Heures") { Type = ImportColumnType.Number },
+        new("acquiredOn", "Acquired on", "Date d'acquisition") { Type = ImportColumnType.Date },
+        new("site", "Site", "Site") { List = "sites", Example = "CAR-NORD" },
     ];
 
     private readonly WorkbookReader reader = new();

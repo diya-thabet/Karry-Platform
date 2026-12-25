@@ -245,7 +245,7 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
             return NoVersion(on);
         }
 
-        var conversion = MaterialConversion.Convert(target.Quantity, target.Unit, target.State, version.Densities, input.Moisture);
+        var conversion = MaterialConversion.Convert(target.Quantity, target.Unit, target.State, version.Densities.WithMoisture(input.Moisture));
         return conversion.IsSuccess ? new MaterialConversionResult(conversion.Value, version) : conversion.Error;
     }
 

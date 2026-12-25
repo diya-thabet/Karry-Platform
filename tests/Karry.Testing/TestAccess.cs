@@ -16,29 +16,26 @@ public static class TestAccess
 
     /// <summary>
     /// As above, except the token subjects in <paramref name="bySubject"/>, who hold their own default role, on the site
-    /// <paramref name="siteOf"/> gives them (read at each request, so a test can add a site it just created). A subject
-    /// in <paramref name="alsoTenantWide"/> also holds that second role across the company (two assignments).
+    /// <paramref name="siteOf"/> gives them.
     /// </summary>
     public static IServiceCollection TreatEveryoneAs(
-        this IServiceCollection services, string role, IReadOnlyDictionary<string, string> bySubject, IReadOnlyDictionary<string, Guid>? siteOf = null,
-        IReadOnlyDictionary<string, string>? alsoTenantWide = null)
+        this IServiceCollection services, string role, IReadOnlyDictionary<string, string> bySubject, IReadOnlyDictionary<string, Guid>? siteOf = null) =>
+        services.TreatEveryoneAs(new TestRoles(role) { BySubject = bySubject, SiteOf = siteOf ?? new Dictionary<string, Guid>() });
+
+    public static IServiceCollection TreatEveryoneAs(this IServiceCollection services, TestRoles roles)
     {
         services.RemoveAll<IAccessResolver>();
-        services.AddSingleton<IAccessResolver>(sp => new DefaultRoleResolver(
-            sp.GetRequiredService<AuthorizationCatalog>(), role, bySubject, siteOf ?? new Dictionary<string, Guid>(),
-            alsoTenantWide ?? new Dictionary<string, string>()));
+        services.AddSingleton<IAccessResolver>(sp => new DefaultRoleResolver(sp.GetRequiredService<AuthorizationCatalog>(), roles));
         return services;
     }
 
-    private sealed class DefaultRoleResolver(
-        AuthorizationCatalog catalog, string role, IReadOnlyDictionary<string, string> bySubject, IReadOnlyDictionary<string, Guid> siteOf,
-        IReadOnlyDictionary<string, string> alsoTenantWide) : IAccessResolver
+    private sealed class DefaultRoleResolver(AuthorizationCatalog catalog, TestRoles roles) : IAccessResolver
     {
         public ValueTask<IReadOnlyList<AccessAssignment>> AssignmentsAsync(TenantId tenant, string subject, CancellationToken cancellationToken)
         {
-            var held = bySubject.GetValueOrDefault(subject, role);
-            List<AccessAssignment> assignments = [Assignment(held, siteOf.TryGetValue(subject, out var site) ? site : null)];
-            if (alsoTenantWide.TryGetValue(subject, out var second))
+            var held = roles.BySubject.GetValueOrDefault(subject, roles.Everyone);
+            List<AccessAssignment> assignments = [Assignment(held, roles.SiteOf.TryGetValue(subject, out var site) ? site : null)];
+            if (roles.AlsoTenantWide.TryGetValue(subject, out var second))
             {
                 assignments.Add(Assignment(second, null));
             }

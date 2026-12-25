@@ -284,7 +284,7 @@ public static class TicketRules
             return DensityMissing;
         }
 
-        var densities = new MaterialDensities(null, density.LooseTonnesPerCubicMetre, null, density.Moisture);
+        var densities = new MaterialDensities(null, density.LooseTonnesPerCubicMetre, null) { Moisture = density.Moisture };
         var converted = MaterialConversion.Convert(new Quantity(netKg, Unit.Kilogram), Unit.CubicMetre, MaterialState.Loose, densities);
         // Rounded as the ticket prints it (to the litre), and priced as printed: quantity × price reproduces the amount.
         return converted.IsSuccess ? decimal.Round(converted.Value.Result.Value, 3, MidpointRounding.AwayFromZero) : converted.Error;

@@ -18,7 +18,7 @@ internal sealed class DemoEvidence : IEvidenceStore
 
     public Task<BlobHead?> HeadAsync(string key, CancellationToken cancellationToken) => Task.FromResult(heads.GetValueOrDefault(key));
 
-    public PresignedPut PresignPut(string key, string sha256, string contentType, DateTimeOffset expiresAt) =>
+    public PresignedPut PresignPut(string key, UploadContent content, DateTimeOffset expiresAt) =>
         throw new NotSupportedException("The demo generator uploads no photo.");
 
     public Task<StoredObject?> GetAsync(string key, CancellationToken cancellationToken) => Task.FromResult<StoredObject?>(null);

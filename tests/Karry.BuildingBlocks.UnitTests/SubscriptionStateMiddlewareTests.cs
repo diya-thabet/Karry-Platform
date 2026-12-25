@@ -173,7 +173,7 @@ public sealed class SubscriptionStateMiddlewareTests : IAsyncLifetime
     private sealed class Resolver(Func<string> status) : IEntitlementResolver
     {
         public ValueTask<TenantEntitlements> ResolveAsync(TenantId tenant, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(new TenantEntitlements("professional", 1, status(), null, new HashSet<string>(), new Dictionary<string, int>(), 1, 0));
+            ValueTask.FromResult(new TenantEntitlements { PlanCode = "professional", PlanVersion = 1, Status = status(), Sites = 1 });
     }
 
     private sealed class NoAssignments : IAccessResolver

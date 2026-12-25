@@ -35,14 +35,14 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
-        new("code", "Code", "Code", Required: true, Example: "G-8/16"),
-        new("name", "Name", "Nom", Required: true, Example: "Gravier 8/16"),
-        new("kind", "Kind", "Nature", Required: true, List: "kinds", Example: "product"),
-        new("bank", "Bank density (t/m³)", "Densité en place (t/m³)", Required: false, ImportColumnType.Number, Example: "2.65"),
-        new("loose", "Loose density (t/m³)", "Densité foisonnée (t/m³)", Required: false, ImportColumnType.Number, Example: "1.6"),
-        new("compacted", "Compacted density (t/m³)", "Densité compactée (t/m³)", Required: false, ImportColumnType.Number),
-        new("moisture", "Moisture (fraction)", "Humidité (fraction)", Required: false, ImportColumnType.Number, Example: "0.03"),
-        new("effectiveFrom", "Densities from", "Densités à partir du", Required: false, ImportColumnType.Date),
+        new("code", "Code", "Code") { Required = true, Example = "G-8/16" },
+        new("name", "Name", "Nom") { Required = true, Example = "Gravier 8/16" },
+        new("kind", "Kind", "Nature") { Required = true, List = "kinds", Example = "product" },
+        new("bank", "Bank density (t/m³)", "Densité en place (t/m³)") { Type = ImportColumnType.Number, Example = "2.65" },
+        new("loose", "Loose density (t/m³)", "Densité foisonnée (t/m³)") { Type = ImportColumnType.Number, Example = "1.6" },
+        new("compacted", "Compacted density (t/m³)", "Densité compactée (t/m³)") { Type = ImportColumnType.Number },
+        new("moisture", "Moisture (fraction)", "Humidité (fraction)") { Type = ImportColumnType.Number, Example = "0.03" },
+        new("effectiveFrom", "Densities from", "Densités à partir du") { Type = ImportColumnType.Date },
     ];
 
     public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> ListsAsync(CancellationToken cancellationToken) =>

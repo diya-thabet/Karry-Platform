@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Karry.SharedKernel.Results;
 using Microsoft.AspNetCore.Http;
 
@@ -26,14 +27,16 @@ public static class ProblemTypes
 
     public static Uri For(string code) => new(BaseUri + code);
 
-    public static int StatusFor(ErrorKind kind) => kind switch
+    private static readonly FrozenDictionary<ErrorKind, int> Statuses = new Dictionary<ErrorKind, int>
     {
-        ErrorKind.Validation => StatusCodes.Status400BadRequest,
-        ErrorKind.Forbidden => StatusCodes.Status403Forbidden,
-        ErrorKind.NotFound => StatusCodes.Status404NotFound,
-        ErrorKind.Conflict => StatusCodes.Status409Conflict,
-        ErrorKind.BusinessRule => StatusCodes.Status422UnprocessableEntity,
-        ErrorKind.Unauthorized => StatusCodes.Status401Unauthorized,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unmapped error kind."),
-    };
+        [ErrorKind.Validation] = StatusCodes.Status400BadRequest,
+        [ErrorKind.Forbidden] = StatusCodes.Status403Forbidden,
+        [ErrorKind.NotFound] = StatusCodes.Status404NotFound,
+        [ErrorKind.Conflict] = StatusCodes.Status409Conflict,
+        [ErrorKind.BusinessRule] = StatusCodes.Status422UnprocessableEntity,
+        [ErrorKind.Unauthorized] = StatusCodes.Status401Unauthorized,
+    }.ToFrozenDictionary();
+
+    public static int StatusFor(ErrorKind kind) =>
+        Statuses.TryGetValue(kind, out var status) ? status : throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unmapped error kind.");
 }

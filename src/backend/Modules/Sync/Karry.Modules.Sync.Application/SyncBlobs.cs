@@ -148,7 +148,7 @@ public sealed class SyncBlobs(IEvidenceStore store, EvidenceStoreOptions options
             return new BlobUpload(true, key, null, null, null);
         }
 
-        var put = store.PresignPut(key, sha256, blob.ContentType!, clock.GetUtcNow() + options.UploadValidFor);
+        var put = store.PresignPut(key, new UploadContent(sha256, blob.ContentType!), clock.GetUtcNow() + options.UploadValidFor);
         metrics.Count(SyncBlobMetrics.Presigned);
         return new BlobUpload(false, key, put.Url, put.Headers, put.ExpiresAt);
     }

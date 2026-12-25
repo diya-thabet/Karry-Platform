@@ -21,8 +21,12 @@ namespace Karry.BuildingBlocks.Devices;
 /// What the API knows of an enrolled device: its site, its public key (P-256 point), whether it is revoked, and its
 /// role (<see cref="DeviceRoles"/>).
 /// </summary>
-public sealed record DeviceKey(Guid DeviceId, Guid SiteId, byte[] X, byte[] Y, bool Revoked)
+public sealed record DeviceKey(Guid DeviceId, Guid SiteId, ECPoint Point, bool Revoked)
 {
+    public byte[] X => Point.X!;
+
+    public byte[] Y => Point.Y!;
+
     public string Role { get; init; } = DeviceRoles.Field;
 }
 

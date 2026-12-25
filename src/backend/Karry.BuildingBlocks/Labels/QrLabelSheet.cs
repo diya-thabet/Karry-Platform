@@ -64,11 +64,11 @@ public static class QrLabelSheet
         DrawCode(page, Matrix(face.QrText), left, top);
         var textX = PdfWriter.Mm(left + Padding + QrSize + 1);
         var textTop = PdfWriter.PageHeight - PdfWriter.Mm(top + Padding);
-        page.Text(textX, textTop - 14, 13, face.Title, bold: true);
-        page.Text(textX, textTop - 28, 8, face.Line.Length > LineLength ? $"{face.Line[..(LineLength - 3)]}..." : face.Line);
+        page.Text(new PdfPoint(textX, textTop - 14), new PdfFont(13, Bold: true), face.Title);
+        page.Text(new PdfPoint(textX, textTop - 28), new PdfFont(8), face.Line.Length > LineLength ? $"{face.Line[..(LineLength - 3)]}..." : face.Line);
         if (face.Detail is { } detail)
         {
-            page.Text(textX, textTop - 40, 8, detail);
+            page.Text(new PdfPoint(textX, textTop - 40), new PdfFont(8), detail);
         }
     }
 
@@ -93,7 +93,7 @@ public static class QrLabelSheet
                     col++;
                 }
 
-                page.Fill(x0 + (start * module), y0 - ((row + 1) * module), (col - start + 1) * module, module);
+                page.Fill(new PdfPoint(x0 + (start * module), y0 - ((row + 1) * module)), new PdfSize((col - start + 1) * module, module));
             }
         }
     }
