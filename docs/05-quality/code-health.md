@@ -95,6 +95,7 @@ limits or exclusions. A file that would get worse at 10 is listed below with the
 | 2, Identity (its test files follow) | One handler per file; the "may this administrator manage this user" check is written once (`ManagedUsers`); the Keycloak adapter is a connection (`KeycloakAdminApi`), the accounts, the app addresses, the sign-in events and the demo operators; roles, support sessions, invitations and sign-in failures are created from records (`RoleDraft`, `NewRole`, `SupportOperator`, `ReportedFailure`) |
 | 3, Assets (its test files follow) | The rules, labels and photos have their own files; meter events with their photos are `MeterEventOperations`, apart from `MeterOperations`, and both find the meter through `CallersMeters`; moving an asset, its photo and its fuel tank go through one "change unless disposed" method; one method per table in `AssetsDbContext` |
 | 4, Tenancy with its tests | `TenantSettingsRules` makes valid settings, apart from `TenantSettings` (kept in the ledger; a test pins its stored form); the settings endpoints are `SettingsEndpoints`, under the same API tag; the demo seed is the companies, their users and the operators. Tests call the API with one shared `ApiCall` (Karry.Testing) instead of a `SendAsync` in each suite: the other suites move to it with their module |
+| 5, Organization with its tests | Site and shift rules, the shift calendar and the stored shifts have their own files; what an API body or a stored type checks is apart from the type, so `SiteInput` and `ShiftDefinition` stay the same JSON and are no longer exceptions; archiving and restoring a site, and removing a pattern or a day off, are each written once; one method per table in `OrganizationDbContext`; the API suites share `OrganizationCalls` |
 
 Left from batch 1: `JsonCanonicalizer` and the ledger writer (with the signatures), the shared `Error` type (a code and a
 message are text by nature), and test files whose only finding is the share of plain values. `RequestLimitTests` has a race
@@ -125,11 +126,7 @@ of its own (the server closes an oversized upload while the client still sends):
 
 KPIs of 2 Dec (job 8695209, before step 23): average 9.63, hotspot health 9.73, worst file 8.14.
 
-Known exceptions after step 31 (each a finding of the "excess arguments" kind, accepted):
-
-- `SiteInput`: an API body whose eight values are constructor parameters. A client may leave any out today (it reads as
-  null); `required` properties would turn that into a 400, and grouping them would change the OpenAPI contract.
-- `ShiftDefinition`: stored as JSON in each pattern version and built everywhere in the calendar tests and vectors.
+The two exceptions accepted at step 31 (`SiteInput`, `ShiftDefinition`) were resolved in batch 5 of §4.
 
 Endpoint handlers: what the host gives (services, `HttpRequest`/`HttpResponse`/`HttpContext`, the cancellation) goes into
 one `[AsParameters]` record and never reaches the OpenAPI document; query parameters moved into a record keep their names
