@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,35 +23,47 @@ def target(expr: str, legend: str, ref: str = "A") -> dict:
     return {"datasource": PROM, "expr": expr, "legendFormat": legend, "refId": ref}
 
 
-def panel(pid: int, title: str, description: str, targets: list[dict], unit: str, x: int, y: int,
-          w: int = 12, h: int = 8, thresholds: list[tuple[float, str]] | None = None) -> dict:
-    steps = [{"color": "green", "value": None}] + [{"color": c, "value": v} for v, c in (thresholds or [])]
-    return {
-        "id": pid,
-        "type": "timeseries",
-        "title": title,
-        "description": description,
-        "datasource": PROM,
-        "gridPos": {"x": x, "y": y, "w": w, "h": h},
-        "targets": targets,
-        "fieldConfig": {
-            "defaults": {
-                "unit": unit,
-                "thresholds": {"mode": "absolute", "steps": steps},
-                "custom": {"thresholdsStyle": {"mode": "line" if thresholds else "off"}},
+@dataclass(frozen=True)
+class Panel:
+    """A graph: what it shows, and where it stands on the grid (24 columns)."""
+    pid: int
+    title: str
+    description: str
+    targets: list[dict]
+    unit: str
+    x: int
+    y: int
+    w: int = 12
+    h: int = 8
+    thresholds: list[tuple[float, str]] | None = None
+
+    def json(self) -> dict:
+        steps = [{"color": "green", "value": None}] + [{"color": c, "value": v} for v, c in (self.thresholds or [])]
+        return {
+            "id": self.pid,
+            "type": "timeseries",
+            "title": self.title,
+            "description": self.description,
+            "datasource": PROM,
+            "gridPos": {"x": self.x, "y": self.y, "w": self.w, "h": self.h},
+            "targets": self.targets,
+            "fieldConfig": {
+                "defaults": {
+                    "unit": self.unit,
+                    "thresholds": {"mode": "absolute", "steps": steps},
+                    "custom": {"thresholdsStyle": {"mode": "line" if self.thresholds else "off"}},
+                },
+                "overrides": [],
             },
-            "overrides": [],
-        },
-        "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]},
-                    "tooltip": {"mode": "multi"}},
-    }
+            "options": {"legend": {"displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"]},
+                        "tooltip": {"mode": "multi"}},
+        }
 
 
-def dashboard(uid: str, title: str, description: str, panels: list[dict], templating: list[dict]) -> dict:
+def dashboard(named: dict[str, str], panels: list[Panel], templating: list[dict]) -> dict:
+    """A dashboard; `named` is its uid, title and description."""
     return {
-        "uid": uid,
-        "title": title,
-        "description": description,
+        **named,
         "tags": ["karry"],
         "editable": False,
         "schemaVersion": 41,
@@ -58,7 +71,7 @@ def dashboard(uid: str, title: str, description: str, panels: list[dict], templa
         "refresh": "30s",
         "timezone": "utc",
         "templating": {"list": templating},
-        "panels": panels,
+        "panels": [panel.json() for panel in panels],
     }
 
 
@@ -81,19 +94,19 @@ def api_red() -> dict:
     errors = f'rate(http_server_request_duration_seconds_count{{{API}, http_response_status_code=~"5.."}}[$__rate_interval])'
     buckets = f"rate(http_server_request_duration_seconds_bucket{{{API}}}[$__rate_interval])"
     return dashboard(
-        "karry-api-red", "Karry · API (RED per module)",
-        "Rate, errors and duration of karry-api per module (health probes excluded). Alerts: KarryApiErrorRateHigh, KarryApiLatencyP95High.",
+        {"uid": "karry-api-red", "title": "Karry · API (RED per module)",
+         "description": "Rate, errors and duration of karry-api per module (health probes excluded). Alerts: KarryApiErrorRateHigh, KarryApiLatencyP95High."},
         [
-            panel(1, "Request rate by module", "Requests per second.", [target(f"sum by (module) ({rate})", "{{module}}")], "reqps", 0, 0),
-            panel(2, "Error ratio (5xx) by module", "Share of responses with a 5xx status. Alert above 2 % for 5 min.",
+            Panel(1, "Request rate by module", "Requests per second.", [target(f"sum by (module) ({rate})", "{{module}}")], "reqps", 0, 0),
+            Panel(2, "Error ratio (5xx) by module", "Share of responses with a 5xx status. Alert above 2 % for 5 min.",
                   [target(f"sum by (module) ({errors}) / sum by (module) ({rate})", "{{module}}")], "percentunit", 12, 0,
                   thresholds=[(0.02, "red")]),
-            panel(3, "p95 latency by module", "95th percentile of request duration. Alert above 1 s for 10 min.",
+            Panel(3, "p95 latency by module", "95th percentile of request duration. Alert above 1 s for 10 min.",
                   [target(f"histogram_quantile(0.95, sum by (le, module) ({buckets}))", "{{module}}")], "s", 0, 8,
                   thresholds=[(1, "red")]),
-            panel(4, "p95 latency by route (top 10)", "Slowest route templates.",
+            Panel(4, "p95 latency by route (top 10)", "Slowest route templates.",
                   [target(f"topk(10, histogram_quantile(0.95, sum by (le, http_route) ({buckets})))", "{{http_route}}")], "s", 12, 8),
-            panel(5, "Responses by status code", "Requests per second by HTTP status.",
+            Panel(5, "Responses by status code", "Requests per second by HTTP status.",
                   [target(f"sum by (http_response_status_code) ({rate})", "{{http_response_status_code}}")], "reqps", 0, 16, w=24),
         ],
         [MODULE_VARIABLE],
@@ -102,26 +115,26 @@ def api_red() -> dict:
 
 def platform() -> dict:
     return dashboard(
-        "karry-platform", "Karry · Platform (database pool, outbox, runtime)",
-        "PostgreSQL connection pool (Npgsql), outbox job lag, ledger anchoring and .NET runtime of karry-api and karry-workers. Alerts: KarryOutboxLagHigh, KarryLedgerAnchoringStale.",
+        {"uid": "karry-platform", "title": "Karry · Platform (database pool, outbox, runtime)",
+         "description": "PostgreSQL connection pool (Npgsql), outbox job lag, ledger anchoring and .NET runtime of karry-api and karry-workers. Alerts: KarryOutboxLagHigh, KarryLedgerAnchoringStale."},
         [
-            panel(1, "DB connections by state", "Npgsql pool: connections in use and idle, against the pool maximum.",
+            Panel(1, "DB connections by state", "Npgsql pool: connections in use and idle, against the pool maximum.",
                   [target("sum by (service_name, db_client_connection_state) (db_client_connection_count)", "{{service_name}} {{db_client_connection_state}}"),
                    target("sum by (service_name) (db_client_connection_max)", "{{service_name}} max", "B")], "short", 0, 0),
-            panel(2, "DB command p95 duration", "95th percentile of database operations.",
+            Panel(2, "DB command p95 duration", "95th percentile of database operations.",
                   [target("histogram_quantile(0.95, sum by (le, service_name) (rate(db_client_operation_duration_seconds_bucket[$__rate_interval])))", "{{service_name}}")],
                   "s", 12, 0),
-            panel(3, "Outbox lag (oldest pending message)", "Age of the oldest event not yet delivered to its subscribers. Alert above 5 min.",
+            Panel(3, "Outbox lag (oldest pending message)", "Age of the oldest event not yet delivered to its subscribers. Alert above 5 min.",
                   [target("max by (module) (karry_outbox_oldest_pending_age_seconds)", "{{module}}")], "s", 0, 8,
                   thresholds=[(300, "red")]),
-            panel(4, "Outbox messages by outcome", "Messages per second: processed, retried, dead_lettered.",
+            Panel(4, "Outbox messages by outcome", "Messages per second: processed, retried, dead_lettered.",
                   [target("sum by (module, outcome) (rate(karry_outbox_messages_total[$__rate_interval]))", "{{module}} {{outcome}}")], "short", 12, 8),
-            panel(5, "Process CPU", "CPU cores used by each host.",
+            Panel(5, "Process CPU", "CPU cores used by each host.",
                   [target("sum by (service_name) (rate(dotnet_process_cpu_time_seconds_total[$__rate_interval]))", "{{service_name}}")], "short", 0, 16),
-            panel(7, "Ledger anchoring: hours since last full success", "WORM anchoring of chain heads (hourly). Alert above 2 h.",
+            Panel(7, "Ledger anchoring: hours since last full success", "WORM anchoring of chain heads (hourly). Alert above 2 h.",
                   [target("(time() - max by (service_name) (karry_ledger_anchor_last_success_seconds)) / 3600", "{{service_name}}")], "h", 0, 24, w=24,
                   thresholds=[(2, "red")]),
-            panel(6, "Working set and GC heap", "Process memory and managed heap after the last collection.",
+            Panel(6, "Working set and GC heap", "Process memory and managed heap after the last collection.",
                   [target("sum by (service_name) (dotnet_process_memory_working_set_bytes)", "{{service_name}} working set"),
                    target("sum by (service_name) (dotnet_gc_last_collection_heap_size_bytes)", "{{service_name}} GC heap", "B")], "bytes", 12, 16),
         ],

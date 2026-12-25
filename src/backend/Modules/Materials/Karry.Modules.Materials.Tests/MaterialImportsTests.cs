@@ -37,7 +37,7 @@ public sealed class MaterialImportsTests(MaterialsHost host) : IClassFixture<Mat
 
         var job = await Imports.ImportAsync(tenant, "materials", Workbook(rows), Ct);
 
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Should().BeEquivalentTo([
+        (await Imports.IssuesAsync(job, "error", Ct)).Should().BeEquivalentTo([
             (3, "C3", "materials.kind_invalid"),
             (4, "E4", "materials.density_invalid"),
             (5, "D5", "materials.density_required"),
@@ -46,8 +46,8 @@ public sealed class MaterialImportsTests(MaterialsHost host) : IClassFixture<Mat
             (8, "E8", "materials.swell_invalid"),
             (9, "A9", "materials.code_invalid"),
         ]);
-        (await Imports.PreviewAsync(tenant, job, Ct)).Should().ContainSingle().Which.Should().Be(("G-8/16", "create"));
-        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Imports.PreviewAsync(job, Ct)).Should().ContainSingle().Which.Should().Be(("G-8/16", "create"));
+        (await Imports.RequestCommitAsync(job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await host.ScalarAsync<long>($"SELECT count(*) FROM materials.materials WHERE tenant_id = '{tenant}'")).Should().Be(0);
 
         var done = await Imports.ImportAndCommitAsync(tenant, "materials", Workbook(GravelRow("G-8/16"), GravelRow("ROC") with { Kind = "Raw-Rock", Loose = null }), Ct);
@@ -65,13 +65,13 @@ public sealed class MaterialImportsTests(MaterialsHost host) : IClassFixture<Mat
         MaterialCells[] rows = [GravelRow("G-8/16"), GravelRow("G-0/4")];
         await Imports.ImportAndCommitAsync(tenant, "materials", Workbook(rows), Ct);
 
-        var again = await Imports.CommitAsync(tenant, await Imports.ImportAsync(tenant, "materials", Workbook(rows), Ct), Ct);
+        var again = await Imports.CommitAsync(await Imports.ImportAsync(tenant, "materials", Workbook(rows), Ct), Ct);
         (again.GetProperty("created").GetInt32(), again.GetProperty("unchanged").GetInt32()).Should().Be((0, 2), "TC-P1-ORG-002");
         var withoutDensities = await Imports.ImportAsync(tenant, "materials", Workbook(rows[0] with { Bank = null, Loose = null, Moisture = null }), Ct);
-        (await Imports.PreviewAsync(tenant, withoutDensities, Ct)).Should().Equal(("G-8/16", "unchanged"));
+        (await Imports.PreviewAsync(withoutDensities, Ct)).Should().Equal(("G-8/16", "unchanged"));
 
         var today = await Imports.ImportAsync(tenant, "materials", Workbook(rows[0] with { Loose = "1.65" }), Ct);
-        (await Imports.IssuesAsync(tenant, today, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "H2", "materials.date_in_past"));
+        (await Imports.IssuesAsync(today, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "H2", "materials.date_in_past"));
 
         var from = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var changed = await Imports.ImportAndCommitAsync(tenant, "materials", Workbook(rows[0] with { Name = "Gravier 8/16 lavé", Loose = "1.65", From = from }, rows[1]), Ct);
@@ -82,7 +82,7 @@ public sealed class MaterialImportsTests(MaterialsHost host) : IClassFixture<Mat
 
         (await host.SendAsync(ApiCall.Post($"/api/v1/materials/{material.GetProperty("id").GetGuid()}/archive") with { Token = TestTokens.ForTenant(tenant, "admin-1") })).IsSuccessStatusCode.Should().BeTrue();
         var archived = await Imports.ImportAsync(tenant, "materials", Workbook(rows), Ct);
-        (await Imports.IssuesAsync(tenant, archived, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "A2", "materials.material_archived"));
+        (await Imports.IssuesAsync(archived, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "A2", "materials.material_archived"));
     }
 
     /// <summary>The company's material with the code, an archived one too.</summary>

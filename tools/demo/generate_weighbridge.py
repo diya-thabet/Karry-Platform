@@ -118,7 +118,7 @@ class _WeighSite:
 
     def issue(self, sale: _Sale, passes: _Passes) -> dict:
         self.number += 1
-        item = ticket(self.g, self.site_id, self.number, sale, passes)
+        item = ticket(self.g, {"site_id": self.site_id, "number": self.number}, sale, passes)
         self.data["tickets"].append(item)
         return item
 
@@ -194,23 +194,36 @@ class _WeighSite:
         self.seeded("blocked_customer", victim)
 
 
-def generate(*, seed: int = 1, sites: int = 1, trucks: int = 20, days: int = 5, start: date = date(2026, 11, 2)) -> dict:
-    g = Generator(seed)
-    data: dict = {"seed": seed, "start": start.isoformat(), "days": days, "sites": [], "haulers": [], "trucks": [], "customers": [],
+@dataclass(frozen=True)
+class WeighPlan:
+    """What to generate: the arguments of `generate`."""
+    seed: int = 1
+    sites: int = 1
+    trucks: int = 20
+    days: int = 5
+    start: date = date(2026, 11, 2)
+
+
+def generate(**options) -> dict:
+    """The data of a WeighPlan, whose fields are the options."""
+    plan = WeighPlan(**options)
+    g = Generator(plan.seed)
+    data: dict = {"seed": plan.seed, "start": plan.start.isoformat(), "days": plan.days, "sites": [], "haulers": [], "trucks": [], "customers": [],
                   "products": [], "tickets": [], "reversals": [], "seeded": []}
     data["haulers"] = [{"id": g.id(), "name": name} for name in ("Transports Demo A", "Demo Haulage", "Camions du Nord", "Logistique Sud")]
-    for site_index in range(sites):
-        site = _WeighSite(g, data, site_index, trucks)
-        for offset in range(days):
-            site.day(start + timedelta(days=offset))
-        site.seed(start + timedelta(days=days - 1))
+    for site_index in range(plan.sites):
+        site = _WeighSite(g, data, site_index, plan.trucks)
+        for offset in range(plan.days):
+            site.day(plan.start + timedelta(days=offset))
+        site.seed(plan.start + timedelta(days=plan.days - 1))
 
     data["golden"] = rules(data)
     return data
 
 
-def ticket(g: Generator, site_id: str, number: int, sale: _Sale, passes: _Passes) -> dict:
-    item = {"id": g.id(), "site_id": site_id, "number": number, "direction": "outbound", "truck_id": sale.truck["id"],
+def ticket(g: Generator, place: dict, sale: _Sale, passes: _Passes) -> dict:
+    """A ticket; `place` is its site and its number there."""
+    item = {"id": g.id(), **place, "direction": "outbound", "truck_id": sale.truck["id"],
             "driver": f"Driver {g.rng.randint(1, 60):02d}", "customer_id": sale.customer["id"], "product_id": sale.product["id"],
             "first_pass": {"at": passes.first_at.isoformat(timespec="seconds"), "weight_kg": passes.first_kg, "source": "MANUAL",
                            "photo": g.sha256()},

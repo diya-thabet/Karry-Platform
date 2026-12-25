@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -77,6 +78,21 @@ public static class ApiCalls
         ArgumentNullException.ThrowIfNull(call);
         using var request = call.ToRequest();
         return await client.SendAsync(request, cancellationToken);
+    }
+
+    /// <summary>The answer's JSON; another status than expected fails the test with what the server said.</summary>
+    public static async Task<JsonElement> ReadAsync(this HttpClient client, ApiCall call, HttpStatusCode expected, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        using var response = await client.SendAsync(call, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode != expected)
+        {
+            throw new InvalidOperationException(
+                $"{call.Method} {call.Path}: expected {(int)expected}, got {(int)response.StatusCode} " +
+                await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        return await response.JsonAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public static async Task<JsonElement> JsonAsync(this HttpResponseMessage response, CancellationToken cancellationToken)

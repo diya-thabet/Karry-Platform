@@ -108,26 +108,32 @@ class GroundTruth(unittest.TestCase):
         self.assertEqual(kinds, {"overconsumption", "refuel_without_usage", "frequent_small_refuels", "over_capacity",
                                  "tank_variance", "delivery_variance"})
 
-        allowed = {item for entry in seeded for item in entry.get("dispense_ids", [])}
-        heavy = next(entry for entry in seeded if entry["kind"] == "overconsumption")
-        anomalies = [interval for interval in golden["intervals"] if interval["anomaly"]]
-        stray = [interval for interval in anomalies if interval["dispense_id"] not in allowed and interval["asset_id"] != heavy["asset_id"]]
-        self.assertEqual(stray, [], f"seed {seed}: anomalies nobody seeded")
-        heavy_hits = [interval for interval in anomalies if interval["asset_id"] == heavy["asset_id"]]
-        self.assertTrue(heavy_hits, f"seed {seed}: the 25 % overconsumption was not detected (TC-P3-FUEL-005)")
-        self.assertTrue(all(interval["at_or_after"] for interval in self.after(data, heavy_hits, heavy["from_day"])),
-                        f"seed {seed}: the over-consuming machine flagged before it started")
-
-        seeded_days = {(entry["storage_id"], entry["day"]) for entry in seeded if entry["kind"] in ("tank_variance", "delivery_variance")}
-        flagged_days = {(day["storage_id"], day["day"]) for day in golden["days"] if day["flag"]}
-        self.assertEqual(flagged_days, seeded_days, f"seed {seed}: tank reconciliation flags")
-        self.assertEqual(sum(1 for item in golden["deliveries"] if item["flag"]), 1, f"seed {seed}: delivery checks")
+        self.check_consumption(data, f"seed {seed}")
+        self.check_tanks(golden, seeded, f"seed {seed}")
         self.assertEqual(sum(1 for interval in golden["intervals"] if interval["rate"] is None), 1, f"seed {seed}: refuels without usage")
 
+    def check_consumption(self, data: dict, where: str) -> None:
+        """Only the over-consuming machine, from the day it starts, and the refuels an anomaly is made of are flagged."""
+        allowed = {item for entry in data["seeded"] for item in entry.get("dispense_ids", [])}
+        heavy = next(entry for entry in data["seeded"] if entry["kind"] == "overconsumption")
+        anomalies = [interval for interval in data["golden"]["intervals"] if interval["anomaly"]]
+        heavy_hits = [interval for interval in anomalies if interval["asset_id"] == heavy["asset_id"]]
+        stray = [interval for interval in anomalies if interval not in heavy_hits and interval["dispense_id"] not in allowed]
+        self.assertEqual(stray, [], f"{where}: anomalies nobody seeded")
+        self.assertTrue(heavy_hits, f"{where}: the 25 % overconsumption was not detected (TC-P3-FUEL-005)")
+        self.assertTrue(self.all_after(data, heavy_hits, heavy["from_day"]),
+                        f"{where}: the over-consuming machine flagged before it started")
+
+    def check_tanks(self, golden: dict, seeded: list[dict], where: str) -> None:
+        seeded_days = {(entry["storage_id"], entry["day"]) for entry in seeded if entry["kind"] in ("tank_variance", "delivery_variance")}
+        flagged_days = {(day["storage_id"], day["day"]) for day in golden["days"] if day["flag"]}
+        self.assertEqual(flagged_days, seeded_days, f"{where}: tank reconciliation flags")
+        self.assertEqual(sum(1 for item in golden["deliveries"] if item["flag"]), 1, f"{where}: delivery checks")
+
     @staticmethod
-    def after(data: dict, intervals: list[dict], from_day: str) -> list[dict]:
+    def all_after(data: dict, intervals: list[dict], from_day: str) -> bool:
         moments = {dispense["id"]: dispense["at"] for dispense in data["dispenses"]}
-        return [{"at_or_after": moments[interval["dispense_id"]][:10] >= from_day} for interval in intervals]
+        return all(moments[interval["dispense_id"]][:10] >= from_day for interval in intervals)
 
     def test_seeds_1_to_12(self) -> None:
         for seed in range(1, 13):

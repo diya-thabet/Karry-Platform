@@ -55,25 +55,33 @@
       return;
     }
     document.documentElement.setAttribute("data-karry-tenant", branding.slug);
-    if (typeof branding.primaryColour === "string" && COLOUR.test(branding.primaryColour)) {
-      document.documentElement.style.setProperty("--karry-brand", branding.primaryColour);
-      document.documentElement.setAttribute("data-karry-brand", "");
-    }
+    showColour(branding.primaryColour);
     var header = document.getElementById("kc-header-wrapper");
     if (header && !header.querySelector(".karry-tenant-name")) {
-      if (typeof branding.logoUrl === "string" && LOGO.test(branding.logoUrl)) {
-        var logo = document.createElement("img");
-        logo.className = "karry-tenant-logo";
-        logo.setAttribute("data-testid", "tenant-logo");
-        logo.alt = "";
-        logo.src = origin + branding.logoUrl;
-        header.appendChild(logo);
-      }
+      showLogo(header, origin, branding.logoUrl);
       var name = document.createElement("span");
       name.className = "karry-tenant-name";
       name.setAttribute("data-testid", "tenant-name");
       name.textContent = branding.name;
       header.appendChild(name);
+    }
+  }
+
+  function showColour(colour) {
+    if (typeof colour === "string" && COLOUR.test(colour)) {
+      document.documentElement.style.setProperty("--karry-brand", colour);
+      document.documentElement.setAttribute("data-karry-brand", "");
+    }
+  }
+
+  function showLogo(header, origin, address) {
+    if (typeof address === "string" && LOGO.test(address)) {
+      var logo = document.createElement("img");
+      logo.className = "karry-tenant-logo";
+      logo.setAttribute("data-testid", "tenant-logo");
+      logo.alt = "";
+      logo.src = origin + address;
+      header.appendChild(logo);
     }
   }
 

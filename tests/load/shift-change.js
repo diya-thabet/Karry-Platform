@@ -128,9 +128,10 @@ function photo() {
 
 const hex = (hash) => hash.slice("sha256:".length);
 
-async function send(tablet, key, method, path, body) {
+/** One signed call of a tablet (`device`: the tablet and its key). */
+async function send(device, method, path, body) {
   const response = http.request(method, `${api}${path}`, body === undefined ? null : JSON.stringify(body), {
-    headers: { Authorization: await deviceAuthorization(tablet, key, method, path), "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+    headers: { Authorization: await deviceAuthorization(device.tablet, device.key, method, path), "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
     tags: { name: path.replace(/[0-9a-f-]{36}/g, "{id}") },
   });
   if (response.status >= 500) serverErrors.add(1);
@@ -138,9 +139,9 @@ async function send(tablet, key, method, path, body) {
 }
 
 /** Presign, then PUT the exact bytes unless the store already holds them (as the app's uploadBlob). */
-async function upload(tablet, key, content, contentType) {
+async function upload(device, { content, contentType }) {
   const sha256 = hex(await sha256Bytes(content));
-  const presigned = await send(tablet, key, "POST", "/api/v1/sync/blobs/presign", { sha256, size: content.length, contentType });
+  const presigned = await send(device, "POST", "/api/v1/sync/blobs/presign", { sha256, size: content.length, contentType });
   if (!check(presigned, { "presign 200": (r) => r.status === 200 })) return;
   const target = presigned.json();
   if (!target.exists) {
@@ -200,15 +201,19 @@ async function capturedPhoto() {
 
 /** What the tablet knows of its site after a first pull: its machine's hour meter and the operator; null when missing. */
 async function siteOf(device, data) {
-  const pulled = await send(device.tablet, device.key, "GET", "/api/v1/sync/changes");
+  const pulled = await send(device, "GET", "/api/v1/sync/changes");
   if (!check(pulled, { "snapshot 200": (r) => r.status === 200 })) return null;
-  const changes = pulled.json().changes;
-  const machine = (changes.assets?.upserts ?? []).find((a) => a.code === data.machines[(__VU - 1) % data.machines.length]);
-  const meter = (changes.meters?.upserts ?? []).find((m) => machine && m.assetId === machine.id && m.status === "ok" && m.kind === "hours");
-  const users = changes.users?.upserts ?? [];
+  const { assets = [], meters = [], users = [] } = upserted(pulled.json().changes);
+  const machine = assets.find((a) => a.code === data.machines[(__VU - 1) % data.machines.length]);
+  const meter = machine && meters.find((m) => isHourMeterOf(machine, m));
   if (!check(null, { "the tablet's machine, its hour meter and a field user": () => meter !== undefined && users.length > 0 })) return null;
   return { meter, operator: users[(__VU - 1) % users.length].id };
 }
+
+/** The rows of a pull by collection, without the deletions. */
+const upserted = (changes) => Object.fromEntries(Object.entries(changes).map(([name, collection]) => [name, collection?.upserts ?? []]));
+
+const isHourMeterOf = (machine, meter) => meter.assetId === machine.id && meter.status === "ok" && meter.kind === "hours";
 
 /** Five entries one after the other on the tablet's machine, from the meter's initial reading: a start and an end each. */
 async function shiftEntries(device, meter, data) {
@@ -253,9 +258,9 @@ function count(results) {
 async function sendBatches(device, work) {
   for (let at = 0; at < work.length; at += perBatch) {
     const batch = work.slice(at, at + perBatch);
-    for (const blob of batch.flatMap((item) => item.blobs)) await upload(device.tablet, device.key, blob.content, blob.contentType);
+    for (const blob of batch.flatMap((item) => item.blobs)) await upload(device, blob);
     const started = Date.now();
-    const response = await send(device.tablet, device.key, "POST", "/api/v1/sync/batches", { commands: batch.map((item) => item.command) });
+    const response = await send(device, "POST", "/api/v1/sync/batches", { commands: batch.map((item) => item.command) });
     batchDuration.add(Date.now() - started);
     if (check(response, { "batch 200": (r) => r.status === 200 })) count(response.json().results);
   }

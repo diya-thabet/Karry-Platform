@@ -25,7 +25,7 @@ internal static class SignedEntries
             ["context"] = new JsonObject { ["deviceTime"] = "2026-11-09T06:02:11.250+00:00", ["appVersion"] = "1.4.0" },
         };
         var signature = tablet.SignEnvelope(envelope);
-        return tablet.Command(sequence, new JsonObject { ["record"] = record, ["envelope"] = envelope, ["deviceSignature"] = signature }, type: type);
+        return tablet.CommandOf(type, sequence, new JsonObject { ["record"] = record, ["envelope"] = envelope, ["deviceSignature"] = signature });
     }
 
     /// <summary>An instant as a record writes it.</summary>

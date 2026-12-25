@@ -14,7 +14,7 @@ namespace Karry.Host.IntegrationTests;
 /// tablet's sequence, duplicates recognised, a revoked tablet's commands kept quarantined. Each test enrols its own
 /// tablet, so its sequence starts at 1.
 /// </summary>
-public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
+public sealed partial class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
 {
     private const string Batches = "/api/v1/sync/batches";
 
@@ -184,7 +184,7 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
         var upperCase = tablet.Command(1, new { n = 1 });
         upperCase["commandId"] = upperCase["commandId"]!.GetValue<string>().ToUpperInvariant();
         var notV7 = tablet.Command(1, new { n = 1 }, Guid.NewGuid());
-        var unversioned = tablet.Command(1, new { n = 1 }, type: "test.item_recorded");
+        var unversioned = tablet.CommandOf("test.item_recorded", 1, new { n = 1 });
         var noOffset = tablet.Command(1, new { n = 1 });
         noOffset["deviceTime"] = "2026-10-28T09:00:00";
         var arrayPayload = tablet.Command(1, new List<int> { 1 });
@@ -240,7 +240,7 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
     {
         using var tablet = await host.TabletAsync(host.A);
         var recorded = tablet.Command(1, new { n = 1 });
-        var flagged = tablet.Command(2, new { n = 2 }, type: TestCommandHandler.Flagged.Name);
+        var flagged = tablet.CommandOf(TestCommandHandler.Flagged.Name, 2, new { n = 2 });
 
         var receipt = await UploadAsync(tablet, [recorded, flagged]);
 
@@ -307,8 +307,8 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
     public async Task The_tablet_s_pull_tells_what_became_of_each_command_it_sent()
     {
         using var tablet = await host.TabletAsync(host.A);
-        var flagged = tablet.Command(1, new { n = 1 }, type: TestCommandHandler.Flagged.Name);
-        var unknown = tablet.Command(2, new { n = 2 }, type: "test.item_from_the_future.v1");
+        var flagged = tablet.CommandOf(TestCommandHandler.Flagged.Name, 1, new { n = 1 });
+        var unknown = tablet.CommandOf("test.item_from_the_future.v1", 2, new { n = 2 });
         var ahead = tablet.Command(3, new { n = 3 });
         await UploadAsync(tablet, [flagged, unknown, ahead]);
         using var other = await host.TabletAsync(host.A);
@@ -362,7 +362,7 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
     {
         using var tablet = await host.TabletAsync(host.A);
         var first = tablet.Command(1, new { n = 1 });
-        var broken = tablet.Command(2, new { n = 2 }, type: TestCommandHandler.Broken.Name);
+        var broken = tablet.CommandOf(TestCommandHandler.Broken.Name, 2, new { n = 2 });
         var after = tablet.Command(3, new { n = 3 });
 
         var receipt = await UploadAsync(tablet, [first, broken, after]);
@@ -382,7 +382,7 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
     {
         // ADR-0031 §3: a command the tablet can never change must not block every later command of the tablet.
         using var tablet = await host.TabletAsync(host.A);
-        var refused = tablet.Command(1, new { n = 1 }, type: TestCommandHandler.Refused.Name);
+        var refused = tablet.CommandOf(TestCommandHandler.Refused.Name, 1, new { n = 1 });
         var next = tablet.Command(2, new { n = 2 });
 
         var receipt = await UploadAsync(tablet, [refused, next]);
@@ -404,7 +404,7 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
     {
         // ADR-0031 §5: a newer app talking to an older server loses nothing; it sends the command again after the update.
         using var tablet = await host.TabletAsync(host.A);
-        var unknown = tablet.Command(1, new { n = 1 }, type: "test.item_from_the_future.v1");
+        var unknown = tablet.CommandOf("test.item_from_the_future.v1", 1, new { n = 1 });
         var after = tablet.Command(2, new { n = 2 });
 
         var receipt = await UploadAsync(tablet, [unknown, after]);
@@ -419,41 +419,11 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
         (await InboxAsync(tablet.Id)).Should().BeEmpty();
     }
 
-    private async Task<List<(Guid Command, Guid Site)>> HandledAsync(Guid deviceId) =>
-        await RowsAsync($"SELECT h.command_id, h.site_id FROM {TestCommandHandler.Table} h JOIN sync.inbox i ON i.id = h.command_id AND i.device_id = h.device_id WHERE h.device_id = $1 ORDER BY i.sequence",
-            deviceId, r => (r.GetGuid(0), r.GetGuid(1)));
-
-    private async Task<List<(Guid Command, string Outcome, string Flags)>> ProcessedAsync(Guid deviceId) =>
-        await RowsAsync("SELECT p.command_id, p.outcome, array_to_string(p.flags, ',') FROM sync.processed_commands p JOIN sync.inbox i ON i.id = p.command_id AND i.device_id = p.device_id WHERE p.device_id = $1 ORDER BY i.sequence",
-            deviceId, r => (r.GetGuid(0), r.GetString(1), r.GetString(2)));
-
-    private async Task<List<(Guid Command, string Body, string Reason)>> UnhandledAsync(Guid deviceId) =>
-        await RowsAsync("SELECT id, body, reason FROM sync.unhandled_commands WHERE device_id = $1 ORDER BY sequence",
-            deviceId, r => (r.GetGuid(0), r.GetString(1), r.GetString(2)));
-
-    private async Task<List<T>> RowsAsync<T>(string sql, Guid deviceId, Func<NpgsqlDataReader, T> read)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync();
-        await using var query = new NpgsqlCommand(sql, connection);
-        query.Parameters.AddWithValue(deviceId);
-        await using var reader = await query.ExecuteReaderAsync();
-        var rows = new List<T>();
-        while (await reader.ReadAsync())
-        {
-            rows.Add(read(reader));
-        }
-
-        return rows;
-    }
-
     private static readonly long[] FirstMissing = [1];
 
     private sealed record Receipt(IReadOnlyList<CommandResult> Results, long LastSequence, IReadOnlyList<long> MissingSequences, DateTimeOffset ServerTime);
 
     private sealed record CommandResult(Guid CommandId, string Status, string? Code, bool Retryable, IReadOnlyList<string> Flags);
-
-    private sealed record InboxRow(Guid Id, long Sequence, string Type, string Body, string Signature, string Status);
 
     /// <summary>The receipt of a command; a rejection is retryable when sending it again later can succeed.</summary>
     private static CommandResult Result(JsonObject command, string status, string? code = null) =>
@@ -483,39 +453,5 @@ public sealed class SyncBatchesTests(SyncHost host) : IClassFixture<SyncHost>
     {
         response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync());
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString().Should().Be(code);
-    }
-
-    private async Task<List<InboxRow>> InboxAsync(Guid deviceId)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync();
-        await using var query = new NpgsqlCommand(
-            "SELECT id, sequence, type, body, signature, status FROM sync.inbox WHERE device_id = $1 ORDER BY sequence, status", connection);
-        query.Parameters.AddWithValue(deviceId);
-        await using var reader = await query.ExecuteReaderAsync();
-        var rows = new List<InboxRow>();
-        while (await reader.ReadAsync())
-        {
-            rows.Add(new InboxRow(reader.GetGuid(0), reader.GetInt64(1), reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5)));
-        }
-
-        return rows;
-    }
-
-    /// <summary>Runs <paramref name="sql"/> (<c>$1</c> = the device) as the application role working for <paramref name="tenant"/>.</summary>
-    private async Task<object?> AsTenantAsync(Guid tenant, string sql, Guid deviceId)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.App);
-        await connection.OpenAsync();
-        await using var transaction = await connection.BeginTransactionAsync();
-        await using (var set = new NpgsqlCommand("SELECT set_config('app.tenant_id', $1, true)", connection, transaction))
-        {
-            set.Parameters.AddWithValue(tenant.ToString());
-            await set.ExecuteNonQueryAsync();
-        }
-
-        await using var command = new NpgsqlCommand(sql, connection, transaction);
-        command.Parameters.AddWithValue(deviceId);
-        return await command.ExecuteScalarAsync();
     }
 }

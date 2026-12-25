@@ -41,7 +41,7 @@ public sealed class SiteImportsTests(OrganizationHost host) : IClassFixture<Orga
 
         var job = await Imports.ImportAsync(tenant, "sites", Workbook(rows), Ct);
 
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Should().BeEquivalentTo([
+        (await Imports.IssuesAsync(job, "error", Ct)).Should().BeEquivalentTo([
             (2, "A2", "imports.key_duplicate"),
             (3, "I3", "imports.number_invalid"),
             (4, "I4", "organization.site_location_invalid"),
@@ -51,7 +51,7 @@ public sealed class SiteImportsTests(OrganizationHost host) : IClassFixture<Orga
             (8, "B8", "imports.value_required"),
             (9, "A9", "imports.key_duplicate"),
         ]);
-        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Imports.RequestCommitAsync(job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await CountAsync(tenant)).Should().Be(0);
 
         var good = await Imports.ImportAndCommitAsync(tenant, "sites", Workbook(Site("CAR-NORD"), Site("CAR-SUD") with { TimeZone = null, Currency = "eur" }), Ct);
@@ -71,8 +71,8 @@ public sealed class SiteImportsTests(OrganizationHost host) : IClassFixture<Orga
         await Imports.ImportAndCommitAsync(tenant, "sites", Workbook(rows), Ct);
 
         var again = await Imports.ImportAsync(tenant, "sites", Workbook(rows), Ct);
-        (await Imports.PreviewAsync(tenant, again, Ct)).Select(r => r.Action).Should().AllBe("unchanged", "TC-P1-ORG-002");
-        var repeated = await Imports.CommitAsync(tenant, again, Ct);
+        (await Imports.PreviewAsync(again, Ct)).Select(r => r.Action).Should().AllBe("unchanged", "TC-P1-ORG-002");
+        var repeated = await Imports.CommitAsync(again, Ct);
         (repeated.GetProperty("created").GetInt32(), repeated.GetProperty("unchanged").GetInt32()).Should().Be((0, 3));
         (await CountAsync(tenant)).Should().Be(3);
 
@@ -85,7 +85,7 @@ public sealed class SiteImportsTests(OrganizationHost host) : IClassFixture<Orga
 
         (await host.SendAsync(ApiCall.Post($"/api/v1/organization/sites/{drawn}/archive") with { Token = TestTokens.ForTenant(tenant, "admin-1") })).IsSuccessStatusCode.Should().BeTrue();
         var archived = await Imports.ImportAsync(tenant, "sites", Workbook(rows), Ct);
-        (await Imports.IssuesAsync(tenant, archived, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "A2", "organization.site_archived"));
+        (await Imports.IssuesAsync(archived, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "A2", "organization.site_archived"));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class SiteImportsTests(OrganizationHost host) : IClassFixture<Orga
 
         var refused = await Imports.ImportAsync(tenant, "sites", Workbook(Site("CAR-NORD") with { Currency = "TND" }, Site("CAR-SUD") with { Currency = "TND" }), Ct);
 
-        (await Imports.IssuesAsync(tenant, refused, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "L2", "organization.site_currency_in_use"));
+        (await Imports.IssuesAsync(refused, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "L2", "organization.site_currency_in_use"));
         (await Imports.ImportAndCommitAsync(tenant, "sites", Workbook(Site("CAR-NORD") with { Currency = "EUR" }), Ct)).GetProperty("updated").GetInt32().Should().Be(1);
     }
 
@@ -110,7 +110,7 @@ public sealed class SiteImportsTests(OrganizationHost host) : IClassFixture<Orga
         host.Limits.ByTenant[tenant] = 2; // blocked from 3 sites on (2 + 10 % rounded up)
 
         var tooMany = await Imports.ImportAsync(tenant, "sites", Workbook(Site("S-01"), Site("S-02"), Site("S-03"), Site("S-04")), Ct);
-        (await Imports.IssuesAsync(tenant, tooMany, "error", Ct)).Should().ContainSingle().Which.Should().Be((0, null, "billing.limit_reached"));
+        (await Imports.IssuesAsync(tooMany, "error", Ct)).Should().ContainSingle().Which.Should().Be((0, null, "billing.limit_reached"));
 
         (await Imports.ImportAndCommitAsync(tenant, "sites", Workbook(Site("S-01"), Site("S-02"), Site("S-03")), Ct)).GetProperty("created").GetInt32().Should().Be(3);
     }
