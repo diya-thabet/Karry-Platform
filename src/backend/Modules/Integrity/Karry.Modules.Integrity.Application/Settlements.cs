@@ -26,6 +26,9 @@ public interface IFlagStore
     Task<bool> TrySaveAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>A flag and the version the person saw (the request's <c>If-Match</c>; null: none was given).</summary>
+public readonly record struct SeenFlag(Guid Id, uint? Version);
+
 /// <summary>What a person says when settling a continuity gap: the reason code and what happened.</summary>
 public sealed record SettlementInput(string Reason, string? Comment);
 
@@ -43,12 +46,12 @@ public sealed class FlagSettlements(
 {
     public static readonly Error NotFound = Error.NotFound("integrity.flag_not_found", "No such flag.");
 
-    public Task<Result<IntegrityFlag>> ProposeAsync(Guid flagId, SettlementInput input, uint? expectedVersion, CancellationToken cancellationToken)
+    public Task<Result<IntegrityFlag>> ProposeAsync(SeenFlag seen, SettlementInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return ActAsync(flagId, expectedVersion, decides: true, flag =>
+        return ActAsync(seen, decides: true, flag =>
         {
-            if (flag.ProposeSettlement(clock, input.Reason, input.Comment, caller.Subject) is { } refused)
+            if (flag.ProposeSettlement(clock, new GapExplanation(input.Reason, input.Comment), caller.Subject) is { } refused)
             {
                 return refused;
             }
@@ -62,51 +65,51 @@ public sealed class FlagSettlements(
         }, cancellationToken);
     }
 
-    public Task<Result<IntegrityFlag>> ConfirmAsync(Guid flagId, uint? expectedVersion, CancellationToken cancellationToken) =>
-        ActAsync(flagId, expectedVersion, decides: true, flag => flag.ConfirmSettlement(clock, caller.Subject), cancellationToken);
+    public Task<Result<IntegrityFlag>> ConfirmAsync(SeenFlag seen, CancellationToken cancellationToken) =>
+        ActAsync(seen, decides: true, flag => flag.ConfirmSettlement(clock, caller.Subject), cancellationToken);
 
     /// <summary>Declining keeps the gap open: no recent sign-in needed, nothing is hidden by it.</summary>
-    public Task<Result<IntegrityFlag>> DeclineAsync(Guid flagId, SettlementDeclineInput input, uint? expectedVersion, CancellationToken cancellationToken)
+    public Task<Result<IntegrityFlag>> DeclineAsync(SeenFlag seen, SettlementDeclineInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return ActAsync(flagId, expectedVersion, decides: false, flag => flag.DeclineSettlement(clock, input.Comment, caller.Subject), cancellationToken);
+        return ActAsync(seen, decides: false, flag => flag.DeclineSettlement(clock, input.Comment, caller.Subject), cancellationToken);
     }
 
     /// <summary><paramref name="decides"/>: the step settles the gap (propose, approve): separation of duties and a recent sign-in.</summary>
-    private async Task<Result<IntegrityFlag>> ActAsync(
-        Guid flagId, uint? expectedVersion, bool decides, Func<IntegrityFlag, Error?> act, CancellationToken cancellationToken)
+    private async Task<Result<IntegrityFlag>> ActAsync(SeenFlag seen, bool decides, Func<IntegrityFlag, Error?> act, CancellationToken cancellationToken)
     {
-        // The flag first: outside the caller's sites (or company) it does not exist, whatever the request says. A flag
-        // without a site belongs to the company: only a company-wide scope settles it.
-        var flag = await store.FindAsync(new IntegrityFlagId(flagId), cancellationToken).ConfigureAwait(false);
-        var scope = caller.Current.ScopeOf(IntegrityPermissions.FlagsSettle);
-        if (flag is null || !(flag.SiteId is { } site ? scope.CoversSite(site) : scope.TenantWide))
+        // The flag first: outside the caller's sites (or company) it does not exist, whatever the request says.
+        var flag = await store.FindAsync(new IntegrityFlagId(seen.Id), cancellationToken).ConfigureAwait(false);
+        if (flag is null || !MaySettle(flag))
         {
             return NotFound;
         }
 
-        if (!RecordVersions.Matches(flag.Version, expectedVersion))
+        if (!RecordVersions.Matches(flag.Version, seen.Version))
         {
             return RecordVersions.Conflict;
         }
 
-        if (decides && await participation.TookPartAsync(flag, cancellationToken).ConfigureAwait(false))
-        {
-            return SettlementErrors.OwnGap;
-        }
-
-        if (decides && StepUp.Check(caller, clock) is { } required)
-        {
-            return required;
-        }
-
-        if (act(flag) is { } refused)
+        var refused = decides ? await BarredAsync(flag, cancellationToken).ConfigureAwait(false) : null;
+        refused ??= act(flag);
+        if (refused is not null)
         {
             return refused;
         }
 
         return await store.TrySaveAsync(cancellationToken).ConfigureAwait(false) ? flag : RecordVersions.Conflict;
     }
+
+    /// <summary>A flag without a site belongs to the company: only a company-wide scope settles it.</summary>
+    private bool MaySettle(IntegrityFlag flag)
+    {
+        var scope = caller.Current.ScopeOf(IntegrityPermissions.FlagsSettle);
+        return flag.SiteId is { } site ? scope.CoversSite(site) : scope.TenantWide;
+    }
+
+    /// <summary>Why the caller may not decide on this gap: they signed one of its entries, or signed in too long ago.</summary>
+    private async Task<Error?> BarredAsync(IntegrityFlag flag, CancellationToken cancellationToken) =>
+        await participation.TookPartAsync(flag, cancellationToken).ConfigureAwait(false) ? SettlementErrors.OwnGap : StepUp.Check(caller, clock);
 }
 
 /// <summary>Whether the caller signed a record a flag is about: whoever did does not decide on it (ADR-0037 §4).</summary>

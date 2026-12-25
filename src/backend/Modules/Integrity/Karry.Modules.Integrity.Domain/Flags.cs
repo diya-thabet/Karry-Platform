@@ -24,63 +24,19 @@ public readonly record struct IntegrityFlagId(Guid Value) : IEntityId<IntegrityF
 /// <summary>An entity a flag is about or linked to (ADR-0036 §2).</summary>
 public sealed record SubjectRef(string Type, Guid Id);
 
-[EventType("integrity.flag_opened.v1")]
-[AuditSubject("integrity_flag", nameof(FlagId))]
-public sealed record FlagOpened(Guid FlagId, string Rule, string Severity, string SubjectType, Guid SubjectId, string Key, Guid? SiteId) : DomainEvent;
-
-[EventType("integrity.flag_closed.v1")]
-[AuditSubject("integrity_flag", nameof(FlagId))]
-public sealed record FlagClosed(Guid FlagId, string Rule, string Reason, string? Actor) : DomainEvent;
-
-[EventType("integrity.flag_settlement_proposed.v1")]
-[AuditSubject("integrity_flag", nameof(FlagId))]
-public sealed record FlagSettlementProposed(Guid FlagId, string Rule, string Reason, string? Comment, string? Actor) : DomainEvent;
-
-[EventType("integrity.flag_settlement_declined.v1")]
-[AuditSubject("integrity_flag", nameof(FlagId))]
-public sealed record FlagSettlementDeclined(Guid FlagId, string Rule, string Reason, string? Comment, string? Actor) : DomainEvent;
-
 /// <summary>
-/// Why a continuity gap is settled (US-P2-FO-08 AC1, ADR-0037 §7). A data-entry error is not settled by hand: the entry
-/// is corrected (ADR-0037 §1), continuity runs again and the flag closes as re-evaluated.
+/// A flag to open: the rule and its severity, what it is about, and what tells it apart from the rule's other findings on
+/// the same subject.
 /// </summary>
-public static class SettlementReasons
+public sealed record FlagDraft(string Rule, string Severity, SubjectRef Subject, string Key)
 {
-    public const string DataEntryError = "data_entry_error";
-    public const string MeterReplaced = "meter_replaced";
-    public const string MeterReset = "meter_reset";
-    public const string MaintenanceRun = "maintenance_run";
-    public const string Towing = "towing";
-    public const string Unexplained = "unexplained";
+    public Guid? SiteId { get; init; }
 
-    public static IReadOnlyList<string> All { get; } = [DataEntryError, MeterReplaced, MeterReset, MaintenanceRun, Towing, Unexplained];
+    public IReadOnlyList<SubjectRef> Related { get; init; } = [];
 
-    /// <summary>The prefix of a settled flag's close reason (<c>settled:meter_replaced</c>): its key is never raised again.</summary>
-    public const string ClosePrefix = "settled:";
-}
+    public IReadOnlyList<string> Evidence { get; init; } = [];
 
-/// <summary>Why a settlement is refused (ADR-0037 §7).</summary>
-public static class SettlementErrors
-{
-    public const int CommentMax = 500;
-
-    public static readonly Error NotSettleable = Error.BusinessRule("integrity.not_settleable", "Only an open continuity gap (RULE-FO-01) is settled with a reason.");
-
-    public static readonly Error ReasonInvalid = Error.Validation(
-        "integrity.settlement_reason_invalid", $"The reason is one of: {string.Join(", ", SettlementReasons.All)}.");
-
-    public static readonly Error CorrectTheEntry = Error.BusinessRule(
-        "integrity.correct_the_entry", "A data-entry error is settled by correcting the entry: the gap closes when continuity holds again.");
-
-    public static readonly Error CommentRequired = Error.Validation("integrity.settlement_comment_required", "Say what happened, in at most 500 characters.");
-
-    public static readonly Error AlreadyProposed = Error.Conflict("integrity.settlement_pending", "A settlement of this gap is already waiting for a second approval.");
-
-    public static readonly Error NothingProposed = Error.Conflict("integrity.no_settlement_pending", "No settlement of this gap is waiting for approval.");
-
-    public static readonly Error OwnProposal = Error.Forbidden("integrity.sod_own_settlement", "Another person approves the settlement you proposed.");
-
-    public static readonly Error OwnGap = Error.Forbidden("integrity.sod_own_gap", "You signed one of the entries of this gap: another person settles it.");
+    public IReadOnlyDictionary<string, string> Details { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>
@@ -164,28 +120,27 @@ public sealed class IntegrityFlag : AggregateRoot<IntegrityFlagId>, ITenantOwned
 
     public bool IsOpen => ClosedAt is null;
 
-    public static IntegrityFlag Open(
-        TimeProvider clock, TenantId tenant, string rule, string severity, SubjectRef subject, string key, Guid? siteId,
-        IReadOnlyList<SubjectRef> related, IReadOnlyList<string> evidence, IReadOnlyDictionary<string, string> details)
+    public static IntegrityFlag Open(TimeProvider clock, TenantId tenant, FlagDraft draft)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(subject);
+        ArgumentNullException.ThrowIfNull(draft);
         var at = clock.GetUtcNow();
+        var subject = draft.Subject;
         var flag = new IntegrityFlag(EntityId.New<IntegrityFlagId>(clock))
         {
             TenantId = tenant,
-            Rule = rule,
-            Severity = severity,
+            Rule = draft.Rule,
+            Severity = draft.Severity,
             SubjectType = subject.Type,
             SubjectId = subject.Id,
-            Key = key,
-            SiteId = siteId,
-            Related = related,
-            Evidence = evidence,
-            Details = details,
+            Key = draft.Key,
+            SiteId = draft.SiteId,
+            Related = draft.Related,
+            Evidence = draft.Evidence,
+            Details = draft.Details,
             OpenedAt = at,
         };
-        flag.Raise(new FlagOpened(flag.Id.Value, rule, severity, subject.Type, subject.Id, key, siteId) { OccurredAt = at });
+        flag.Raise(new FlagOpened(flag.Id.Value, draft.Rule, draft.Severity, subject.Type, subject.Id, draft.Key, draft.SiteId) { OccurredAt = at });
         return flag;
     }
 
@@ -221,28 +176,18 @@ public sealed class IntegrityFlag : AggregateRoot<IntegrityFlagId>, ITenantOwned
     /// The first person settles an open continuity gap with a reason and what happened; another person approves it
     /// (<see cref="ConfirmSettlement"/>). A data-entry error is corrected instead (ADR-0037 §7).
     /// </summary>
-    public Error? ProposeSettlement(TimeProvider clock, string reason, string? comment, string? actor)
+    public Error? ProposeSettlement(TimeProvider clock, GapExplanation explanation, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(explanation);
         if (!IsOpen || Rule != ContinuityRule)
         {
             return SettlementErrors.NotSettleable;
         }
 
-        if (!SettlementReasons.All.Contains(reason, StringComparer.Ordinal))
+        if (SettlementErrors.Refusal(explanation, out var said) is { } refused)
         {
-            return SettlementErrors.ReasonInvalid;
-        }
-
-        if (reason == SettlementReasons.DataEntryError)
-        {
-            return SettlementErrors.CorrectTheEntry;
-        }
-
-        var said = comment?.Trim();
-        if (string.IsNullOrEmpty(said) || said.Length > SettlementErrors.CommentMax)
-        {
-            return SettlementErrors.CommentRequired;
+            return refused;
         }
 
         if (SettlementReason is not null)
@@ -251,11 +196,11 @@ public sealed class IntegrityFlag : AggregateRoot<IntegrityFlagId>, ITenantOwned
         }
 
         var at = clock.GetUtcNow();
-        SettlementReason = reason;
+        SettlementReason = explanation.Reason;
         SettlementComment = said;
         SettlementProposedBy = actor;
         SettlementProposedAt = at;
-        Raise(new FlagSettlementProposed(Id.Value, Rule, reason, said, actor) { OccurredAt = at });
+        Raise(new FlagSettlementProposed(Id.Value, Rule, explanation.Reason, said, actor) { OccurredAt = at });
         return null;
     }
 
@@ -314,9 +259,17 @@ public sealed class IntegrityFlag : AggregateRoot<IntegrityFlagId>, ITenantOwned
         }
 
         FraudSuspectedAt = clock.GetUtcNow();
-        return Open(
-            clock, TenantId, FraudRule, "critical", new SubjectRef(SubjectType, SubjectId), Id.Value.ToString("D"), SiteId,
-            [new SubjectRef("integrity_flag", Id.Value), .. Related], Evidence,
-            new Dictionary<string, string>(Details, StringComparer.Ordinal) { ["cause"] = cause, ["gapOpenedAt"] = OpenedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture) });
+        var draft = new FlagDraft(FraudRule, "critical", new SubjectRef(SubjectType, SubjectId), Id.Value.ToString("D"))
+        {
+            SiteId = SiteId,
+            Related = [new SubjectRef("integrity_flag", Id.Value), .. Related],
+            Evidence = Evidence,
+            Details = new Dictionary<string, string>(Details, StringComparer.Ordinal)
+            {
+                ["cause"] = cause,
+                ["gapOpenedAt"] = OpenedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            },
+        };
+        return Open(clock, TenantId, draft);
     }
 }

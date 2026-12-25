@@ -36,8 +36,8 @@ public sealed class TankVarianceJudging(ReconciliationOperations reconciliations
             var report = await reconciliations.ForStorageAsync(storage, judged, judged, cancellationToken).ConfigureAwait(false);
             IReadOnlyList<Finding> findings = report.IsSuccess && Finding(storage, report.Value) is { } found ? [found] : [];
             await integrity.SyncAsync(
-                transaction.Connection, transaction.Transaction, new FlagSubject(Subject, SubjectId(storage.Id, judged)), IntegrityRules.TankVariance,
-                storage.SiteId, findings, cancellationToken).ConfigureAwait(false);
+                transaction.Connection, transaction.Transaction,
+                new RuleFindings(new FlagSubject(Subject, SubjectId(storage.Id, judged)), IntegrityRules.TankVariance, storage.SiteId, findings), cancellationToken).ConfigureAwait(false);
         }
     }
 

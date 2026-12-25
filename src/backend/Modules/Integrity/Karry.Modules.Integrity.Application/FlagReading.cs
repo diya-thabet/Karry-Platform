@@ -41,6 +41,27 @@ public static class IntegrityPermissions
     ];
 }
 
+/// <summary>
+/// A search of flags as it is asked for: <c>Status</c> open (when absent), closed or all; by site, rule or subject;
+/// <c>Cursor</c> is the last flag ID of the previous page.
+/// </summary>
+public sealed record FlagSearch
+{
+    public Guid? SiteId { get; init; }
+
+    public string? Rule { get; init; }
+
+    public string? Status { get; init; }
+
+    public string? SubjectType { get; init; }
+
+    public Guid? SubjectId { get; init; }
+
+    public Guid? Cursor { get; init; }
+
+    public int? Limit { get; init; }
+}
+
 /// <summary>A checked search of flags; <c>Sites</c> null means every site of the company (and flags without a site).</summary>
 public sealed record FlagQuery(IReadOnlySet<Guid>? Sites, Guid? SiteId, string? Rule, bool? Open, string? SubjectType, Guid? SubjectId, Guid? After, int Take);
 
@@ -66,29 +87,38 @@ public sealed class FlagReading(IFlagReader reader, ICallerAccess caller)
 
     public static readonly Error RuleInvalid = Error.Validation("integrity.rule_invalid", "No such rule.");
 
-    public async Task<Result<FlagPage>> SearchAsync(
-        Guid? siteId, string? rule, string? status, string? subjectType, Guid? subjectId, Guid? cursor, int? limit, CancellationToken cancellationToken)
+    /// <summary>The statuses a search may ask for, and whether their flags are open (null: both).</summary>
+    private static readonly Dictionary<string, bool?> Statuses = new(StringComparer.Ordinal) { ["open"] = true, ["closed"] = false, ["all"] = null };
+
+    public async Task<Result<FlagPage>> SearchAsync(FlagSearch search, CancellationToken cancellationToken)
     {
-        var take = limit ?? DefaultLimit;
+        ArgumentNullException.ThrowIfNull(search);
+        var take = search.Limit ?? DefaultLimit;
+        var status = search.Status ?? "open";
+        if (Problem(take, status, search.Rule) is { } problem)
+        {
+            return problem;
+        }
+
+        var scope = caller.Current.ScopeOf(IntegrityPermissions.FlagsRead);
+        var query = new FlagQuery(
+            scope.TenantWide ? null : scope.Sites, search.SiteId, search.Rule, Statuses[status], search.SubjectType, search.SubjectId, search.Cursor, take + 1);
+        var found = await reader.SearchAsync(query, cancellationToken).ConfigureAwait(false);
+        return found.Count > take ? new FlagPage([.. found.Take(take)], found[take - 1].Id.Value) : new FlagPage(found, null);
+    }
+
+    private static Error? Problem(int take, string status, string? rule)
+    {
         if (take is < 1 or > MaxLimit)
         {
             return LimitInvalid;
         }
 
-        if (status is not (null or "open" or "closed" or "all"))
+        if (!Statuses.ContainsKey(status))
         {
             return StatusInvalid;
         }
 
-        if (rule is not null && RuleCatalog.Find(rule) is null)
-        {
-            return RuleInvalid;
-        }
-
-        bool? open = status switch { null or "open" => true, "closed" => false, _ => null };
-        var scope = caller.Current.ScopeOf(IntegrityPermissions.FlagsRead);
-        var found = await reader.SearchAsync(
-            new FlagQuery(scope.TenantWide ? null : scope.Sites, siteId, rule, open, subjectType, subjectId, cursor, take + 1), cancellationToken).ConfigureAwait(false);
-        return found.Count > take ? new FlagPage([.. found.Take(take)], found[take - 1].Id.Value) : new FlagPage(found, null);
+        return rule is not null && RuleCatalog.Find(rule) is null ? RuleInvalid : null;
     }
 }

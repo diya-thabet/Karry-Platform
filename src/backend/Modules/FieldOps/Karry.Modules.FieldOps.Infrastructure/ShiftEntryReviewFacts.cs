@@ -137,8 +137,9 @@ internal sealed class ShiftEntryReviewFacts(
         }
 
         var tolerance = (await integrity.SettingsAsync(IntegrityRules.Delta, cancellationToken).ConfigureAwait(false)).Thresholds["toleranceHours"];
-        await integrity.SyncAsync(joined.Connection, joined.Transaction, new FlagSubject(IntegrityFindings.ShiftEntry, corrected.RootId), IntegrityRules.Delta,
-            corrected.SiteId, IntegrityFindings.Delta(corrected, tolerance), cancellationToken).ConfigureAwait(false);
+        await integrity.SyncAsync(
+            joined.Connection, joined.Transaction,
+            new RuleFindings(new FlagSubject(IntegrityFindings.ShiftEntry, corrected.RootId), IntegrityRules.Delta, corrected.SiteId, IntegrityFindings.Delta(corrected, tolerance)), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

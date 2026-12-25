@@ -56,8 +56,9 @@ public static class IntegrityFindings
         var tolerance = TimeSpan.FromMinutes((double)settings.Thresholds["maxSkewMinutes"]);
         var deviceTime = fact.DeviceTime;
         var skew = ClockSkew.Judge(deviceTime, offsetMs, receivedAt, tolerance);
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(SignedFact, fact.EnvelopeId), IntegrityRules.ClockSkew, siteId,
-            skew is null ? [] :
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(new FlagSubject(SignedFact, fact.EnvelopeId), IntegrityRules.ClockSkew, siteId, skew is null ? [] :
             [
                 new Finding(part, [new FlagSubject(ShiftEntry, rootId)], [], new Dictionary<string, string>(StringComparer.Ordinal)
                 {
@@ -67,8 +68,7 @@ public static class IntegrityFindings
                     ["deviceTime"] = deviceTime.ToString("O", CultureInfo.InvariantCulture),
                     ["receivedAt"] = receivedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
                 }),
-            ],
-            cancellationToken).ConfigureAwait(false);
+            ]), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -103,8 +103,9 @@ public static class IntegrityFindings
             }
         }
 
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(SignedFact, fact.EnvelopeId), IntegrityRules.Geofence, siteId,
-            findings, cancellationToken).ConfigureAwait(false);
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(new FlagSubject(SignedFact, fact.EnvelopeId), IntegrityRules.Geofence, siteId, findings), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -141,8 +142,9 @@ public static class IntegrityFindings
             findings.Add(new Finding(part, [new FlagSubject(ShiftEntry, rootId)], [], details));
         }
 
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(SignedFact, fact.EnvelopeId), IntegrityRules.UnknownSigner, siteId,
-            findings, cancellationToken).ConfigureAwait(false);
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(new FlagSubject(SignedFact, fact.EnvelopeId), IntegrityRules.UnknownSigner, siteId, findings), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -173,8 +175,9 @@ public static class IntegrityFindings
             }));
         }
 
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(SignedFact, start.EnvelopeId), IntegrityRules.MissingChecklist,
-            start.SiteId, findings, cancellationToken).ConfigureAwait(false);
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(new FlagSubject(SignedFact, start.EnvelopeId), IntegrityRules.MissingChecklist, start.SiteId, findings), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -197,15 +200,17 @@ public static class IntegrityFindings
         var subject = new FlagSubject(SignedFact, envelopeId);
         FlagSubject[] entry = [new FlagSubject(ShiftEntry, rootId)];
         var captured = Trust.Contracts.SignedPayloads.HasCapture(payload, photo);
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, subject, IntegrityRules.PhotoWithoutCapture, siteId,
-            captured ? [] : [new Finding(part, entry, [photo], new Dictionary<string, string>(StringComparer.Ordinal) { ["part"] = part })], cancellationToken).ConfigureAwait(false);
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(subject, IntegrityRules.PhotoWithoutCapture, siteId, captured ? [] : [new Finding(part, entry, [photo], new Dictionary<string, string>(StringComparer.Ordinal) { ["part"] = part })]), cancellationToken).ConfigureAwait(false);
 
         // Other entries with this photo, and this entry itself when its end photo is its start photo.
         var others = await store.EntriesWithPhotoAsync(photo, rootId, cancellationToken).ConfigureAwait(false);
         var sameAsStart = startPhoto == photo;
         var reused = others.Count > 0 || sameAsStart;
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, subject, IntegrityRules.PhotoReused, siteId,
-            !reused ? [] :
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(subject, IntegrityRules.PhotoReused, siteId, !reused ? [] :
             [
                 new Finding(part, [.. entry, .. others.Select(o => new FlagSubject(ShiftEntry, o))], [photo], new Dictionary<string, string>(StringComparer.Ordinal)
                 {
@@ -213,8 +218,7 @@ public static class IntegrityFindings
                     ["otherEntries"] = others.Count.ToString(CultureInfo.InvariantCulture),
                     ["sameAsStart"] = sameAsStart ? "true" : "false",
                 }),
-            ],
-            cancellationToken).ConfigureAwait(false);
+            ]), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -234,7 +238,9 @@ public static class IntegrityFindings
         var segments = await store.SegmentsOfMeterAsync(meterId, cancellationToken).ConfigureAwait(false);
         var changes = (await events.OfMeterAsync(meterId, cancellationToken).ConfigureAwait(false)).Select(e => new MeterChange(e.OccurredAt, e.Kind, e.ValueBefore, e.ValueAfter));
         var findings = Continuity.Find(segments.Select(Segment), changes).Select(d => ContinuityFinding(d, meterKind)).ToList();
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(Meter, meterId), IntegrityRules.Continuity, siteId, findings, cancellationToken)
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(new FlagSubject(Meter, meterId), IntegrityRules.Continuity, siteId, findings), cancellationToken)
             .ConfigureAwait(false);
     }
 

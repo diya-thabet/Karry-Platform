@@ -39,12 +39,11 @@ internal sealed class FlagWriter(IntegrityDbContext db, ITenantContext tenant, T
         return found;
     }
 
-    public async Task SyncAsync(
-        DbConnection connection, DbTransaction transaction, FlagSubject subject, string rule, Guid? siteId, IReadOnlyList<Finding> findings, CancellationToken cancellationToken)
+    public async Task SyncAsync(DbConnection connection, DbTransaction transaction, RuleFindings found, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(subject);
-        ArgumentNullException.ThrowIfNull(findings);
-        var definition = RuleCatalog.Find(rule) ?? throw new ArgumentException($"Unknown rule {rule}.", nameof(rule));
+        ArgumentNullException.ThrowIfNull(found);
+        var (subject, rule, siteId, findings) = found;
+        var definition = RuleCatalog.Find(rule) ?? throw new ArgumentException($"Unknown rule {rule}.", nameof(found));
         var company = tenant.Current ?? throw new InvalidOperationException("Flags are raised in a tenant.");
         await db.JoinAsync(new Joined(connection, transaction), cancellationToken).ConfigureAwait(false);
         if (!(await SettingsAsync(rule, cancellationToken).ConfigureAwait(false)).Enabled)
@@ -53,16 +52,15 @@ internal sealed class FlagWriter(IntegrityDbContext db, ITenantContext tenant, T
         }
 
         var open = await OfSubject(subject, rule).Where(f => f.ClosedAt == null).ToListAsync(cancellationToken).ConfigureAwait(false);
-        var found = Unsettled(findings, await SettledKeysAsync(subject, rule, cancellationToken).ConfigureAwait(false));
-        foreach (var flag in open.Where(f => !found.ContainsKey(f.Key)))
+        var holding = Unsettled(findings, await SettledKeysAsync(subject, rule, cancellationToken).ConfigureAwait(false));
+        foreach (var flag in open.Where(f => !holding.ContainsKey(f.Key)))
         {
             flag.Close(clock, IntegrityFlag.Reevaluated, actor: null);
         }
 
-        var raising = new Raising(company, definition, subject, siteId);
-        foreach (var finding in found.Values.Where(f => !open.Any(o => o.Key == f.Key)))
+        foreach (var finding in holding.Values.Where(f => !open.Any(o => o.Key == f.Key)))
         {
-            db.Flags.Add(raising.Open(clock, finding));
+            db.Flags.Add(IntegrityFlag.Open(clock, company, Draft(definition, subject, finding) with { SiteId = finding.SiteId ?? siteId }));
         }
 
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -87,13 +85,12 @@ internal sealed class FlagWriter(IntegrityDbContext db, ITenantContext tenant, T
         findings.Where(f => !settled.Contains(f.Key, StringComparer.Ordinal))
             .GroupBy(f => f.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
-    /// <summary>What every flag raised by one sync shares: the company, the rule, the subject and its site.</summary>
-    private sealed record Raising(TenantId Company, RuleDefinition Rule, FlagSubject Subject, Guid? SiteId)
+    private static FlagDraft Draft(RuleDefinition rule, FlagSubject subject, Finding finding) => new(rule.Code, rule.Severity, new SubjectRef(subject.Type, subject.Id), finding.Key)
     {
-        public IntegrityFlag Open(TimeProvider clock, Finding finding) => IntegrityFlag.Open(
-            clock, Company, Rule.Code, Rule.Severity, new SubjectRef(Subject.Type, Subject.Id), finding.Key, finding.SiteId ?? SiteId,
-            [.. finding.Related.Select(r => new SubjectRef(r.Type, r.Id))], finding.Evidence, finding.Details);
-    }
+        Related = [.. finding.Related.Select(r => new SubjectRef(r.Type, r.Id))],
+        Evidence = finding.Evidence,
+        Details = finding.Details,
+    };
 
     private sealed record Joined(DbConnection Connection, DbTransaction Transaction) : ISyncTransaction;
 }

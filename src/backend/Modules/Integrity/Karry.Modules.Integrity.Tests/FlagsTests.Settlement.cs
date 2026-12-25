@@ -1,13 +1,12 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Authorization;
-using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Integrity.Application;
 using Karry.Modules.Integrity.Contracts;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using static Karry.Modules.Integrity.Tests.IntegrityCalls;
 
 namespace Karry.Modules.Integrity.Tests;
 
@@ -21,16 +20,16 @@ public sealed partial class FlagsTests
     [Trait("Story", "US-P2-FO-08")]
     public async Task A_gap_settled_by_one_person_and_approved_by_another_closes_with_its_reason_and_is_not_raised_again()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (meter, site, a, b) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
-        await SyncAsync(tenant, new FlagSubject("meter", meter), site, [Gap("a>b", a, b)]);
-        var gap = (await ListAsync(tenant, "")).Single();
+        await host.SyncAsync(tenant, new(new FlagSubject("meter", meter), IntegrityRules.Continuity, site, [Gap("a>b", a, b)]));
+        var gap = (await ListAsync(Admin(tenant), "")).Single();
 
-        using var proposed = await SettleAsync(tenant, gap, "settle", "admin-1", new { reason = "meter_replaced", comment = "New meter fitted on the 9th, photo in the work order." });
+        using var proposed = await SettleAsync(new(tenant, gap, "settle", "admin-1") { Body = new { reason = "meter_replaced", comment = "New meter fitted on the 9th, photo in the work order." } });
         var proposal = await proposed.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        using var own = await SettleAsync(tenant, proposal, "settlement/approve", "admin-1");
-        using var approved = await SettleAsync(tenant, proposal, "settlement/approve", "admin-2");
-        await SyncAsync(tenant, new FlagSubject("meter", meter), site, [Gap("a>b", a, b)]);
+        using var own = await SettleAsync(new(tenant, proposal, "settlement/approve", "admin-1"));
+        using var approved = await SettleAsync(new(tenant, proposal, "settlement/approve", "admin-2"));
+        await host.SyncAsync(tenant, new(new FlagSubject("meter", meter), IntegrityRules.Continuity, site, [Gap("a>b", a, b)]));
 
         proposed.StatusCode.Should().Be(HttpStatusCode.OK);
         proposal.GetProperty("settlement").GetProperty("reason").GetString().Should().Be("meter_replaced");
@@ -41,7 +40,7 @@ public sealed partial class FlagsTests
         approved.StatusCode.Should().Be(HttpStatusCode.OK);
         var closed = await approved.Content.ReadFromJsonAsync<JsonElement>(Ct);
         (closed.GetProperty("closeReason").GetString(), closed.GetProperty("closedBy").GetString()).Should().Be(("settled:meter_replaced", "admin-2"));
-        (await ListAsync(tenant, "?status=all")).Should().ContainSingle("the gap still holds, but a settled key is never raised again");
+        (await ListAsync(Admin(tenant), "?status=all")).Should().ContainSingle("the gap still holds, but a settled key is never raised again");
         (await LedgerAsync(tenant)).Should().Equal(
             "integrity.flag_opened.v1|RULE-FO-01|", "integrity.flag_settlement_proposed.v1|RULE-FO-01|meter_replaced", "integrity.flag_closed.v1|RULE-FO-01|settled:meter_replaced");
     }
@@ -50,10 +49,10 @@ public sealed partial class FlagsTests
     [Trait("Story", "US-P2-FO-08")]
     public async Task A_settlement_is_refused_without_a_reason_a_story_a_recent_sign_in_the_permission_or_the_current_version()
     {
-        var tenant = await ProvisionAsync();
-        var other = await ProvisionAsync();
-        await SyncAsync(tenant, new FlagSubject("meter", Guid.CreateVersion7()), Guid.CreateVersion7(), [Gap("a>b", Guid.CreateVersion7(), Guid.CreateVersion7())]);
-        var gap = (await ListAsync(tenant, "")).Single();
+        var tenant = await host.ProvisionAsync();
+        var other = await host.ProvisionAsync();
+        await host.SyncAsync(tenant, new(new FlagSubject("meter", Guid.CreateVersion7()), IntegrityRules.Continuity, Guid.CreateVersion7(), [Gap("a>b", Guid.CreateVersion7(), Guid.CreateVersion7())]));
+        var gap = (await ListAsync(Admin(tenant), "")).Single();
         var story = "Towed to the workshop.";
 
         var refusals = new List<(HttpStatusCode, string?)>();
@@ -68,11 +67,11 @@ public sealed partial class FlagsTests
             (new { reason = "towing", comment = story }, "admin-1", true, "\"1\"", tenant),
         })
         {
-            using var response = await SettleAsync(company, gap, "settle", subject, body, recent, ifMatch ?? gap.GetProperty("version").GetString());
+            using var response = await SettleAsync(new(company, gap, "settle", subject) { Body = body, Recent = recent, IfMatch = ifMatch ?? gap.GetProperty("version").GetString() });
             refusals.Add((response.StatusCode, await CodeAsync(response)));
         }
 
-        using var nothing = await SettleAsync(tenant, gap, "settlement/approve", "admin-2");
+        using var nothing = await SettleAsync(new(tenant, gap, "settlement/approve", "admin-2"));
 
         refusals.Should().Equal(
             (HttpStatusCode.UnprocessableEntity, "integrity.correct_the_entry"),
@@ -83,50 +82,50 @@ public sealed partial class FlagsTests
             (HttpStatusCode.NotFound, "integrity.flag_not_found"),
             (HttpStatusCode.Conflict, "request.version_conflict"));
         nothing.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await ListAsync(tenant, "")).Single().GetProperty("settlement").ValueKind.Should().Be(JsonValueKind.Null);
+        (await ListAsync(Admin(tenant), "")).Single().GetProperty("settlement").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     [Fact]
     [Trait("Story", "US-P2-FO-08")]
     public async Task A_person_who_signed_one_of_the_gaps_entries_neither_settles_nor_approves_it()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (driver, secondDriver, earlier, later) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.FieldAccountOf["controller-driver"] = driver;
         host.FieldAccountOf["controller-second"] = secondDriver;
         host.SignedBy[earlier] = driver;
         host.SignedBy[later] = secondDriver;
-        await SyncAsync(tenant, new FlagSubject("meter", Guid.CreateVersion7()), Guid.CreateVersion7(), [Gap("a>b", earlier, later)]);
-        var gap = (await ListAsync(tenant, "")).Single();
+        await host.SyncAsync(tenant, new(new FlagSubject("meter", Guid.CreateVersion7()), IntegrityRules.Continuity, Guid.CreateVersion7(), [Gap("a>b", earlier, later)]));
+        var gap = (await ListAsync(Admin(tenant), "")).Single();
         var body = new { reason = "towing", comment = "Moved on a low-loader." };
 
-        using var own = await SettleAsync(tenant, gap, "settle", "controller-driver", body);
-        using var proposed = await SettleAsync(tenant, gap, "settle", "admin-1", body);
-        using var ownApproval = await SettleAsync(tenant, await proposed.Content.ReadFromJsonAsync<JsonElement>(Ct), "settlement/approve", "controller-second");
+        using var own = await SettleAsync(new(tenant, gap, "settle", "controller-driver") { Body = body });
+        using var proposed = await SettleAsync(new(tenant, gap, "settle", "admin-1") { Body = body });
+        using var ownApproval = await SettleAsync(new(tenant, await proposed.Content.ReadFromJsonAsync<JsonElement>(Ct), "settlement/approve", "controller-second"));
 
         own.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await CodeAsync(own)).Should().Be("integrity.sod_own_gap");
         proposed.StatusCode.Should().Be(HttpStatusCode.OK, "an office account with no field account signed nothing");
         ownApproval.StatusCode.Should().Be(HttpStatusCode.Forbidden, "the driver of the later segment does not approve it either");
-        (await ListAsync(tenant, "")).Single().GetProperty("closedAt").ValueKind.Should().Be(JsonValueKind.Null);
+        (await ListAsync(Admin(tenant), "")).Single().GetProperty("closedAt").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     [Fact]
     [Trait("Story", "US-P2-FO-08")]
     public async Task Unexplained_raises_fraud_suspected_at_once_and_declining_keeps_the_gap_open()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var meter = Guid.CreateVersion7();
-        await SyncAsync(tenant, new FlagSubject("meter", meter), Guid.CreateVersion7(), [Gap("a>b", Guid.CreateVersion7(), Guid.CreateVersion7())]);
-        var gap = (await ListAsync(tenant, "")).Single();
+        await host.SyncAsync(tenant, new(new FlagSubject("meter", meter), IntegrityRules.Continuity, Guid.CreateVersion7(), [Gap("a>b", Guid.CreateVersion7(), Guid.CreateVersion7())]));
+        var gap = (await ListAsync(Admin(tenant), "")).Single();
 
-        using var proposed = await SettleAsync(tenant, gap, "settle", "admin-1", new { reason = "unexplained", comment = "Nobody knows what ran the engine." });
-        using var declined = await SettleAsync(tenant, await proposed.Content.ReadFromJsonAsync<JsonElement>(Ct), "settlement/decline", "admin-2", new { comment = "Ask the night shift first." });
+        using var proposed = await SettleAsync(new(tenant, gap, "settle", "admin-1") { Body = new { reason = "unexplained", comment = "Nobody knows what ran the engine." } });
+        using var declined = await SettleAsync(new(tenant, await proposed.Content.ReadFromJsonAsync<JsonElement>(Ct), "settlement/decline", "admin-2") { Body = new { comment = "Ask the night shift first." } });
         var run = await host.Services.GetRequiredService<RaiseUnsettledGaps>().RunAtAsync(DateTimeOffset.UtcNow.AddHours(49), Ct);
 
         declined.StatusCode.Should().Be(HttpStatusCode.OK);
         run.FailedTenants.Should().Be(0);
-        var open = await ListAsync(tenant, "");
+        var open = await ListAsync(Admin(tenant), "");
         var stillOpen = open.Single(f => f.GetProperty("rule").GetString() == IntegrityRules.Continuity);
         stillOpen.GetProperty("settlement").ValueKind.Should().Be(JsonValueKind.Null);
         stillOpen.GetProperty("fraudSuspectedAt").ValueKind.Should().NotBe(JsonValueKind.Null);
@@ -143,14 +142,14 @@ public sealed partial class FlagsTests
     [Trait("Story", "US-P2-FO-08")]
     public async Task A_gap_left_unsettled_beyond_48_hours_raises_fraud_suspected_once_and_a_settled_one_does_not()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (left, settledMeter) = (Guid.CreateVersion7(), Guid.CreateVersion7());
-        await SyncAsync(tenant, new FlagSubject("meter", left), Guid.CreateVersion7(), [Gap("a>b", Guid.CreateVersion7(), Guid.CreateVersion7())]);
-        await SyncAsync(tenant, new FlagSubject("meter", settledMeter), Guid.CreateVersion7(), [Gap("c>d", Guid.CreateVersion7(), Guid.CreateVersion7())]);
-        var settled = (await ListAsync(tenant, "")).Single(f => f.GetProperty("subject").GetProperty("id").GetGuid() == settledMeter);
-        using (var proposed = await SettleAsync(tenant, settled, "settle", "admin-1", new { reason = "maintenance_run", comment = "Engine run by the fitter, job card 118." }))
+        await host.SyncAsync(tenant, new(new FlagSubject("meter", left), IntegrityRules.Continuity, Guid.CreateVersion7(), [Gap("a>b", Guid.CreateVersion7(), Guid.CreateVersion7())]));
+        await host.SyncAsync(tenant, new(new FlagSubject("meter", settledMeter), IntegrityRules.Continuity, Guid.CreateVersion7(), [Gap("c>d", Guid.CreateVersion7(), Guid.CreateVersion7())]));
+        var settled = (await ListAsync(Admin(tenant), "")).Single(f => f.GetProperty("subject").GetProperty("id").GetGuid() == settledMeter);
+        using (var proposed = await SettleAsync(new(tenant, settled, "settle", "admin-1") { Body = new { reason = "maintenance_run", comment = "Engine run by the fitter, job card 118." } }))
         {
-            (await SettleAsync(tenant, await proposed.Content.ReadFromJsonAsync<JsonElement>(Ct), "settlement/approve", "admin-2")).Dispose();
+            (await SettleAsync(new(tenant, await proposed.Content.ReadFromJsonAsync<JsonElement>(Ct), "settlement/approve", "admin-2"))).Dispose();
         }
 
         var raise = host.Services.GetRequiredService<RaiseUnsettledGaps>();
@@ -168,40 +167,39 @@ public sealed partial class FlagsTests
     [Fact]
     public async Task A_flag_changes_only_by_closing_settling_or_raising_fraud_once_never_after_it_closed()
     {
-        var tenant = await ProvisionAsync();
-        await SyncAsync(tenant, new FlagSubject("meter", Guid.CreateVersion7()), Guid.CreateVersion7(), [Gap("x", Guid.CreateVersion7())]);
+        var tenant = await host.ProvisionAsync();
+        await host.SyncAsync(tenant, new(new FlagSubject("meter", Guid.CreateVersion7()), IntegrityRules.Continuity, Guid.CreateVersion7(), [Gap("x", Guid.CreateVersion7())]));
         var where = $"WHERE tenant_id = '{tenant}'";
 
-        await ExecuteAsync($"UPDATE integrity.flags SET settlement_reason = 'towing', settlement_comment = 'x', settlement_proposed_at = now() {where}");
-        await ExecuteAsync($"UPDATE integrity.flags SET fraud_suspected_at = now() {where}");
+        await host.ExecuteAsync($"UPDATE integrity.flags SET settlement_reason = 'towing', settlement_comment = 'x', settlement_proposed_at = now() {where}");
+        await host.ExecuteAsync($"UPDATE integrity.flags SET fraud_suspected_at = now() {where}");
 
-        await FluentActions.Awaiting(() => ExecuteAsync($"UPDATE integrity.flags SET fraud_suspected_at = now() + interval '1 hour' {where}"))
+        await FluentActions.Awaiting(() => host.ExecuteAsync($"UPDATE integrity.flags SET fraud_suspected_at = now() + interval '1 hour' {where}"))
             .Should().ThrowAsync<Npgsql.PostgresException>("RULE-FO-11 is raised once");
-        await FluentActions.Awaiting(() => ExecuteAsync($"UPDATE integrity.flags SET key = 'y' {where}")).Should().ThrowAsync<Npgsql.PostgresException>();
-        await ExecuteAsync($"UPDATE integrity.flags SET closed_at = now(), close_reason = 'settled:towing' {where}");
-        await FluentActions.Awaiting(() => ExecuteAsync($"UPDATE integrity.flags SET settlement_reason = NULL, settlement_comment = NULL, settlement_proposed_at = NULL {where}"))
+        await FluentActions.Awaiting(() => host.ExecuteAsync($"UPDATE integrity.flags SET key = 'y' {where}")).Should().ThrowAsync<Npgsql.PostgresException>();
+        await host.ExecuteAsync($"UPDATE integrity.flags SET closed_at = now(), close_reason = 'settled:towing' {where}");
+        await FluentActions.Awaiting(() => host.ExecuteAsync($"UPDATE integrity.flags SET settlement_reason = NULL, settlement_comment = NULL, settlement_proposed_at = NULL {where}"))
             .Should().ThrowAsync<Npgsql.PostgresException>("a closed flag stays as it was closed");
     }
 
-    private async Task<List<JsonElement>> FraudAsync(Guid tenant) => await ListAsync(tenant, $"?rule={IntegrityRules.FraudSuspected}");
+    private async Task<List<JsonElement>> FraudAsync(Guid tenant) => await ListAsync(Admin(tenant), $"?rule={IntegrityRules.FraudSuspected}");
 
-    private async Task<HttpResponseMessage> SettleAsync(
-        Guid tenant, JsonElement flag, string action, string subject, object? body = null, bool recent = true, string? ifMatch = null)
+    /// <summary>One step of a settlement (<c>settle</c>, <c>settlement/approve</c> …) on the flag as the person read it, just after signing in.</summary>
+    private sealed record SettlementStep(Guid Tenant, JsonElement Flag, string Action, string Subject)
     {
-        var claims = new List<(string, string)> { (TenantResolutionMiddleware.TenantClaim, tenant.ToString()) };
-        if (recent)
-        {
-            claims.Add((PermissionMiddleware.AuthTimeClaim, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        }
+        public object Body { get; init; } = new { };
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/integrity/flags/{flag.GetProperty("id").GetGuid()}/{action}")
-        {
-            Content = JsonContent.Create(body ?? new { }),
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(subject, [.. claims]));
-        request.Headers.TryAddWithoutValidation("If-Match", ifMatch ?? flag.GetProperty("version").GetString());
-        return await host.Client.SendAsync(request, Ct);
+        public bool Recent { get; init; } = true;
+
+        public string? IfMatch { get; init; } = Flag.GetProperty("version").GetString();
     }
+
+    private Task<HttpResponseMessage> SettleAsync(SettlementStep step) =>
+        host.SendAsync(ApiCall.Post($"/api/v1/integrity/flags/{step.Flag.GetProperty("id").GetGuid()}/{step.Action}", step.Body) with
+        {
+            Token = step.Recent ? Recent(step.Tenant, step.Subject) : TestTokens.ForTenant(step.Tenant, step.Subject),
+            IfMatch = step.IfMatch,
+        });
 
     private static async Task<string?> CodeAsync(HttpResponseMessage response) =>
         response.IsSuccessStatusCode ? null : (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString();

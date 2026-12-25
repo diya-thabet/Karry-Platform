@@ -171,12 +171,12 @@ public sealed class TestIntegrity : Karry.Modules.Integrity.Contracts.IIntegrity
     }
 
     public Task SyncAsync(
-        System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, Karry.Modules.Integrity.Contracts.FlagSubject subject, string rule,
-        Guid? siteId, IReadOnlyList<Karry.Modules.Integrity.Contracts.Finding> findings, CancellationToken cancellationToken)
+        System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, Karry.Modules.Integrity.Contracts.RuleFindings found,
+        CancellationToken cancellationToken)
     {
-        foreach (var finding in findings)
+        foreach (var finding in found.Findings)
         {
-            raised.Enqueue((subject, rule, finding));
+            raised.Enqueue((found.Subject, found.Rule, finding));
         }
 
         return Task.CompletedTask;

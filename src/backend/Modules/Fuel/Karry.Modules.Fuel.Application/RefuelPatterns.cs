@@ -66,8 +66,8 @@ public sealed class RefuelPatterns(IIntegrityFlags integrity, IDispenseStore dis
         foreach (var finding in findings)
         {
             await integrity.SyncAsync(
-                transaction.Connection, transaction.Transaction, new FlagSubject(FuelRuleJudging.DispenseSubject, check.DispenseId), finding.Rule,
-                check.SiteId, [finding.Finding], cancellationToken).ConfigureAwait(false);
+                transaction.Connection, transaction.Transaction,
+                new RuleFindings(new FlagSubject(FuelRuleJudging.DispenseSubject, check.DispenseId), finding.Rule, check.SiteId, [finding.Finding]), cancellationToken).ConfigureAwait(false);
         }
     }
 

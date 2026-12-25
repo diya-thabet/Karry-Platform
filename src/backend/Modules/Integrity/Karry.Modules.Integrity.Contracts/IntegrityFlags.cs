@@ -17,6 +17,12 @@ public sealed record Finding(string Key, IReadOnlyList<FlagSubject> Related, IRe
     public Guid? SiteId { get; init; }
 }
 
+/// <summary>
+/// Everything one rule finds now about one subject; <see cref="SiteId"/> is the subject's site (null: the company's), for
+/// the findings that name none.
+/// </summary>
+public sealed record RuleFindings(FlagSubject Subject, string Rule, Guid? SiteId, IReadOnlyList<Finding> Findings);
+
 /// <summary>A rule's settings in the current company: switched on, and its thresholds by name (ADR-0036 §1).</summary>
 public sealed record RuleSettings(string Rule, bool Enabled, IReadOnlyDictionary<string, decimal> Thresholds);
 
@@ -30,7 +36,7 @@ public interface IIntegrityFlags
 {
     Task<RuleSettings> SettingsAsync(string rule, CancellationToken cancellationToken);
 
-    Task SyncAsync(DbConnection connection, DbTransaction transaction, FlagSubject subject, string rule, Guid? siteId, IReadOnlyList<Finding> findings, CancellationToken cancellationToken);
+    Task SyncAsync(DbConnection connection, DbTransaction transaction, RuleFindings found, CancellationToken cancellationToken);
 }
 
 /// <summary>

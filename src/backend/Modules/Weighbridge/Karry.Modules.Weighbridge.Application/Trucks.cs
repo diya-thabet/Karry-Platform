@@ -368,8 +368,9 @@ public sealed class TruckOperations(
             IReadOnlyList<Finding> findings = truck.Status == TruckStatus.Unverified
                 ? [new Finding("unverified", [], [], new Dictionary<string, string>(StringComparer.Ordinal) { ["plate"] = truck.Plate })]
                 : [];
-            await integrity.SyncAsync(connection, transaction, new FlagSubject(WeighbridgeRules.TruckSubject, truck.Id.Value), WeighbridgeRules.UnverifiedTruck,
-                null, findings, cancellationToken).ConfigureAwait(false);
+            await integrity.SyncAsync(
+                connection, transaction,
+                new RuleFindings(new FlagSubject(WeighbridgeRules.TruckSubject, truck.Id.Value), WeighbridgeRules.UnverifiedTruck, null, findings), cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
 
     /// <summary>Checked details; <paramref name="keptHauler"/> (the truck's current hauler) is not checked again, archived or not.</summary>
