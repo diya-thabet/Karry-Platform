@@ -70,37 +70,43 @@ public class ProbeTarget(ImportsHost host, ITenantContext tenant) : IImportTarge
     {
         var issues = new List<ImportIssue>();
         var plans = new List<ImportRowPlan>();
-        var counts = rows.Where(r => r["code"] is not null).GroupBy(r => r["code"]!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var twice = rows.Select(r => r["code"]).OfType<string>().GroupBy(c => c, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
         foreach (var row in rows)
         {
-            var before = issues.Count;
-            var code = row["code"];
-            if (code is null)
+            var found = new[] { CodeProblem(row, twice), row["name"] is null ? ImportIssue.Error(row, "name", "imports.value_required") : null }.OfType<ImportIssue>().ToList();
+            issues.AddRange(found);
+            if (found.Count == 0)
             {
-                issues.Add(ImportIssue.Error(row, "code", "imports.value_required"));
-            }
-            else if (counts[code] > 1)
-            {
-                issues.Add(ImportIssue.Error(row, "code", "probes.code_duplicate", new Dictionary<string, string> { ["code"] = code }));
-            }
-            else if (host.Refused.ContainsKey(code))
-            {
-                issues.Add(ImportIssue.Error(row, "code", "probes.code_refused"));
-            }
-
-            if (row["name"] is null)
-            {
-                issues.Add(ImportIssue.Error(row, "name", "imports.value_required"));
-            }
-
-            if (issues.Count == before)
-            {
-                var action = !Stored.TryGetValue(code!, out var name) ? ImportAction.Create : name == row["name"] ? ImportAction.Unchanged : ImportAction.Update;
-                plans.Add(new ImportRowPlan(row.Number, code!, action));
+                plans.Add(new ImportRowPlan(row.Number, row["code"]!, ActionFor(row)));
             }
         }
 
         return new ImportValidation(issues, plans);
+    }
+
+    private ImportIssue? CodeProblem(ImportRow row, HashSet<string> twice)
+    {
+        if (row["code"] is not { } code)
+        {
+            return ImportIssue.Error(row, "code", "imports.value_required");
+        }
+
+        if (twice.Contains(code))
+        {
+            return ImportIssue.Error(row, "code", "probes.code_duplicate", new Dictionary<string, string> { ["code"] = code });
+        }
+
+        return host.Refused.ContainsKey(code) ? ImportIssue.Error(row, "code", "probes.code_refused") : null;
+    }
+
+    private ImportAction ActionFor(ImportRow row)
+    {
+        if (!Stored.TryGetValue(row["code"]!, out var name))
+        {
+            return ImportAction.Create;
+        }
+
+        return name == row["name"] ? ImportAction.Unchanged : ImportAction.Update;
     }
 }
 

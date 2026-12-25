@@ -34,8 +34,9 @@ internal sealed class ImportJobStore(ImportsDbContext db) : IImportJobStore
         db.Rows.AddRange(plans.Select(plan => new ImportJobRow(job.TenantId, job.Id, plan.Row, plan.Key, plan.Action.ToString().ToLowerInvariant())));
     }
 
-    public async Task<IReadOnlyList<ImportJobIssue>> IssuesAsync(ImportJobId id, string? severity, int after, int take, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ImportJobIssue>> IssuesAsync(ImportJobId id, IssueSlice slice, CancellationToken cancellationToken)
     {
+        var (severity, after, take) = slice;
         var issues = db.Issues.AsNoTracking().Where(i => i.JobId == id && i.Sequence > after);
         if (severity is not null)
         {
