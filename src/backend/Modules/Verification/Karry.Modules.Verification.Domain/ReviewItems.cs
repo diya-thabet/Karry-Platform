@@ -21,104 +21,12 @@ public readonly record struct ReviewItemId(Guid Value) : IEntityId<ReviewItemId>
     public override string ToString() => Value.ToString("D");
 }
 
-/// <summary>Where a review item stands (ADR-0037 §2); escalation is a mark on a pending item, not a state.</summary>
-public static class ReviewStatuses
-{
-    public const string Pending = "pending";
-    public const string Approved = "approved";
-    public const string Rejected = "rejected";
-    public const string Corrected = "corrected";
-    public const string AwaitingSecond = "awaiting_second";
-
-    public static IReadOnlyList<string> All { get; } = [Pending, Approved, Rejected, Corrected, AwaitingSecond];
-}
-
 public readonly record struct ReviewActionId(Guid Value) : IEntityId<ReviewActionId>
 {
     public static ReviewActionId From(Guid value) => new(value);
 
     public override string ToString() => Value.ToString("D");
 }
-
-/// <summary>What a reviewer did on an item (ADR-0037 §2).</summary>
-/// <summary>
-/// How urgently an item needs a look (ADR-0038 §1): escalated for waiting past its due time, then flagged by a rule, then
-/// the rest. The queue sorts by it, highest first, then oldest first.
-/// </summary>
-public static class ReviewRisk
-{
-    public const int None = 0;
-    public const int Flagged = 1;
-    public const int Overdue = 2;
-}
-
-public static class ReviewActionKinds
-{
-    public const string Approve = "approve";
-    public const string Reject = "reject";
-    public const string Correct = "correct";
-    public const string SecondApprove = "second_approve";
-    public const string AutoApprove = "auto_approve";
-    public const string Escalate = "escalate";
-
-    public static IReadOnlyList<string> All { get; } = [Approve, Reject, Correct, SecondApprove, AutoApprove, Escalate];
-}
-
-/// <summary>Why an entry is rejected (US-P2-VER-03 AC1); the comment says the rest.</summary>
-public static class RejectionReasons
-{
-    public const string WrongReading = "wrong_reading";
-    public const string PhotoUnreadable = "photo_unreadable";
-    public const string WrongMachine = "wrong_machine";
-    public const string WrongShift = "wrong_shift";
-    public const string Duplicate = "duplicate";
-    public const string Other = "other";
-
-    public static IReadOnlyList<string> All { get; } = [WrongReading, PhotoUnreadable, WrongMachine, WrongShift, Duplicate, Other];
-}
-
-[EventType("verification.review_item_approved.v1")]
-[AuditSubject("review_item", nameof(ItemId), Site = nameof(SiteId))]
-public sealed record ReviewItemApproved(Guid ItemId, string RecordType, Guid RecordId, int RecordVersion, string RecordHash, Guid SiteId, string? Actor) : DomainEvent;
-
-/// <summary>
-/// A correction (US-P2-VER-04 AC2): the version corrected and the new one, both hashes, every field before and after,
-/// the reason and the person; the new version is approved at once or waits for a second approver (<c>Material</c>).
-/// </summary>
-[EventType("verification.review_item_corrected.v1")]
-[AuditSubject("review_item", nameof(ItemId), Site = nameof(SiteId))]
-public sealed record ReviewItemCorrected(
-    Guid ItemId, Guid RecordId, int FromVersion, int ToVersion, string FromHash, string ToHash, IReadOnlyList<CorrectionChange> Changes, string Reason, bool Material,
-    Guid SiteId, string? Actor) : DomainEvent;
-
-/// <summary>A field changed by a correction, as the ledger keeps it.</summary>
-public sealed record CorrectionChange(string Field, string? Before, string? After);
-
-/// <summary>
-/// An item approved by the company's policy (ADR-0037 §5, TC-P2-VER-006): the policy version that decided and the person
-/// who published it, so an approval through a policy edit stays visible (threat T-13).
-/// </summary>
-[EventType("verification.review_item_auto_approved.v1")]
-[AuditSubject("review_item", nameof(ItemId), Site = nameof(SiteId))]
-public sealed record ReviewItemAutoApproved(Guid ItemId, Guid RecordId, int RecordVersion, string RecordHash, Guid SiteId, int PolicyVersion, string? PolicyPublishedBy)
-    : DomainEvent;
-
-/// <summary>
-/// An item still waiting after its due time (US-P2-VER-06 AC1, TC-P2-VER-005): escalated once to the policy's role, for
-/// the notifications of P2.10 and the console of P2.9.
-/// </summary>
-[EventType("verification.review_item_escalated.v1")]
-[AuditSubject("review_item", nameof(ItemId), Site = nameof(SiteId))]
-public sealed record ReviewItemEscalated(Guid ItemId, Guid RecordId, int RecordVersion, Guid SiteId, DateTimeOffset DueAt, string EscalateTo, int PolicyVersion) : DomainEvent;
-
-[EventType("verification.review_item_second_approved.v1")]
-[AuditSubject("review_item", nameof(ItemId), Site = nameof(SiteId))]
-public sealed record ReviewItemSecondApproved(Guid ItemId, Guid RecordId, int RecordVersion, string RecordHash, Guid SiteId, string? CorrectedBy, string? Actor) : DomainEvent;
-
-[EventType("verification.review_item_rejected.v1")]
-[AuditSubject("review_item", nameof(ItemId), Site = nameof(SiteId))]
-public sealed record ReviewItemRejected(
-    Guid ItemId, string RecordType, Guid RecordId, int RecordVersion, string RecordHash, Guid SiteId, string ReasonCode, string Comment, string? Actor) : DomainEvent;
 
 /// <summary>
 /// One decision on an item, append-only (ADR-0037 §2): who, what, why, and the hash of the record version it was about,
@@ -147,10 +55,6 @@ public sealed record ReviewAction : ITenantOwned
 
     public DateTimeOffset At { get; init; }
 }
-
-[EventType("verification.review_item_created.v1")]
-[AuditSubject("review_item", nameof(ItemId), Site = nameof(SiteId))]
-public sealed record ReviewItemCreated(Guid ItemId, string RecordType, Guid RecordId, int RecordVersion, string RecordHash, Guid SiteId) : DomainEvent;
 
 /// <summary>
 /// A record version submitted for review: what it is (type, ID, version, hash), where and by whom it was produced, the
@@ -197,6 +101,9 @@ public sealed record ItemCorrection
 
     public required bool Material { get; init; }
 }
+
+/// <summary>Why an entry is rejected, as the reviewer wrote it: a code of <see cref="RejectionReasons"/> and a comment.</summary>
+public sealed record Rejection(string? ReasonCode, string? Comment);
 
 /// <summary>
 /// One record version waiting for, or carrying, a decision (ADR-0037 §2). It keeps a snapshot of the facts the record
@@ -402,11 +309,13 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
             return ReviewRules.NotPending;
         }
 
-        var text = correction.Reason?.Trim() ?? string.Empty;
-        if (text.Length is < ReviewRules.CommentMinLength or > ReviewRules.CommentMaxLength)
+        var comment = ReviewRules.Comment(correction.Reason);
+        if (!comment.IsSuccess)
         {
-            return ReviewRules.CommentInvalid;
+            return comment.Error;
         }
+
+        var text = comment.Value;
 
         var at = clock.GetUtcNow();
         Status = ReviewStatuses.Corrected;
@@ -459,24 +368,27 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
     }
 
     /// <summary>Rejects a pending item with a reason code and a comment (US-P2-VER-03 AC1).</summary>
-    public Result<ReviewAction> Reject(TimeProvider clock, string? actor, string? reasonCode, string? comment)
+    public Result<ReviewAction> Reject(TimeProvider clock, string? actor, Rejection rejection)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(rejection);
         if (Status != ReviewStatuses.Pending)
         {
             return ReviewRules.NotPending;
         }
 
-        if (reasonCode is null || !RejectionReasons.All.Contains(reasonCode))
+        if (rejection.ReasonCode is not { } reasonCode || !RejectionReasons.All.Contains(reasonCode))
         {
             return ReviewRules.ReasonInvalid;
         }
 
-        var text = comment?.Trim() ?? string.Empty;
-        if (text.Length is < ReviewRules.CommentMinLength or > ReviewRules.CommentMaxLength)
+        var comment = ReviewRules.Comment(rejection.Comment);
+        if (!comment.IsSuccess)
         {
-            return ReviewRules.CommentInvalid;
+            return comment.Error;
         }
+
+        var text = comment.Value;
 
         var at = clock.GetUtcNow();
         Status = ReviewStatuses.Rejected;
@@ -499,97 +411,4 @@ public sealed class ReviewItem : AggregateRoot<ReviewItemId>, ITenantOwned
         RecordHash = RecordHash,
         At = at,
     };
-}
-
-public readonly record struct ReviewBatchId(Guid Value) : IEntityId<ReviewBatchId>
-{
-    public static ReviewBatchId From(Guid value) => new(value);
-
-    public override string ToString() => Value.ToString("D");
-}
-
-/// <summary>
-/// A bulk approval's one ledger entry (US-P2-VER-02 AC2): every item approved and the hash of every record version, so a
-/// single decision is bound to exactly the versions the reviewer had on screen.
-/// </summary>
-[EventType("verification.review_items_bulk_approved.v1")]
-[AuditSubject("review_batch", nameof(BatchId))]
-public sealed record ReviewItemsBulkApproved(Guid BatchId, IReadOnlyList<Guid> ItemIds, IReadOnlyList<string> RecordHashes, string? Actor) : DomainEvent;
-
-/// <summary>One bulk approval (ADR-0037 §2, §3): who, when, which items and the hash of each; append-only.</summary>
-public sealed class ReviewBatch : AggregateRoot<ReviewBatchId>, ITenantOwned
-{
-    private ReviewBatch(ReviewBatchId id)
-        : base(id)
-    {
-    }
-
-    // EF Core
-    private ReviewBatch()
-        : base(default)
-    {
-    }
-
-    public TenantId TenantId { get; private set; }
-
-    public string? Actor { get; private set; }
-
-    public DateTimeOffset At { get; private set; }
-
-    public IReadOnlyList<Guid> ItemIds { get; private set; } = [];
-
-    public IReadOnlyList<string> RecordHashes { get; private set; } = [];
-
-    public static ReviewBatch Approve(TimeProvider clock, TenantId tenant, IReadOnlyList<ReviewItem> items, string? actor)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(items);
-        var at = clock.GetUtcNow();
-        var batch = new ReviewBatch(EntityId.New<ReviewBatchId>(clock))
-        {
-            TenantId = tenant,
-            Actor = actor,
-            At = at,
-            ItemIds = [.. items.Select(i => i.Id.Value)],
-            RecordHashes = [.. items.Select(i => i.RecordHash)],
-        };
-        batch.Raise(new ReviewItemsBulkApproved(batch.Id.Value, batch.ItemIds, batch.RecordHashes, actor) { OccurredAt = at });
-        return batch;
-    }
-}
-
-/// <summary>What a decision may not do (ADR-0037 §2, §4).</summary>
-public static class ReviewRules
-{
-    public static readonly Error NotCorrectable = Error.Validation("verification.not_correctable", "This kind of record is not corrected here.");
-
-    public static readonly Error NoSecondApproval = Error.Conflict("verification.no_second_approval", "This entry is not waiting for a second approval.");
-
-    /// <summary>The person who corrected an entry does not approve their own correction (US-P2-VER-04 AC3, TC-P2-VER-003).</summary>
-    public static readonly Error OwnCorrection = Error.Forbidden("verification.sod_own_correction", "Another person approves your correction.");
-
-    /// <summary>How many entries one bulk approval may hold.</summary>
-    public const int BulkMax = 100;
-
-    public static readonly Error BulkSize = Error.Validation("verification.bulk_size", $"Approve 1 to {BulkMax} different entries at once.");
-
-    /// <summary>A bulk approval takes entries without flags only (US-P2-VER-02 AC1, TC-P2-VER-002).</summary>
-    public static Error BulkFlagged(IEnumerable<Guid> items) =>
-        Error.Validation("verification.bulk_flagged", $"Entries with flags are approved one by one: {string.Join(", ", items)}.");
-
-    public const int CommentMinLength = 10;
-    public const int CommentMaxLength = 500;
-
-    public static readonly Error NotPending = Error.Conflict("verification.item_decided", "This entry was already decided.");
-
-    public static readonly Error ReasonInvalid = Error.Validation("verification.reason_invalid", "Choose why the entry is rejected.");
-
-    public static readonly Error CommentInvalid =
-        Error.Validation("verification.comment_invalid", $"Write {CommentMinLength} to {CommentMaxLength} characters about what is wrong.");
-
-    /// <summary>Approving or rejecting one's own entry (US-P2-VER-02 AC3).</summary>
-    public static readonly Error OwnRecord = Error.Forbidden("verification.sod_own_record", "You cannot decide on an entry you made.");
-
-    /// <summary>Deciding on a machine one operated in the time the entry covers (US-P2-VER-02 AC3).</summary>
-    public static readonly Error OperatedAsset = Error.Forbidden("verification.sod_operated_asset", "You operated this machine during this entry: another controller decides.");
 }

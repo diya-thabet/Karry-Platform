@@ -33,8 +33,8 @@ public interface IReviewItemStore
     Task<bool> TrySaveAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>One entry of a bulk approval: the item and the version the reviewer saw (its <c>If-Match</c>).</summary>
-public sealed record BulkItem(Guid Id, uint? Version);
+/// <summary>An item to decide on, and the version of it the reviewer saw (its <c>If-Match</c>).</summary>
+public sealed record SeenItem(Guid Id, uint? Version);
 
 /// <summary>A correction (US-P2-VER-04 AC1): the fields with their new values as the records write them, and why.</summary>
 public sealed record CorrectEntry(IReadOnlyDictionary<string, string>? Fields, string? Reason);
@@ -53,13 +53,13 @@ public sealed class ReviewDecisions(
 {
     public static readonly Error NotFound = Error.NotFound("verification.item_not_found", "No such entry to review.");
 
-    public Task<Result<ReviewItem>> ApproveAsync(Guid itemId, uint? expectedVersion, CancellationToken cancellationToken) =>
-        DecideAsync(itemId, expectedVersion, item => item.Approve(clock, caller.Subject), cancellationToken);
+    public Task<Result<ReviewItem>> ApproveAsync(SeenItem seen, CancellationToken cancellationToken) =>
+        DecideAsync(seen, item => item.Approve(clock, caller.Subject), cancellationToken);
 
-    public Task<Result<ReviewItem>> RejectAsync(Guid itemId, RejectEntry command, uint? expectedVersion, CancellationToken cancellationToken)
+    public Task<Result<ReviewItem>> RejectAsync(SeenItem seen, RejectEntry command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        return DecideAsync(itemId, expectedVersion, item => item.Reject(clock, caller.Subject, command.ReasonCode, command.Comment), cancellationToken);
+        return DecideAsync(seen, item => item.Reject(clock, caller.Subject, new Rejection(command.ReasonCode, command.Comment)), cancellationToken);
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public sealed class ReviewDecisions(
     /// version the reviewer saw, pending, without flags and allowed by separation of duties, or nothing is approved
     /// (TC-P2-VER-002). One ledger entry lists every item and the hash of its record version.
     /// </summary>
-    public async Task<Result<(ReviewBatch Batch, IReadOnlyList<ReviewItem> Items)>> ApproveManyAsync(IReadOnlyList<BulkItem> requested, CancellationToken cancellationToken)
+    public async Task<Result<(ReviewBatch Batch, IReadOnlyList<ReviewItem> Items)>> ApproveManyAsync(IReadOnlyList<SeenItem> requested, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(requested);
         if (!BulkSizeValid(requested))
@@ -111,11 +111,11 @@ public sealed class ReviewDecisions(
     }
 
     /// <summary>1 to <see cref="ReviewRules.BulkMax"/> items, each once.</summary>
-    private static bool BulkSizeValid(IReadOnlyList<BulkItem> requested) =>
+    private static bool BulkSizeValid(IReadOnlyList<SeenItem> requested) =>
         requested.Count is > 0 and <= ReviewRules.BulkMax && requested.Select(r => r.Id).Distinct().Count() == requested.Count;
 
     /// <summary>One requested item: of the caller's sites (else it does not exist for them), at the version seen, pending.</summary>
-    private static Result<ReviewItem> Reviewable(IReadOnlyList<ReviewItem> found, BulkItem request, ScopeSet scope)
+    private static Result<ReviewItem> Reviewable(IReadOnlyList<ReviewItem> found, SeenItem request, ScopeSet scope)
     {
         var item = found.SingleOrDefault(i => i.Id.Value == request.Id);
         if (item is null || !scope.CoversSite(item.SiteId))
@@ -167,10 +167,10 @@ public sealed class ReviewDecisions(
     /// waits for a second approver when the change is beyond the four-eyes thresholds. A recent sign-in is required.
     /// </summary>
     public async Task<Result<(ReviewItem Corrected, ReviewItem Next)>> CorrectAsync(
-        Guid itemId, CorrectEntry command, uint? expectedVersion, CancellationToken cancellationToken)
+        SeenItem seen, CorrectEntry command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var found = await ItemAsync(itemId, VerificationPermissions.ItemsReview, expectedVersion, cancellationToken).ConfigureAwait(false);
+        var found = await ItemAsync(seen, VerificationPermissions.ItemsReview, cancellationToken).ConfigureAwait(false);
         if (!found.IsSuccess)
         {
             return found.Error;
@@ -235,13 +235,13 @@ public sealed class ReviewDecisions(
             return stepUp;
         }
 
-        var reason = command.Reason?.Trim() ?? string.Empty;
-        if (reason.Length is < ReviewRules.CommentMinLength or > ReviewRules.CommentMaxLength)
+        var reason = ReviewRules.Comment(command.Reason);
+        if (!reason.IsSuccess)
         {
-            return ReviewRules.CommentInvalid;
+            return reason.Error;
         }
 
-        return OwnerOf(item) is { } owner ? new Correction(item, reason, owner) : ReviewRules.NotCorrectable;
+        return OwnerOf(item) is { } owner ? new Correction(item, reason.Value, owner) : ReviewRules.NotCorrectable;
     }
 
     /// <summary>The record's module writes the new version, in the transaction the review shares with it.</summary>
@@ -272,9 +272,9 @@ public sealed class ReviewDecisions(
     /// The second approval of a material correction (US-P2-VER-04 AC3, TC-P2-VER-003): another person than the corrector,
     /// with <see cref="VerificationPermissions.ItemsSecondApprove"/> on the item's site and a recent sign-in.
     /// </summary>
-    public async Task<Result<ReviewItem>> SecondApproveAsync(Guid itemId, uint? expectedVersion, CancellationToken cancellationToken)
+    public async Task<Result<ReviewItem>> SecondApproveAsync(SeenItem seen, CancellationToken cancellationToken)
     {
-        var item = await ItemAsync(itemId, VerificationPermissions.ItemsSecondApprove, expectedVersion, cancellationToken).ConfigureAwait(false);
+        var item = await ItemAsync(seen, VerificationPermissions.ItemsSecondApprove, cancellationToken).ConfigureAwait(false);
         if (!item.IsSuccess)
         {
             return item;
@@ -293,9 +293,9 @@ public sealed class ReviewDecisions(
         return await SaveDecisionAsync(item.Value, item.Value.SecondApprove(clock, caller.Subject), cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Result<ReviewItem>> DecideAsync(Guid itemId, uint? expectedVersion, Func<ReviewItem, Result<ReviewAction>> decide, CancellationToken cancellationToken)
+    private async Task<Result<ReviewItem>> DecideAsync(SeenItem seen, Func<ReviewItem, Result<ReviewAction>> decide, CancellationToken cancellationToken)
     {
-        var item = await ItemAsync(itemId, VerificationPermissions.ItemsReview, expectedVersion, cancellationToken).ConfigureAwait(false);
+        var item = await ItemAsync(seen, VerificationPermissions.ItemsReview, cancellationToken).ConfigureAwait(false);
         if (!item.IsSuccess)
         {
             return item;
@@ -313,15 +313,15 @@ public sealed class ReviewDecisions(
     /// The item for a decision under <paramref name="permission"/>: outside the caller's sites (or company) it does not
     /// exist, whatever the request says; then only the version the reviewer saw (If-Match).
     /// </summary>
-    private async Task<Result<ReviewItem>> ItemAsync(Guid itemId, string permission, uint? expectedVersion, CancellationToken cancellationToken)
+    private async Task<Result<ReviewItem>> ItemAsync(SeenItem seen, string permission, CancellationToken cancellationToken)
     {
-        var item = await store.FindAsync(new ReviewItemId(itemId), cancellationToken).ConfigureAwait(false);
+        var item = await store.FindAsync(new ReviewItemId(seen.Id), cancellationToken).ConfigureAwait(false);
         if (item is null || !caller.Current.ScopeOf(permission).CoversSite(item.SiteId))
         {
             return NotFound;
         }
 
-        return RecordVersions.Matches(item.Version, expectedVersion) ? item : RecordVersions.Conflict;
+        return RecordVersions.Matches(item.Version, seen.Version) ? item : RecordVersions.Conflict;
     }
 
     /// <summary>Stores the decision; a conflict when someone decided on the item first.</summary>
@@ -365,4 +365,3 @@ public sealed class ReviewDecisions(
         return await owner.OperatedAsync(person, asset, item.CoveredFrom, item.CoveredTo, cancellationToken).ConfigureAwait(false);
     }
 }
-

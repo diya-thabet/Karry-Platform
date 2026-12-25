@@ -51,8 +51,21 @@ public sealed class ReviewPolicies(IReviewPolicyStore store, ITenantContext tena
         var company = tenant.Current ?? throw new InvalidOperationException("Policies belong to a tenant.");
         var versions = (await store.ListAsync(cancellationToken).ConfigureAwait(false)).Where(p => p.RecordType == recordType).ToList();
         var next = versions.Count == 0 ? 1 : versions.Max(p => p.Version) + 1;
-        var terms = new PolicyTerms(command.AutoApprove, command.FourEyesHours, command.FourEyesShare, command.SlaHours, command.EscalateTo ?? string.Empty);
-        var published = ReviewPolicy.Publish(clock, company, recordType, next, terms, command.EffectiveFrom, caller.Subject);
+        var published = ReviewPolicy.Publish(clock, company, new PolicyDraft
+        {
+            RecordType = recordType,
+            Version = next,
+            Terms = new PolicyTerms
+            {
+                AutoApprove = command.AutoApprove,
+                FourEyesHours = command.FourEyesHours,
+                FourEyesShare = command.FourEyesShare,
+                SlaHours = command.SlaHours,
+                EscalateTo = command.EscalateTo ?? string.Empty,
+            },
+            EffectiveFrom = command.EffectiveFrom,
+            Actor = caller.Subject,
+        });
         if (!published.IsSuccess)
         {
             return published.Error;
