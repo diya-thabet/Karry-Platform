@@ -10,6 +10,8 @@ public sealed class WearTests
 
     private static readonly DateTimeOffset Fitted = new(2026, 3, 1, 8, 0, 0, TimeSpan.Zero);
 
+    private static readonly DateOnly FailedOn = DateOnly.FromDateTime(Fitted.UtcDateTime).AddDays(90);
+
     private static readonly FittedPart Liner = new()
     {
         AssetId = Guid.CreateVersion7(),
@@ -25,7 +27,7 @@ public sealed class WearTests
     {
         Now = Fitted.AddDays(120),
         Current = [new MeterReading(Meter, "hours", 900m)],
-        Failures = [new MeterFailure(Meter, lastValid, workingDays)],
+        Failures = [new MeterFailure(Meter, FailedOn, lastValid) { WorkingDaysAfter = new Dictionary<DateOnly, int> { [FailedOn] = workingDays, [FailedOn.AddDays(20)] = 2 } }],
         Changes = [],
         Rates = new Dictionary<string, DailyRate> { ["hours"] = new() { PerDay = perDay, Days = 30 } },
     };
@@ -38,6 +40,26 @@ public sealed class WearTests
         use.Used.Should().Be(960m);
         use.Estimated.Should().BeTrue();
         RemainingLife.Of([use]).Limiting!.Days.Should().Be(24);
+    }
+
+    [Fact]
+    public void A_part_fitted_after_the_meter_failed_is_charged_only_from_its_fitting()
+    {
+        var fresh = Liner with { InstalledAt = Fitted.AddDays(110), Readings = [new MeterReading(Meter, "hours", 900m)] };
+
+        var use = Wear.Of(fresh, Failed(lastValid: 900m, workingDays: 14)).Should().ContainSingle().Which;
+
+        use.Used.Should().Be(20m, "two working days of ten hours since it was fitted, not the fourteen since the failure");
+        use.Estimated.Should().BeTrue();
+        Wear.Of(fresh, Failed(lastValid: null, workingDays: 14))[0].Used.Should().Be(20m, "what the meter showed before does not matter to it");
+    }
+
+    [Fact]
+    public void Without_working_days_to_count_there_is_no_estimate_rather_than_none_worked()
+    {
+        var state = Failed(lastValid: 900m, workingDays: 6) with { Failures = [new MeterFailure(Meter, FailedOn, 900m)] };
+
+        Wear.Of(Liner, state)[0].Unknown.Should().Be("meter_failed");
     }
 
     [Theory]

@@ -36,9 +36,8 @@ public sealed class MachineFacts(IDowntimeStore store, ShiftStoppages stoppages,
         }
 
         var from = DateOnly.FromDateTime(period.From.UtcDateTime);
-        var to = DateOnly.FromDateTime(period.End.UtcDateTime);
-        return (await usage.OfAssetAsync(assetId, "hours", cancellationToken).ConfigureAwait(false))
-            .Where(day => day.Day >= from && day.Day < to)
+        var last = DateOnly.FromDateTime(period.End.UtcDateTime).AddDays(-1);
+        return (await usage.DaysAsync(new MachineMeter(assetId, "hours"), new DayRange(from, last), cancellationToken).ConfigureAwait(false))
             .Sum(day => day.Amount);
     }
 }

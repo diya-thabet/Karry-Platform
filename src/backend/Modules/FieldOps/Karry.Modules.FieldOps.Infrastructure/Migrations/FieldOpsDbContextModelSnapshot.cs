@@ -547,6 +547,9 @@ namespace Karry.Modules.FieldOps.Infrastructure.Migrations
                     b.HasIndex("TenantId", "StartPhoto")
                         .HasDatabaseName("ix_shift_entries_tenant_id_start_photo");
 
+                    b.HasIndex("TenantId", "AssetId", "ShiftDate")
+                        .HasDatabaseName("ix_shift_entries_tenant_id_asset_id_shift_date");
+
                     b.HasIndex("TenantId", "MeterId", "StartedAt")
                         .HasDatabaseName("ix_shift_entries_tenant_id_meter_id_started_at");
 

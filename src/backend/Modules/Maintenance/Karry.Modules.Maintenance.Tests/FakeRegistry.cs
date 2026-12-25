@@ -43,6 +43,23 @@ public sealed class FakeRegistry : IAssetDirectory, IMeterDirectory, IMeterEvent
         events.Enqueue(new MeterEventSummary(Guid.CreateVersion7(), it.Meter, "replaced", it.At, it.Before, it.After));
     }
 
+    /// <summary>The meter stopped counting then, at this value.</summary>
+    public void Failed(Guid meter, DateTimeOffset at, decimal value)
+    {
+        meters[meter] = meters[meter] with { Status = "failed" };
+        events.Enqueue(new MeterEventSummary(Guid.CreateVersion7(), meter, "failed", at, value, null));
+    }
+
+    /// <summary>The meter counts again from then.</summary>
+    public void Repaired(Guid meter, DateTimeOffset at)
+    {
+        meters[meter] = meters[meter] with { Status = "ok" };
+        events.Enqueue(new MeterEventSummary(Guid.CreateVersion7(), meter, "repaired", at, null, null));
+    }
+
+    /// <summary>The meter is marked failed without an event that says when.</summary>
+    public void MarkedFailed(Guid meter) => meters[meter] = meters[meter] with { Status = "failed" };
+
     private Guid Add(MeterSummary meter)
     {
         meters[meter.MeterId] = meter;

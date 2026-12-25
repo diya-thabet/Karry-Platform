@@ -33,7 +33,7 @@ public sealed class OrderDates(IComponentStore catalog, IAlertStore settings)
     public async Task<DateOnly?> OfAsync(Installation part, int? daysLeft, DateOnly today, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(part);
-        if (daysLeft is not { } days)
+        if (daysLeft is not { } days || days >= RemainingLife.FarthestDays)
         {
             return null;
         }
@@ -96,10 +96,13 @@ public sealed class TrajectoryFacts(IVerifiedUsage usage, OrderDates orders, Pla
         }
 
         var calendar = use.Unit == "days";
-        var work = calendar ? [] : await usage.OfAssetAsync(part.AssetId, use.Unit, cancellationToken).ConfigureAwait(false);
+        var installed = DateOnly.FromDateTime(part.Part.InstalledAt.UtcDateTime);
+        var work = calendar
+            ? []
+            : await usage.DaysAsync(new MachineMeter(part.AssetId, use.Unit), new DayRange(installed), cancellationToken).ConfigureAwait(false);
         var points = Trajectory.Of(new TrajectoryInput
         {
-            Installed = DateOnly.FromDateTime(part.Part.InstalledAt.UtcDateTime),
+            Installed = installed,
             Today = day.Today,
             Used = used,
             Work = [.. work.Select(w => new DayAmount(w.Day, w.Amount))],

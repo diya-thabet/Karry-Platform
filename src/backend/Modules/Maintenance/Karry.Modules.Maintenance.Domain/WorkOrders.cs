@@ -106,7 +106,11 @@ public sealed record NewWorkOrder
 }
 
 /// <summary>A step asked on a work order: <c>approve</c>, <c>schedule</c>, <c>start</c>, <c>complete</c>, <c>verify</c>, <c>rework</c>, <c>close</c> or <c>cancel</c>.</summary>
-public sealed record WorkStep(string Action, string? Reason, WorkPlan? Plan);
+public sealed record WorkStep(string Action, string? Reason, WorkPlan? Plan)
+{
+    /// <summary>When the work was really started or completed, where a signed record says so; else it is now.</summary>
+    public DateTimeOffset? At { get; init; }
+}
 
 /// <summary>What was done, as the mechanic tells it: the checklist lines done (by position), the hours and the parts.</summary>
 public sealed record WorkReport
@@ -325,7 +329,7 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         Plan = step.Plan ?? Plan;
         Reason = step.Reason?.Trim() ?? Reason;
         Status = allowed.To;
-        Stamp(by);
+        Stamp(by, step.At);
         Changed(by, step.Reason?.Trim());
         return true;
     }
@@ -342,7 +346,6 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
         if (!DowntimeRequired)
         {
             DowntimeRequired = true;
-            Stamp(by);
             Changed(by, null);
         }
 
@@ -412,11 +415,11 @@ public sealed partial class WorkOrder : AggregateRoot<WorkOrderId>, ITenantOwned
     private static bool PartsFit(IReadOnlyList<PartLine> parts) =>
         parts.Count <= MaxTasks && parts.All(p => Named(p.Name) && p.Quantity > 0);
 
-    private void Stamp(Doer by)
+    private void Stamp(Doer by, DateTimeOffset? at)
     {
         var now = by.Clock.GetUtcNow();
-        StartedAt = Status == WorkOrderStatus.InProgress ? StartedAt ?? now : StartedAt;
-        CompletedAt = Status == WorkOrderStatus.Completed ? now : CompletedAt;
+        StartedAt = Status == WorkOrderStatus.InProgress ? StartedAt ?? at ?? now : StartedAt;
+        CompletedAt = Status == WorkOrderStatus.Completed ? at ?? now : CompletedAt;
         CancelledAt = Status == WorkOrderStatus.Cancelled ? now : CancelledAt;
     }
 

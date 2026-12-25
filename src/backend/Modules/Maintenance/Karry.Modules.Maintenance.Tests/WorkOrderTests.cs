@@ -1,5 +1,6 @@
 using Karry.Modules.Maintenance.Domain;
 using Karry.SharedKernel.Tenancy;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Karry.Modules.Maintenance.Tests;
 
@@ -162,6 +163,46 @@ public sealed class WorkOrderTests
         order.Take(Planner, Step("complete")).IsSuccess.Should().BeTrue();
         order.Labour.Should().ContainSingle().Which.Hours.Should().Be(2.5m);
         order.Parts.Should().ContainSingle().Which.Name.Should().Be("Hose");
+    }
+
+    private static readonly DateTimeOffset Asking = new(2026, 12, 14, 7, 0, 0, TimeSpan.Zero);
+
+    /// <summary>A report signed on the tablet, for work from <paramref name="from"/> to <paramref name="signed"/>, received two days after the request.</summary>
+    private static (WorkOrder Order, DateTimeOffset Received) ReceivedLater(DateTimeOffset from, DateTimeOffset signed)
+    {
+        var clock = new FakeTimeProvider(Asking);
+        var planner = new Doer(clock, "planner");
+        var order = WorkOrder.Request(planner, Numbered(Asked())).Value;
+        order.Take(planner, Step("approve"));
+        order.Take(planner, Step("schedule"));
+        clock.Advance(TimeSpan.FromDays(2));
+        order.Receive(planner, new FieldWork { DoneTasks = [], StartedAt = from, SignedAt = signed, Labour = [new LabourLine("mechanic-1", 3m)], Parts = [], Complete = true })
+            .Should().BeEmpty();
+        return (order, clock.GetUtcNow());
+    }
+
+    [Fact]
+    [Trait("Story", "US-P4-MNT-09")]
+    public void Work_signed_without_a_network_started_and_ended_when_it_was_done()
+    {
+        var (order, received) = ReceivedLater(Asking.AddHours(1), Asking.AddHours(4));
+
+        order.StartedAt.Should().Be(Asking.AddHours(1));
+        order.CompletedAt.Should().Be(Asking.AddHours(4));
+        order.ChangedAt.Should().Be(received, "the tablets read what changed since they last asked");
+        var downtime = WorkDowntime.Follow(order, null)!;
+        (downtime.EndedAt - downtime.StartedAt).Should().Be(TimeSpan.FromHours(3));
+    }
+
+    [Fact]
+    [Trait("Story", "US-P4-MNT-09")]
+    public void A_tablets_wrong_clock_cannot_date_work_before_it_was_asked_nor_after_it_was_received()
+    {
+        var (early, _) = ReceivedLater(Asking.AddDays(-30), Asking.AddDays(-29));
+        var (late, received) = ReceivedLater(Asking.AddDays(30), Asking.AddDays(31));
+
+        (early.StartedAt, early.CompletedAt).Should().Be((Asking, Asking));
+        (late.StartedAt, late.CompletedAt).Should().Be((received, received));
     }
 
     [Fact]

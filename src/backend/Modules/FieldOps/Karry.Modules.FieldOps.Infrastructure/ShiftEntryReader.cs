@@ -1,3 +1,4 @@
+using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.FieldOps.Application;
 using Karry.Modules.FieldOps.Domain;
 using Microsoft.EntityFrameworkCore;
@@ -11,69 +12,22 @@ internal sealed class ShiftEntryReader(FieldOpsDbContext db) : IShiftEntryReader
     public async Task<IReadOnlyList<ShiftEntryVersion>> SearchAsync(EntryQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var entries = db.ShiftEntries.AsNoTracking().Where(e => !db.ShiftEntries.Any(later => later.RootId == e.RootId && later.Version > e.Version));
-        if (query.Sites is { } sites)
-        {
-            entries = entries.Where(e => sites.Contains(e.SiteId));
-        }
-
-        if (query.SiteId is { } site)
-        {
-            entries = entries.Where(e => e.SiteId == site);
-        }
-
-        if (query.ShiftDate is { } date)
-        {
-            entries = entries.Where(e => e.ShiftDate == date);
-        }
-
-        if (query.From is { } from)
-        {
-            entries = entries.Where(e => e.ShiftDate >= from);
-        }
-
-        if (query.To is { } to)
-        {
-            entries = entries.Where(e => e.ShiftDate <= to);
-        }
-
-        if (query.ShiftCode is { } code)
-        {
-            entries = entries.Where(e => e.ShiftCode == code);
-        }
-
-        if (query.AssetId is { } asset)
-        {
-            entries = entries.Where(e => e.AssetId == asset);
-        }
-
-        if (query.OperatorId is { } person)
-        {
-            entries = entries.Where(e => e.OperatorId == person);
-        }
-
-        if (query.Status is { } status)
-        {
-            entries = entries.Where(e => e.Status == status);
-        }
-
-        if (query.Flagged is { } flagged)
-        {
-            entries = flagged ? entries.Where(e => e.Flags != NoFlags) : entries.Where(e => e.Flags == NoFlags);
-        }
-
-        if (query.Ids is { } ids)
-        {
-            var wanted = ids.ToList();
-            entries = entries.Where(e => wanted.Contains(e.RootId));
-        }
-
-        if (query.After is { } after)
-        {
-            entries = entries.Where(e => e.RootId.CompareTo(after) < 0);
-        }
-
-        return await entries.OrderByDescending(e => e.RootId).Take(query.Take).ToListAsync(cancellationToken).ConfigureAwait(false);
+        return await db.ShiftEntries.AsNoTracking()
+            .Where(e => !db.ShiftEntries.Any(later => later.RootId == e.RootId && later.Version > e.Version))
+            .WhereGiven(query.Sites, sites => e => sites.Contains(e.SiteId))
+            .WhereGiven(query.SiteId, site => e => e.SiteId == site)
+            .WhereGiven(query.ShiftDate, date => e => e.ShiftDate == date)
+            .WhereGiven(query.From, from => e => e.ShiftDate >= from)
+            .WhereGiven(query.To, to => e => e.ShiftDate <= to)
+            .WhereGiven(query.During, period => e => e.StartedAt < period.To && (e.EndedAt == null || e.EndedAt > period.From))
+            .WhereGiven(query.ShiftCode, code => e => e.ShiftCode == code)
+            .WhereGiven(query.AssetId, asset => e => e.AssetId == asset)
+            .WhereGiven(query.OperatorId, person => e => e.OperatorId == person)
+            .WhereGiven(query.Status, status => e => e.Status == status)
+            .WhereGiven(query.Flagged, flagged => flagged ? e => e.Flags != NoFlags : e => e.Flags == NoFlags)
+            .WhereGiven(query.Ids?.ToList(), ids => e => ids.Contains(e.RootId))
+            .WhereGiven(query.After, after => e => e.RootId.CompareTo(after) < 0)
+            .OrderByDescending(e => e.RootId).Take(query.Take).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<ShiftEntryVersion>> VersionsAsync(Guid rootId, CancellationToken cancellationToken) =>

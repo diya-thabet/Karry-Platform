@@ -68,7 +68,7 @@ public sealed record TrajectoryResponse
         Rating = wear.Charted.Input.Rating,
         Today = wear.Today,
         Points = [.. wear.History.Select(p => new WearPointResponse(p.Day, p.Used, p.Estimated))],
-        ProjectedEnd = wear.Charted.Days is { } days && days < 36500 ? wear.Today.AddDays(days) : null,
+        ProjectedEnd = wear.Charted.Days is { } days && days < RemainingLife.FarthestDays ? wear.Today.AddDays(days) : null,
         Why = wear.Charted.Why,
         OrderBy = wear.OrderBy,
         FormulaVersion = wear.Remaining.FormulaVersion,

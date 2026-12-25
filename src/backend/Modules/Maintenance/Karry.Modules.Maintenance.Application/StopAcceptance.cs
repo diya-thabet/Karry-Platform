@@ -32,7 +32,7 @@ public sealed class StopAcceptance(StopProposals proposals, WorkOrderOperations 
             return allowed.Error;
         }
 
-        var candidates = await proposals.CandidatesAsync(allowed.Value.Machine.AssetId, cancellationToken).ConfigureAwait(false);
+        var candidates = await proposals.CandidatesAsync(new FittedMachine(allowed.Value.Machine, allowed.Value.SiteId), cancellationToken).ConfigureAwait(false);
         var chosen = check.Items(input, candidates);
         if (!chosen.IsSuccess)
         {

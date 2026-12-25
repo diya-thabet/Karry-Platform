@@ -13,7 +13,7 @@ public sealed record TrajectoryInput
 
     public required DateOnly Today { get; init; }
 
-    /// <summary>What has been used up today, as <c>rul-1</c> counts it from the meters.</summary>
+    /// <summary>What has been used up today, as <c>rul-2</c> counts it from the meters.</summary>
     public required decimal Used { get; init; }
 
     /// <summary>The verified days of work, any order; empty for a rating in calendar days.</summary>

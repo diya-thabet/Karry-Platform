@@ -182,11 +182,60 @@ public sealed class InstallationApiTests(MaintenanceHost host) : IClassFixture<M
         var listed = (await Items(await SendAsync(HttpMethod.Get, Parts(shop), shop.Token))).Should().ContainSingle().Which;
 
         var remaining = listed.GetProperty("remaining");
-        remaining.GetProperty("formulaVersion").GetString().Should().Be("rul-1");
+        remaining.GetProperty("formulaVersion").GetString().Should().Be("rul-2");
         var hours = remaining.GetProperty("limiting");
         hours.GetProperty("days").GetInt32().Should().Be(15);
         hours.GetProperty("input").GetProperty("used").GetDecimal().Should().Be(100.5m);
         hours.GetProperty("input").GetProperty("rate").GetProperty("perDay").GetDecimal().Should().Be(10m);
+    }
+
+    [Fact]
+    [Trait("Story", "US-P4-MNT-05")]
+    public async Task A_failed_meter_dates_a_part_the_same_on_the_machine_and_in_the_outlook()
+    {
+        var shop = await WorkshopAsync();
+        await SendAsync(HttpMethod.Post, Parts(shop), shop.Token, Fitting(shop) with { InstalledAt = DateTimeOffset.UtcNow.AddDays(-20) });
+        host.Field.Worked(shop.Machine, Enumerable.Repeat(10m, 8));
+        host.Registry.Failed(shop.Meter, DateTimeOffset.UtcNow.AddDays(-5), 1_100.5m);
+
+        var listed = (await Items(await SendAsync(HttpMethod.Get, Parts(shop), shop.Token))).Single();
+        var outlook = await Json(await SendAsync(HttpMethod.Get, Route("replacement-outlook"), shop.Token));
+
+        listed.GetProperty("remaining").GetProperty("limiting").GetProperty("days").GetInt32().Should().Be(10, "100.5 hours counted and 5 working days of 10 hours, of 250.5");
+        outlook.GetProperty("replacements").EnumerateArray().Should().ContainSingle()
+            .Which.GetProperty("date").GetString().Should().Be(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(10).ToString("yyyy-MM-dd"));
+    }
+
+    [Fact]
+    [Trait("Story", "US-P4-MNT-05")]
+    public async Task A_failure_that_was_repaired_says_nothing_of_the_next_one()
+    {
+        var shop = await WorkshopAsync();
+        host.Registry.Failed(shop.Meter, DateTimeOffset.UtcNow.AddDays(-60), 500m);
+        host.Registry.Repaired(shop.Meter, DateTimeOffset.UtcNow.AddDays(-50));
+        await SendAsync(HttpMethod.Post, Parts(shop), shop.Token, Fitting(shop) with { InstalledAt = DateTimeOffset.UtcNow.AddDays(-20) });
+        host.Field.Worked(shop.Machine, Enumerable.Repeat(10m, 8));
+        host.Field.Showed(shop.Machine, new MeterReadingPoint(DateTimeOffset.UtcNow.AddDays(-5), 1_100.5m));
+        host.Registry.MarkedFailed(shop.Meter);
+
+        var listed = (await Items(await SendAsync(HttpMethod.Get, Parts(shop), shop.Token))).Single();
+
+        listed.GetProperty("remaining").GetProperty("limiting").GetProperty("input").GetProperty("used").GetDecimal().Should().Be(150.5m, "the last value it showed and the five working days since that reading, not the 500 of the old failure");
+    }
+
+    [Fact]
+    [Trait("Story", "US-P4-ANA-01")]
+    public async Task The_chart_of_a_part_that_hardly_wears_opens_without_an_end_date()
+    {
+        var shop = await WorkshopAsync();
+        var fitted = await Json(await SendAsync(HttpMethod.Post, Parts(shop), shop.Token, Fitting(shop)));
+        host.Field.Worked(shop.Machine, Enumerable.Repeat(0.00001m, 8));
+        host.Field.Showed(shop.Machine, new MeterReadingPoint(DateTimeOffset.UtcNow.AddHours(-1), 1_000m));
+
+        var chart = await SendAsync(HttpMethod.Get, Route($"components/{fitted.GetProperty("id").GetGuid()}/trajectory"), shop.Token);
+
+        chart.StatusCode.Should().Be(HttpStatusCode.OK, await chart.Content.ReadAsStringAsync(Ct));
+        (await Json(chart)).GetProperty("orderBy").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     private async Task<Workshop> WorkshopAsync(Setup? asked = null)

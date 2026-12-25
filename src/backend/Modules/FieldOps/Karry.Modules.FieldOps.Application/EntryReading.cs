@@ -98,7 +98,13 @@ public sealed record EntryQuery(IReadOnlySet<Guid>? Sites, int Take)
     public DateOnly? From { get; init; }
 
     public DateOnly? To { get; init; }
+
+    /// <summary>Entries open at some moment of this period.</summary>
+    public InstantRange? During { get; init; }
 }
+
+/// <summary>From one instant to another.</summary>
+public sealed record InstantRange(DateTimeOffset From, DateTimeOffset To);
 
 /// <summary>A page of entries (their current versions), newest first.</summary>
 public sealed record EntryPage(IReadOnlyList<ShiftEntryVersion> Items, Guid? NextCursor);

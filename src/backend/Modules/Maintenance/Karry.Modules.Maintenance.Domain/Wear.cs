@@ -1,7 +1,17 @@
 namespace Karry.Modules.Maintenance.Domain;
 
-/// <summary>A meter that stands failed: the last value it can be trusted for, and the site's working days since.</summary>
-public sealed record MeterFailure(Guid MeterId, decimal? LastValid, int WorkingDays);
+/// <summary>A meter that stands failed: when it failed, and the last value it can be trusted for.</summary>
+public sealed record MeterFailure(Guid MeterId, DateOnly FailedOn, decimal? LastValid)
+{
+    /// <summary>
+    /// The site's working days it has counted nothing, by the date they are counted after: the failure, or the fitting of a
+    /// part put on since. A date is absent when the machine is on no site, so on no calendar.
+    /// </summary>
+    public IReadOnlyDictionary<DateOnly, int> WorkingDaysAfter { get; init; } = new Dictionary<DateOnly, int>();
+
+    /// <summary>The date a part fitted then has to be estimated from: it did no work before its fitting.</summary>
+    public DateOnly BlindFrom(DateOnly fitted) => fitted > FailedOn ? fitted : FailedOn;
+}
 
 /// <summary>What is known of a machine when the remaining life of its parts is worked out.</summary>
 public sealed record MachineState
@@ -63,14 +73,16 @@ public static class Wear
 
     /// <summary>
     /// A failed meter stands still, so what it showed last is carried on by the usual day of work for every working day
-    /// since (engine §10.5, GE-13), and marked as an estimate (MNT-05).
+    /// since (engine §10.5, GE-13), and marked as an estimate (MNT-05). A part fitted while it stood failed starts from
+    /// nothing used, and only the days since its fitting are carried on.
     /// </summary>
     private static RatedUse Estimated(RatedUse use, FittedPart part, (MeterReading Start, MeterFailure Failure) failed, MachineState state)
     {
         var (start, failure) = failed;
-        var until = failure.LastValid is { } value ? SinceFitting(part, (start, start with { Value = value }), state) : null;
-        return until is { } used && use.Rate?.PerDay is { } perDay
-            ? use with { Used = used + (perDay * failure.WorkingDays), Estimated = true }
+        var fitted = DateOnly.FromDateTime(part.InstalledAt.UtcDateTime);
+        var until = fitted > failure.FailedOn ? 0m : failure.LastValid is { } value ? SinceFitting(part, (start, start with { Value = value }), state) : null;
+        return until is { } used && use.Rate?.PerDay is { } perDay && failure.WorkingDaysAfter.TryGetValue(failure.BlindFrom(fitted), out var days)
+            ? use with { Used = used + (perDay * days), Estimated = true }
             : use with { Unknown = LifeReasons.MeterFailed };
     }
 

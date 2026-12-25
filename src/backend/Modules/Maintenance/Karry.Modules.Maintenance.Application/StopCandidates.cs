@@ -110,22 +110,24 @@ public sealed record DatedPart(Installation Part, RemainingLife Life, WorkOrder?
     }
 }
 
-/// <summary>The fitted parts that will need a stop, dated by their remaining life (<c>rul-1</c>).</summary>
+/// <summary>The fitted parts that will need a stop, dated by their remaining life (<c>rul-2</c>).</summary>
 public sealed class PartCandidates(IInstallationStore installations, LifeForecaster forecaster, IWorkOrderStore orders)
 {
-    public async Task<IReadOnlyList<StopCandidate>> AllAsync(Guid assetId, CancellationToken cancellationToken) =>
-        [.. (await DatedAsync(assetId, cancellationToken).ConfigureAwait(false))
+    public async Task<IReadOnlyList<StopCandidate>> AllAsync(FittedMachine machine, CancellationToken cancellationToken) =>
+        [.. (await DatedAsync(machine, cancellationToken).ConfigureAwait(false))
             .Where(p => !p.Planned)
             .Select(p => Of(p.Part, p.Life) with { WorkOrder = p.Replacing?.Id.Value })];
 
     /// <summary>
     /// Every part on the machine with its remaining life and the work order replacing it: the one dating of the stops and
-    /// of the replacement outlook.
+    /// of the replacement outlook. The site gives the working days a failed meter is estimated over.
     /// </summary>
-    public async Task<IReadOnlyList<DatedPart>> DatedAsync(Guid assetId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<DatedPart>> DatedAsync(FittedMachine machine, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(machine);
+        var assetId = machine.Machine.AssetId;
         var fitted = await installations.FittedAsync(assetId, cancellationToken).ConfigureAwait(false);
-        var lives = await forecaster.OfAsync(assetId, new MachineParts(null, false, fitted), cancellationToken).ConfigureAwait(false);
+        var lives = await forecaster.OfAsync(assetId, new MachineParts(machine.SiteId, Priceable: false, fitted), cancellationToken).ConfigureAwait(false);
         var work = await orders.ListAsync(new WorkOrderFilter(null, assetId), cancellationToken).ConfigureAwait(false);
         var replacing = work.Where(o => o.Replacement is not null && o.Status is not (WorkOrderStatus.Closed or WorkOrderStatus.Cancelled))
             .ToLookup(o => o.Replacement!.InstallationId);

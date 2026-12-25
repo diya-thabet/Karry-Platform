@@ -203,6 +203,39 @@ public sealed class EntriesApiTests(FieldOpsHost host) : IClassFixture<FieldOpsH
         (wrongKind.Before, wrongKind.After).Should().Be((null, null), "a km meter is not compared with hours");
     }
 
+    [Fact]
+    [Trait("Story", "US-P4-MNT-11")]
+    public async Task Entries_open_during_a_period_are_read_a_page_at_a_time_and_each_once()
+    {
+        var tenant = await ProvisionAsync();
+        var (site, asset, person) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var ids = Enumerable.Range(0, 3).Select(Id).ToList();
+        foreach (var n in Enumerable.Range(0, 3))
+        {
+            await InsertAsync(tenant, ids[n], 1, site, asset, person, "100.0", n == 2 ? null : "108.5"); // the third is still open
+        }
+
+        await using var scope = host.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<Karry.BuildingBlocks.Tenancy.ITenantContext>().Set(new Karry.SharedKernel.Tenancy.TenantId(tenant));
+        var reader = scope.ServiceProvider.GetRequiredService<Application.IShiftEntryReader>();
+        var day = new DateTimeOffset(2026, 11, 9, 0, 0, 0, TimeSpan.Zero);
+        async Task<List<Guid>> During(int from, int to)
+        {
+            var found = new List<Guid>();
+            var query = new Application.EntryQuery(null, 2) { AssetId = asset, During = new Application.InstantRange(day.AddHours(from), day.AddHours(to)) };
+            await foreach (var page in Application.EntryPages.PagesAsync(reader, query, Ct))
+            {
+                found.AddRange(page.Select(e => e.RootId));
+            }
+
+            return found;
+        }
+
+        (await During(13, 20)).Should().Equal(ids[2], ids[1], ids[0]);
+        (await During(14, 20)).Should().Equal(ids[2]);
+        (await During(1, 6)).Should().BeEmpty("they start at 06:05");
+    }
+
     private static List<Guid> Ids(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()).ToList();
 
     private static string Admin(Guid tenant) => TestTokens.ForTenant(tenant, "admin-1");

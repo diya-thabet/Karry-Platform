@@ -71,6 +71,8 @@ public sealed partial record FieldReportRecord
     public FieldWork Work(string mechanic) => new()
     {
         DoneTasks = DoneTasks,
+        StartedAt = Labour.Count == 0 ? At : Labour.Min(s => s.Start),
+        SignedAt = At,
         Labour = Labour.Count == 0 ? [] : [new LabourLine(mechanic, Math.Round((decimal)Labour.Sum(s => (s.End - s.Start).TotalHours), 2))],
         Parts = [.. Parts.Select(p => new PartLine(p.Name.Trim(), p.Quantity))],
         Complete = Complete,

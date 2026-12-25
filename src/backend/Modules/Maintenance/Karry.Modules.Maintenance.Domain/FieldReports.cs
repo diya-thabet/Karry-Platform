@@ -7,6 +7,11 @@ public sealed record FieldWork
 {
     public required IReadOnlyList<int> DoneTasks { get; init; }
 
+    /// <summary>When the work told of began, and when it was signed: by the tablet's clock, which may be off.</summary>
+    public required DateTimeOffset StartedAt { get; init; }
+
+    public required DateTimeOffset SignedAt { get; init; }
+
     public required IReadOnlyList<LabourLine> Labour { get; init; }
 
     public required IReadOnlyList<PartLine> Parts { get; init; }
