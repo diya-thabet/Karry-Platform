@@ -7,7 +7,7 @@ namespace Karry.Modules.Inventory.Application;
 /// Puts posted lines into a store: the balances, the lots and serial numbers, and the bins (ADR-0057). The document, its
 /// ledger entries, saving and the posting lock are the caller's.
 /// </summary>
-public sealed class StockPutting(IStockStore stock, BinPosting binning, TimeProvider clock)
+public sealed class StockPutting(IStockStore stock, ITransferStore transfers, BinPosting binning, TimeProvider clock)
 {
     /// <inheritdoc cref="BinPosting.CheckAsync"/>
     public Task<Result<bool>> CheckBinsAsync(WarehouseId store, IEnumerable<Guid?> bins, CancellationToken cancellationToken) => binning.CheckAsync(store, bins, cancellationToken);
@@ -22,7 +22,7 @@ public sealed class StockPutting(IStockStore stock, BinPosting binning, TimeProv
             return added;
         }
 
-        var kept = await new BatchPosting(stock, clock).AddAsync(store, lines, cancellationToken).ConfigureAwait(false);
+        var kept = await new BatchPosting(stock, transfers, clock).AddAsync(store, lines, cancellationToken).ConfigureAwait(false);
         if (kept.IsSuccess)
         {
             await binning.AddAsync(store, lines, cancellationToken).ConfigureAwait(false);

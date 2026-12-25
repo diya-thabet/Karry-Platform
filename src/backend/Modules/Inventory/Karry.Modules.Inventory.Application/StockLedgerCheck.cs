@@ -10,7 +10,8 @@ namespace Karry.Modules.Inventory.Application;
 
 /// <summary>
 /// Where the stock of a store does not match the ledger it is the sum of (ADR-0057 §14). <paramref name="SubjectId"/> is
-/// the item, or for the kinds <c>returned</c>, <c>returned-value</c> and <c>cost</c> the issue (or return).
+/// the item, or for the kinds <c>returned</c>, <c>returned-value</c> and <c>cost</c> the issue (or return), and for <c>transfer</c>,
+/// <c>transfer-value</c> and <c>on-road</c> the transfer.
 /// </summary>
 public sealed record StockDifference(string Kind, Guid WarehouseId, Guid SubjectId, decimal Expected, decimal Actual);
 

@@ -1588,6 +1588,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStockTransfers"];
+        put?: never;
+        post: operations["PrepareStockTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/transfers/{transferId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStockTransfer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/warehouses/{warehouseId}/transfer-destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListTransferDestinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/transfers/{transferId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelStockTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/transfers/{transferId}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DispatchStockTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/transfers/{transferId}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReceiveStockTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/transfers/{transferId}/settle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SettleStockTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/warehouses/{warehouseId}/unposted-issues": {
         parameters: {
             query?: never;
@@ -4703,6 +4815,27 @@ export interface components {
         ApproveItems: {
             items: null | components["schemas"]["ApproveItem"][];
         };
+        /** @description What was found of a line when it arrived: what is damaged or missing, the rest being good (ADR-0060 §6). */
+        ArrivedLineInput: {
+            /**
+             * Format: int32
+             * @description Its place in the transfer, the first being 0.
+             */
+            line?: number | string;
+            /**
+             * Format: uuid
+             * @description The bin what is good is put in; the store has bins or it has none.
+             */
+            binId?: null | string;
+            /** Format: double */
+            damaged?: number | string;
+            /** Format: double */
+            missing?: number | string;
+            /** @description For an item followed by serial number: which pieces are damaged. */
+            damagedSerials?: null | string[];
+            /** @description For an item followed by serial number: which pieces are missing. */
+            missingSerials?: null | string[];
+        };
         /** @description New details of an asset (the code never changes; the site and status have their own operations). */
         AssetChangeInput: {
             name: null | string;
@@ -5811,6 +5944,12 @@ export interface components {
             /** Format: int64 */
             ledgerSequence: null | number | string;
             checks: components["schemas"]["EnvelopeCheck"][];
+        };
+        /** @description Something that came and was not sent: written down as it was found, in the stock of no one. */
+        ExtraGoods: {
+            what?: null | string;
+            /** Format: double */
+            quantity?: number | string;
         };
         /**
          * @description A message to support: the words, the screen, the support reference of the last error, the app's version, and the
@@ -7892,8 +8031,17 @@ export interface components {
             module: string;
             fallback: string;
         };
+        /** @description The pieces in the stores the caller sees, and those on the road between two stores. */
         SerialListResponse: {
             items: components["schemas"]["FoundSerial"][];
+            onRoad: components["schemas"]["SerialOnRoad"][];
+        };
+        /** @description A piece that is in no store: it is on its way between two. */
+        SerialOnRoad: {
+            serial: string;
+            /** Format: uuid */
+            transferId: string;
+            number: string;
         };
         SetFlag: {
             enabled: null | boolean;
@@ -8334,6 +8482,113 @@ export interface components {
             returnedBy?: null | string;
             maskedFields?: null | string[];
         };
+        StockTransferLineResponse: {
+            /**
+             * Format: uuid
+             * @description The site the transfer is seen from: masking reads it on each object.
+             */
+            siteId: null | string;
+            /** Format: uuid */
+            itemId: string;
+            itemCode: string;
+            /**
+             * Format: double
+             * @description In the item's base unit.
+             */
+            quantity: number | string;
+            unit: string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            value?: null | number | string;
+            /**
+             * Format: uuid
+             * @description The sender's bin it is taken from.
+             */
+            binId?: null | string;
+            lot?: null | string;
+            serials: string[];
+            /**
+             * Format: double
+             * @description What was damaged when it arrived; none before that.
+             */
+            damaged?: null | number | string;
+            /**
+             * Format: double
+             * @description What was missing when it arrived; none before that.
+             */
+            missing?: null | number | string;
+            /**
+             * Format: double
+             * @description What of the damaged and the missing is not settled yet.
+             */
+            open: number | string;
+            /** @description The pieces that are not settled yet, for an item followed by serial number. */
+            openSerials: string[];
+            maskedFields?: null | string[];
+        };
+        StockTransferListResponse: {
+            items: components["schemas"]["StockTransferResponse"][];
+        };
+        /** @description What is asked for a new transfer. */
+        StockTransferRequest: {
+            /** Format: uuid */
+            fromWarehouseId?: string;
+            /** Format: uuid */
+            toWarehouseId?: string;
+            carrier?: null | string;
+            vehicle?: null | string;
+            driver?: null | string;
+            /** Format: date */
+            expectedOn?: string;
+            note?: null | string;
+            lines?: null | components["schemas"]["IssueLineInput"][];
+        };
+        StockTransferResponse: {
+            /** Format: uuid */
+            siteId: null | string;
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @description `prepared`, `cancelled`, `dispatched`, `received`, or `disputed`: it arrived with differences that are not settled. */
+            status: string;
+            /** Format: uuid */
+            fromWarehouseId: string;
+            fromName: string;
+            /** Format: uuid */
+            toWarehouseId: string;
+            toName: string;
+            carrier?: null | string;
+            vehicle?: null | string;
+            driver?: null | string;
+            /** Format: date */
+            expectedOn: string;
+            note?: null | string;
+            lines: components["schemas"]["StockTransferLineResponse"][];
+            /** @description What came and was not sent. */
+            extra: components["schemas"]["ExtraGoods"][];
+            settlements: components["schemas"]["TransferSettlementResponse"][];
+            currency: string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            total?: null | number | string;
+            /** Format: date-time */
+            preparedAt: string;
+            preparedBy?: null | string;
+            /** Format: date-time */
+            dispatchedAt?: null | string;
+            dispatchedBy?: null | string;
+            /** Format: date-time */
+            receivedAt?: null | string;
+            receivedBy?: null | string;
+            /** Format: date-time */
+            cancelledAt?: null | string;
+            cancelledBy?: null | string;
+            maskedFields?: null | string[];
+        };
         /** @description A task or a part on a stop: how early it would be done, and the share of its life given up. */
         StopItemResponse: {
             /** @description `task` or `part`. */
@@ -8689,6 +8944,68 @@ export interface components {
             /** Format: date */
             orderBy?: null | string;
             formulaVersion: string;
+        };
+        /** @description A store goods can be sent to; nothing is said of its stock. */
+        TransferDestination: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            siteId: string;
+            siteName: string;
+        };
+        TransferDestinationListResponse: {
+            items: components["schemas"]["TransferDestination"][];
+        };
+        /** @description What is asked when a transfer arrives. */
+        TransferReceiptRequest: {
+            lines?: null | components["schemas"]["ArrivedLineInput"][];
+            /** @description What came and was not sent. */
+            extra?: null | components["schemas"]["ExtraGoods"][];
+        };
+        /** @description How a person settles a difference. */
+        TransferSettlementInput: {
+            /**
+             * Format: int32
+             * @description The line it is about; null for the extra goods.
+             */
+            line?: null | number | string;
+            /** @description `arrived`, `returned`, `written-off`, or `extra-closed`. */
+            outcome?: null | string;
+            /** Format: double */
+            quantity?: number | string;
+            serials?: null | string[];
+            /**
+             * Format: uuid
+             * @description The bin of the store they are put in, when it has bins.
+             */
+            binId?: null | string;
+            reason?: null | string;
+        };
+        /** @description A difference that was settled. */
+        TransferSettlementResponse: {
+            /** Format: uuid */
+            siteId: null | string;
+            /**
+             * Format: int32
+             * @description The line it was about, the first being 0; none for the extra goods.
+             */
+            line?: null | number | string;
+            /** @description `arrived`, `returned`, `written-off` or `extra-closed`. */
+            outcome: string;
+            /** Format: double */
+            quantity: number | string;
+            /**
+             * Format: double
+             * @description Sensitive field `inventory.stock.cost`: absent when the caller's role masks or hides it (then listed in `maskedFields` when masked).
+             */
+            value?: null | number | string;
+            serials: string[];
+            reason: string;
+            /** Format: date-time */
+            settledAt: string;
+            settledBy?: null | string;
+            maskedFields?: null | string[];
         };
         /** @description A truck as the portal or an import sends it; the plate is given once, at registration. */
         TruckInput: {
@@ -15139,6 +15456,354 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockAdjustmentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListStockTransfers: {
+        parameters: {
+            query: {
+                warehouseId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PrepareStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListTransferDestinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferDestinationListResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DispatchStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReceiveStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferReceiptRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SettleStockTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transferId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferSettlementInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferResponse"];
                 };
             };
             /** @description Bad Request */

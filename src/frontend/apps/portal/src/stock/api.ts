@@ -29,12 +29,15 @@ export type ReceiptInput = components["schemas"]["ReceiptInput"];
 export type ReceiptLineInput = components["schemas"]["ReceiptLineInput"];
 
 export const InventoryFeature = "inventory";
+export const MultiStoreFeature = "inventory.multi-store";
 export const StoresReadPermission = "inventory.stores.read";
 export const StoresManagePermission = "inventory.stores.manage";
 
 export const StockReadPermission = "inventory.stock.read";
 export const StockReceivePermission = "inventory.stock.receive";
 export const StockIssuePermission = "inventory.stock.issue";
+export const StockTransferPermission = "inventory.stock.transfer";
+export const TransfersSettlePermission = "inventory.transfers.settle";
 export const StockAdjustPermission = "inventory.stock.adjust";
 export const StockApproveAdjustmentPermission = "inventory.stock.approve-adjustment";
 export const StockApproveOpeningPermission = "inventory.stock.approve-opening";

@@ -188,6 +188,8 @@ public sealed class IsolationHost : IAsyncLifetime
     /// <summary>A delivery signed on a tablet that waits for its prices.</summary>
     public Guid ASignedDelivery { get; private set; }
 
+    public Guid ATransfer { get; private set; }
+
     public Guid AOpening { get; private set; }
 
     public Guid ABin { get; private set; }
@@ -694,8 +696,25 @@ public sealed class IsolationHost : IAsyncLifetime
         AnAdjustment = await SeedAdjustmentAsync();
         ASignedIssue = await SeedUnpostedIssueAsync();
         ASignedDelivery = await SeedSignedDeliveryAsync();
+        ATransfer = await SeedTransferAsync();
         await SeedStockAsync();
         await SeedBatchesAsync();
+    }
+
+    /// <summary>A piece on the road from the store.</summary>
+    private async Task<Guid> SeedTransferAsync()
+    {
+        var transfer = await InsertAsync(
+            """
+            INSERT INTO inventory.stock_transfers (id, tenant_id, from_id, to_id, year, sequence, header, currency, lines, status, prepared_at, prepared_by, dispatched_at, dispatched_by)
+            VALUES ($1, $2, $3, gen_random_uuid(), 2026, 1, '{"Carrier":"ALPHA-CARRIER","Vehicle":null,"Driver":"ALPHA-DRIVER","Note":null,"ExpectedOn":"2026-01-05"}', 'TND', '[]', 3, now(), 'alpha-sender', now(), 'alpha-sender')
+            """, A.Id, AWarehouse);
+        await InsertAsync(
+            """
+            INSERT INTO inventory.transit_entries (id, tenant_id, transfer_id, line, item_id, quantity, unit, value, currency, serial, posted_at)
+            VALUES ($1, $2, $3, 0, $4, 1, 'pcs', 9, 'TND', 'ALPHA-ON-ROAD', now())
+            """, A.Id, transfer, AStockItem);
+        return transfer;
     }
 
     private async Task<Guid> SeedSignedDeliveryAsync()
@@ -864,7 +883,7 @@ public sealed class IsolationHost : IAsyncLifetime
         "Alphareversal", "24242", "ALPHA 4242", "ALPHA4242", "14243", AAsset.ToString(), "Alphamachine", "ALPHA-PEL", "ALPHA 0001", AMeter.ToString(),
         "4242.5", ALabelToken, AImport.ToString(), "Alphaimport.xlsx", "ALPHA-IMPORT", ADevice.ToString(), "Alphatablet", ASupportSession.ToString(),
         "Alphasupport", AEntry.ToString(), "Alphaentry", "4250.5", "Alphachecklist", AHold.ToString(), "Alphaflag", "Alphameterevent",
-        AReviewItem.ToString(), "sha256:a1a1a1a1", AFlag.ToString(), ACase.ToString(), "Alphacase", ANotification.ToString(), "/alpha-notice", AComponentType.ToString(), "Alphapart", AWarehouse.ToString(), "Alphastore", AStockItem.ToString(), "Alphaitem", "ALPHA-ITEM", AReceipt.ToString(), AIssue.ToString(), AReturn.ToString(), "alpha-returner", AWornParts.ToString(), "ALPHA-WORN-NOTE", "alpha-worn-taker", ASignedIssue.ToString(), "ALPHA-SIGNED-REASON", "ALPHA-CLOSED-FOR", ASignedDelivery.ToString(), "ALPHA-DELIVERY-SUPPLIER", "ALPHA-DELIVERY-PAPER", "ALPHA-DELIVERY-NOTE", "ALPHA-DELIVERY-CLOSED-FOR", AnAdjustment.ToString(), "ALPHA-ADJUST-REASON", "alpha-adjuster", "ALPHA-ISSUE-REASON", "Alphagoodssupplier", "ALPHA-BL", "ALPHA-LOT", "ALPHA-STOCKSERIAL", AOpening.ToString(), "ALPHA-OPENING-REASON", ABin.ToString(), "ALPHA-BIN", "Alphabinname", "Alphamaker", AInstallation.ToString(), AAlert.ToString(), AWorkOrder.ToString(), ADowntime.ToString(), "Alphadowntimenote", "Alphaleakdescription", "4747.47", "Alphasupplier", "ALPHA-PN", "Alphaposition", "ALPHA-SERIAL", "9191.91",
+        AReviewItem.ToString(), "sha256:a1a1a1a1", AFlag.ToString(), ACase.ToString(), "Alphacase", ANotification.ToString(), "/alpha-notice", AComponentType.ToString(), "Alphapart", AWarehouse.ToString(), "Alphastore", AStockItem.ToString(), "Alphaitem", "ALPHA-ITEM", AReceipt.ToString(), AIssue.ToString(), AReturn.ToString(), "alpha-returner", AWornParts.ToString(), "ALPHA-WORN-NOTE", "alpha-worn-taker", ASignedIssue.ToString(), "ALPHA-SIGNED-REASON", "ALPHA-CLOSED-FOR", ASignedDelivery.ToString(), "ALPHA-DELIVERY-SUPPLIER", "ALPHA-DELIVERY-PAPER", "ALPHA-DELIVERY-NOTE", "ALPHA-DELIVERY-CLOSED-FOR", ATransfer.ToString(), "ALPHA-CARRIER", "ALPHA-DRIVER", "ALPHA-ON-ROAD", "alpha-sender", AnAdjustment.ToString(), "ALPHA-ADJUST-REASON", "alpha-adjuster", "ALPHA-ISSUE-REASON", "Alphagoodssupplier", "ALPHA-BL", "ALPHA-LOT", "ALPHA-STOCKSERIAL", AOpening.ToString(), "ALPHA-OPENING-REASON", ABin.ToString(), "ALPHA-BIN", "Alphabinname", "Alphamaker", AInstallation.ToString(), AAlert.ToString(), AWorkOrder.ToString(), ADowntime.ToString(), "Alphadowntimenote", "Alphaleakdescription", "4747.47", "Alphasupplier", "ALPHA-PN", "Alphaposition", "ALPHA-SERIAL", "9191.91",
     ];
 
     private sealed record UserSeed(Guid Tenant, string LastName, string Email, string? Subject);

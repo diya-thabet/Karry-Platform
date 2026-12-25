@@ -1,6 +1,7 @@
 import type { Dashboard, Leaderboard } from "../../integrity/dashboardApi";
 import type { FuelDashboard } from "../../fuel/dashboardApi";
 import type { ConsumptionReport, Delivery, Dip, Dispense, OtherUse, Reconciliation, Storage } from "../../fuel/api";
+import type { Destination, Transfer } from "../../stock/transferApi";
 import type { components } from "@karry/api-client";
 
 export type Role = components["schemas"]["RoleResponse"];
@@ -172,6 +173,9 @@ export interface FakeApiOptions {
   unposted?: Record<string, Unposted[]>;
   /** The goods signed for on a tablet, by store. */
   signedDeliveries?: Record<string, SignedDelivery[]>;
+  /** The transfers between stores, and the stores one may be sent to. */
+  transfers?: Transfer[];
+  transferDestinations?: Destination[];
   /** How many times the stock still refuses to post one. */
   unpostedShort?: number;
   /** The corrections asked for in each store, and the worn parts put in it (by store ID). */

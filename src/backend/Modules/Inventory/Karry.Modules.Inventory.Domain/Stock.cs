@@ -176,6 +176,13 @@ public sealed class StockEntry : ITenantOwned
         return Pieces((line, line.Sign), () => Entry(clock, (adjustment.TenantId, adjustment.WarehouseId, adjustment.Currency), ("adjustment", adjustment.Id.Value, at), (line, line.Sign)));
     }
 
+    /// <summary>A line of a transfer: out of the sender once it is dispatched, or into the receiver once it is received.</summary>
+    public static IEnumerable<StockEntry> Transferred(TimeProvider clock, StockTransfer transfer, TransferLine line, (WarehouseId Store, DateTimeOffset At, int Sign) moved)
+    {
+        ArgumentNullException.ThrowIfNull(transfer);
+        return Pieces((line, moved.Sign), () => Entry(clock, (transfer.TenantId, moved.Store, transfer.Currency), ("transfer", transfer.Id.Value, moved.At), (line, moved.Sign)));
+    }
+
     /// <summary>One entry, or one for each piece: an equal share each, the last taking what is left, so that they add up to the line.</summary>
     private static IEnumerable<StockEntry> Pieces((IStockLine Line, int Sign) moved, Func<StockEntry> whole)
     {

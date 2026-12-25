@@ -93,6 +93,41 @@ public sealed class StockLedgerCheckTests(InventoryHost host) : IClassFixture<In
         (await CostsAsync(store, TimeSpan.FromHours(2))).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData("INSERT INTO inventory.transit_entries SELECT gen_random_uuid(), tenant_id, transfer_id, line, item_id, 1, unit, 0, currency, lot, serial, now() FROM inventory.transit_entries", "transfer")]
+    [InlineData("INSERT INTO inventory.transit_entries SELECT gen_random_uuid(), tenant_id, transfer_id, line, item_id, 0, unit, 1, currency, lot, serial, now() FROM inventory.transit_entries", "transfer-value")]
+    [InlineData("UPDATE inventory.stock_transfers SET status = 4", "on-road")]
+    public async Task Goods_on_the_road_that_do_not_match_what_left_are_found(string damage, string kind)
+    {
+        var road = await TransferDriver.StartAsync(host);
+        var item = await road.Sender.ItemAsync("FILTRE");
+        await road.Sender.ReceiveAsync(new { itemId = item, quantity = 3, unitPrice = 4 });
+        var transfer = await road.SendAsync(new { itemId = item, quantity = 2 });
+        (await road.Sender.DifferencesAsync()).Should().BeEmpty();
+
+        await ExecuteAsync(new Company(road.Sender.Company), damage);
+
+        (await road.Sender.DifferencesAsync()).Should().Contain(difference => difference.Kind == kind && difference.SubjectId == transfer);
+    }
+
+    [Theory]
+    [InlineData("UPDATE inventory.stock_transfers SET settlements = '[]'")]
+    [InlineData("UPDATE inventory.stock_transfers SET settlements = jsonb_set(settlements, '{0,Quantity}', '2')")]
+    public async Task A_write_off_that_does_not_match_what_left_the_road_is_found(string damage)
+    {
+        var road = await TransferDriver.StartAsync(host);
+        var item = await road.Sender.ItemAsync("FILTRE");
+        await road.Sender.ReceiveAsync(new { itemId = item, quantity = 3, unitPrice = 4 });
+        var transfer = await road.SendAsync(new { itemId = item, quantity = 2 });
+        await road.ReceiveAsync(transfer, new { line = 0, missing = 1 });
+        (await road.SettleAsync(transfer, road.OtherSite, new { line = 0, outcome = "written-off", quantity = 1, reason = "Perdu" })).Status.Should().Be(HttpStatusCode.OK);
+        (await road.Sender.DifferencesAsync()).Should().BeEmpty();
+
+        await ExecuteAsync(new Company(road.Sender.Company), damage);
+
+        (await road.Sender.DifferencesAsync()).Should().Contain(difference => difference.Kind == "transfer" && difference.SubjectId == transfer);
+    }
+
     /// <summary>A company where one part worth 4 was issued to a work order.</summary>
     private async Task<(StoreDriver Store, Guid Issue)> IssuedAsync()
     {

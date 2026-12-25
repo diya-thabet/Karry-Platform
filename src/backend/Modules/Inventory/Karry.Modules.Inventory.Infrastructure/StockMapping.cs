@@ -25,6 +25,8 @@ internal static class StockMapping
         modelBuilder.Entity<StockReturn>(MapReturn);
         modelBuilder.Entity<WornParts>(MapWorn);
         modelBuilder.Entity<StockAdjustment>(MapAdjustment);
+        modelBuilder.Entity<StockTransfer>(TransferMapping.MapTransfer);
+        modelBuilder.Entity<TransitEntry>(TransferMapping.MapTransit);
         modelBuilder.Entity<Bin>(MapBin);
         modelBuilder.Entity<StockPlacement>(MapPlacement);
         modelBuilder.Entity<StockLot>(MapLot);

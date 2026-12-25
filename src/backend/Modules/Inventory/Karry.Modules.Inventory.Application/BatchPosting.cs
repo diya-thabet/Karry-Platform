@@ -4,9 +4,9 @@ using Karry.SharedKernel.Results;
 namespace Karry.Modules.Inventory.Application;
 
 /// <summary>Keeps the lots and serial numbers that came into a store (ADR-0057 §11), in the posting's transaction.</summary>
-public sealed class BatchPosting(IStockStore stock, TimeProvider clock)
+public sealed class BatchPosting(IStockStore stock, ITransferStore transfers, TimeProvider clock)
 {
-    public static readonly Error SerialHeld = Error.Conflict("inventory.receipt_serial_held", "A serial number of this receipt is already in stock.");
+    public static readonly Error SerialHeld = Error.Conflict("inventory.receipt_serial_held", "A serial number of this receipt is already in stock, or on its way between two stores.");
 
     public async Task<Result<bool>> AddAsync(Warehouse store, IReadOnlyList<IStockLine> lines, CancellationToken cancellationToken)
     {
@@ -48,7 +48,15 @@ public sealed class BatchPosting(IStockStore stock, TimeProvider clock)
         held.Add(quantity);
     }
 
-    private async Task<bool> HeldAsync(StockItemId item, IReadOnlyList<string> serials, CancellationToken cancellationToken) =>
-        serials.Count > 0 && (await stock.SerialsAsync(item, cancellationToken).ConfigureAwait(false))
-            .Any(held => serials.Contains(held.Serial, StringComparer.Ordinal));
+    private async Task<bool> HeldAsync(StockItemId item, IReadOnlyList<string> serials, CancellationToken cancellationToken)
+    {
+        if (serials.Count == 0)
+        {
+            return false;
+        }
+
+        var held = (await stock.SerialsAsync(item, cancellationToken).ConfigureAwait(false)).Select(piece => piece.Serial);
+        var onRoad = (await transfers.OnRoadAsync(item, cancellationToken).ConfigureAwait(false)).Select(piece => piece.Serial);
+        return held.Concat(onRoad).Intersect(serials, StringComparer.Ordinal).Any();
+    }
 }
