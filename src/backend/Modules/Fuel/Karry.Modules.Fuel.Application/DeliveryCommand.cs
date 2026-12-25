@@ -164,13 +164,14 @@ public sealed class RecordDelivery(IDeliveryStore deliveries, IStorageStore stor
             return refused;
         }
 
-        var outcome = await StoredAsync(new SignedDelivery(record, signed), command, storage, transaction, cancellationToken).ConfigureAwait(false);
+        var outcome = await StoredAsync(new SignedDelivery(record, signed), new FuelUpload(command, storage, transaction), cancellationToken).ConfigureAwait(false);
         await judging.JudgeTankAsync(storage, record.At, transaction, cancellationToken).ConfigureAwait(false);
         return outcome;
     }
 
-    private async Task<HandlerOutcome> StoredAsync(SignedDelivery signed, VerifiedCommand command, FuelStorage storage, ISyncTransaction transaction, CancellationToken cancellationToken)
+    private async Task<HandlerOutcome> StoredAsync(SignedDelivery signed, FuelUpload upload, CancellationToken cancellationToken)
     {
+        var (command, storage, transaction) = upload;
         var (record, fuel) = (signed.Record, signed.Fuel);
         var measure = record.Measure();
         var read = await litres.ReadAsync(measure, command.SiteId, cancellationToken).ConfigureAwait(false);

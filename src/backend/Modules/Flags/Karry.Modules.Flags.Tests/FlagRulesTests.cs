@@ -14,15 +14,21 @@ public sealed class FlagRulesTests
     private static readonly FlagDefinition Flag = FeatureFlags.PortalUsageBanner;
     private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 10, 25, 8, 0, 0, TimeSpan.Zero));
 
+    /// <summary>The values set at each level (environment, platform, company, user), the value that wins and where it comes from.</summary>
+    public static TheoryData<FlagLevels, bool, FlagSource> Levels => new()
+    {
+        { new(null, null, null, null), true, FlagSource.Default },
+        { new(false, null, null, null), false, FlagSource.Environment },
+        { new(false, true, null, null), true, FlagSource.Platform },
+        { new(true, false, true, null), true, FlagSource.Tenant },
+        { new(true, true, true, false), false, FlagSource.User },
+        { new(null, false, null, true), true, FlagSource.User },
+    };
+
     [Theory]
-    [InlineData(null, null, null, null, true, FlagSource.Default)]
-    [InlineData(false, null, null, null, false, FlagSource.Environment)]
-    [InlineData(false, true, null, null, true, FlagSource.Platform)]
-    [InlineData(true, false, true, null, true, FlagSource.Tenant)]
-    [InlineData(true, true, true, false, false, FlagSource.User)]
-    [InlineData(null, false, null, true, true, FlagSource.User)]
-    public void The_most_specific_value_wins(bool? environment, bool? platform, bool? tenant, bool? user, bool expected, FlagSource source) =>
-        FlagRules.Evaluate(Flag, environment, platform, tenant, user).Should().Be((expected, source));
+    [MemberData(nameof(Levels))]
+    public void The_most_specific_value_wins(FlagLevels levels, bool expected, FlagSource source) =>
+        FlagRules.Evaluate(Flag, levels).Should().Be((expected, source));
 
     [Fact]
     public void Only_declared_flags_and_sane_subjects_are_accepted()
@@ -36,8 +42,9 @@ public sealed class FlagRulesTests
     [Fact]
     public void A_company_change_records_before_and_after_once()
     {
-        var flag = TenantFlag.Create(clock, new TenantId(Guid.CreateVersion7()), Flag.Key, null, false, "op-1").Value;
+        var flag = TenantFlag.Create(clock, new TenantId(Guid.CreateVersion7()), Flag.Key, null).Value;
 
+        flag.Change(clock, false, "op-1").Should().BeTrue("the first value is a change");
         flag.Change(clock, false, "op-1").Should().BeFalse("the same value changes nothing");
         flag.Change(clock, null, "op-2").Should().BeTrue();
 
