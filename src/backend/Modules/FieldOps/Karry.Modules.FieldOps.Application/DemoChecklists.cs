@@ -16,25 +16,28 @@ public sealed class DemoChecklistsSeeder(ChecklistTemplates checklists, ICallerA
 {
     public const string Actor = "seed-demo";
 
-    private static ChecklistItemInput Item(string code, bool critical, bool photo, string fr, string en, string ar) =>
-        new(code, new Dictionary<string, string> { ["fr"] = fr, ["en"] = en, ["ar"] = ar }, critical, photo);
+    /// <summary>An item's text in the demo's three languages.</summary>
+    private sealed record Words(string Fr, string En, string Ar);
+
+    private static ChecklistItemInput Item(string code, bool critical, bool photo, Words words) =>
+        new(code, new Dictionary<string, string> { ["fr"] = words.Fr, ["en"] = words.En, ["ar"] = words.Ar }, critical, photo);
 
     /// <summary>The demo checklists by asset type, and whether they are required before a start.</summary>
     public static IReadOnlyDictionary<string, PublishChecklist> Checklists { get; } = new Dictionary<string, PublishChecklist>(StringComparer.Ordinal)
     {
         ["excavator"] = new(Required: false, [
-            Item("brakes", true, true, "Freins et frein de stationnement", "Brakes and parking brake", "الفرامل وفرامل الوقوف"),
-            Item("hydraulics", true, true, "Pas de fuite hydraulique (flexibles, vérins)", "No hydraulic leak (hoses, cylinders)", "لا تسرب هيدروليكي (الخراطيم، الأسطوانات)"),
-            Item("extinguisher", true, false, "Extincteur présent et plombé", "Fire extinguisher present and sealed", "طفاية الحريق موجودة ومختومة"),
-            Item("tracks", false, true, "Chenilles et galets", "Tracks and rollers", "الجنازير والبكرات"),
-            Item("lights", false, false, "Feux, gyrophare et alarme de recul", "Lights, beacon and reverse alarm", "الأضواء والمنارة وإنذار الرجوع"),
-            Item("mirrors", false, false, "Rétroviseurs et caméra", "Mirrors and camera", "المرايا والكاميرا"),
+            Item("brakes", true, true, new("Freins et frein de stationnement", "Brakes and parking brake", "الفرامل وفرامل الوقوف")),
+            Item("hydraulics", true, true, new("Pas de fuite hydraulique (flexibles, vérins)", "No hydraulic leak (hoses, cylinders)", "لا تسرب هيدروليكي (الخراطيم، الأسطوانات)")),
+            Item("extinguisher", true, false, new("Extincteur présent et plombé", "Fire extinguisher present and sealed", "طفاية الحريق موجودة ومختومة")),
+            Item("tracks", false, true, new("Chenilles et galets", "Tracks and rollers", "الجنازير والبكرات")),
+            Item("lights", false, false, new("Feux, gyrophare et alarme de recul", "Lights, beacon and reverse alarm", "الأضواء والمنارة وإنذار الرجوع")),
+            Item("mirrors", false, false, new("Rétroviseurs et caméra", "Mirrors and camera", "المرايا والكاميرا")),
         ]),
         ["haul-truck"] = new(Required: true, [
-            Item("brakes", true, true, "Freins et frein de stationnement", "Brakes and parking brake", "الفرامل وفرامل الوقوف"),
-            Item("seatbelt", true, false, "Ceinture de sécurité", "Seat belt", "حزام الأمان"),
-            Item("tyres", false, true, "Pneus (coupures, pression)", "Tyres (cuts, pressure)", "الإطارات (الجروح، الضغط)"),
-            Item("lights", false, false, "Feux et alarme de recul", "Lights and reverse alarm", "الأضواء وإنذار الرجوع"),
+            Item("brakes", true, true, new("Freins et frein de stationnement", "Brakes and parking brake", "الفرامل وفرامل الوقوف")),
+            Item("seatbelt", true, false, new("Ceinture de sécurité", "Seat belt", "حزام الأمان")),
+            Item("tyres", false, true, new("Pneus (coupures, pression)", "Tyres (cuts, pressure)", "الإطارات (الجروح، الضغط)")),
+            Item("lights", false, false, new("Feux et alarme de recul", "Lights and reverse alarm", "الأضواء وإنذار الرجوع")),
         ]),
     };
 

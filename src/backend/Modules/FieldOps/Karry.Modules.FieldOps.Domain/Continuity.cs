@@ -71,25 +71,26 @@ public static class Continuity
         var due = before.EndValue;
         foreach (var change in between)
         {
-            switch (change.Kind)
+            if (due is { } value && Unexpected(change, value) is { } shown)
             {
-                case MeterChange.Replaced or MeterChange.Reset:
-                    if (due is { } value && change.ValueBefore is { } shown && shown != value)
-                    {
-                        return new Discontinuity(before, after, value, shown);
-                    }
-
-                    due = change.ValueAfter;
-                    break;
-                case MeterChange.Failed:
-                    due = null;
-                    break;
-                case MeterChange.Repaired:
-                    due = change.ValueAfter;
-                    break;
+                return new Discontinuity(before, after, value, shown);
             }
+
+            due = DueAfter(change, due);
         }
 
         return due is { } expected && expected != after.StartValue ? new Discontinuity(before, after, expected, after.StartValue) : null;
     }
+
+    /// <summary>What the meter showed when it was replaced or reset, if that is not the value <paramref name="due"/>.</summary>
+    private static decimal? Unexpected(MeterChange change, decimal due) =>
+        change.Kind is MeterChange.Replaced or MeterChange.Reset && change.ValueBefore != due ? change.ValueBefore : null;
+
+    /// <summary>What the meter must show next: the value after a replacement, a reset or a repair; nothing after a failure.</summary>
+    private static decimal? DueAfter(MeterChange change, decimal? due) => change.Kind switch
+    {
+        MeterChange.Replaced or MeterChange.Reset or MeterChange.Repaired => change.ValueAfter,
+        MeterChange.Failed => null,
+        _ => due,
+    };
 }

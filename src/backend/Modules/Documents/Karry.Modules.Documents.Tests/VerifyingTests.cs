@@ -149,9 +149,20 @@ public sealed class VerifyingTests(DocumentsHost host) : IClassFixture<Documents
     }
 
     private static ShiftReportEntry Entry() =>
-        new(Guid.CreateVersion7(), 1, Field.Machine, Field.Operator, "hours", DateTimeOffset.UtcNow.AddHours(-8), 1250m, DateTimeOffset.UtcNow, 1258m, "closed", [],
-            Guid.CreateVersion7(), null, false)
+        new()
         {
+            RootId = Guid.CreateVersion7(),
+            Version = 1,
+            AssetId = Field.Machine,
+            OperatorId = Field.Operator,
+            MeterKind = "hours",
+            StartedAt = DateTimeOffset.UtcNow.AddHours(-8),
+            StartValue = 1250m,
+            EndedAt = DateTimeOffset.UtcNow,
+            EndValue = 1258m,
+            Status = "closed",
+            Flags = [],
+            EnvelopeId = Guid.CreateVersion7(),
             DeviceId = Guid.CreateVersion7(),
         };
 

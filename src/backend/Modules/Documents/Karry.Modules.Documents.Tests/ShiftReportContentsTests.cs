@@ -112,9 +112,22 @@ public sealed class ShiftReportContentsTests
 
     /// <summary>An entry of the excavator, signed on the tablet; still open without an end value.</summary>
     private static ShiftReportEntry Entry(Guid root, decimal start, decimal? end) =>
-        new(root, 1, Excavator, Operator, "hours", DateTimeOffset.UtcNow.AddHours(-8), start, end is null ? null : DateTimeOffset.UtcNow, end,
-            end is null ? "open" : "closed", [], Guid.CreateVersion7(), null, false)
-        { DeviceId = Tablet };
+        new()
+        {
+            RootId = root,
+            Version = 1,
+            AssetId = Excavator,
+            OperatorId = Operator,
+            MeterKind = "hours",
+            StartedAt = DateTimeOffset.UtcNow.AddHours(-8),
+            StartValue = start,
+            EndedAt = end is null ? null : DateTimeOffset.UtcNow,
+            EndValue = end,
+            Status = end is null ? "open" : "closed",
+            Flags = [],
+            EnvelopeId = Guid.CreateVersion7(),
+            DeviceId = Tablet,
+        };
 
     private ShiftReportContents Contents(ICallerAccess reader)
     {

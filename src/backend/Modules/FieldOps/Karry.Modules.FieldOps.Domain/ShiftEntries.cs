@@ -135,6 +135,9 @@ public static class ShiftEntryFlags
     public const string AssetUnsafe = "ASSET_UNSAFE";
 }
 
+/// <summary>An ended segment as Δ is judged: the meter's kind (<c>hours</c>, <c>km</c>), and when and at what value it started and ended.</summary>
+public readonly record struct MeterRun(string MeterKind, DateTimeOffset StartedAt, decimal StartValue, DateTimeOffset EndedAt, decimal EndValue);
+
 /// <summary>The rules of a shift entry's values (ADR-0034 §3, §6), shared by the handlers and the tests.</summary>
 public static partial class ShiftEntryRules
 {
@@ -168,15 +171,15 @@ public static partial class ShiftEntryRules
     }
 
     /// <summary>The flags of an end (ADR-0034 §6): end not after start; Δ negative or, for hours, beyond the real length.</summary>
-    public static IReadOnlyList<string> EndFlags(string meterKind, DateTimeOffset startedAt, decimal startValue, DateTimeOffset endedAt, decimal endValue)
+    public static IReadOnlyList<string> EndFlags(MeterRun run)
     {
         var flags = new List<string>();
-        if (endedAt <= startedAt)
+        if (run.EndedAt <= run.StartedAt)
         {
             flags.Add(ShiftEntryFlags.EndBeforeStart);
         }
 
-        if (DeltaOutOfRange(meterKind, startedAt, startValue, endedAt, endValue, DeltaTolerance))
+        if (DeltaOutOfRange(run, DeltaTolerance))
         {
             flags.Add(ShiftEntryFlags.Delta);
         }
@@ -189,11 +192,12 @@ public static partial class ShiftEntryRules
     /// The entry's own flag uses <see cref="DeltaTolerance"/> (what the tablet shows, shared vectors); the Integrity
     /// flag uses the company's <c>toleranceHours</c>.
     /// </summary>
-    public static bool DeltaOutOfRange(string meterKind, DateTimeOffset startedAt, decimal startValue, DateTimeOffset endedAt, decimal endValue, TimeSpan tolerance)
+    public static bool DeltaOutOfRange(MeterRun run, TimeSpan tolerance)
     {
         // Exact: tenths of an hour against ticks (no floating point), as the field app computes it (shared vectors).
-        var delta = endValue - startValue;
-        return delta < 0 || (meterKind == "hours" && endedAt > startedAt && delta * TimeSpan.TicksPerHour > (endedAt - startedAt + tolerance).Ticks);
+        var delta = run.EndValue - run.StartValue;
+        return delta < 0
+            || (run.MeterKind == "hours" && run.EndedAt > run.StartedAt && delta * TimeSpan.TicksPerHour > (run.EndedAt - run.StartedAt + tolerance).Ticks);
     }
 
     /// <summary>

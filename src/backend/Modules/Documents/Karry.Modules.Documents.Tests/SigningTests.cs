@@ -28,8 +28,21 @@ public sealed class SigningTests(DocumentsHost host) : IClassFixture<DocumentsHo
         var tenant = await ProvisionAsync();
         var site = new SiteSummary(Guid.CreateVersion7(), "CAR-KAK", "Carrière de Kakoulima", "Africa/Conakry", false);
         host.Field.Sites[site.Id] = site;
-        host.Field.Entries[site.Id] = [new ShiftReportEntry(Guid.CreateVersion7(), 1, Field.Machine, Field.Operator, "hours", DateTimeOffset.UtcNow.AddHours(-8), 10m,
-            DateTimeOffset.UtcNow, 18m, "closed", [], Guid.CreateVersion7(), null, false)];
+        host.Field.Entries[site.Id] = [new ShiftReportEntry
+        {
+            RootId = Guid.CreateVersion7(),
+            Version = 1,
+            AssetId = Field.Machine,
+            OperatorId = Field.Operator,
+            MeterKind = "hours",
+            StartedAt = DateTimeOffset.UtcNow.AddHours(-8),
+            StartValue = 10m,
+            EndedAt = DateTimeOffset.UtcNow,
+            EndValue = 18m,
+            Status = "closed",
+            Flags = [],
+            EnvelopeId = Guid.CreateVersion7(),
+        }];
         using var issued = await IssueAsync(tenant, site.Id);
         var id = Guid.Parse(issued.Headers.GetValues(DocumentsModule.EnvelopeHeader).Single());
         var signing = host.Services.GetRequiredService<SignDocuments>();
