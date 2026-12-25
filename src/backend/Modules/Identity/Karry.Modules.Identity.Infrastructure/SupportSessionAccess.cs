@@ -1,7 +1,6 @@
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Application;
 using Karry.Modules.Identity.Domain;
-using Karry.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,26 +22,27 @@ internal sealed partial class SupportSessionAccess(IdentityDbContext db, IServic
             .AnyAsync(s => s.Id == id && s.OperatorSubject == operatorSubject && s.EndedAt == null && s.EndsAt > now, cancellationToken);
     }
 
-    public async Task RecordRequestAsync(TenantId tenant, Guid sessionId, string method, string path, int status, CancellationToken cancellationToken)
+    public async Task RecordRequestAsync(RecordedSupportRequest request, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(tenant);
+            scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(request.Tenant);
             var store = scope.ServiceProvider.GetRequiredService<ISupportStore>();
-            if (await store.FindSessionAsync(new SupportSessionId(sessionId), cancellationToken).ConfigureAwait(false) is not { } session)
+            if (await store.FindSessionAsync(new SupportSessionId(request.SessionId), cancellationToken).ConfigureAwait(false) is not { } session)
             {
-                LogNotRecorded(logger, null, tenant.ToString(), sessionId, method, path, status);
+                LogNotRecorded(logger, null, request.Tenant.ToString(), request.SessionId, request.Method, request.Path, request.Status);
                 return;
             }
 
-            session.RecordRequest(clock, method, path, status);
+            session.RecordRequest(clock, request.Method, request.Path, request.Status);
             await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // The response is already sent: say loudly that the ledger misses it.
-            LogNotRecorded(logger, ex, tenant.ToString(), sessionId, method, path, status);
+            LogNotRecorded(logger, ex, request.Tenant.ToString(), request.SessionId, request.Method, request.Path, request.Status);
         }
     }
 

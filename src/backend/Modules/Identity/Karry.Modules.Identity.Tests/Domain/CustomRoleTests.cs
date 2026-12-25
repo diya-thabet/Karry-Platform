@@ -4,6 +4,7 @@ using Karry.Modules.Identity.Application;
 using Karry.Modules.Identity.Domain;
 using Karry.Modules.Identity.Tests.Api;
 using Karry.SharedKernel.Authorization;
+using Karry.SharedKernel.Results;
 using Karry.SharedKernel.Tenancy;
 using Microsoft.Extensions.Time.Testing;
 
@@ -25,13 +26,12 @@ public sealed class CustomRoleTests
     [InlineData("A name that is far too long for a role because roles are short labels in a list")]
     [InlineData("Night\u0007shift")]
     public void A_role_needs_a_short_printable_name(string? name) =>
-        CustomRole.Create(clock, Tenant, name, null, null, office: true, [], NoLevels, "admin").Error!.Code.Should().Be("identity.role_name_invalid");
+        Create(new RoleDraft(name, null, [], NoLevels)).Error!.Code.Should().Be("identity.role_name_invalid");
 
     [Fact]
     public void A_new_role_gets_a_code_from_its_id_and_records_its_content()
     {
-        var role = CustomRole.Create(clock, Tenant, "  Night   dispatch ", null, Roles.SiteManager, office: true,
-            [IdentityPermissions.UsersRead, IdentityPermissions.UsersRead], NoLevels, "admin").Value;
+        var role = Create(new RoleDraft("  Night   dispatch ", null, [IdentityPermissions.UsersRead, IdentityPermissions.UsersRead], NoLevels), Roles.SiteManager).Value;
 
         role.Name.Should().Be("Night dispatch");
         role.Code.Should().Be(CustomRole.CodePrefix + role.Id.Value.ToString("N"));
@@ -44,14 +44,14 @@ public sealed class CustomRoleTests
     [Fact]
     public void A_rename_records_no_event_and_an_unchanged_role_reports_no_change()
     {
-        var role = CustomRole.Create(clock, Tenant, "Dispatch", null, null, office: true, [IdentityPermissions.UsersRead], NoLevels, "admin").Value;
+        var role = Create(new RoleDraft("Dispatch", null, [IdentityPermissions.UsersRead], NoLevels)).Value;
         role.ClearDomainEvents();
 
-        role.Change(clock, "Dispatch", null, [IdentityPermissions.UsersRead], NoLevels, "admin").Value.Should().BeFalse();
-        role.Change(clock, "Dispatchers", null, [IdentityPermissions.UsersRead], NoLevels, "admin").Value.Should().BeTrue();
+        role.Change(clock, new RoleDraft("Dispatch", null, [IdentityPermissions.UsersRead], NoLevels), "admin").Value.Should().BeFalse();
+        role.Change(clock, new RoleDraft("Dispatchers", null, [IdentityPermissions.UsersRead], NoLevels), "admin").Value.Should().BeTrue();
         role.DomainEvents.Should().BeEmpty("the name is not what the role gives");
 
-        role.Change(clock, "Dispatchers", null, [], NoLevels, "admin").Value.Should().BeTrue();
+        role.Change(clock, new RoleDraft("Dispatchers", null, [], NoLevels), "admin").Value.Should().BeTrue();
         role.DomainEvents.Single().Should().BeOfType<RoleChanged>().Which.After.Permissions.Should().BeEmpty();
     }
 
@@ -91,8 +91,9 @@ public sealed class CustomRoleTests
     {
         var settings = DefaultRoleSettings.For(clock, Tenant, Roles.Commercial);
         settings.Change(clock, new Dictionary<string, FieldAccess> { [ProbeModule.UnitPrice] = FieldAccess.Hidden },
-            new Dictionary<string, FieldAccess> { [ProbeModule.UnitPrice] = FieldAccess.Read },
-            new Dictionary<string, FieldAccess> { [ProbeModule.UnitPrice] = FieldAccess.Hidden }, "admin").Should().BeTrue();
+            new EffectiveLevels(
+                new Dictionary<string, FieldAccess> { [ProbeModule.UnitPrice] = FieldAccess.Read },
+                new Dictionary<string, FieldAccess> { [ProbeModule.UnitPrice] = FieldAccess.Hidden }), "admin").Should().BeTrue();
 
         var commercial = TenantRoles.Build(Catalog, [], [settings]).Find(Roles.Commercial)!;
 
@@ -102,5 +103,8 @@ public sealed class CustomRoleTests
     }
 
     private CustomRole Custom(string name, string[] permissions, Dictionary<string, FieldAccess> levels) =>
-        CustomRole.Create(clock, Tenant, name, null, null, office: true, permissions, levels, "admin").Value;
+        Create(new RoleDraft(name, null, permissions, levels)).Value;
+
+    private Result<CustomRole> Create(RoleDraft draft, string? basedOn = null) =>
+        CustomRole.Create(clock, Tenant, new NewRole(draft, basedOn, Office: true, "admin"));
 }

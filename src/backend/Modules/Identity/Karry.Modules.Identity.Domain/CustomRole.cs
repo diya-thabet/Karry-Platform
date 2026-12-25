@@ -38,6 +38,15 @@ public sealed record RoleDeleted(string Role, RoleContent Before, string? Actor)
 [AuditSubject("role", nameof(Role))]
 public sealed record FieldLevelsChanged(string Role, IReadOnlyDictionary<string, string> Before, IReadOnlyDictionary<string, string> After, string? Actor) : DomainEvent;
 
+/// <summary>What the role form gives: a name, a description, the permissions and a level per sensitive field.</summary>
+public sealed record RoleDraft(string? Name, string? Description, IReadOnlyCollection<string> Permissions, IReadOnlyDictionary<string, FieldAccess> FieldLevels);
+
+/// <summary>A role to create: its content, the role it copies, whether its holders sign in to the portal, and who creates it.</summary>
+public sealed record NewRole(RoleDraft Draft, string? BasedOn, bool Office, string? Actor);
+
+/// <summary>A default role's effective field levels (catalogue defaults applied) before and after a change, for the ledger.</summary>
+public sealed record EffectiveLevels(IReadOnlyDictionary<string, FieldAccess> Before, IReadOnlyDictionary<string, FieldAccess> After);
+
 /// <summary>
 /// A role a tenant defines (US-P1-IAM-05 AC1), from scratch or by cloning: a set of permissions and a level per
 /// sensitive field. Its code is derived from its ID, so renaming it never touches the users who hold it. The
@@ -49,28 +58,17 @@ public sealed class CustomRole : AggregateRoot<RoleId>, ITenantOwned
     public const int NameMaxLength = 60;
     public const int DescriptionMaxLength = 200;
 
-    private CustomRole(RoleId id, TenantId tenantId, string code, string name, string? description, string? basedOn, bool office,
-        IReadOnlyList<string> permissions, IReadOnlyDictionary<string, FieldAccess> fieldLevels, DateTimeOffset createdAt)
+    private CustomRole(RoleId id)
         : base(id)
     {
-        TenantId = tenantId;
-        Code = code;
-        Name = name;
-        Description = description;
-        BasedOn = basedOn;
-        Office = office;
-        Permissions = permissions;
-        FieldLevels = fieldLevels;
-        CreatedAt = createdAt;
-        UpdatedAt = createdAt;
     }
 
     public TenantId TenantId { get; private set; }
 
     /// <summary><c>custom-</c> + the ID: what users' role assignments name.</summary>
-    public string Code { get; private set; }
+    public string Code { get; private set; } = null!;
 
-    public string Name { get; private set; }
+    public string Name { get; private set; } = null!;
 
     public string? Description { get; private set; }
 
@@ -80,9 +78,9 @@ public sealed class CustomRole : AggregateRoot<RoleId>, ITenantOwned
     /// <summary>Holders sign in to the portal (an invited account); otherwise a field role (PIN on a tablet).</summary>
     public bool Office { get; private set; }
 
-    public IReadOnlyList<string> Permissions { get; private set; }
+    public IReadOnlyList<string> Permissions { get; private set; } = null!;
 
-    public IReadOnlyDictionary<string, FieldAccess> FieldLevels { get; private set; }
+    public IReadOnlyDictionary<string, FieldAccess> FieldLevels { get; private set; } = null!;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -95,42 +93,49 @@ public sealed class CustomRole : AggregateRoot<RoleId>, ITenantOwned
 
     public static bool IsCustomCode(string? code) => code is not null && code.StartsWith(CodePrefix, StringComparison.Ordinal);
 
-    public static Result<CustomRole> Create(
-        TimeProvider clock, TenantId tenant, string? name, string? description, string? basedOn, bool office,
-        IReadOnlyCollection<string> permissions, IReadOnlyDictionary<string, FieldAccess> fieldLevels, string? actor)
+    public static Result<CustomRole> Create(TimeProvider clock, TenantId tenant, NewRole role)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(permissions);
-        ArgumentNullException.ThrowIfNull(fieldLevels);
-        var texts = Texts(name, description);
+        ArgumentNullException.ThrowIfNull(role);
+        var texts = Texts(role.Draft);
         if (!texts.IsSuccess)
         {
             return texts.Error;
         }
 
         var id = EntityId.New<RoleId>(clock);
-        var role = new CustomRole(id, tenant, CodePrefix + id.Value.ToString("N"), texts.Value.Name, texts.Value.Description, basedOn, office,
-            [.. permissions.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)], Copy(fieldLevels), clock.GetUtcNow());
-        role.Raise(new RoleCreated(role.Code, basedOn, office, role.Content, actor) { OccurredAt = role.CreatedAt });
-        return role;
+        var now = clock.GetUtcNow();
+        var created = new CustomRole(id)
+        {
+            TenantId = tenant,
+            Code = CodePrefix + id.Value.ToString("N"),
+            Name = texts.Value.Name,
+            Description = texts.Value.Description,
+            BasedOn = role.BasedOn,
+            Office = role.Office,
+            Permissions = Sorted(role.Draft.Permissions),
+            FieldLevels = Copy(role.Draft.FieldLevels),
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        created.Raise(new RoleCreated(created.Code, role.BasedOn, role.Office, created.Content, role.Actor) { OccurredAt = now });
+        return created;
     }
 
     /// <summary>Replaces name, description, permissions and field levels; false (and no event) when nothing changed.</summary>
-    public Result<bool> Change(
-        TimeProvider clock, string? name, string? description, IReadOnlyCollection<string> permissions, IReadOnlyDictionary<string, FieldAccess> fieldLevels, string? actor)
+    public Result<bool> Change(TimeProvider clock, RoleDraft draft, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(permissions);
-        ArgumentNullException.ThrowIfNull(fieldLevels);
-        var texts = Texts(name, description);
+        ArgumentNullException.ThrowIfNull(draft);
+        var texts = Texts(draft);
         if (!texts.IsSuccess)
         {
             return texts.Error;
         }
 
         var before = Content;
-        var nextPermissions = permissions.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-        var nextFields = Copy(fieldLevels);
+        var nextPermissions = Sorted(draft.Permissions);
+        var nextFields = Copy(draft.FieldLevels);
         var after = RoleContent.Of(nextPermissions, nextFields);
         var renamed = texts.Value.Name != Name || texts.Value.Description != Description;
         var contentChanged = !before.Permissions.SequenceEqual(after.Permissions) || !Same(before.FieldLevels, after.FieldLevels);
@@ -158,11 +163,14 @@ public sealed class CustomRole : AggregateRoot<RoleId>, ITenantOwned
     internal static bool Same(IReadOnlyDictionary<string, string> a, IReadOnlyDictionary<string, string> b) =>
         a.Count == b.Count && a.All(pair => b.TryGetValue(pair.Key, out var value) && value == pair.Value);
 
+    private static List<string> Sorted(IReadOnlyCollection<string> permissions) => [.. permissions.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
     private static Dictionary<string, FieldAccess> Copy(IReadOnlyDictionary<string, FieldAccess> fields) =>
         fields.ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
 
-    private static Result<(string Name, string? Description)> Texts(string? name, string? description)
+    private static Result<(string Name, string? Description)> Texts(RoleDraft draft)
     {
+        var (name, description) = (draft.Name, draft.Description);
         var cleanName = string.Join(' ', (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (cleanName.Length is 0 or > NameMaxLength || cleanName.Any(char.IsControl))
         {
@@ -221,16 +229,15 @@ public sealed class DefaultRoleSettings : AggregateRoot<DefaultRoleSettingsId>, 
     }
 
     /// <summary>
-    /// Sets the overrides; <paramref name="before"/> and <paramref name="after"/> are the effective levels (catalogue
-    /// defaults applied) for the ledger. False when nothing changed.
+    /// Sets the overrides; <paramref name="effective"/> goes to the ledger. False when nothing changed.
     /// </summary>
-    public bool Change(TimeProvider clock, IReadOnlyDictionary<string, FieldAccess> overrides,
-        IReadOnlyDictionary<string, FieldAccess> before, IReadOnlyDictionary<string, FieldAccess> after, string? actor)
+    public bool Change(TimeProvider clock, IReadOnlyDictionary<string, FieldAccess> overrides, EffectiveLevels effective, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(overrides);
-        var was = RoleContent.Of([], before).FieldLevels;
-        var now = RoleContent.Of([], after).FieldLevels;
+        ArgumentNullException.ThrowIfNull(effective);
+        var was = RoleContent.Of([], effective.Before).FieldLevels;
+        var now = RoleContent.Of([], effective.After).FieldLevels;
         FieldLevels = overrides.ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
         if (CustomRole.Same(was, now))
         {

@@ -73,15 +73,14 @@ public static class IdentityInfrastructure
     {
         // One client and token cache for the process; connections are recycled so DNS changes are picked up. Changes to
         // the shared portal client are serialized with the other processes through the database.
-        services.TryAddSingleton(sp => new KeycloakIdentityProvider(
+        services.TryAddSingleton(sp => new KeycloakAdminApi(
             new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(15) },
             sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<KeycloakOptions>>(),
-            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityOptions>>(),
-            sp.GetRequiredService<TimeProvider>(),
-            new PostgresKeycloakClientLock(connectionString)));
-        services.TryAddSingleton<IIdentityProvider>(sp => sp.GetRequiredService<KeycloakIdentityProvider>());
-        services.TryAddSingleton<ISignInEventSource>(sp => sp.GetRequiredService<KeycloakIdentityProvider>());
-        services.TryAddSingleton<IDemoOperatorAccounts>(sp => sp.GetRequiredService<KeycloakIdentityProvider>());
+            sp.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(sp => new KeycloakAppAddresses(sp.GetRequiredService<KeycloakAdminApi>(), new PostgresKeycloakClientLock(connectionString)));
+        services.TryAddSingleton<IIdentityProvider, KeycloakIdentityProvider>();
+        services.TryAddSingleton<ISignInEventSource, KeycloakSignInEvents>();
+        services.TryAddSingleton<IDemoOperatorAccounts, KeycloakOperatorAccounts>();
         services.TryAddSingleton<IInvitationSender, InvitationSender>();
         services.AddScoped<IImportCursor, ImportCursor>();
         services.AddSingleton<ImportSignInFailures>();

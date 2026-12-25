@@ -17,20 +17,49 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Karry.Modules.Identity.Api;
 
 /// <summary>A support session as the company and Karry see it (the operator's account ID is not shown to the company).</summary>
-public sealed record SupportSessionResponse(
-    Guid Id, Guid TenantId, string Mode, string? OperatorName, string? Reason, DateTimeOffset StartedAt, DateTimeOffset EndsAt,
-    DateTimeOffset? EndedAt, bool Active)
+public sealed record SupportSessionResponse
 {
+    public required Guid Id { get; init; }
+
+    public required Guid TenantId { get; init; }
+
+    public required string Mode { get; init; }
+
+    public required string? OperatorName { get; init; }
+
+    public required string? Reason { get; init; }
+
+    public required DateTimeOffset StartedAt { get; init; }
+
+    public required DateTimeOffset EndsAt { get; init; }
+
+    public required DateTimeOffset? EndedAt { get; init; }
+
+    public required bool Active { get; init; }
+
     public static SupportSessionResponse Of(SupportSession session, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return new(
-            session.Id.Value, session.TenantId.Value, session.Mode == SupportMode.Consent ? "consent" : "break_glass", session.OperatorName,
-            session.Reason, session.StartedAt, session.EndsAt, session.EndedAt, session.IsActive(now));
+        return new()
+        {
+            Id = session.Id.Value,
+            TenantId = session.TenantId.Value,
+            Mode = session.Mode == SupportMode.Consent ? "consent" : "break_glass",
+            OperatorName = session.OperatorName,
+            Reason = session.Reason,
+            StartedAt = session.StartedAt,
+            EndsAt = session.EndsAt,
+            EndedAt = session.EndedAt,
+            Active = session.IsActive(now),
+        };
     }
 }
 
 public sealed record SupportSessionListResponse(IReadOnlyList<SupportSessionResponse> Items);
+
+/// <summary>An operator's call about one company: which one, who calls, and what the work needs from the host.</summary>
+internal sealed record OperatorCall(
+    [FromRoute(Name = "tenantId")] Guid TenantId, ClaimsPrincipal Caller, [FromServices] IServiceScopeFactory Scopes, [FromServices] TimeProvider Clock);
 
 /// <summary>
 /// Support access (ADR-0029 §4, US-P1-OPS-03 AC3). The company: support codes, its sessions, "End now". Karry's
@@ -111,37 +140,35 @@ internal static class SupportEndpoints
     }
 
     private static Task<Results<Ok<SupportSessionListResponse>, ProblemHttpResult>> OperatorListAsync(
-        Guid tenantId, [FromServices] IServiceScopeFactory scopes, [FromServices] TimeProvider clock, CancellationToken cancellationToken) =>
-        InTenantAsync(scopes, tenantId, async sessions => Result.Success(await sessions.ListAsync(cancellationToken).ConfigureAwait(false)),
-            list => new SupportSessionListResponse([.. list.Select(s => SupportSessionResponse.Of(s, clock.GetUtcNow()))]), cancellationToken);
+        [AsParameters] OperatorCall call, CancellationToken cancellationToken) =>
+        InTenantAsync(call, async sessions => Result.Success(await sessions.ListAsync(cancellationToken).ConfigureAwait(false)),
+            list => new SupportSessionListResponse([.. list.Select(s => SupportSessionResponse.Of(s, call.Clock.GetUtcNow()))]), cancellationToken);
 
     private static async Task<Results<Created<SupportSessionResponse>, ProblemHttpResult>> StartAsync(
-        Guid tenantId, StartSupportSession request, ClaimsPrincipal caller, [FromServices] IServiceScopeFactory scopes, [FromServices] TimeProvider clock,
-        CancellationToken cancellationToken)
+        [AsParameters] OperatorCall call, StartSupportSession request, CancellationToken cancellationToken)
     {
-        var result = await InTenantAsync(scopes, tenantId, sessions => sessions.StartAsync(request, Operator(caller), cancellationToken),
-            session => SupportSessionResponse.Of(session, clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+        var result = await InTenantAsync(call, sessions => sessions.StartAsync(request, Operator(call.Caller), cancellationToken),
+            session => SupportSessionResponse.Of(session, call.Clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
         return result.Result switch
         {
-            Ok<SupportSessionResponse> ok => TypedResults.Created($"/api/v1/identity/tenants/{tenantId}/support-sessions/{ok.Value!.Id}", ok.Value),
+            Ok<SupportSessionResponse> ok => TypedResults.Created($"/api/v1/identity/tenants/{call.TenantId}/support-sessions/{ok.Value!.Id}", ok.Value),
             ProblemHttpResult problem => problem,
             _ => throw new InvalidOperationException("Unexpected result."),
         };
     }
 
     private static Task<Results<Ok<SupportSessionResponse>, ProblemHttpResult>> OperatorEndAsync(
-        Guid tenantId, Guid id, ClaimsPrincipal caller, [FromServices] IServiceScopeFactory scopes, [FromServices] TimeProvider clock,
-        CancellationToken cancellationToken) =>
-        InTenantAsync(scopes, tenantId, sessions => sessions.EndAsync(id, Operator(caller), cancellationToken),
-            session => SupportSessionResponse.Of(session, clock.GetUtcNow()), cancellationToken);
+        [AsParameters] OperatorCall call, Guid id, CancellationToken cancellationToken) =>
+        InTenantAsync(call, sessions => sessions.EndAsync(id, Operator(call.Caller), cancellationToken),
+            session => SupportSessionResponse.Of(session, call.Clock.GetUtcNow()), cancellationToken);
 
     /// <summary>Runs the work in the company's own scope (tenant context, row-level security, ledger).</summary>
-    private static async Task<Results<Ok<TResponse>, ProblemHttpResult>> InTenantAsync<TValue, TResponse>(IServiceScopeFactory scopes, Guid tenantId,
-        Func<SupportSessions, Task<Result<TValue>>> work, Func<TValue, TResponse> respond, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<TResponse>, ProblemHttpResult>> InTenantAsync<TValue, TResponse>(
+        OperatorCall call, Func<SupportSessions, Task<Result<TValue>>> work, Func<TValue, TResponse> respond, CancellationToken cancellationToken)
     {
-        await using var scope = scopes.CreateAsyncScope();
-        var tenant = new TenantId(tenantId);
-        if (tenantId == Guid.Empty
+        await using var scope = call.Scopes.CreateAsyncScope();
+        var tenant = new TenantId(call.TenantId);
+        if (call.TenantId == Guid.Empty
             || await scope.ServiceProvider.GetRequiredService<ITenantDirectory>().FindAsync(tenant, cancellationToken).ConfigureAwait(false) is null)
         {
             return Error.NotFound("support.tenant_not_found", "No company has this ID.").ToProblem();

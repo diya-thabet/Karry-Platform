@@ -45,9 +45,6 @@ public sealed record SupportConsentResponse(Guid ConsentId, string Code, DateTim
 /// <summary>Opens a support session: the company's code, or (break-glass) a written reason.</summary>
 public sealed record StartSupportSession(string? Code, string? Reason);
 
-/// <summary>The operator who opens a session, as the token names them.</summary>
-public sealed record SupportOperator(string Subject, string? Name);
-
 public sealed class StartSupportSessionValidator : AbstractValidator<StartSupportSession>
 {
     public StartSupportSessionValidator()
@@ -163,7 +160,7 @@ public sealed partial class SupportSessions(
             return used.Error;
         }
 
-        var session = SupportSession.WithConsent(clock, current, consent, by.Subject, by.Name);
+        var session = SupportSession.WithConsent(clock, consent, by);
         store.Add(session);
         return await store.SavedAsync(session, cancellationToken).ConfigureAwait(false);
     }
@@ -176,7 +173,7 @@ public sealed partial class SupportSessions(
 
     private async Task<Result<SupportSession>> BreakGlassAsync(TenantId current, string? reason, SupportOperator by, CancellationToken cancellationToken)
     {
-        var opened = SupportSession.BreakGlass(clock, current, by.Subject, by.Name, reason);
+        var opened = SupportSession.BreakGlass(clock, current, by, reason);
         if (!opened.IsSuccess)
         {
             return opened.Error;

@@ -184,7 +184,7 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
             return common.Error;
         }
 
-        var contact = Contact(person.Email, person.Phone);
+        var contact = UserContact.Of(person.Email, person.Phone);
         if (!contact.IsSuccess)
         {
             return contact.Error;
@@ -230,9 +230,6 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
             ? Error.Validation("identity.employee_id_invalid", $"The employee ID must be 1–{EmployeeIdMaxLength} letters, digits, '-' or '_'.")
             : employee;
     }
-
-    /// <summary>The contact of an office user as stored (e-mail lower-cased, phone E.164), or the validation error.</summary>
-    public static Result<(string? Email, string? Phone)> CheckContact(string? email, string? phone) => Contact(email, phone);
 
     /// <summary>Sets (or replaces) a field user's PIN; the PIN itself never reaches the ledger.</summary>
     public Result<bool> SetPin(TimeProvider clock, string? pin, string? actor)
@@ -521,44 +518,11 @@ public sealed partial class UserAccount : AggregateRoot<UserId>, ITenantOwned
         return PinHash is not null;
     }
 
-    private static Result<(string? Email, string? Phone)> Contact(string? email, string? phone)
-    {
-        var mail = string.IsNullOrWhiteSpace(email) ? null : email.Trim().ToLowerInvariant();
-        var number = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
-        return ContactProblem(mail, number) is { } problem ? problem : (mail, number);
-    }
-
-    /// <summary>Exactly one of an e-mail address and a phone number, in its format.</summary>
-    private static Error? ContactProblem(string? mail, string? number)
-    {
-        if ((mail is null) == (number is null))
-        {
-            return Error.Validation("identity.contact_required", "Invite by e-mail or by phone number (exactly one).");
-        }
-
-        if (mail is not null && !IsEmail(mail))
-        {
-            return Error.Validation("identity.email_invalid", "The e-mail address is not valid.");
-        }
-
-        return number is not null && !PhonePattern().IsMatch(number)
-            ? Error.Validation("identity.phone_invalid", "The phone number must be in international format, e.g. +21612345678.")
-            : null;
-    }
-
-    private static bool IsEmail(string mail) => mail.Length <= 254 && EmailPattern().IsMatch(mail);
-
     private static string? Normalize(string? name)
     {
         var value = string.Join(' ', (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return value.Length is 0 or > NameMaxLength || value.Any(char.IsControl) ? null : value;
     }
-
-    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
-    private static partial Regex EmailPattern();
-
-    [GeneratedRegex(@"^\+[1-9][0-9]{7,14}$")]
-    private static partial Regex PhonePattern();
 
     [GeneratedRegex("^[A-Za-z0-9_-]+$")]
     private static partial Regex EmployeeIdPattern();

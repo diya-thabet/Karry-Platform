@@ -9,10 +9,28 @@ namespace Karry.Modules.Identity.Application;
 /// sensitive field the modules declare. Default roles have no stored name (the apps translate the code). <c>Version</c>
 /// is the custom role's, or the default role's settings (0 while the company never changed them), for <c>If-Match</c>.
 /// </summary>
-public sealed record RoleView(
-    string Code, bool IsDefault, string? Name, string? Description, string? BasedOn, bool Office, bool Privileged,
-    IReadOnlySet<string> Permissions, IReadOnlyDictionary<string, FieldAccess> FieldLevels, uint Version = 0)
+public sealed record RoleView
 {
+    public required string Code { get; init; }
+
+    public required bool IsDefault { get; init; }
+
+    public string? Name { get; init; }
+
+    public string? Description { get; init; }
+
+    public string? BasedOn { get; init; }
+
+    public required bool Office { get; init; }
+
+    public required bool Privileged { get; init; }
+
+    public required IReadOnlySet<string> Permissions { get; init; }
+
+    public required IReadOnlyDictionary<string, FieldAccess> FieldLevels { get; init; }
+
+    public uint Version { get; init; }
+
     public RoleDefinition Definition => new(Code, Privileged, Office);
 }
 
@@ -35,19 +53,39 @@ public sealed class TenantRoles
         ArgumentNullException.ThrowIfNull(custom);
         ArgumentNullException.ThrowIfNull(settings);
         var stored = settings.ToDictionary(s => s.Role, StringComparer.Ordinal);
-        var defaults = Roles.Defaults.Values.Select(role => new RoleView(
-            role.Code, IsDefault: true, Name: null, Description: null, BasedOn: null, role.Office, role.Privileged,
-            catalog.DefaultPermissionsOf(role.Code),
-            EffectiveDefaultLevels(catalog, role.Code, stored.GetValueOrDefault(role.Code)?.FieldLevels),
-            stored.GetValueOrDefault(role.Code)?.Version ?? 0));
-        var customs = custom.Select(role =>
-        {
-            var permissions = role.Permissions.Where(code => catalog.Permission(code) is not null).ToHashSet(StringComparer.Ordinal);
-            var fields = EffectiveCustomLevels(catalog, role.FieldLevels);
-            return new RoleView(role.Code, IsDefault: false, role.Name, role.Description, role.BasedOn, role.Office,
-                IsPrivileged(catalog, permissions, fields), permissions, fields, role.Version);
-        });
+        var defaults = Roles.Defaults.Values.Select(role => DefaultView(catalog, role, stored.GetValueOrDefault(role.Code)));
+        var customs = custom.Select(role => CustomView(catalog, role));
         return new TenantRoles(defaults.Concat(customs));
+    }
+
+    private static RoleView DefaultView(AuthorizationCatalog catalog, RoleDefinition role, DefaultRoleSettings? settings) => new()
+    {
+        Code = role.Code,
+        IsDefault = true,
+        Office = role.Office,
+        Privileged = role.Privileged,
+        Permissions = catalog.DefaultPermissionsOf(role.Code),
+        FieldLevels = EffectiveDefaultLevels(catalog, role.Code, settings?.FieldLevels),
+        Version = settings?.Version ?? 0,
+    };
+
+    private static RoleView CustomView(AuthorizationCatalog catalog, CustomRole role)
+    {
+        var permissions = role.Permissions.Where(code => catalog.Permission(code) is not null).ToHashSet(StringComparer.Ordinal);
+        var fields = EffectiveCustomLevels(catalog, role.FieldLevels);
+        return new RoleView
+        {
+            Code = role.Code,
+            IsDefault = false,
+            Name = role.Name,
+            Description = role.Description,
+            BasedOn = role.BasedOn,
+            Office = role.Office,
+            Privileged = IsPrivileged(catalog, permissions, fields),
+            Permissions = permissions,
+            FieldLevels = fields,
+            Version = role.Version,
+        };
     }
 
     public RoleView? Find(string code) => roles.GetValueOrDefault(code);
