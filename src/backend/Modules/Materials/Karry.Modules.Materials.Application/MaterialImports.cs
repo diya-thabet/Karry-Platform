@@ -62,9 +62,9 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
             return new ImportCommit(prepared.Validation, 0, 0, 0);
         }
 
-        foreach (var (code, name, kind, version) in prepared.Creates)
+        foreach (var draft in prepared.Creates)
         {
-            store.Add(Material.Create(clock, Tenant, code, name, kind, version, caller.Subject));
+            store.Add(Material.Create(clock, Tenant, draft, caller.Subject));
         }
 
         return await store.TrySaveAllAsync(cancellationToken).ConfigureAwait(false)
@@ -74,7 +74,7 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
 
     private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Materials need a tenant.");
 
-    private async Task<(ImportValidation Validation, List<(string Code, string Name, MaterialKind Kind, DensityVersion Version)> Creates)> PrepareAsync(
+    private async Task<(ImportValidation Validation, List<MaterialDraft> Creates)> PrepareAsync(
         IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -82,7 +82,7 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
         var codes = rows.Select(CodeOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(m => m.Code, StringComparer.Ordinal);
         var planner = new ImportPlanner(rows, "code", CodeOf);
-        var creates = new List<(string, string, MaterialKind, DensityVersion)>();
+        var creates = new List<MaterialDraft>();
         foreach (var row in rows)
         {
             var reader = new RowReader(row);
@@ -94,7 +94,7 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
 
             if (read.Material is not { } material)
             {
-                creates.Add((read.Code, read.Name, read.Kind, read.Version!));
+                creates.Add(new MaterialDraft(read.Code, read.Name, read.Kind, read.Version!));
                 planner.Plan(row, read.Code, ImportAction.Create);
                 continue;
             }
@@ -116,24 +116,22 @@ public sealed class MaterialImport(IMaterialStore store, MaterialOperations mate
     /// <summary>A row read without issue: the material's code, name and kind, the density version it gives (if any), and the material when the code is known.</summary>
     private sealed record MaterialRow(string Code, string Name, MaterialKind Kind, DensityVersion? Version, Material? Material);
 
-    /// <summary>The density cells of a row and the day they apply from.</summary>
-    private sealed record DensityCells(decimal? Bank, decimal? Loose, decimal? Compacted, decimal? Moisture, DateOnly? From)
-    {
-        public bool Given => new[] { Bank, Loose, Compacted, Moisture }.Any(value => value is not null);
-    }
+    private static bool Given(DensityFigures densities) =>
+        new[] { densities.Bank, densities.Loose, densities.Compacted, densities.Moisture }.Any(value => value is not null);
 
     /// <summary>The row read and checked; a known material without densities in the row keeps its versions. Null when it has an issue.</summary>
     private MaterialRow? Read(RowReader reader, Dictionary<string, Material> existing, DateOnly today)
     {
         reader.Required(Columns);
-        var densities = new DensityCells(reader.Number("bank"), reader.Number("loose"), reader.Number("compacted"), reader.Number("moisture"), reader.Date("effectiveFrom"));
+        var densities = new DensityFigures(reader.Number("bank"), reader.Number("loose"), reader.Number("compacted"), reader.Number("moisture"));
+        var from = reader.Date("effectiveFrom");
         var code = Check(reader, "code", MaterialRules.Code(reader["code"]));
         var name = Check(reader, "name", MaterialRules.Name(reader["name"]));
         var kind = reader.Value("kind", text => MaterialRules.Kind(text.Trim().ToLowerInvariant()));
         var material = code is null ? null : existing.GetValueOrDefault(code);
         reader.AddIf(material is { Status: MaterialStatus.Archived }, "code", MaterialRules.Archived);
-        var version = reader.Issues.Count == 0 && (material is null || densities.Given)
-            ? Check(reader, "bank", MaterialRules.Version(densities.From ?? today, densities.Bank, densities.Loose, densities.Compacted, densities.Moisture))
+        var version = reader.Issues.Count == 0 && (material is null || Given(densities))
+            ? Check(reader, "bank", DensityRules.Version(from ?? today, densities))
             : null;
         return code is not null && name is not null && kind is { } materialKind ? new MaterialRow(code, name, materialKind, version, material) : null;
     }

@@ -121,7 +121,7 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
             return version.Error;
         }
 
-        var material = Material.Create(clock, Tenant, code.Value, named.Value.Name, named.Value.Kind, version.Value, caller.Subject);
+        var material = Material.Create(clock, Tenant, new MaterialDraft(code.Value, named.Value.Name, named.Value.Kind, version.Value), caller.Subject);
         return await store.TrySaveAsync(material, cancellationToken).ConfigureAwait(false) ? material : CodeTaken;
     }
 
@@ -245,7 +245,7 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
             return NoVersion(on);
         }
 
-        var conversion = MaterialConversion.Convert(target.Quantity, target.Unit, target.State, version.Densities.WithMoisture(input.Moisture));
+        var conversion = MaterialConversion.Convert(target.Quantity, target.Unit, target.State, version.Densities().WithMoisture(input.Moisture));
         return conversion.IsSuccess ? new MaterialConversionResult(conversion.Value, version) : conversion.Error;
     }
 
@@ -285,16 +285,16 @@ public sealed class MaterialOperations(IMaterialStore store, ITenantDirectory te
     private static bool MoistureFits(decimal? moisture) => moisture is not { } value || (value >= 0m && value <= MaterialRules.MaxMoisture);
 
     private static Result<DensityVersion> Version(DateOnly effectiveFrom, DensityInput? input) =>
-        input is null ? MaterialRules.DensityRequired : MaterialRules.Version(effectiveFrom, input.Bank, input.Loose, input.Compacted, input.Moisture);
+        input is null ? MaterialRules.DensityRequired : DensityRules.Version(effectiveFrom, new DensityFigures(input.Bank, input.Loose, input.Compacted, input.Moisture));
 
     private static Quantity? Parse(QuantityInput? input)
     {
-        if (input?.Value is not { } value || Unit.Find(input.Unit) is not { } unit || !StateMatches(unit, input.State, out var state))
+        if (input?.Value is not { } value || Unit.Find(input.Unit) is not { } unit)
         {
             return null;
         }
 
-        return new Quantity(value, unit, state);
+        return StateMatches(unit, input.State, out var state) ? new Quantity(value, unit, state) : null;
     }
 
     private static bool StateMatches(Unit unit, string? code, out MaterialState? state)

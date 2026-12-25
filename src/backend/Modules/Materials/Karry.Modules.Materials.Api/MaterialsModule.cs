@@ -6,7 +6,6 @@ using Karry.Modules.Materials.Application;
 using Karry.Modules.Materials.Domain;
 using Karry.Modules.Materials.Infrastructure;
 using Karry.SharedKernel.Authorization;
-using Karry.SharedKernel.Units;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -122,12 +121,11 @@ public sealed class MaterialsModule : IModule
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the form was filled from; a newer material is a 409 (H-C1).</summary>
     private static async Task<Results<Ok<MaterialResponse>, ProblemHttpResult>> ChangeMaterialAsync(
-        Guid materialId, MaterialChangeInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] MaterialOperations materials, CancellationToken cancellationToken)
+        [AsParameters] MaterialChangeCall call, MaterialChangeInput request)
     {
-        var expected = RecordVersionHttp.Expected(ifMatch);
+        var expected = RecordVersionHttp.Expected(call.IfMatch);
         return expected.IsSuccess
-            ? Respond(await materials.ChangeAsync(new MaterialId(materialId), request, cancellationToken, expected.Value).ConfigureAwait(false), response)
+            ? Respond(await call.Materials.ChangeAsync(new MaterialId(call.MaterialId), request, call.CancellationToken, expected.Value).ConfigureAwait(false), call.Response)
             : expected.Error.ToProblem();
     }
 
@@ -140,10 +138,10 @@ public sealed class MaterialsModule : IModule
         Respond(await materials.RestoreAsync(new MaterialId(materialId), cancellationToken).ConfigureAwait(false), response);
 
     private static async Task<Results<Ok<DensityVersionResponse>, ProblemHttpResult>> SetDensityVersionAsync(
-        Guid materialId, DateOnly effectiveFrom, DensityInput request, [FromServices] MaterialOperations materials, CancellationToken cancellationToken)
+        [AsParameters] DensityVersionCall call, DensityInput request)
     {
-        var result = await materials.SetVersionAsync(new MaterialId(materialId), effectiveFrom, request, cancellationToken).ConfigureAwait(false);
-        return result.IsSuccess ? TypedResults.Ok(DensityVersionResponse.From(result.Value)) : result.Error.ToProblem();
+        var result = await call.Materials.SetVersionAsync(new MaterialId(call.MaterialId), call.EffectiveFrom, request, call.CancellationToken).ConfigureAwait(false);
+        return result.IsSuccess ? TypedResults.Ok(MaterialResponses.Of(result.Value)) : result.Error.ToProblem();
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> RemoveDensityVersionAsync(
@@ -169,52 +167,5 @@ public sealed class MaterialsModule : IModule
 
         response.SetETag(result.Value.Version);
         return TypedResults.Ok(MaterialResponse.From(result.Value));
-    }
-}
-
-public sealed record MaterialListResponse(IReadOnlyList<MaterialResponse> Items);
-
-/// <summary>A material; <c>Densities</c> lists its versions, oldest first (each valid until the next one).</summary>
-public sealed record MaterialResponse(
-    Guid Id, string Code, string Name, string Kind, IReadOnlyList<DensityVersionResponse> Densities, string Status,
-    DateTimeOffset CreatedAt, DateTimeOffset ChangedAt, DateTimeOffset? ArchivedAt, string Version)
-{
-    public static MaterialResponse From(Material material)
-    {
-        ArgumentNullException.ThrowIfNull(material);
-        return new(material.Id.Value, material.Code, material.Name, MaterialRules.KindCode(material.Kind),
-            [.. material.Versions.Select(DensityVersionResponse.From)], material.Status.ToString().ToLowerInvariant(),
-            material.CreatedAt, material.ChangedAt, material.ArchivedAt, RecordVersionHttp.ETag(material.Version));
-    }
-}
-
-/// <summary>Densities in t/m³ from <c>EffectiveFrom</c>; <c>Swell</c> = bank / loose − 1 when both are known.</summary>
-public sealed record DensityVersionResponse(DateOnly EffectiveFrom, decimal? Bank, decimal? Loose, decimal? Compacted, decimal Moisture, decimal? Swell)
-{
-    public static DensityVersionResponse From(DensityVersion version)
-    {
-        ArgumentNullException.ThrowIfNull(version);
-        return new(version.EffectiveFrom, version.Bank, version.Loose, version.Compacted, version.Moisture,
-            version.Densities.Swell is { } swell ? decimal.Round(swell, 6, MidpointRounding.AwayFromZero) : null);
-    }
-}
-
-/// <summary>A quantity on the wire: <c>State</c> is bank, loose or compacted for m³ and null otherwise.</summary>
-public sealed record QuantityResponse(decimal Value, string Unit, string? State)
-{
-    public static QuantityResponse From(Quantity quantity) =>
-        new(quantity.Value, quantity.Unit.Code, quantity.State is { } state ? MaterialStates.Code(state) : null);
-}
-
-public sealed record ConversionFactorResponse(string Name, decimal Value, string Unit);
-
-/// <summary>The converted quantity (full precision: round only for display), the factors used and the version's date.</summary>
-public sealed record ConversionResponse(QuantityResponse Result, IReadOnlyList<ConversionFactorResponse> Factors, DateOnly DensitiesFrom)
-{
-    public static ConversionResponse From(MaterialConversionResult result)
-    {
-        ArgumentNullException.ThrowIfNull(result);
-        return new(QuantityResponse.From(result.Conversion.Result),
-            [.. result.Conversion.Factors.Select(f => new ConversionFactorResponse(f.Name, f.Value, f.Unit))], result.Version.EffectiveFrom);
     }
 }
