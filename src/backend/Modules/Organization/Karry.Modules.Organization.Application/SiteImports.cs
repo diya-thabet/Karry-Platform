@@ -18,7 +18,8 @@ namespace Karry.Modules.Organization.Application;
 /// screen, where the limit is checked. Validation prepares the changes on the loaded sites and never saves them; the
 /// commit prepares them again, updates the shifts of changed sites and saves the whole file in one transaction.
 /// </summary>
-public sealed class SiteImport(ISiteStore store, ShiftInstances shifts, ITenantDirectory tenants, ILimitGuard limits, ICallerAccess caller, ITenantContext tenant, TimeProvider clock)
+public sealed class SiteImport(
+    ISiteStore store, ShiftInstances shifts, SiteCurrencyChange currency, ITenantDirectory tenants, ILimitGuard limits, ICallerAccess caller, ITenantContext tenant, TimeProvider clock)
     : IImportTarget
 {
     public static readonly Error Archived = Error.Conflict("organization.site_archived", "This site is archived; restore it before importing it.");
@@ -106,6 +107,7 @@ public sealed class SiteImport(ISiteStore store, ShiftInstances shifts, ITenantD
             var details = Details(reader, companyZone);
             var site = details is null ? null : existing.GetValueOrDefault(details.Code);
             reader.AddIf(site is { Status: SiteStatus.Archived }, "code", Archived);
+            await CheckCurrencyAsync(reader, (site, details?.Currency), cancellationToken).ConfigureAwait(false);
             if (!planner.Accept(reader) || details is null)
             {
                 continue;
@@ -133,6 +135,14 @@ public sealed class SiteImport(ISiteStore store, ShiftInstances shifts, ITenantD
         }
 
         return (planner.Validation, creates, changed);
+    }
+
+    private async Task CheckCurrencyAsync(RowReader reader, (Site? Site, string? Next) change, CancellationToken cancellationToken)
+    {
+        if (change.Site is { } site && await currency.RefusalAsync(site, change.Next, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            reader.Add("currency", refused);
+        }
     }
 
     /// <summary>The site's details as the API checks them (the company's time zone when the row gives none); null with an issue.</summary>

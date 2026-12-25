@@ -48,6 +48,31 @@ def sensitive_files(paths: list[str]) -> list[str]:
     return [p for p in paths if any(fnmatch.fnmatch(p, pattern) for pattern in SENSITIVE_PATTERNS)]
 
 
+def blocks(states: list[str]) -> bool:
+    """A check blocks when any of its runs ended in a state that is neither passing nor still running."""
+    return any(s not in PASSING | PENDING for s in states)
+
+
+def required_failures(by_name: dict[str, list[str]]) -> list[str]:
+    return [describe(name, by_name[name]) for name in REQUIRED_CHECKS if blocks(by_name.get(name, []))]
+
+
+def required_pending(by_name: dict[str, list[str]]) -> list[str]:
+    """Required checks still running or not reported; one that already failed is a failure, not a wait."""
+    pending = []
+    for name in REQUIRED_CHECKS:
+        states = by_name.get(name)
+        if not states:
+            pending.append(f"{name}: not reported yet")
+        elif not blocks(states) and not PENDING.isdisjoint(states):
+            pending.append(describe(name, states))
+    return pending
+
+
+def describe(name: str, states: list[str]) -> str:
+    return f"{name}: {', '.join(states)}"
+
+
 def evaluate_checks(checks: list[dict[str, str]]) -> tuple[str, list[str]]:
     """Return ("pass" | "pending" | "fail", reasons) for the required checks.
 
@@ -58,22 +83,12 @@ def evaluate_checks(checks: list[dict[str, str]]) -> tuple[str, list[str]]:
     for check in checks:
         by_name.setdefault(check["name"], []).append(check["state"].upper())
 
-    failures, pending = [], []
-    for name in REQUIRED_CHECKS:
-        states = by_name.get(name)
-        if not states:
-            pending.append(f"{name}: not reported yet")
-        elif any(s not in PASSING | PENDING for s in states):
-            failures.append(f"{name}: {', '.join(states)}")
-        elif any(s in PENDING for s in states):
-            pending.append(f"{name}: {', '.join(states)}")
     # Any other failing check (e.g. spikes) also blocks.
-    for name, states in by_name.items():
-        if name not in REQUIRED_CHECKS and any(s not in PASSING | PENDING for s in states):
-            failures.append(f"{name}: {', '.join(states)}")
-
+    others = [describe(name, states) for name, states in by_name.items() if name not in REQUIRED_CHECKS and blocks(states)]
+    failures = required_failures(by_name) + others
     if failures:
         return "fail", failures
+    pending = required_pending(by_name)
     if pending:
         return "pending", pending
     return "pass", []
@@ -98,6 +113,22 @@ def pr_checks(pr: int) -> list[dict[str, str]]:
     return parse_checks(result.returncode, result.stdout, result.stderr)
 
 
+def refuse(reason: str, details: list[str]) -> None:
+    print(f"REFUSED: {reason}:", file=sys.stderr)
+    for detail in details:
+        print(f"  {detail}", file=sys.stderr)
+
+
+def wait_for_checks(pr: int, timeout: int) -> tuple[str, list[str]]:
+    """The verdict once the checks pass or fail, or the pending one when `timeout` seconds are over."""
+    deadline = time.monotonic() + timeout
+    while True:
+        verdict, reasons = evaluate_checks(pr_checks(pr))
+        if verdict != "pending" or time.monotonic() > deadline:
+            return verdict, reasons
+        time.sleep(20)
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("pr", type=int)
@@ -109,23 +140,13 @@ def main(argv: list[str]) -> int:
     files = json.loads(gh("pr", "view", str(args.pr), "--json", "files"))["files"]
     touched = sensitive_files([f["path"] for f in files])
     if touched and not args.owner_approved:
-        print(f"REFUSED: PR #{args.pr} touches sensitive areas and needs the owner's explicit approval:", file=sys.stderr)
-        for path in touched:
-            print(f"  {path}", file=sys.stderr)
+        refuse(f"PR #{args.pr} touches sensitive areas and needs the owner's explicit approval", touched)
         return 3
 
-    deadline = time.monotonic() + args.timeout
-    while True:
-        checks = pr_checks(args.pr)
-        verdict, reasons = evaluate_checks(checks)
-        if verdict == "pass":
-            break
-        if verdict == "fail" or time.monotonic() > deadline:
-            print(f"REFUSED: PR #{args.pr} checks are not green ({verdict}):", file=sys.stderr)
-            for reason in reasons:
-                print(f"  {reason}", file=sys.stderr)
-            return 1
-        time.sleep(20)
+    verdict, reasons = wait_for_checks(args.pr, args.timeout)
+    if verdict != "pass":
+        refuse(f"PR #{args.pr} checks are not green ({verdict})", reasons)
+        return 1
 
     print(f"PR #{args.pr}: all required checks passed{' (owner-approved sensitive change)' if touched else ''}.")
     if args.dry_run:

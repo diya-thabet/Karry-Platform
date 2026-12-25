@@ -37,10 +37,12 @@ public sealed class InventoryModule : IModule
         StockEndpoints.Map(endpoints);
         OpeningEndpoints.Map(endpoints);
         BinEndpoints.Map(endpoints);
+        BinMoveEndpoints.Map(endpoints);
         IssueEndpoints.Map(endpoints);
         ReturnEndpoints.Map(endpoints);
         WornPartsEndpoints.Map(endpoints);
         AdjustmentEndpoints.Map(endpoints);
+        TransferEndpoints.Map(endpoints);
         UnpostedIssueEndpoints.Map(endpoints);
         SignedDeliveryEndpoints.Map(endpoints);
     }

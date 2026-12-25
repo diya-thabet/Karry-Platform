@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, DataTable, EmptyState, SelectField, TextField, useToast } from "@karry/ui";
 import { useAccess, useApi } from "../app/api";
@@ -93,8 +93,6 @@ function Patterns({ site, editable }: { site: Site; editable: boolean }) {
     setRows(preset.map((shift) => row({ ...shift, name: t(`portal.shifts.preset.${shift.code}`, { defaultValue: shift.code }) })));
   };
 
-  const setRow = (index: number, next: Partial<Row>) => { setRows((current) => (current ?? []).map((shift, i) => (i === index ? { ...shift, ...next } : shift))); };
-
   const summary = (pattern: ShiftPattern) =>
     pattern.shifts.map((shift) => {
       const days = shift.days.length === 7 ? "" : ` (${shift.days.map((d) => dayName(intlLocale(i18n.language), dayCodes.indexOf(d as typeof dayCodes[number]), "short")).join(" ")})`;
@@ -137,61 +135,91 @@ function Patterns({ site, editable }: { site: Site; editable: boolean }) {
       )}
 
       {editable && rows !== null && (
-        <form
-          aria-label={t("portal.shifts.newVersion")}
-          className="flex flex-col gap-4 rounded-lg border-[length:var(--karry-border-width)] border-divider p-4"
-          onSubmit={(event) => { event.preventDefault(); save.mutate(); }}
-        >
-          <h3 className="text-lg font-semibold">{t("portal.shifts.newVersion")}</h3>
-          <TextField
-            label={t("portal.shifts.effectiveFrom")}
-            description={first ? t("portal.shifts.firstHint") : t("portal.shifts.futureHint")}
-            type="date"
-            value={effectiveFrom}
-            min={first ? undefined : addDays(today, 1)}
-            required
-            onChange={(e) => { setEffectiveFrom(e.target.value); }}
-          />
-          {rows.map((shift, index) => (
-            <fieldset key={shift.key} className="flex flex-col gap-3 rounded-lg border-[length:var(--karry-border-width)] border-divider bg-surface-muted p-3">
-              <legend className="px-1 font-semibold">{t("portal.shifts.shiftNumber", { number: index + 1 })}</legend>
-              <div className="grid gap-3 md:grid-cols-4">
-                <TextField label={t("portal.shifts.code")} value={shift.code} required onChange={(e) => { setRow(index, { code: e.target.value.toUpperCase() }); }} />
-                <TextField label={t("portal.shifts.name")} value={shift.name} required onChange={(e) => { setRow(index, { name: e.target.value }); }} />
-                <TextField label={t("portal.shifts.start")} type="time" value={shift.start} required onChange={(e) => { setRow(index, { start: e.target.value }); }} />
-                <TextField label={t("portal.shifts.end")} type="time" value={shift.end} required onChange={(e) => { setRow(index, { end: e.target.value }); }} />
-              </div>
-              {shift.end <= shift.start && <p className="text-sm text-text-muted">{t("portal.shifts.nextDay")}</p>}
-              <div role="group" aria-label={t("portal.shifts.days")} className="flex flex-wrap gap-3">
-                {dayCodes.map((day, dayIndex) => (
-                  <label key={day} className="flex min-h-[var(--karry-control-height)] items-center gap-2">
-                    <input
-                      type="checkbox"
-                      className="size-5"
-                      checked={shift.days.includes(day)}
-                      onChange={(e) => { setRow(index, { days: e.target.checked ? dayCodes.filter((d) => d === day || shift.days.includes(d)) : shift.days.filter((d) => d !== day) }); }}
-                    />
-                    <span>{dayName(intlLocale(i18n.language), dayIndex, "long")}</span>
-                  </label>
-                ))}
-              </div>
-              {rows.length > 1 && (
-                <div>
-                  <Button type="button" variant="ghost" onClick={() => { setRows(rows.filter((_, i) => i !== index)); }}>{t("portal.shifts.removeShift")}</Button>
-                </div>
-              )}
-            </fieldset>
-          ))}
-          <div className="flex flex-wrap gap-3">
-            <Button type="button" variant="secondary" onClick={() => { setRows([...rows, row({ code: "", name: "", start: "06:00", end: "14:00", days: everyDay })]); }}>
-              {t("portal.shifts.addShift")}
-            </Button>
-            <Button type="submit" loading={save.isPending}>{t("portal.shifts.save")}</Button>
-            <Button type="button" variant="ghost" onClick={() => { setRows(null); }}>{t("portal.shifts.cancel")}</Button>
-          </div>
-        </form>
+        <PatternForm rows={rows} setRows={setRows} effectiveFrom={effectiveFrom} setEffectiveFrom={setEffectiveFrom}
+          earliest={first ? undefined : addDays(today, 1)} saving={save.isPending} onSave={() => { save.mutate(); }} />
       )}
     </section>
+  );
+}
+
+interface PatternFormProps {
+  rows: Row[];
+  setRows: Dispatch<SetStateAction<Row[] | null>>;
+  effectiveFrom: string;
+  setEffectiveFrom: (date: string) => void;
+  /** The first day a new version may start; none for the site's first version. */
+  earliest: string | undefined;
+  saving: boolean;
+  onSave: () => void;
+}
+
+/** A new version of the site's shifts: when it starts and its shifts. */
+function PatternForm({ rows, setRows, effectiveFrom, setEffectiveFrom, earliest, saving, onSave }: PatternFormProps) {
+  const { t } = useTranslation();
+  return (
+    <form
+      aria-label={t("portal.shifts.newVersion")}
+      className="flex flex-col gap-4 rounded-lg border-[length:var(--karry-border-width)] border-divider p-4"
+      onSubmit={(event) => { event.preventDefault(); onSave(); }}
+    >
+      <h3 className="text-lg font-semibold">{t("portal.shifts.newVersion")}</h3>
+      <TextField
+        label={t("portal.shifts.effectiveFrom")}
+        description={earliest === undefined ? t("portal.shifts.firstHint") : t("portal.shifts.futureHint")}
+        type="date"
+        value={effectiveFrom}
+        min={earliest}
+        required
+        onChange={(e) => { setEffectiveFrom(e.target.value); }}
+      />
+      {rows.map((shift, index) => (
+        <ShiftFields key={shift.key} shift={shift} number={index + 1}
+          onChange={(next) => { setRows((current) => (current ?? []).map((other, i) => (i === index ? { ...other, ...next } : other))); }}
+          onRemove={rows.length > 1 ? () => { setRows(rows.filter((_, i) => i !== index)); } : undefined} />
+      ))}
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" variant="secondary" onClick={() => { setRows([...rows, row({ code: "", name: "", start: "06:00", end: "14:00", days: everyDay })]); }}>
+          {t("portal.shifts.addShift")}
+        </Button>
+        <Button type="submit" loading={saving}>{t("portal.shifts.save")}</Button>
+        <Button type="button" variant="ghost" onClick={() => { setRows(null); }}>{t("portal.shifts.cancel")}</Button>
+      </div>
+    </form>
+  );
+}
+
+/** One shift of the version: its code, name, hours and days; `onRemove` when it is not the only one. */
+function ShiftFields({ shift, number, onChange, onRemove }: { shift: Row; number: number; onChange: (next: Partial<Row>) => void; onRemove: (() => void) | undefined }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-lg border-[length:var(--karry-border-width)] border-divider bg-surface-muted p-3">
+      <legend className="px-1 font-semibold">{t("portal.shifts.shiftNumber", { number })}</legend>
+      <div className="grid gap-3 md:grid-cols-4">
+        <TextField label={t("portal.shifts.code")} value={shift.code} required onChange={(e) => { onChange({ code: e.target.value.toUpperCase() }); }} />
+        <TextField label={t("portal.shifts.name")} value={shift.name} required onChange={(e) => { onChange({ name: e.target.value }); }} />
+        <TextField label={t("portal.shifts.start")} type="time" value={shift.start} required onChange={(e) => { onChange({ start: e.target.value }); }} />
+        <TextField label={t("portal.shifts.end")} type="time" value={shift.end} required onChange={(e) => { onChange({ end: e.target.value }); }} />
+      </div>
+      {shift.end <= shift.start && <p className="text-sm text-text-muted">{t("portal.shifts.nextDay")}</p>}
+      <div role="group" aria-label={t("portal.shifts.days")} className="flex flex-wrap gap-3">
+        {dayCodes.map((day, dayIndex) => (
+          <label key={day} className="flex min-h-[var(--karry-control-height)] items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={shift.days.includes(day)}
+              onChange={(e) => { onChange({ days: e.target.checked ? dayCodes.filter((d) => d === day || shift.days.includes(d)) : shift.days.filter((d) => d !== day) }); }}
+            />
+            <span>{dayName(intlLocale(i18n.language), dayIndex, "long")}</span>
+          </label>
+        ))}
+      </div>
+      {onRemove && (
+        <div>
+          <Button type="button" variant="ghost" onClick={onRemove}>{t("portal.shifts.removeShift")}</Button>
+        </div>
+      )}
+    </fieldset>
   );
 }
 

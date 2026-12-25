@@ -20,6 +20,7 @@ public static class OrganizationInfrastructure
         services.AddSingleton(new DataSourcePlugin(builder => builder.UseNetTopologySuite())); // geometries on the shared pool
         services.AddOutboxDispatcher<OrganizationDbContext>(eventAssemblies: typeof(Domain.Site).Assembly);
         services.AddScoped<ISiteStore, SiteStore>();
+        services.AddScoped<SiteCurrencyChange>();
         services.AddScoped<SiteOperations>();
         services.AddScoped<IShiftStore, ShiftStore>();
         services.AddScoped<ShiftInstances>();

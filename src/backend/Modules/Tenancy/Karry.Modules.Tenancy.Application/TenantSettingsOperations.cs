@@ -1,4 +1,5 @@
 using Karry.BuildingBlocks.Persistence;
+using Karry.Modules.Tenancy.Contracts;
 using Karry.Modules.Tenancy.Domain;
 using Karry.SharedKernel.Authorization;
 using Karry.SharedKernel.Results;
@@ -43,8 +44,11 @@ public interface ITenantSettingsStore
 }
 
 /// <summary>US-P1-TEN-04: settings and logo changes, each audited in the company's ledger and visible at once.</summary>
-public sealed class TenantSettingsOperations(ITenantSettingsStore store, TimeProvider clock)
+public sealed class TenantSettingsOperations(ITenantSettingsStore store, IEnumerable<ICompanyCurrencyUse> uses, TimeProvider clock)
 {
+    public static readonly Error CurrencyInUse = Error.Conflict(
+        "tenant.currency_in_use", "Stores hold stock, or goods are on the road, valued in the company's present currency. Empty the stores and finish the transfers before you change the currency.");
+
     /// <summary>
     /// New settings. With <paramref name="expectedVersion"/> (the form's <c>If-Match</c>), only the version the person
     /// edited is changed; otherwise <see cref="RecordVersions.Conflict"/> and nothing is saved (H-C1).
@@ -69,6 +73,11 @@ public sealed class TenantSettingsOperations(ITenantSettingsStore store, TimePro
         if (!RecordVersions.Matches(current.Version, expectedVersion))
         {
             return RecordVersions.Conflict;
+        }
+
+        if (settings.Value.Currency != current.Currency && await IsValuedInAnotherAsync(settings.Value.Currency, cancellationToken).ConfigureAwait(false))
+        {
+            return CurrencyInUse;
         }
 
         return !current.ChangeSettings(settings.Value, actor, clock.GetUtcNow())
@@ -108,6 +117,20 @@ public sealed class TenantSettingsOperations(ITenantSettingsStore store, TimePro
         return !current.ChangeLogo(null, actor, clock.GetUtcNow()) || await store.TrySaveAsync(current, logo: null, removeLogo: true, cancellationToken).ConfigureAwait(false)
             ? current
             : RecordVersions.Conflict;
+    }
+
+    /// <summary>Whether another module keeps something that follows the company's currency and is not worth <paramref name="currency"/> (ADR-0060 §14).</summary>
+    private async Task<bool> IsValuedInAnotherAsync(string currency, CancellationToken cancellationToken)
+    {
+        foreach (var use in uses)
+        {
+            if (await use.IsValuedInAnotherAsync(currency, cancellationToken).ConfigureAwait(false))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static Error NotFound => Error.NotFound("tenant.not_found", "The company of this account does not exist.");

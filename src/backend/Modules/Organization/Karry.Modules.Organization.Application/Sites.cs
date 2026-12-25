@@ -87,7 +87,8 @@ public interface ISiteStore
 /// US-P1-ORG-01: sites, each change in the company's ledger; creating or restoring one follows the site limit (soft
 /// limit). A change of the site's clock, an archive or a restore updates its stored shift instances in the same transaction.
 /// </summary>
-public sealed class SiteOperations(ISiteStore store, ShiftInstances shifts, ILimitGuard limits, ICallerAccess caller, ITenantContext tenant, TimeProvider clock)
+public sealed class SiteOperations(
+    ISiteStore store, ShiftInstances shifts, SiteCurrencyChange currency, ILimitGuard limits, ICallerAccess caller, ITenantContext tenant, TimeProvider clock)
 {
     public static readonly Error NotFound = Error.NotFound("organization.site_not_found", "No such site in this company.");
 
@@ -150,7 +151,17 @@ public sealed class SiteOperations(ISiteStore store, ShiftInstances shifts, ILim
             return details.Error;
         }
 
-        var changed = site.Value.Change(clock, details.Value, caller.Subject);
+        return await ApplyAsync(site.Value, details.Value, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<Result<Site>> ApplyAsync(Site site, SiteDetails details, CancellationToken cancellationToken)
+    {
+        if (await currency.RefusalAsync(site, details.Currency, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        var changed = site.Change(clock, details, caller.Subject);
         if (!changed.IsSuccess)
         {
             return changed.Error;
@@ -158,8 +169,8 @@ public sealed class SiteOperations(ISiteStore store, ShiftInstances shifts, ILim
 
         if (changed.Value)
         {
-            await shifts.ReconcileAsync(site.Value, cancellationToken).ConfigureAwait(false);
-            if (!await store.TrySaveAsync(site.Value, cancellationToken).ConfigureAwait(false))
+            await shifts.ReconcileAsync(site, cancellationToken).ConfigureAwait(false);
+            if (!await store.TrySaveAsync(site, cancellationToken).ConfigureAwait(false))
             {
                 return RecordVersions.Conflict; // the code never changes: only a concurrent change refuses this save
             }

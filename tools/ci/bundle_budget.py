@@ -18,6 +18,16 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 
+def _script_path(tag: str, values: dict[str, str | None]) -> str | None:
+    """The file a tag makes the first screen download: a module script's `src`, a module preload's `href`."""
+    match tag, values.get("type"), values.get("rel"):
+        case "script", "module", _:
+            return values.get("src")
+        case "link", _, "modulepreload":
+            return values.get("href")
+    return None
+
+
 class _InitialScripts(HTMLParser):
     """The module entry scripts and the modules they preload, in document order."""
 
@@ -26,11 +36,9 @@ class _InitialScripts(HTMLParser):
         self.paths: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        values = dict(attrs)
-        if tag == "script" and values.get("type") == "module" and values.get("src"):
-            self.paths.append(values["src"] or "")
-        elif tag == "link" and values.get("rel") == "modulepreload" and values.get("href"):
-            self.paths.append(values["href"] or "")
+        path = _script_path(tag, dict(attrs))
+        if path:
+            self.paths.append(path)
 
 
 def initial_scripts(dist: Path) -> list[Path]:

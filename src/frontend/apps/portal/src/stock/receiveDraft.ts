@@ -33,7 +33,8 @@ export const emptyDraft = (): ReceiptDraft => ({ supplier: "", reference: "", re
 /** The numbers of the cell, one to a line (or separated by commas or semicolons). */
 export const serialsOf = (text: string) => text.split(/[\n,;]/).map((one) => one.trim()).filter((one) => one !== "");
 
-const decimal = (text: string) => text.trim().replace(",", ".");
+/** A number as typed, with the point the API takes. */
+export const decimal = (text: string) => text.trim().replace(",", ".");
 
 /** How many, and in what: a serial item counts its numbers; any other is as typed, in its base unit or in a pack. */
 function counted(row: ReceiptLineRow, serials: string[] | null): Pick<ReceiptLineInput, "quantity" | "pack"> {

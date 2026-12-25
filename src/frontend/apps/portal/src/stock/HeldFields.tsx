@@ -40,7 +40,7 @@ export function HeldFields({ held, ...line }: LineFieldProps & { held: Held }) {
 }
 
 /** One of the lots the store still has some of. */
-function HeldLot({ index, row, lots, onChange }: LineFieldProps & { lots: StockRow["lots"] }) {
+export function HeldLot({ index, row, lots, onChange }: LineFieldProps & { lots: StockRow["lots"] }) {
   const { t } = useTranslation();
   const quantity = useQuantity();
   return (

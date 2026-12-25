@@ -85,10 +85,24 @@ public sealed class StockBalance : ITenantOwned
         return taken;
     }
 
+    /// <summary>
+    /// Whether the balance is in <paramref name="currency"/>. One worth nothing (empty, or worn parts at no value) takes it:
+    /// nothing is the same in every currency, and a site may change its own once its stores hold no value (ADR-0060 §14).
+    /// </summary>
+    public bool TakesCurrency(string currency)
+    {
+        if (Value == 0)
+        {
+            Currency = currency;
+        }
+
+        return Currency == currency;
+    }
+
     public Result<bool> Receive(StockAmount amount)
     {
         ArgumentNullException.ThrowIfNull(amount);
-        if (amount.Currency != Currency)
+        if (!TakesCurrency(amount.Currency))
         {
             return CurrencyChanged;
         }
@@ -174,6 +188,13 @@ public sealed class StockEntry : ITenantOwned
         ArgumentNullException.ThrowIfNull(line);
         var at = adjustment.DecidedAt ?? throw new InvalidOperationException("An adjustment is posted once it is approved.");
         return Pieces((line, line.Sign), () => Entry(clock, (adjustment.TenantId, adjustment.WarehouseId, adjustment.Currency), ("adjustment", adjustment.Id.Value, at), (line, line.Sign)));
+    }
+
+    /// <summary>A line of a transfer: out of the sender once it is dispatched, or into the receiver once it is received.</summary>
+    public static IEnumerable<StockEntry> Transferred(TimeProvider clock, StockTransfer transfer, TransferLine line, (WarehouseId Store, DateTimeOffset At, int Sign) moved)
+    {
+        ArgumentNullException.ThrowIfNull(transfer);
+        return Pieces((line, moved.Sign), () => Entry(clock, (transfer.TenantId, moved.Store, transfer.Currency), ("transfer", transfer.Id.Value, moved.At), (line, moved.Sign)));
     }
 
     /// <summary>One entry, or one for each piece: an equal share each, the last taking what is left, so that they add up to the line.</summary>
@@ -289,4 +310,7 @@ public sealed class StockSerial : ITenantOwned
         ArgumentNullException.ThrowIfNull(store);
         return new() { Id = Guid.CreateVersion7(clock.GetUtcNow()), TenantId = store.TenantId, WarehouseId = place.WarehouseId, ItemId = place.ItemId, Serial = piece.Serial, BinId = piece.Bin };
     }
+
+    /// <summary>The piece lies in another bin of its store now.</summary>
+    public void PutIn(BinId bin) => BinId = bin.Value;
 }

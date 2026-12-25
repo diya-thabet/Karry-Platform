@@ -47,16 +47,25 @@ public sealed class BinPosting(IStockStore stock, IBinStore bins, TimeProvider c
         var known = (await stock.PlacementsAsync(store.Id, cancellationToken).ConfigureAwait(false)).ToDictionary(p => (p.ItemId, p.BinId, p.Lot));
         foreach (var line in lines.Where(line => line.BinId is not null))
         {
-            var place = new StockPlace(store.Id, new StockItemId(line.ItemId));
-            var key = (place.ItemId, new BinId(line.BinId!.Value), line.Lot ?? string.Empty);
-            if (!known.TryGetValue(key, out var placement))
-            {
-                placement = StockPlacement.Empty(clock, store, place, (key.Item2, line.Lot));
-                known.Add(key, placement);
-                stock.Add(placement);
-            }
-
-            placement.Add(line.Quantity);
+            Put(store, known, line);
         }
+    }
+
+    /// <summary>Adds one line to its bin, among the <paramref name="known"/> placements of the store, which gains the bin's first of a kind.</summary>
+    public void Put(Warehouse store, Dictionary<(StockItemId Item, BinId Bin, string Lot), StockPlacement> known, IStockLine line)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(known);
+        ArgumentNullException.ThrowIfNull(line);
+        var place = new StockPlace(store.Id, new StockItemId(line.ItemId));
+        var key = (place.ItemId, new BinId(line.BinId!.Value), line.Lot ?? string.Empty);
+        if (!known.TryGetValue(key, out var placement))
+        {
+            placement = StockPlacement.Empty(clock, store, place, (key.Item2, line.Lot));
+            known.Add(key, placement);
+            stock.Add(placement);
+        }
+
+        placement.Add(line.Quantity);
     }
 }

@@ -34,6 +34,26 @@ function base64(bytes: Uint8Array): string {
   return btoa(text);
 }
 
+async function machineCode(db: KarryOfflineDb, row: HistoryRow): Promise<string> {
+  const machine = row.assetId ? await db.assets.get(row.assetId) : undefined;
+  return machine?.code ?? "—";
+}
+
+async function thumbnailUrl(db: KarryOfflineDb, row: HistoryRow): Promise<string | null> {
+  const photo = row.photo ? await db.blobs.get(row.photo) : undefined;
+  return photo?.thumbnail ? `data:image/webp;base64,${base64(photo.thumbnail)}` : null;
+}
+
+/** The operator's entries with each machine's code and the meter photo's thumbnail, as this tablet holds them. */
+async function shownRows(db: KarryOfflineDb, userId: string, now: Date): Promise<Shown[]> {
+  const shown: Shown[] = [];
+  for (const row of historyRows(await db.outbox.toArray(), userId, now, await db.reviewOutcomes.toArray())) {
+    shown.push({ ...row, machine: await machineCode(db, row), thumbnail: await thumbnailUrl(db, row) });
+  }
+
+  return shown;
+}
+
 /**
  * "My history" (US-P2-FO-06 AC1): the operator's entries of the last 14 days as this tablet signed them, with where
  * each stands (to send, received with what the controller will check, refused with the reason) and the meter photo's
@@ -50,14 +70,7 @@ export function History({ db, session, now, onBack, onStart }: {
   useEffect(() => {
     const screen = { open: true };
     void (async () => {
-      const found = historyRows(await db.outbox.toArray(), session.userId, now(), await db.reviewOutcomes.toArray());
-      const shown: Shown[] = [];
-      for (const row of found) {
-        const machine = row.assetId ? (await db.assets.get(row.assetId))?.code ?? "—" : "—";
-        const thumbnail = row.photo ? (await db.blobs.get(row.photo))?.thumbnail ?? null : null;
-        shown.push({ ...row, machine, thumbnail: thumbnail ? `data:image/webp;base64,${base64(thumbnail)}` : null });
-      }
-
+      const shown = await shownRows(db, session.userId, now());
       const left = await readDraft(db, session.userId, "start", now());
       if (screen.open) {
         setRows(shown);
@@ -89,50 +102,96 @@ export function History({ db, session, now, onBack, onStart }: {
       </header>
       <p className="text-text-muted">{t("field.history.scope", { days: historyDays })}</p>
 
-      {draft && (
-        <section aria-label={t("field.history.draft")} className="flex flex-wrap items-center gap-3 rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-4">
-          <FilePen aria-hidden className="size-6" />
-          <p className="flex-1 font-medium">{t("field.history.draft")}</p>
-          <Button onClick={onStart}>{t("field.history.continue")}</Button>
-        </section>
-      )}
+      {draft && <DraftNotice onContinue={onStart} />}
 
-      {rows !== null && rows.length === 0 && !draft && <p>{t("field.history.empty")}</p>}
+      {rows?.length === 0 && !draft && <p>{t("field.history.empty")}</p>}
       <ul className="flex flex-col gap-3">
-        {(rows ?? []).map((row) => {
-          const start = meterTenths(row.startValue);
-          const end = meterTenths(row.endValue);
-          return (
-            <li key={row.entryId} className="flex gap-3 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-4">
-              {row.thumbnail && <img src={row.thumbnail} alt={t("field.history.photo")} className="size-20 rounded-lg object-cover" />}
-              <div className="flex flex-1 flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-lg font-bold">{row.machine}</span>
-                  <StatusChip status={chip[row.status]}>{t(`field.history.status.${row.status}`)}</StatusChip>
-                </div>
-                {row.startedAt && <p>{t("field.history.started", { at: new Date(row.startedAt), value: row.startValue ?? "" })}</p>}
-                {row.endedAt && <p>{t("field.history.ended", { at: new Date(row.endedAt), value: row.endValue ?? "" })}</p>}
-                {start !== null && end !== null && <p className="font-semibold">{t("field.history.delta", { delta: `${end < start ? "-" : ""}${meterText(Math.abs(end - start))}` })}</p>}
-                {row.flags.map((flag) => <p key={flag} className="text-warning">{flagKeys[flag] ? t(flagKeys[flag]) : flag}</p>)}
-                {row.status === "rejected" && (
-                  <p className="font-medium text-danger">
-                    {row.code && row.code in refusalReasons ? t(refusalReasons[row.code] ?? "") : t("field.outbox.reason.other", { code: row.code ?? "?" })}
-                  </p>
-                )}
-                {row.status === "refused" && row.review && (
-                  <div className="flex flex-col gap-1 font-medium text-danger">
-                    <p>{t(`field.history.reason.${row.review.reasonCode ?? "other"}`, { defaultValue: t("field.history.reason.other") })}</p>
-                    {row.review.comment && <p className="font-normal">{t("field.history.comment", { comment: row.review.comment })}</p>}
-                  </div>
-                )}
-                {row.status === "rejected" && row.start && !row.endedAt && (
-                  <Button variant="secondary" onClick={() => { void again(row); }}>{t("field.history.again")}</Button>
-                )}
-              </div>
-            </li>
-          );
-        })}
+        {rows?.map((row) => <HistoryItem key={row.entryId} row={row} onAgain={() => { void again(row); }} />)}
       </ul>
+    </div>
+  );
+}
+
+/** A start the server refused, with nothing signed after it, can be signed again from its values. */
+const canSignAgain = (row: HistoryRow) => row.status === "rejected" && row.start && !row.endedAt;
+
+/** A start left unsigned on this tablet, to continue. */
+function DraftNotice({ onContinue }: { onContinue: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <section aria-label={t("field.history.draft")} className="flex flex-wrap items-center gap-3 rounded-xl border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-4">
+      <FilePen aria-hidden className="size-6" />
+      <p className="flex-1 font-medium">{t("field.history.draft")}</p>
+      <Button onClick={onContinue}>{t("field.history.continue")}</Button>
+    </section>
+  );
+}
+
+function HistoryItem({ row, onAgain }: { row: Shown; onAgain: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex gap-3 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-4">
+      {row.thumbnail && <img src={row.thumbnail} alt={t("field.history.photo")} className="size-20 rounded-lg object-cover" />}
+      <div className="flex flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-lg font-bold">{row.machine}</span>
+          <StatusChip status={chip[row.status]}>{t(`field.history.status.${row.status}`)}</StatusChip>
+        </div>
+        <Readings row={row} />
+        {row.flags.map((flag) => <p key={flag} className="text-warning">{flagKeys[flag] ? t(flagKeys[flag]) : flag}</p>)}
+        <Refusal row={row} />
+        {canSignAgain(row) && (
+          <Button variant="secondary" onClick={onAgain}>{t("field.history.again")}</Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function deltaOf(row: HistoryRow): string | null {
+  const start = meterTenths(row.startValue);
+  const end = meterTenths(row.endValue);
+  return start === null || end === null ? null : `${end < start ? "-" : ""}${meterText(Math.abs(end - start))}`;
+}
+
+/** The start and the end as signed, and Δ once both are known. */
+function Readings({ row }: { row: HistoryRow }) {
+  const { t } = useTranslation();
+  const delta = deltaOf(row);
+  return (
+    <>
+      {row.startedAt && <p>{t("field.history.started", { at: new Date(row.startedAt), value: row.startValue ?? "" })}</p>}
+      {row.endedAt && <p>{t("field.history.ended", { at: new Date(row.endedAt), value: row.endValue ?? "" })}</p>}
+      {delta !== null && <p className="font-semibold">{t("field.history.delta", { delta })}</p>}
+    </>
+  );
+}
+
+/** Why the server refused the entry when it arrived, or the controller at review. */
+function Refusal({ row }: { row: HistoryRow }) {
+  if (row.status === "rejected") {
+    return <ServerRefusal code={row.code} />;
+  }
+
+  if (row.status === "refused" && row.review) {
+    return <ReviewRefusal review={row.review} />;
+  }
+
+  return null;
+}
+
+function ServerRefusal({ code }: { code: HistoryRow["code"] }) {
+  const { t } = useTranslation();
+  const known = code && code in refusalReasons;
+  return <p className="font-medium text-danger">{known ? t(refusalReasons[code] ?? "") : t("field.outbox.reason.other", { code: code ?? "?" })}</p>;
+}
+
+function ReviewRefusal({ review }: { review: NonNullable<HistoryRow["review"]> }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col gap-1 font-medium text-danger">
+      <p>{t(`field.history.reason.${review.reasonCode ?? "other"}`, { defaultValue: t("field.history.reason.other") })}</p>
+      {review.comment && <p className="font-normal">{t("field.history.comment", { comment: review.comment })}</p>}
     </div>
   );
 }

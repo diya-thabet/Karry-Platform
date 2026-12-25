@@ -46,7 +46,13 @@ public sealed class InventoryDbContext(DbContextOptions<InventoryDbContext> opti
 
     public DbSet<StockAdjustment> Adjustments => Set<StockAdjustment>();
 
+    public DbSet<StockTransfer> Transfers => Set<StockTransfer>();
+
+    public DbSet<TransitEntry> Transit => Set<TransitEntry>();
+
     public DbSet<Bin> Bins => Set<Bin>();
+
+    public DbSet<BinMove> BinMoves => Set<BinMove>();
 
     public DbSet<StockPlacement> Placements => Set<StockPlacement>();
 

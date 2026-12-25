@@ -17,5 +17,10 @@ internal sealed class BinStore(InventoryDbContext db) : IBinStore
 
     public void Add(Bin bin) => db.Bins.Add(bin);
 
+    public async Task<IReadOnlyList<BinMove>> MovesAsync(WarehouseId store, CancellationToken cancellationToken) =>
+        await db.BinMoves.AsNoTracking().Where(m => m.WarehouseId == store).OrderByDescending(m => m.MovedAt).ThenByDescending(m => m.Id).Take(BinMoving.ListLimit).ToListAsync(cancellationToken).ConfigureAwait(false);
+
+    public void Add(BinMove move) => db.BinMoves.Add(move);
+
     public Task<bool> TrySaveAsync(CancellationToken cancellationToken) => db.TrySaveAsync(cancellationToken);
 }

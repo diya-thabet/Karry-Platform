@@ -52,10 +52,12 @@ def is_technical(token: str) -> bool:
         return True
     if re.search(r"[./_@#]", token.strip(".")) or "-" in token:
         return True
-    letters = [c for c in token if c.isalpha()]
-    if any(c.isdigit() for c in token) and letters:
-        return True  # A4, PEL01, 3D
-    return sum(1 for c in letters if c.isupper()) >= 2  # CSV, QR, PIN, MRR, WebP
+    return _mixes_digits_and_letters(token) or sum(map(str.isupper, token)) >= 2  # CSV, QR, PIN, MRR, WebP
+
+
+def _mixes_digits_and_letters(token: str) -> bool:
+    """A4, PEL01, 3D."""
+    return any(map(str.isdigit, token)) and any(map(str.isalpha, token))
 
 
 def spell_word(word: str) -> str:
@@ -167,14 +169,12 @@ def _options(s: str, j: int, close: int) -> str:
 
 
 def _matching(s: str, i: int) -> int:
+    """The index of the `}` that closes the `{` at `i`."""
     depth = 0
     for j in range(i, len(s)):
-        if s[j] == "{":
-            depth += 1
-        elif s[j] == "}":
-            depth -= 1
-            if depth == 0:
-                return j
+        depth += {"{": 1, "}": -1}.get(s[j], 0)
+        if depth == 0:
+            return j
     raise ValueError(f"unbalanced braces in {s!r}")
 
 
@@ -232,7 +232,8 @@ def main(argv: list[str]) -> int:
     latin = json.loads((CATALOGS / "emk.json").read_text(encoding="utf-8"))
     if args.check:
         return check(latin, target)
-    if target.exists() and not (args.force or args.missing):
+    may_write = args.force or args.missing or not target.exists()
+    if not may_write:
         print("nqo.json exists and may hold a reader's corrections: not overwritten (--missing to add new keys, --force to replace it)")
         return 1
     return write(latin, target, args.missing)

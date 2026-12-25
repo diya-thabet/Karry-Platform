@@ -23,6 +23,12 @@ public static class InventoryPermissions
     /// <summary>Parts leaving a store for a work order or a machine.</summary>
     public const string StockIssue = "inventory.stock.issue";
 
+    /// <summary>Preparing and dispatching goods for another store; receiving them is <see cref="StockReceive"/> there.</summary>
+    public const string StockTransfer = "inventory.stock.transfer";
+
+    /// <summary>Settling what was missing, damaged or extra when a transfer arrived (someone who neither sent nor received it).</summary>
+    public const string TransfersSettle = "inventory.transfers.settle";
+
     /// <summary>Approving what a store held at the start (a second person, whoever submitted it).</summary>
     public const string StockApproveOpening = "inventory.stock.approve-opening";
 
@@ -55,6 +61,8 @@ public static class InventoryPermissions
             Roles.TenantAdmin, Roles.Executive, Roles.Finance, Roles.SiteManager, Roles.MaintenancePlanner, Roles.Storekeeper),
         new(StockReceive, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
         new(StockIssue, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
+        new(StockTransfer, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
+        new(TransfersSettle, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager),
         new(StockApproveOpening, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.Finance),
         new(StockAdjust, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.SiteManager, Roles.Storekeeper),
         new(StockApproveAdjustment, ScopeKind.Warehouse, privileged: false, Roles.TenantAdmin, Roles.Finance),

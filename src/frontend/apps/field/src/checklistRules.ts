@@ -1,4 +1,4 @@
-import type { ChecklistItemRow, ChecklistTemplateRow, KarryOfflineDb, SafetyHoldRow } from "@karry/offline";
+import type { ChecklistItemRow, ChecklistTemplateRow, KarryOfflineDb, OutboxRecord, SafetyHoldRow } from "@karry/offline";
 
 /** The command of a signed pre-start checklist (ADR-0035 §3) and the record type its envelope names. */
 export const checklistCommand = "fieldops.checklist.submit.v1";
@@ -72,26 +72,45 @@ export async function holdOn(db: KarryOfflineDb, machine: { id: string; type: st
     return { items: pulled.items, since: pulled.openedAt };
   }
 
-  const lastPull = (await db.syncState.get("safetyHolds"))?.lastSuccessAt ?? null;
-  const ours = await db.outbox.where("status").anyOf("pending", "waiting", "confirmed")
-    .filter((c) => c.type === checklistCommand && (c.status !== "confirmed" || lastPull === null || (c.answeredAt !== null && c.answeredAt > lastPull)))
-    .toArray();
-  for (const command of ours.reverse()) {
-    const record = (command.payload as { record?: Partial<ChecklistRecord> }).record;
-    if (record?.assetId !== machine.id || !Array.isArray(record.answers)) {
-      continue;
-    }
-
-    // The version it answered, or the machine type's current one if a newer version replaced it since.
-    const template = (typeof record.templateId === "string" ? await db.checklistTemplates.get(record.templateId) : undefined) ?? await checklistFor(db, machine.type);
-    const critical = new Set(template?.items.filter((i) => i.critical).map((i) => i.code) ?? []);
-    const items = record.answers.filter((a) => a.answer === "not_ok" && critical.has(a.item)).map((a) => a.item);
-    if (items.length > 0) {
-      return { items, since: typeof record.submittedAt === "string" ? record.submittedAt : command.deviceTime };
+  for (const command of (await signedSinceLastPull(db)).reverse()) {
+    const hold = await holdOfCommand(db, machine, command);
+    if (hold) {
+      return hold;
     }
   }
 
   return null;
+}
+
+/** This tablet's signed checklists that the last pull does not reflect: not sent, or answered after that pull. */
+async function signedSinceLastPull(db: KarryOfflineDb): Promise<OutboxRecord[]> {
+  const lastPull = (await db.syncState.get("safetyHolds"))?.lastSuccessAt ?? null;
+  const answeredSince = (c: OutboxRecord) => lastPull === null || (c.answeredAt !== null && c.answeredAt > lastPull);
+  return (await signedChecklists(db)).filter((c) => c.status !== "confirmed" || answeredSince(c));
+}
+
+/** The checklists this tablet signed that the server has not refused. */
+async function signedChecklists(db: KarryOfflineDb): Promise<OutboxRecord[]> {
+  return db.outbox.where("status").anyOf("pending", "waiting", "confirmed").filter((c) => c.type === checklistCommand).toArray();
+}
+
+/** The hold a signed checklist opens on the machine: its critical items answered Not OK; null when it opens none. */
+async function holdOfCommand(db: KarryOfflineDb, machine: { id: string; type: string }, command: OutboxRecord): Promise<Hold | null> {
+  const record = (command.payload as { record?: Partial<ChecklistRecord> }).record;
+  if (record?.assetId !== machine.id || !Array.isArray(record.answers)) {
+    return null;
+  }
+
+  const critical = await criticalCodes(db, machine.type, record.templateId);
+  const items = record.answers.filter((a) => a.answer === "not_ok" && critical.has(a.item)).map((a) => a.item);
+  return items.length > 0 ? { items, since: typeof record.submittedAt === "string" ? record.submittedAt : command.deviceTime } : null;
+}
+
+/** The critical items of the version answered, or of the machine type's current one if a newer version replaced it since. */
+async function criticalCodes(db: KarryOfflineDb, machineType: string, templateId: unknown): Promise<Set<string>> {
+  const answered = typeof templateId === "string" ? await db.checklistTemplates.get(templateId) : undefined;
+  const template = answered ?? await checklistFor(db, machineType);
+  return new Set(template?.items.filter((i) => i.critical).map((i) => i.code) ?? []);
 }
 
 /** A checklist record as signed (ADR-0035 §3); the operator is the envelope's signer. */
@@ -111,10 +130,16 @@ export const checklistValidMinutes = 60;
 /** Whether this operator signed this machine's checklist on this tablet in the last {@link checklistValidMinutes}. */
 export async function checkedRecently(db: KarryOfflineDb, operatorId: string, assetId: string, now: Date): Promise<boolean> {
   const since = now.getTime() - checklistValidMinutes * 60_000;
-  const ours = await db.outbox.where("status").anyOf("pending", "waiting", "confirmed").filter((c) => c.type === checklistCommand).toArray();
-  return ours.some((c) => {
-    const payload = c.payload as { record?: Partial<ChecklistRecord>; envelope?: { signer?: { userId?: unknown } } };
-    const at = typeof payload.record?.submittedAt === "string" ? Date.parse(payload.record.submittedAt) : Number.NaN;
-    return payload.record?.assetId === assetId && payload.envelope?.signer?.userId === operatorId && at >= since && at <= now.getTime();
-  });
+  return (await signedChecklists(db)).map(signingOf)
+    .some((signing) => signing.assetId === assetId && signing.signerId === operatorId && signing.at >= since && signing.at <= now.getTime());
+}
+
+/** Which machine a signed checklist is about, who signed it and when (NaN when the record does not say). */
+function signingOf(command: OutboxRecord): { assetId: string | undefined; signerId: unknown; at: number } {
+  const { record, envelope } = command.payload as { record?: Partial<ChecklistRecord>; envelope?: { signer?: { userId?: unknown } } };
+  return {
+    assetId: record?.assetId,
+    signerId: envelope?.signer?.userId,
+    at: typeof record?.submittedAt === "string" ? Date.parse(record.submittedAt) : Number.NaN,
+  };
 }

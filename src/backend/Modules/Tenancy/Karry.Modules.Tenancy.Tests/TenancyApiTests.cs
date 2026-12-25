@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
@@ -38,6 +39,9 @@ public sealed class TenancyHost : IAsyncLifetime
 
     public RecordingMail Mail { get; } = new();
 
+    /// <summary>The currency a company's stock is valued in; a company not listed holds none.</summary>
+    public ConcurrentDictionary<Guid, string> ValuedIn { get; } = new();
+
     public KarryDatabase Database { get; private set; } = null!;
 
     public HttpClient Client { get; private set; } = null!;
@@ -59,6 +63,7 @@ public sealed class TenancyHost : IAsyncLifetime
         });
         builder.Services.AddKarryApiConventions();
         builder.Services.AddSingleton<IEmailSender>(Mail);
+        builder.Services.AddScoped<Contracts.ICompanyCurrencyUse>(services => new ValuedCompanies(services.GetRequiredService<ITenantContext>(), ValuedIn));
         builder.Services.AddKarryTenancy(builder.Configuration);
         builder.Services.TrustTestIssuer();
         builder.Services.AddIdempotency(Database.App);

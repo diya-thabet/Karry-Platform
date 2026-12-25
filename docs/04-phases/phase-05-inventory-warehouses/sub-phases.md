@@ -61,8 +61,8 @@ None of these blocks the Phase 5 build. C-1 to C-13 also stay open
 | C-54 | A component replacement offers the serial numbers issued to its work order, and says when another one was not issued (ADR-0058 §11) | Closed in P5.3 slice 7c |
 | C-53 | A work order shows the cost of issued parts in each currency (closed in P5.3 slice 7c). The machine's total (direct issues and work orders) has no screen | Phase 7 cost per asset (C-21) |
 | C-52 | Parts can be issued from any store to any open work order of the company, whatever its site | The owner decides whether a site store is limited to its own site's work orders |
-| C-50 | Moving stock between bins, and placing stock that arrived before the store had bins (ADR-0057 §13); a store with bins cannot issue stock that was never placed | With the transfers (P5.5): a bin move is a transfer inside one store |
-| C-46 | Once a store holds stock, a change of its site’s or the company’s currency makes every later receipt fail, with no way to fix it (ADR-0057 §4) | Revalue, or forbid the change, decided with transfers (P5.5) |
+| C-50 | Moving stock between bins, and placing stock that arrived before the store had bins (ADR-0057 §13) | Closed in P5.5 slice 6: a page of the store moves and places stock; ADR-0060 §14 |
+| C-46 | Once a store held stock, a change of its site’s or the company’s currency made every later receipt fail, with no way to fix it (ADR-0057 §4) | Closed in P5.5 slice 6: the change is refused while stock, or goods on the road, are worth money in the present currency |
 
 ## 1. What already exists
 

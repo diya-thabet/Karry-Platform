@@ -54,7 +54,7 @@ internal static class StockEndpoints
         Guid stockItemId, [FromServices] SerialFinder serials, CancellationToken cancellationToken, string? number = null)
     {
         var result = await serials.FindAsync(new StockItemId(stockItemId), number, cancellationToken).ConfigureAwait(false);
-        return result.IsSuccess ? TypedResults.Ok(new SerialListResponse(result.Value)) : result.Error.ToProblem();
+        return result.IsSuccess ? TypedResults.Ok(new SerialListResponse(result.Value.InStore, result.Value.OnRoad)) : result.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<GoodsReceiptListResponse>, ProblemHttpResult>> ListAsync(
@@ -83,7 +83,8 @@ internal static class StockEndpoints
     }
 }
 
-public sealed record SerialListResponse(IReadOnlyList<FoundSerial> Items);
+/// <summary>The pieces in the stores the caller sees, and those on the road between two stores.</summary>
+public sealed record SerialListResponse(IReadOnlyList<FoundSerial> Items, IReadOnlyList<SerialOnRoad> OnRoad);
 
 /// <summary>How much of a lot the store holds, in the item's base unit.</summary>
 public sealed record LotResponse(string Lot, decimal Quantity);
