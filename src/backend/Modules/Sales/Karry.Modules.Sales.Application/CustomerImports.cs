@@ -72,7 +72,7 @@ public sealed class CustomerImport(ICustomerStore store, ISiteDirectory sites, I
 
         foreach (var (code, details) in prepared.Creates)
         {
-            store.Add(Customer.Create(clock, Tenant, code, details, caller.Subject));
+            store.Add(Customer.Create(clock, Tenant, new NewCustomer(code, details, caller.Subject)));
         }
 
         return await store.TrySaveAllAsync(cancellationToken).ConfigureAwait(false)
@@ -176,8 +176,16 @@ public sealed class CustomerImport(ICustomerStore store, ISiteDirectory sites, I
     /// </summary>
     private static CustomerDetails? Details(RowReader reader, Customer? customer, int? terms, List<Guid>? siteIds)
     {
-        var details = CustomerRules.Details(reader["legalName"], reader["taxId"], AddressesOf(reader, customer), ContactsOf(reader, customer),
-            terms ?? customer?.PaymentTermsDays, BasisOf(reader, customer), siteIds ?? customer?.AllowedSiteIds);
+        var details = CustomerRules.Details(new CustomerEntry
+        {
+            LegalName = reader["legalName"],
+            TaxId = reader["taxId"],
+            Addresses = AddressesOf(reader, customer),
+            Contacts = ContactsOf(reader, customer),
+            PaymentTermsDays = terms ?? customer?.PaymentTermsDays,
+            Basis = BasisOf(reader, customer),
+            AllowedSiteIds = siteIds ?? customer?.AllowedSiteIds,
+        });
         if (details.IsSuccess)
         {
             return details.Value;

@@ -36,19 +36,19 @@ internal sealed class PriceListStore(SalesDbContext db) : IPriceListStore
     public Task<PriceList?> FindAsync(PriceListId id, CancellationToken cancellationToken) =>
         db.PriceLists.SingleOrDefaultAsync(l => l.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<PriceList>> ListAsync(Guid? siteId, Guid? customerId, bool siteOnly, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PriceList>> ListAsync(PriceListFilter filter, CancellationToken cancellationToken)
     {
         var query = db.PriceLists.AsNoTracking();
-        if (siteId is { } site)
+        if (filter.SiteId is { } site)
         {
             query = query.Where(l => l.SiteId == site);
         }
 
-        if (siteOnly)
+        if (filter.SiteOnly)
         {
             query = query.Where(l => l.CustomerId == null);
         }
-        else if (customerId is { } customer)
+        else if (filter.CustomerId is { } customer)
         {
             query = query.Where(l => l.CustomerId == customer);
         }

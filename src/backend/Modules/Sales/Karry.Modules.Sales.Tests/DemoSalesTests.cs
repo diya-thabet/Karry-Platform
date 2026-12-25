@@ -4,6 +4,7 @@ using System.Text.Json;
 using Karry.BuildingBlocks.Authorization;
 using Karry.BuildingBlocks.Idempotency;
 using Karry.Modules.Sales.Application;
+using Karry.Modules.Sales.Contracts;
 using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,7 +71,7 @@ public sealed class DemoSalesTests(SalesHost host) : IClassFixture<SalesHost>
         await using var scope = host.Services.CreateAsyncScope();
         DemoCaller.ActAsTenantAdmin(scope.ServiceProvider, new TenantId(tenant));
         var product = (await scope.ServiceProvider.GetRequiredService<ProductOperations>().ListAsync(includeArchived: false, Ct)).Single();
-        var quote = await scope.ServiceProvider.GetRequiredService<PriceListOperations>().QuoteAsync(site, customerId: null, product.Id.Value, DateTimeOffset.UtcNow, Ct);
+        var quote = await scope.ServiceProvider.GetRequiredService<PriceListOperations>().QuoteAsync(new PriceQuery(site, CustomerId: null, product.Id.Value, DateTimeOffset.UtcNow), Ct);
         return quote.Value.UnitPrice;
     }
 
