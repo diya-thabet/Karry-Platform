@@ -21,13 +21,16 @@ public sealed record PriceListInput(Guid? SiteId, Guid? CustomerId, string? Curr
 /// <summary>New lines for a version not yet in force.</summary>
 public sealed record PriceLinesInput(IReadOnlyList<PriceLineInput>? Lines);
 
+/// <summary>Which versions to list: a site's (null: every site's), one customer's, or only the sites' own prices.</summary>
+public sealed record PriceListFilter(Guid? SiteId, Guid? CustomerId, bool SiteOnly);
+
 /// <summary>Persistence port of price lists (the caller's unit of work, RLS).</summary>
 public interface IPriceListStore
 {
     Task<PriceList?> FindAsync(PriceListId id, CancellationToken cancellationToken);
 
     /// <summary>Versions, newest start first, of a site (or every site), optionally only the site's own or one customer's.</summary>
-    Task<IReadOnlyList<PriceList>> ListAsync(Guid? siteId, Guid? customerId, bool siteOnly, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PriceList>> ListAsync(PriceListFilter filter, CancellationToken cancellationToken);
 
     /// <summary>The active versions of a site for the site and for one customer, the only ones a resolution reads.</summary>
     Task<IReadOnlyList<PriceList>> ActiveForAsync(Guid siteId, Guid? customerId, CancellationToken cancellationToken);
@@ -60,8 +63,8 @@ public sealed class PriceListOperations(
 
     public static readonly Error EffectiveFromRequired = Error.Validation("sales.price_list_effective_from_required", "Give the first day the prices apply.");
 
-    public async Task<IReadOnlyList<PriceList>> ListAsync(Guid? siteId, Guid? customerId, bool siteOnly, CancellationToken cancellationToken) =>
-        await store.ListAsync(siteId, customerId, siteOnly, cancellationToken).ConfigureAwait(false);
+    public async Task<IReadOnlyList<PriceList>> ListAsync(PriceListFilter filter, CancellationToken cancellationToken) =>
+        await store.ListAsync(filter, cancellationToken).ConfigureAwait(false);
 
     public async Task<Result<PriceList>> GetAsync(PriceListId id, CancellationToken cancellationToken) =>
         await store.FindAsync(id, cancellationToken).ConfigureAwait(false) is { } list ? list : NotFound;
@@ -69,14 +72,9 @@ public sealed class PriceListOperations(
     public async Task<Result<PriceList>> CreateAsync(PriceListInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.SiteId is not { } siteId || await sites.FindAsync(siteId, cancellationToken).ConfigureAwait(false) is not { Archived: false })
+        if (await ScopeProblemAsync(input, cancellationToken).ConfigureAwait(false) is { } unknown)
         {
-            return SiteUnknown;
-        }
-
-        if (input.CustomerId is { } customerId && await customers.FindAsync(new CustomerId(customerId), cancellationToken).ConfigureAwait(false) is null)
-        {
-            return CustomerUnknown;
+            return unknown;
         }
 
         var currency = PriceRules.Currency(input.Currency);
@@ -97,13 +95,26 @@ public sealed class PriceListOperations(
         }
 
         var today = await TodayAsync(cancellationToken).ConfigureAwait(false);
-        var list = PriceList.Create(clock, Tenant, today, new NewPriceList(siteId, input.CustomerId, currency.Value, effectiveFrom, lines.Value, caller.Subject));
+        var list = PriceList.Create(clock, Tenant, today, new NewPriceList(input.SiteId!.Value, input.CustomerId, currency.Value, effectiveFrom, lines.Value, caller.Subject));
         if (!list.IsSuccess)
         {
             return list;
         }
 
         return await store.TrySaveAsync(list.Value, cancellationToken).ConfigureAwait(false) ? list : SameStart;
+    }
+
+    /// <summary>The site must be an open site of this company, and the customer, when one is named, a customer of it.</summary>
+    private async Task<Error?> ScopeProblemAsync(PriceListInput input, CancellationToken cancellationToken)
+    {
+        if (input.SiteId is not { } siteId || await sites.FindAsync(siteId, cancellationToken).ConfigureAwait(false) is not { Archived: false })
+        {
+            return SiteUnknown;
+        }
+
+        return input.CustomerId is { } customerId && await customers.FindAsync(new CustomerId(customerId), cancellationToken).ConfigureAwait(false) is null
+            ? CustomerUnknown
+            : null;
     }
 
     /// <summary>New lines while the version is not in force; <paramref name="expectedVersion"/> is <c>If-Match</c> (H-C1).</summary>
@@ -154,21 +165,22 @@ public sealed class PriceListOperations(
     }
 
     /// <summary>The price of a product (the portal's "price on date" preview and the weighbridge, ADR-0042 §2).</summary>
-    public async Task<Result<PriceQuote>> QuoteAsync(Guid siteId, Guid? customerId, Guid productId, DateTimeOffset instant, CancellationToken cancellationToken) =>
-        await PriceAtAsync(siteId, customerId, productId, instant, cancellationToken).ConfigureAwait(false) is { } quote ? quote : NoPrice;
+    public async Task<Result<PriceQuote>> QuoteAsync(PriceQuery query, CancellationToken cancellationToken) =>
+        await PriceAtAsync(query, cancellationToken).ConfigureAwait(false) is { } quote ? quote : NoPrice;
 
-    public async Task<PriceQuote?> PriceAtAsync(Guid siteId, Guid? customerId, Guid productId, DateTimeOffset instant, CancellationToken cancellationToken)
+    public async Task<PriceQuote?> PriceAtAsync(PriceQuery query, CancellationToken cancellationToken)
     {
-        var product = await products.FindAsync(new ProductId(productId), cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(query);
+        var product = await products.FindAsync(new ProductId(query.ProductId), cancellationToken).ConfigureAwait(false);
         if (product is null)
         {
             return null;
         }
 
-        var date = await DateOnClockAsync(instant, cancellationToken).ConfigureAwait(false);
-        var versions = await store.ActiveForAsync(siteId, customerId, cancellationToken).ConfigureAwait(false);
-        return PriceRules.Resolve(versions, customerId, productId, date) is { } price
-            ? new PriceQuote(productId, price.Line.UnitPrice, price.List.Currency, CustomerRules.BasisCode(product.SaleUnit), price.List.Id.Value,
+        var date = await DateOnClockAsync(query.Instant, cancellationToken).ConfigureAwait(false);
+        var versions = await store.ActiveForAsync(query.SiteId, query.CustomerId, cancellationToken).ConfigureAwait(false);
+        return PriceRules.Resolve(versions, query.CustomerId, query.ProductId, date) is { } price
+            ? new PriceQuote(query.ProductId, price.Line.UnitPrice, price.List.Currency, CustomerRules.BasisCode(product.SaleUnit), price.List.Id.Value,
                 price.List.EffectiveFrom, price.Source)
             : null;
     }

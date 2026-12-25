@@ -93,9 +93,8 @@ public sealed partial class SalesModule : IModule
         return TypedResults.Ok(new CustomerListResponse([.. list.Select(CustomerResponse.From)]));
     }
 
-    private static async Task<Results<Ok<CustomerResponse>, ProblemHttpResult>> GetCustomerAsync(
-        Guid customerId, HttpResponse response, [FromServices] CustomerOperations customers, CancellationToken cancellationToken) =>
-        Respond(await customers.GetAsync(new CustomerId(customerId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<CustomerResponse>, ProblemHttpResult>> GetCustomerAsync([AsParameters] CustomerCall call) =>
+        Respond(await call.Customers.GetAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static async Task<Results<Created<CustomerResponse>, ProblemHttpResult>> CreateCustomerAsync(
         CustomerInput request, [FromServices] CustomerOperations customers, CancellationToken cancellationToken)
@@ -108,22 +107,20 @@ public sealed partial class SalesModule : IModule
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the form was filled from; a newer customer is a 409 (H-C1).</summary>
     private static async Task<Results<Ok<CustomerResponse>, ProblemHttpResult>> ChangeCustomerAsync(
-        Guid customerId, CustomerInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] CustomerOperations customers, CancellationToken cancellationToken)
+        [AsParameters] CustomerCall call, CustomerInput request, [FromHeader(Name = "If-Match")] string? ifMatch)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         return expected.IsSuccess
-            ? Respond(await customers.ChangeAsync(new CustomerId(customerId), request, cancellationToken, expected.Value).ConfigureAwait(false), response)
+            ? Respond(await call.Customers.ChangeAsync(call.Id(), request, call.CancellationToken, expected.Value).ConfigureAwait(false), call.Response)
             : expected.Error.ToProblem();
     }
 
     private static async Task<Results<Ok<CustomerResponse>, ProblemHttpResult>> BlockCustomerAsync(
-        Guid customerId, BlockInput request, HttpResponse response, [FromServices] CustomerOperations customers, CancellationToken cancellationToken) =>
-        Respond(await customers.BlockAsync(new CustomerId(customerId), request, cancellationToken).ConfigureAwait(false), response);
+        [AsParameters] CustomerCall call, BlockInput request) =>
+        Respond(await call.Customers.BlockAsync(call.Id(), request, call.CancellationToken).ConfigureAwait(false), call.Response);
 
-    private static async Task<Results<Ok<CustomerResponse>, ProblemHttpResult>> UnblockCustomerAsync(
-        Guid customerId, HttpResponse response, [FromServices] CustomerOperations customers, CancellationToken cancellationToken) =>
-        Respond(await customers.UnblockAsync(new CustomerId(customerId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<CustomerResponse>, ProblemHttpResult>> UnblockCustomerAsync([AsParameters] CustomerCall call) =>
+        Respond(await call.Customers.UnblockAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static Results<Ok<CustomerResponse>, ProblemHttpResult> Respond(Result<Customer> result, HttpResponse response)
     {
@@ -135,6 +132,22 @@ public sealed partial class SalesModule : IModule
         response.SetETag(result.Value.Version);
         return TypedResults.Ok(CustomerResponse.From(result.Value));
     }
+}
+
+/// <summary>What every call on one customer needs: the customer addressed, the response (its <c>ETag</c>), the operations.</summary>
+internal sealed class CustomerCall
+{
+    [FromRoute(Name = "customerId")]
+    public Guid CustomerId { get; init; }
+
+    public HttpResponse Response { get; init; } = null!;
+
+    [FromServices]
+    public CustomerOperations Customers { get; init; } = null!;
+
+    public CancellationToken CancellationToken { get; init; }
+
+    public CustomerId Id() => new(CustomerId);
 }
 
 public sealed record CustomerListResponse(IReadOnlyList<CustomerResponse> Items);

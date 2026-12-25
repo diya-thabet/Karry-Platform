@@ -243,7 +243,7 @@ public sealed class TicketIssuing(TicketStores stores, TicketSources sources, IT
 
         var (customer, product) = known.Value;
         var at = draft.Weighing.Second.At;
-        if (await sources.Prices.PriceAtAsync(siteId, customer?.Id, product.Id, at, cancellationToken).ConfigureAwait(false) is not { } quote)
+        if (await sources.Prices.PriceAtAsync(new PriceQuery(siteId, customer?.Id, product.Id, at), cancellationToken).ConfigureAwait(false) is not { } quote)
         {
             return NoPrice;
         }

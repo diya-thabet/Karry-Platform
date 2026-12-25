@@ -58,7 +58,7 @@ public sealed class ProductImport(IProductStore store, IMaterialDirectory materi
 
         foreach (var (code, details) in prepared.Creates)
         {
-            store.Add(Product.Create(clock, Tenant, code, details, caller.Subject));
+            store.Add(Product.Create(clock, Tenant, new NewProduct(code, details, caller.Subject)));
         }
 
         return await store.TrySaveAllAsync(cancellationToken).ConfigureAwait(false)
@@ -81,32 +81,59 @@ public sealed class ProductImport(IProductStore store, IMaterialDirectory materi
         var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.Code, StringComparer.Ordinal);
         var sold = await SoldAsync(cancellationToken).ConfigureAwait(false);
         var planner = new ImportPlanner(rows, "code", CodeOf);
-        var creates = new List<(string, ProductDetails)>();
+        var lookup = new ProductLookup(existing, sold);
+        var creates = new List<(string Code, ProductDetails Details)>();
         foreach (var row in rows)
         {
-            var reader = new RowReader(row);
-            reader.Required(Columns);
-            var code = reader.Text("code", ProductRules.Code);
-            var materialId = reader.Lookup("material", sold, ProductOperations.MaterialNotSold);
-            var product = code is null ? null : existing.GetValueOrDefault(code);
-            reader.AddIf(product is { Status: ProductStatus.Archived }, "code", Archived);
-            var details = reader.Issues.Count == 0 ? Details(reader, product, materialId) : null;
-            if (!planner.Accept(reader) || code is null || details is null)
+            if (PlanRow(planner, row, lookup) is { } created)
             {
-                continue;
+                creates.Add(created);
             }
-
-            if (product is null)
-            {
-                creates.Add((code, details));
-                planner.Plan(row, code, ImportAction.Create);
-                continue;
-            }
-
-            planner.Plan(row, code, product.Change(clock, details, caller.Subject));
         }
 
         return (planner.Validation, creates);
+    }
+
+    /// <summary>What rows are checked against: the products the file names, by code, and the company's sold fractions by code.</summary>
+    private sealed record ProductLookup(Dictionary<string, Product> Existing, Dictionary<string, Guid> Sold);
+
+    /// <summary>A row read without issue: its code, the known product (if any) and the checked details.</summary>
+    private sealed record ProductRow(string Code, Product? Product, ProductDetails Details);
+
+    /// <summary>One row: refused with its issues, an update of a known product, or the product to create.</summary>
+    private (string Code, ProductDetails Details)? PlanRow(ImportPlanner planner, ImportRow row, ProductLookup lookup)
+    {
+        var reader = new RowReader(row);
+        var read = Read(reader, lookup);
+        if (!planner.Accept(reader) || read is null)
+        {
+            return null;
+        }
+
+        if (read.Product is not { } product)
+        {
+            planner.Plan(row, read.Code, ImportAction.Create);
+            return (read.Code, read.Details);
+        }
+
+        planner.Plan(row, read.Code, product.Change(clock, read.Details, caller.Subject));
+        return null;
+    }
+
+    /// <summary>Every cell of the row read and checked (the reader collects the issues); null when the row has an issue.</summary>
+    private ProductRow? Read(RowReader reader, ProductLookup lookup)
+    {
+        reader.Required(Columns);
+        var code = reader.Text("code", ProductRules.Code);
+        var materialId = reader.Lookup("material", lookup.Sold, ProductOperations.MaterialNotSold);
+        var product = code is null ? null : lookup.Existing.GetValueOrDefault(code);
+        reader.AddIf(product is { Status: ProductStatus.Archived }, "code", Archived);
+        if (code is null || reader.Issues.Count > 0)
+        {
+            return null;
+        }
+
+        return Details(reader, product, materialId) is { } details ? new ProductRow(code, product, details) : null;
     }
 
     /// <summary>The product's details as the API checks them; an empty sale unit keeps the known product's. Null with an issue.</summary>

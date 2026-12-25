@@ -62,7 +62,7 @@ public sealed class ProductOperations(IProductStore store, IMaterialDirectory ma
             return details.Error;
         }
 
-        var product = Product.Create(clock, Tenant, code.Value, details.Value, caller.Subject);
+        var product = Product.Create(clock, Tenant, new NewProduct(code.Value, details.Value, caller.Subject));
         return await store.TrySaveAsync(product, cancellationToken).ConfigureAwait(false) ? product : CodeTaken;
     }
 
@@ -87,12 +87,7 @@ public sealed class ProductOperations(IProductStore store, IMaterialDirectory ma
             return details.Error;
         }
 
-        if (product.Value.Change(clock, details.Value, caller.Subject) && !await store.TrySaveAsync(product.Value, cancellationToken).ConfigureAwait(false))
-        {
-            return RecordVersions.Conflict;
-        }
-
-        return product;
+        return await SavedAsync(product.Value, product.Value.Change(clock, details.Value, caller.Subject), cancellationToken).ConfigureAwait(false);
     }
 
     public Task<Result<Product>> ArchiveAsync(ProductId id, CancellationToken cancellationToken) =>
@@ -104,13 +99,12 @@ public sealed class ProductOperations(IProductStore store, IMaterialDirectory ma
     private async Task<Result<Product>> TransitionAsync(ProductId id, Func<Product, bool> transition, CancellationToken cancellationToken)
     {
         var product = await GetAsync(id, cancellationToken).ConfigureAwait(false);
-        if (product.IsSuccess && transition(product.Value) && !await store.TrySaveAsync(product.Value, cancellationToken).ConfigureAwait(false))
-        {
-            return RecordVersions.Conflict;
-        }
-
-        return product;
+        return product.IsSuccess ? await SavedAsync(product.Value, transition(product.Value), cancellationToken).ConfigureAwait(false) : product;
     }
+
+    /// <summary>The product once saved, when it changed; a conflict when someone else changed it since it was read.</summary>
+    private async Task<Result<Product>> SavedAsync(Product product, bool changed, CancellationToken cancellationToken) =>
+        changed && !await store.TrySaveAsync(product, cancellationToken).ConfigureAwait(false) ? RecordVersions.Conflict : product;
 
     /// <summary>Checked details; <paramref name="keptMaterial"/> (the product's current material) is not checked again, archived or not.</summary>
     private async Task<Result<ProductDetails>> DetailsAsync(ProductInput input, CancellationToken cancellationToken, Guid? keptMaterial = null)

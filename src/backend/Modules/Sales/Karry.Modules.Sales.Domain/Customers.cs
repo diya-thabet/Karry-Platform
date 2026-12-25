@@ -1,10 +1,6 @@
-using System.Globalization;
-using System.Net.Mail;
-using System.Text.RegularExpressions;
 using Karry.SharedKernel.Domain;
 using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Monetary;
-using Karry.SharedKernel.Results;
 using Karry.SharedKernel.Tenancy;
 
 namespace Karry.Modules.Sales.Domain;
@@ -42,6 +38,9 @@ public sealed record CustomerDetails(
     string LegalName, string? TaxId, IReadOnlyList<CustomerAddress> Addresses, IReadOnlyList<CustomerContact> Contacts,
     int PaymentTermsDays, InvoicingBasis Basis, IReadOnlyList<Guid> AllowedSiteIds);
 
+/// <summary>A customer to create: its code (given once), its checked details and who creates it.</summary>
+public sealed record NewCustomer(string Code, CustomerDetails Details, string? Actor);
+
 [EventType("sales.customer_created.v1")]
 [AuditSubject("customer", nameof(CustomerId))]
 public sealed record CustomerCreated(Guid CustomerId, string Code, CustomerDetails Customer, string? Actor) : DomainEvent;
@@ -68,12 +67,12 @@ public sealed record CustomerUnblocked(Guid CustomerId, string Code, string? Act
 /// </summary>
 public sealed class Customer : AggregateRoot<CustomerId>, ITenantOwned
 {
-    private Customer(CustomerId id, TenantId tenantId, string code, CustomerDetails details, DateTimeOffset at)
+    private Customer(CustomerId id, TenantId tenantId, NewCustomer customer, DateTimeOffset at)
         : base(id)
     {
         TenantId = tenantId;
-        Code = code;
-        Apply(details);
+        Code = customer.Code;
+        Apply(customer.Details);
         Status = CustomerStatus.Active;
         CreatedAt = at;
         ChangedAt = at;
@@ -121,13 +120,13 @@ public sealed class Customer : AggregateRoot<CustomerId>, ITenantOwned
 
     public CustomerDetails Details => new(LegalName, TaxId, Addresses, Contacts, PaymentTermsDays, Basis, AllowedSiteIds);
 
-    public static Customer Create(TimeProvider clock, TenantId tenant, string code, CustomerDetails details, string? actor)
+    public static Customer Create(TimeProvider clock, TenantId tenant, NewCustomer created)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentNullException.ThrowIfNull(details);
+        ArgumentNullException.ThrowIfNull(created);
         var at = clock.GetUtcNow();
-        var customer = new Customer(EntityId.New<CustomerId>(clock), tenant, code, details, at);
-        customer.Raise(new CustomerCreated(customer.Id.Value, code, details, actor) { OccurredAt = at });
+        var customer = new Customer(EntityId.New<CustomerId>(clock), tenant, created, at);
+        customer.Raise(new CustomerCreated(customer.Id.Value, created.Code, created.Details, created.Actor) { OccurredAt = at });
         return customer;
     }
 
@@ -168,33 +167,25 @@ public sealed class Customer : AggregateRoot<CustomerId>, ITenantOwned
     }
 
     /// <summary>Blocks new tickets with a reason the weighmaster sees (AC2); a new reason on a blocked customer replaces it.</summary>
-    public bool Block(TimeProvider clock, string reason, string? actor)
+    public bool Block(TimeProvider clock, string reason, string? actor) =>
+        MoveTo(clock, CustomerStatus.Blocked, reason, at => new CustomerBlocked(Id.Value, Code, reason, actor) { OccurredAt = at });
+
+    public bool Unblock(TimeProvider clock, string? actor) =>
+        MoveTo(clock, CustomerStatus.Active, null, at => new CustomerUnblocked(Id.Value, Code, actor) { OccurredAt = at });
+
+    /// <summary>Moves to <paramref name="status"/> and raises what happened; false when the customer already is so, for that reason.</summary>
+    private bool MoveTo(TimeProvider clock, CustomerStatus status, string? reason, Func<DateTimeOffset, DomainEvent> happened)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        if (Status == CustomerStatus.Blocked && string.Equals(BlockedReason, reason, StringComparison.Ordinal))
+        if ((Status, BlockedReason) == (status, reason))
         {
             return false;
         }
 
-        Status = CustomerStatus.Blocked;
+        Status = status;
         BlockedReason = reason;
         ChangedAt = clock.GetUtcNow();
-        Raise(new CustomerBlocked(Id.Value, Code, reason, actor) { OccurredAt = ChangedAt });
-        return true;
-    }
-
-    public bool Unblock(TimeProvider clock, string? actor)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        if (Status == CustomerStatus.Active)
-        {
-            return false;
-        }
-
-        Status = CustomerStatus.Active;
-        BlockedReason = null;
-        ChangedAt = clock.GetUtcNow();
-        Raise(new CustomerUnblocked(Id.Value, Code, actor) { OccurredAt = ChangedAt });
+        Raise(happened(ChangedAt));
         return true;
     }
 
@@ -208,202 +199,4 @@ public sealed class Customer : AggregateRoot<CustomerId>, ITenantOwned
         Basis = details.Basis;
         AllowedSiteIds = details.AllowedSiteIds;
     }
-}
-
-/// <summary>Customer input rules (US-P3-SAL-01).</summary>
-public static partial class CustomerRules
-{
-    public const int CodeMaxLength = 20;
-    public const int NameMaxLength = 200;
-    public const int TaxIdMaxLength = 40;
-    public const int ReasonMaxLength = 300;
-    public const int TextMaxLength = 200;
-    public const int MaxPaymentTermsDays = 365;
-    public const int MaxAddresses = 10;
-    public const int MaxContacts = 20;
-
-    public static readonly Error CodeInvalid = Error.Validation(
-        "sales.customer_code_invalid", "A code is 1 to 20 capital letters, digits or dashes, starting with a letter or digit.");
-
-    public static readonly Error NameInvalid = Error.Validation("sales.customer_name_invalid", $"The legal name is 1 to {NameMaxLength} characters.");
-
-    public static readonly Error TaxIdInvalid = Error.Validation("sales.customer_tax_id_invalid", $"A tax ID is up to {TaxIdMaxLength} characters.");
-
-    public static readonly Error PaymentTermsInvalid = Error.Validation(
-        "sales.customer_payment_terms_invalid", $"Payment terms are 0 to {MaxPaymentTermsDays} days.");
-
-    public static readonly Error BasisInvalid = Error.Validation("sales.customer_basis_invalid", "The invoicing basis is t or m3-loose.");
-
-    public static readonly Error AddressInvalid = Error.Validation(
-        "sales.customer_address_invalid", $"An address has a kind (billing or delivery), a first line, a city and a country; up to {MaxAddresses} addresses.");
-
-    public static readonly Error ContactInvalid = Error.Validation(
-        "sales.customer_contact_invalid", $"A contact has a name, and a valid e-mail when one is given; up to {MaxContacts} contacts.");
-
-    public static readonly Error ReasonInvalid = Error.Validation(
-        "sales.customer_block_reason_invalid", $"Blocking needs a reason the weighmaster can read (1 to {ReasonMaxLength} characters).");
-
-    public static readonly Error CreditLimitInvalid = Error.Validation(
-        "sales.customer_credit_limit_invalid", "A credit limit is a positive amount with a known currency.");
-
-    public static Result<string> Code(string? code)
-    {
-        var value = code?.Trim().ToUpperInvariant();
-        return value is not null && CodePattern().IsMatch(value) ? value : CodeInvalid;
-    }
-
-    public static Result<string> Reason(string? reason)
-    {
-        var value = reason?.Trim();
-        return value is { Length: > 0 and <= ReasonMaxLength } ? value : ReasonInvalid;
-    }
-
-    public static Result<InvoicingBasis> Basis(string? basis) => basis switch
-    {
-        "t" => InvoicingBasis.Tonnes,
-        "m3-loose" => InvoicingBasis.CubicMetresLoose,
-        _ => BasisInvalid,
-    };
-
-    public static string BasisCode(InvoicingBasis basis) => basis switch
-    {
-        InvoicingBasis.Tonnes => "t",
-        InvoicingBasis.CubicMetresLoose => "m3-loose",
-        _ => throw new ArgumentOutOfRangeException(nameof(basis), basis, null),
-    };
-
-    /// <summary>Checks and tidies the details (trimmed text, normalised tax ID, sorted distinct sites).</summary>
-    public static Result<CustomerDetails> Details(
-        string? legalName, string? taxId, IReadOnlyList<CustomerAddress>? addresses, IReadOnlyList<CustomerContact>? contacts,
-        int? paymentTermsDays, string? basis, IReadOnlyList<Guid>? allowedSiteIds)
-    {
-        var name = legalName?.Trim();
-        if (name is not { Length: > 0 and <= NameMaxLength })
-        {
-            return NameInvalid;
-        }
-
-        var tax = string.IsNullOrWhiteSpace(taxId) ? null : TaxIdSpaces().Replace(taxId.Trim().ToUpperInvariant(), string.Empty);
-        if (tax is { Length: > TaxIdMaxLength })
-        {
-            return TaxIdInvalid;
-        }
-
-        var terms = paymentTermsDays ?? 30;
-        if (terms is < 0 or > MaxPaymentTermsDays)
-        {
-            return PaymentTermsInvalid;
-        }
-
-        var parsedBasis = Basis(basis ?? "t");
-        if (!parsedBasis.IsSuccess)
-        {
-            return parsedBasis.Error;
-        }
-
-        if (TidyAddresses(addresses) is not { } tidyAddresses)
-        {
-            return AddressInvalid;
-        }
-
-        if (TidyContacts(contacts) is not { } tidyContacts)
-        {
-            return ContactInvalid;
-        }
-
-        if (tidyAddresses.Count > MaxAddresses || tidyContacts.Count > MaxContacts)
-        {
-            return tidyAddresses.Count > MaxAddresses ? AddressInvalid : ContactInvalid;
-        }
-
-        var sites = (allowedSiteIds ?? []).Distinct().Order().ToList();
-        return new CustomerDetails(name, tax, tidyAddresses, tidyContacts, terms, parsedBasis.Value, sites);
-    }
-
-    /// <summary>The addresses trimmed, country codes in capitals; null when one is not a valid address (the count is checked after the contacts).</summary>
-    private static List<CustomerAddress>? TidyAddresses(IReadOnlyList<CustomerAddress>? addresses)
-    {
-        var list = addresses ?? [];
-        if (!list.All(IsAddress))
-        {
-            return null;
-        }
-
-        return [.. list.Select(a => new CustomerAddress(a.Kind, a.Line1.Trim(), Optional(a.Line2), a.City.Trim(), Optional(a.Region), Optional(a.PostalCode),
-            a.Country.Trim().ToUpperInvariant()))];
-    }
-
-    /// <summary>A billing or delivery address with a first line, a city and a country, every part within <see cref="TextMaxLength"/>.</summary>
-    private static bool IsAddress(CustomerAddress? address) =>
-        address is { Kind: "billing" or "delivery" } && !new[] { address.Line1, address.City, address.Country }.Any(Blank)
-        && !TooLong(address.Line1, address.Line2, address.City, address.Region, address.PostalCode, address.Country);
-
-    /// <summary>The contacts trimmed; null when one is not a valid contact.</summary>
-    private static List<CustomerContact>? TidyContacts(IReadOnlyList<CustomerContact>? contacts)
-    {
-        var list = contacts ?? [];
-        if (!list.All(IsContact))
-        {
-            return null;
-        }
-
-        return [.. list.Select(c => new CustomerContact(c.Name.Trim(), Optional(c.Role), Optional(c.Phone), Optional(c.Email)))];
-    }
-
-    /// <summary>A contact with a name, every part within <see cref="TextMaxLength"/>, and a valid e-mail when one is given.</summary>
-    private static bool IsContact(CustomerContact? contact) =>
-        contact is not null && !Blank(contact.Name) && !TooLong(contact.Name, contact.Role, contact.Phone, contact.Email) && EmailReads(contact.Email);
-
-    private static bool EmailReads(string? email) => Optional(email) is not { } text || MailAddress.TryCreate(text, out _);
-
-    public static Result<Money?> CreditLimit(decimal? amount, string? currency)
-    {
-        if (amount is null)
-        {
-            return (Money?)null;
-        }
-
-        if (amount <= 0m || string.IsNullOrWhiteSpace(currency))
-        {
-            return CreditLimitInvalid;
-        }
-
-        try
-        {
-            return (Money?)Money.Of(amount.Value, currency.Trim().ToUpperInvariant());
-        }
-        catch (ArgumentException)
-        {
-            return CreditLimitInvalid;
-        }
-    }
-
-    /// <summary>Equal details, list contents compared item by item (records compare lists by reference).</summary>
-    public static bool Same(CustomerDetails a, CustomerDetails b)
-    {
-        ArgumentNullException.ThrowIfNull(a);
-        ArgumentNullException.ThrowIfNull(b);
-        return SameTerms(a, b) && SameLists(a, b);
-    }
-
-    private static bool SameTerms(CustomerDetails a, CustomerDetails b) =>
-        (a.LegalName, a.TaxId, a.PaymentTermsDays, a.Basis) == (b.LegalName, b.TaxId, b.PaymentTermsDays, b.Basis);
-
-    private static bool SameLists(CustomerDetails a, CustomerDetails b) =>
-        a.Addresses.SequenceEqual(b.Addresses) && a.Contacts.SequenceEqual(b.Contacts) && a.AllowedSiteIds.SequenceEqual(b.AllowedSiteIds);
-
-    public static string? Text(Money? money) =>
-        money is { } value ? string.Create(CultureInfo.InvariantCulture, $"{value.Amount} {value.Currency.Code}") : null;
-
-    private static bool Blank(string? text) => string.IsNullOrWhiteSpace(text);
-
-    private static string? Optional(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-
-    private static bool TooLong(params string?[] texts) => texts.Any(t => t is { Length: > TextMaxLength });
-
-    [GeneratedRegex("^[A-Z0-9][A-Z0-9-]{0,19}$", RegexOptions.CultureInvariant)]
-    private static partial Regex CodePattern();
-
-    [GeneratedRegex("\\s+", RegexOptions.CultureInvariant)]
-    private static partial Regex TaxIdSpaces();
 }

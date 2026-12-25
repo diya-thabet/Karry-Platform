@@ -102,9 +102,8 @@ public sealed partial class SalesModule
         return TypedResults.Ok(new ProductListResponse([.. list.Select(ProductResponse.From)]));
     }
 
-    private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> GetProductAsync(
-        Guid productId, HttpResponse response, [FromServices] ProductOperations products, CancellationToken cancellationToken) =>
-        Respond(await products.GetAsync(new ProductId(productId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> GetProductAsync([AsParameters] ProductCall call) =>
+        Respond(await call.Products.GetAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static async Task<Results<Created<ProductResponse>, ProblemHttpResult>> CreateProductAsync(
         ProductInput request, [FromServices] ProductOperations products, CancellationToken cancellationToken)
@@ -116,34 +115,30 @@ public sealed partial class SalesModule
     }
 
     private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> ChangeProductAsync(
-        Guid productId, ProductInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] ProductOperations products, CancellationToken cancellationToken)
+        [AsParameters] ProductCall call, ProductInput request, [FromHeader(Name = "If-Match")] string? ifMatch)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         return expected.IsSuccess
-            ? Respond(await products.ChangeAsync(new ProductId(productId), request, cancellationToken, expected.Value).ConfigureAwait(false), response)
+            ? Respond(await call.Products.ChangeAsync(call.Id(), request, call.CancellationToken, expected.Value).ConfigureAwait(false), call.Response)
             : expected.Error.ToProblem();
     }
 
-    private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> ArchiveProductAsync(
-        Guid productId, HttpResponse response, [FromServices] ProductOperations products, CancellationToken cancellationToken) =>
-        Respond(await products.ArchiveAsync(new ProductId(productId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> ArchiveProductAsync([AsParameters] ProductCall call) =>
+        Respond(await call.Products.ArchiveAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
-    private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> RestoreProductAsync(
-        Guid productId, HttpResponse response, [FromServices] ProductOperations products, CancellationToken cancellationToken) =>
-        Respond(await products.RestoreAsync(new ProductId(productId), cancellationToken).ConfigureAwait(false), response);
+    private static async Task<Results<Ok<ProductResponse>, ProblemHttpResult>> RestoreProductAsync([AsParameters] ProductCall call) =>
+        Respond(await call.Products.RestoreAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call.Response);
 
     private static async Task<Ok<PriceListListResponse>> ListPriceListsAsync(
-        [FromServices] PriceListOperations prices, CancellationToken cancellationToken, Guid? siteId = null, Guid? customerId = null, bool siteOnly = false)
+        [AsParameters] PriceListsCall call, bool siteOnly = false)
     {
-        var today = await prices.TodayAsync(cancellationToken).ConfigureAwait(false);
-        var list = await prices.ListAsync(siteId, customerId, siteOnly, cancellationToken).ConfigureAwait(false);
+        var today = await call.Prices.TodayAsync(call.CancellationToken).ConfigureAwait(false);
+        var list = await call.Prices.ListAsync(new PriceListFilter(call.SiteId, call.CustomerId, siteOnly), call.CancellationToken).ConfigureAwait(false);
         return TypedResults.Ok(new PriceListListResponse([.. list.Select(l => PriceListResponse.From(l, today))]));
     }
 
-    private static async Task<Results<Ok<PriceListResponse>, ProblemHttpResult>> GetPriceListAsync(
-        Guid priceListId, HttpResponse response, [FromServices] PriceListOperations prices, CancellationToken cancellationToken) =>
-        await RespondAsync(await prices.GetAsync(new PriceListId(priceListId), cancellationToken).ConfigureAwait(false), prices, response, cancellationToken)
+    private static async Task<Results<Ok<PriceListResponse>, ProblemHttpResult>> GetPriceListAsync([AsParameters] PriceListCall call) =>
+        await RespondAsync(await call.PriceLists.GetAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call)
             .ConfigureAwait(false);
 
     private static async Task<Results<Created<PriceListResponse>, ProblemHttpResult>> CreatePriceListAsync(
@@ -160,8 +155,7 @@ public sealed partial class SalesModule
     }
 
     private static async Task<Results<Ok<PriceListResponse>, ProblemHttpResult>> ChangePriceLinesAsync(
-        Guid priceListId, PriceLinesInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] PriceListOperations prices, CancellationToken cancellationToken)
+        [AsParameters] PriceListCall call, PriceLinesInput request, [FromHeader(Name = "If-Match")] string? ifMatch)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         if (!expected.IsSuccess)
@@ -169,27 +163,25 @@ public sealed partial class SalesModule
             return expected.Error.ToProblem();
         }
 
-        var result = await prices.ChangeLinesAsync(new PriceListId(priceListId), request, cancellationToken, expected.Value).ConfigureAwait(false);
-        return await RespondAsync(result, prices, response, cancellationToken).ConfigureAwait(false);
+        var result = await call.PriceLists.ChangeLinesAsync(call.Id(), request, call.CancellationToken, expected.Value).ConfigureAwait(false);
+        return await RespondAsync(result, call).ConfigureAwait(false);
     }
 
-    private static async Task<Results<Ok<PriceListResponse>, ProblemHttpResult>> WithdrawPriceListAsync(
-        Guid priceListId, HttpResponse response, [FromServices] PriceListOperations prices, CancellationToken cancellationToken) =>
-        await RespondAsync(await prices.WithdrawAsync(new PriceListId(priceListId), cancellationToken).ConfigureAwait(false), prices, response, cancellationToken)
+    private static async Task<Results<Ok<PriceListResponse>, ProblemHttpResult>> WithdrawPriceListAsync([AsParameters] PriceListCall call) =>
+        await RespondAsync(await call.PriceLists.WithdrawAsync(call.Id(), call.CancellationToken).ConfigureAwait(false), call)
             .ConfigureAwait(false);
 
     /// <summary><c>at</c>: the instant (default now); its date on the company's clock picks the versions in force.</summary>
-    private static async Task<Results<Ok<PriceQuoteResponse>, ProblemHttpResult>> PriceAtAsync(
-        [FromServices] PriceListOperations prices, TimeProvider clock, CancellationToken cancellationToken, Guid? siteId = null, Guid? productId = null,
-        Guid? customerId = null, DateTimeOffset? at = null)
+    private static async Task<Results<Ok<PriceQuoteResponse>, ProblemHttpResult>> PriceAtAsync([AsParameters] PriceAtCall call)
     {
-        if (siteId is not { } site || productId is not { } product)
+        if (call.SiteId is not { } site || call.ProductId is not { } product)
         {
             return Error.Validation("sales.price_query_invalid", "Give siteId and productId (customerId and at are optional).").ToProblem();
         }
 
-        var quote = await prices.QuoteAsync(site, customerId, product, at ?? clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-        return quote.IsSuccess ? TypedResults.Ok(PriceQuoteResponse.From(quote.Value)) : quote.Error.ToProblem();
+        var query = new PriceQuery(site, call.CustomerId, product, call.At ?? call.Clock.GetUtcNow());
+        var quote = await call.Prices.QuoteAsync(query, call.CancellationToken).ConfigureAwait(false);
+        return quote.IsSuccess ? TypedResults.Ok(quote.Value.ToResponse()) : quote.Error.ToProblem();
     }
 
     private static Results<Ok<ProductResponse>, ProblemHttpResult> Respond(Result<Product> result, HttpResponse response)
@@ -204,17 +196,66 @@ public sealed partial class SalesModule
     }
 
     private static async Task<Results<Ok<PriceListResponse>, ProblemHttpResult>> RespondAsync(
-        Result<PriceList> result, PriceListOperations prices, HttpResponse response, CancellationToken cancellationToken)
+        Result<PriceList> result, PriceListCall call)
     {
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
-        response.SetETag(result.Value.Version);
-        return TypedResults.Ok(PriceListResponse.From(result.Value, await prices.TodayAsync(cancellationToken).ConfigureAwait(false)));
+        call.Response.SetETag(result.Value.Version);
+        return TypedResults.Ok(PriceListResponse.From(result.Value, await call.PriceLists.TodayAsync(call.CancellationToken).ConfigureAwait(false)));
     }
 }
+
+/// <summary>What every call on one product needs: the product addressed, the response (its <c>ETag</c>), the operations.</summary>
+internal sealed class ProductCall
+{
+    [FromRoute(Name = "productId")]
+    public Guid ProductId { get; init; }
+
+    public HttpResponse Response { get; init; } = null!;
+
+    [FromServices]
+    public ProductOperations Products { get; init; } = null!;
+
+    public CancellationToken CancellationToken { get; init; }
+
+    public ProductId Id() => new(ProductId);
+}
+
+/// <summary>What every call on one price list version needs: the price list version addressed, the response (its <c>ETag</c>), the operations.</summary>
+internal sealed class PriceListCall
+{
+    [FromRoute(Name = "priceListId")]
+    public Guid PriceListId { get; init; }
+
+    public HttpResponse Response { get; init; } = null!;
+
+    [FromServices]
+    public PriceListOperations PriceLists { get; init; } = null!;
+
+    public CancellationToken CancellationToken { get; init; }
+
+    public PriceListId Id() => new(PriceListId);
+}
+
+/// <summary>The price on a date: a site and a product (needed), a customer and an instant (optional).</summary>
+internal readonly record struct PriceAtCall(
+    [property: FromServices] PriceListOperations Prices,
+    [property: FromServices] TimeProvider Clock,
+    [property: FromQuery(Name = "siteId")] Guid? SiteId,
+    [property: FromQuery(Name = "productId")] Guid? ProductId,
+    [property: FromQuery(Name = "customerId")] Guid? CustomerId,
+    [property: FromQuery(Name = "at")] DateTimeOffset? At,
+    CancellationToken CancellationToken);
+
+/// <summary>The versions listed: a site's, a customer's (both optional).</summary>
+internal readonly record struct PriceListsCall(
+    [property: FromServices] PriceListOperations Prices,
+    [property: FromQuery(Name = "siteId")] Guid? SiteId,
+    [property: FromQuery(Name = "customerId")] Guid? CustomerId,
+    CancellationToken CancellationToken);
 
 public sealed record ProductListResponse(IReadOnlyList<ProductResponse> Items);
 
@@ -255,11 +296,10 @@ public sealed record PriceListResponse(
 /// <summary>The price on a date: per <c>SaleUnit</c>, from <c>PriceListId</c>; <c>Source</c> "customer" or "site".</summary>
 public sealed record PriceQuoteResponse(
     Guid ProductId, [property: Sensitive(SalesPermissions.UnitPriceField)] decimal? UnitPrice, string Currency, string SaleUnit, Guid PriceListId,
-    DateOnly EffectiveFrom, string Source)
+    DateOnly EffectiveFrom, string Source);
+
+internal static class PriceQuotes
 {
-    public static PriceQuoteResponse From(PriceQuote quote)
-    {
-        ArgumentNullException.ThrowIfNull(quote);
-        return new(quote.ProductId, quote.UnitPrice, quote.Currency, quote.SaleUnit, quote.PriceListId, quote.EffectiveFrom, quote.Source);
-    }
+    public static PriceQuoteResponse ToResponse(this PriceQuote quote) =>
+        new(quote.ProductId, quote.UnitPrice, quote.Currency, quote.SaleUnit, quote.PriceListId, quote.EffectiveFrom, quote.Source);
 }

@@ -8,6 +8,9 @@ namespace Karry.Modules.Sales.Contracts;
 public sealed record PriceQuote(
     Guid ProductId, decimal UnitPrice, string Currency, string SaleUnit, Guid PriceListId, DateOnly EffectiveFrom, string Source);
 
+/// <summary>The price asked for: a product at a site, for a customer (null: any customer), at an instant.</summary>
+public sealed record PriceQuery(Guid SiteId, Guid? CustomerId, Guid ProductId, DateTimeOffset Instant);
+
 /// <summary>The company's prices, read in the caller's unit of work (RLS).</summary>
 public interface IPriceBook
 {
@@ -15,5 +18,5 @@ public interface IPriceBook
     /// The price of a product for a customer at a site at an instant (dates on the company's clock); null when no
     /// list prices it (the desk says so).
     /// </summary>
-    Task<PriceQuote?> PriceAtAsync(Guid siteId, Guid? customerId, Guid productId, DateTimeOffset instant, CancellationToken cancellationToken);
+    Task<PriceQuote?> PriceAtAsync(PriceQuery query, CancellationToken cancellationToken);
 }
