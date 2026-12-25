@@ -89,7 +89,7 @@ internal static class TransferEndpoints
         Answer(await moving.ReceiveAsync(new StockTransferId(transferId), request, cancellationToken).ConfigureAwait(false));
 
     private static async Task<Results<Ok<StockTransferResponse>, ProblemHttpResult>> SettleAsync(
-        Guid transferId, SettlementInput request, [FromServices] TransferSettling settling, CancellationToken cancellationToken) =>
+        Guid transferId, TransferSettlementInput request, [FromServices] TransferSettling settling, CancellationToken cancellationToken) =>
         Answer(await settling.SettleAsync(new StockTransferId(transferId), request, cancellationToken).ConfigureAwait(false));
 
     private static Results<Ok<StockTransferResponse>, ProblemHttpResult> Answer(Result<StoreTransfer> result) =>

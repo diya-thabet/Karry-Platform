@@ -9,4 +9,4 @@ export type TransferInput = Schemas["StockTransferRequest"];
 export type ArrivedLine = Schemas["ArrivedLineInput"];
 export type ExtraGoods = Schemas["ExtraGoods"];
 export type TransferReceipt = Schemas["TransferReceiptRequest"];
-export type TransferSettlementInput = Schemas["SettlementInput"];
+export type TransferSettlementInput = Schemas["TransferSettlementInput"];

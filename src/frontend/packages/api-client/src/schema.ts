@@ -8054,24 +8054,10 @@ export interface components {
         SettlementDeclineInput: {
             comment: null | string;
         };
-        /** @description How a person settles a difference. */
+        /** @description What a person says when settling a continuity gap: the reason code and what happened. */
         SettlementInput: {
-            /**
-             * Format: int32
-             * @description The line it is about; null for the extra goods.
-             */
-            line?: null | number | string;
-            /** @description `arrived`, `returned`, `written-off`, or `extra-closed`. */
-            outcome?: null | string;
-            /** Format: double */
-            quantity?: number | string;
-            serials?: null | string[];
-            /**
-             * Format: uuid
-             * @description The bin of the store they are put in, when it has bins.
-             */
-            binId?: null | string;
-            reason?: null | string;
+            reason: string;
+            comment: null | string;
         };
         /**
          * @description An entry as it stands (`entry`) and every version it went through, oldest first; `previousOnMeter` is the
@@ -8976,6 +8962,25 @@ export interface components {
             lines?: null | components["schemas"]["ArrivedLineInput"][];
             /** @description What came and was not sent. */
             extra?: null | components["schemas"]["ExtraGoods"][];
+        };
+        /** @description How a person settles a difference. */
+        TransferSettlementInput: {
+            /**
+             * Format: int32
+             * @description The line it is about; null for the extra goods.
+             */
+            line?: null | number | string;
+            /** @description `arrived`, `returned`, `written-off`, or `extra-closed`. */
+            outcome?: null | string;
+            /** Format: double */
+            quantity?: number | string;
+            serials?: null | string[];
+            /**
+             * Format: uuid
+             * @description The bin of the store they are put in, when it has bins.
+             */
+            binId?: null | string;
+            reason?: null | string;
         };
         /** @description A difference that was settled. */
         TransferSettlementResponse: {
@@ -15788,7 +15793,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SettlementInput"];
+                "application/json": components["schemas"]["TransferSettlementInput"];
             };
         };
         responses: {

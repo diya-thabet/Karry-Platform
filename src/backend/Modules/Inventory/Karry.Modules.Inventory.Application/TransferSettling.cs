@@ -9,13 +9,13 @@ namespace Karry.Modules.Inventory.Application;
 /// </summary>
 public sealed class TransferSettling(TransferPosting posting, StockAccess access)
 {
-    public Task<Result<StoreTransfer>> SettleAsync(StockTransferId id, SettlementInput input, CancellationToken cancellationToken)
+    public Task<Result<StoreTransfer>> SettleAsync(StockTransferId id, TransferSettlementInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         return posting.StepAsync(id, (transfer, route) => SettleAsync((transfer, route), input, cancellationToken), cancellationToken);
     }
 
-    private async Task<Result<bool>> SettleAsync((StockTransfer Transfer, TransferRoute Route) what, SettlementInput input, CancellationToken cancellationToken)
+    private async Task<Result<bool>> SettleAsync((StockTransfer Transfer, TransferRoute Route) what, TransferSettlementInput input, CancellationToken cancellationToken)
     {
         var (transfer, route) = what;
         if (!access.Settles(route.From) && !access.Settles(route.To))

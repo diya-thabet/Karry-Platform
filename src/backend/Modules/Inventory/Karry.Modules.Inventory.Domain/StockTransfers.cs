@@ -248,7 +248,7 @@ public sealed class StockTransfer : AggregateRoot<StockTransferId>, ITenantOwned
     }
 
     /// <summary>The goods a settlement is about, or why it cannot be: more than is open, or by someone who signed for the goods.</summary>
-    public Result<SettledDifference> Settling(SettlementInput input, string? actor)
+    public Result<SettledDifference> Settling(TransferSettlementInput input, string? actor)
     {
         ArgumentNullException.ThrowIfNull(input);
         if (Status != TransferStatus.Disputed)

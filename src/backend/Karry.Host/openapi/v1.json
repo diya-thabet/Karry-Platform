@@ -7933,7 +7933,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SettlementInput"
+                "$ref": "#/components/schemas/TransferSettlementInput"
               }
             }
           },
@@ -32835,58 +32835,23 @@
         "description": "What a person may say when declining a settlement."
       },
       "SettlementInput": {
+        "required": [
+          "reason",
+          "comment"
+        ],
         "type": "object",
         "properties": {
-          "line": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "description": "The line it is about; null for the extra goods.",
-            "format": "int32"
-          },
-          "outcome": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "`arrived`, `returned`, `written-off`, or `extra-closed`."
-          },
-          "quantity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
-            "format": "double"
-          },
-          "serials": {
-            "type": [
-              "null",
-              "array"
-            ],
-            "items": {
-              "type": "string"
-            }
-          },
-          "binId": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The bin of the store they are put in, when it has bins.",
-            "format": "uuid"
-          },
           "reason": {
+            "type": "string"
+          },
+          "comment": {
             "type": [
               "null",
               "string"
             ]
           }
         },
-        "description": "How a person settles a difference."
+        "description": "What a person says when settling a continuity gap: the reason code and what happened."
       },
       "ShiftEntryDetailResponse": {
         "required": [
@@ -36145,6 +36110,60 @@
           }
         },
         "description": "What is asked when a transfer arrives."
+      },
+      "TransferSettlementInput": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The line it is about; null for the extra goods.",
+            "format": "int32"
+          },
+          "outcome": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`arrived`, `returned`, `written-off`, or `extra-closed`."
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "serials": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "binId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The bin of the store they are put in, when it has bins.",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "How a person settles a difference."
       },
       "TransferSettlementResponse": {
         "required": [

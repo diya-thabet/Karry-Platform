@@ -120,7 +120,7 @@ public enum DifferenceOutcome
 }
 
 /// <summary>How a person settles a difference.</summary>
-public sealed record SettlementInput
+public sealed record TransferSettlementInput
 {
     /// <summary>The line it is about; null for the extra goods.</summary>
     public int? Line { get; init; }
@@ -186,7 +186,7 @@ public static class DifferenceRules
         _ => "extra-closed",
     };
 
-    internal static Result<SettledDifference> Settle(StockTransfer transfer, SettlementInput input)
+    internal static Result<SettledDifference> Settle(StockTransfer transfer, TransferSettlementInput input)
     {
         var outcome = Enum.GetValues<DifferenceOutcome>().Where(one => Code(one) == input.Outcome).Cast<DifferenceOutcome?>().SingleOrDefault();
         if (outcome is not { } known || input.Reason?.Trim() is not { Length: > 0 and <= ReasonMaxLength } reason)
@@ -197,13 +197,13 @@ public static class DifferenceRules
         return known == DifferenceOutcome.ExtraClosed ? Extra(transfer, input, reason) : Goods(transfer, input, (known, reason));
     }
 
-    private static Result<SettledDifference> Extra(StockTransfer transfer, SettlementInput input, string reason)
+    private static Result<SettledDifference> Extra(StockTransfer transfer, TransferSettlementInput input, string reason)
     {
         var open = transfer.Arrival!.Extra.Count > 0 && transfer.Settlements.All(one => one.Line is not null);
         return open && input.Line is null ? new SettledDifference { Outcome = DifferenceOutcome.ExtraClosed, Reason = reason } : Invalid;
     }
 
-    private static Result<SettledDifference> Goods(StockTransfer transfer, SettlementInput input, (DifferenceOutcome Outcome, string Reason) decided)
+    private static Result<SettledDifference> Goods(StockTransfer transfer, TransferSettlementInput input, (DifferenceOutcome Outcome, string Reason) decided)
     {
         var serials = ArrivalRules.Named(input.Serials);
         var open = input.Line is { } line ? transfer.Open(line) : null;
