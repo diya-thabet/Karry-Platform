@@ -20,6 +20,18 @@ export interface StartAssessment {
   needsReason: boolean;
 }
 
+/** The hour meter ran further since its last end than a person would leave unexplained. */
+const isUnusualJump = (previous: number | null, tenths: number) => previous !== null && tenths - previous > unusualJumpHours * 10;
+
+/** A segment still running: someone's on this machine, or this operator's anywhere. */
+function runningBlock({ state, operatorId, runningElsewhere }: { state: MeterState; operatorId: string; runningElsewhere: boolean }): StartBlock | null {
+  if (state.open !== null) {
+    return state.open.operatorId === operatorId ? "alreadyRunning" : "machineInUse";
+  }
+
+  return runningElsewhere ? "alreadyRunning" : null;
+}
+
 /** What the start screen checks before the operator may sign; the server flags the same facts anyway. */
 export function assessStart(input: {
   value: string;
@@ -31,30 +43,24 @@ export function assessStart(input: {
   /** The meter is failed (US-P2-AST-02): no reading is asked, the start is the last known end (an estimate). */
   failed?: boolean;
 }): StartAssessment {
-  const { state } = input;
-  if (state.open !== null) {
-    return { block: state.open.operatorId === input.operatorId ? "alreadyRunning" : "machineInUse", needsReason: false };
+  const running = runningBlock(input);
+  if (running !== null || input.failed === true) {
+    return { block: running, needsReason: false };
   }
 
-  if (input.runningElsewhere) {
-    return { block: "alreadyRunning", needsReason: false };
-  }
-
-  if (input.failed === true) {
-    return { block: null, needsReason: false };
-  }
+  const { lastEnd } = input.state;
 
   const tenths = meterTenths(input.value);
   if (tenths === null) {
     return { block: "value", needsReason: false };
   }
 
-  const previous = state.lastEnd === null ? null : meterTenths(state.lastEnd.value);
+  const previous = lastEnd === null ? null : meterTenths(lastEnd.value);
   if (previous !== null && tenths < previous) {
     return { block: "belowPrevious", needsReason: false };
   }
 
-  return { block: null, needsReason: input.meterKind === "hours" && previous !== null && tenths - previous > unusualJumpHours * 10 };
+  return { block: null, needsReason: input.meterKind === "hours" && isUnusualJump(previous, tenths) };
 }
 
 /**
@@ -87,4 +93,3 @@ export async function hasRunningSegment(db: KarryOfflineDb, operatorId: string):
 
   return false;
 }
-

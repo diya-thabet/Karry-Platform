@@ -51,8 +51,15 @@ export function strokesJson(strokes: readonly SignatureStroke[], width: number, 
   });
 }
 
-/** Draws strokes on a 2D context of `width` × `height` pixels, line width following the pressure. */
-export function drawStrokes(context: CanvasRenderingContext2D, strokes: readonly SignatureStroke[], width: number, height: number, color: string) {
+/** What strokes are drawn on, in pixels, and in which colour. */
+export interface SignaturePaper {
+  width: number;
+  height: number;
+  color: string;
+}
+
+/** Draws strokes on a 2D context the size of the paper, line width following the pressure. */
+export function drawStrokes(context: CanvasRenderingContext2D, strokes: readonly SignatureStroke[], { width, height, color }: SignaturePaper) {
   context.strokeStyle = color;
   context.lineCap = "round";
   context.lineJoin = "round";
@@ -78,7 +85,7 @@ export async function signaturePng(strokes: readonly SignatureStroke[], width: n
   canvas.height = Math.round(height * 2);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser cannot draw a signature image.");
-  drawStrokes(context, strokes, canvas.width, canvas.height, "#000000");
+  drawStrokes(context, strokes, { width: canvas.width, height: canvas.height, color: "#000000" });
   const blob = await new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, "image/png"); });
   if (!blob) throw new Error("This browser cannot encode a signature image.");
   return new Uint8Array(await blob.arrayBuffer());

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { components } from "@karry/api-client";
 import { useTranslation } from "@karry/i18n";
 import { DataTable, EmptyState, PageHeader, StatusChip, type Status } from "@karry/ui";
 import { useApi, useEntitlements, useUsage, type UsageLine as Line } from "../app/api";
@@ -12,32 +13,13 @@ const chips: Record<string, Status> = { within: "ok", over: "warning", blocked: 
  */
 export function PlanPage() {
   const { t } = useTranslation();
-  const api = useApi();
-  const { planCode, includes } = useEntitlements();
-  const subscription = useQuery({ queryKey: ["billing", "subscription"], queryFn: async () => (await api.GET("/api/v1/billing/subscription")).data });
+  const { includes } = useEntitlements();
   const usage = useUsage();
-  const status = subscription.data?.status;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader breadcrumbs={<Trail steps={[{ to: "/settings", label: t("portal.nav.settings") }]} />} title={t("portal.plan.title")} />
-      <section aria-labelledby="plan-heading" className="flex flex-col gap-2 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)]">
-        <h2 id="plan-heading" className="text-base font-semibold">
-          {planCode ? t(`plans.${planCode}`, { defaultValue: planCode }) : t("common.loading")}
-        </h2>
-        {status && (
-          <p>
-            <StatusChip status={status === "active" || status === "trial" ? "ok" : "warning"}>
-              {t(`portal.plan.status.${status}`, { defaultValue: status })}
-            </StatusChip>
-          </p>
-        )}
-        {status === "trial" && subscription.data?.trialEndsAt && (
-          <p className="text-text-muted">{t("portal.plan.trialEnds", { date: new Date(subscription.data.trialEndsAt) })}</p>
-        )}
-        {subscription.data && <p className="text-text-muted">{t("portal.plan.sites", { count: subscription.data.sites })}</p>}
-        <p className="text-text-muted">{t("portal.plan.change")}</p>
-      </section>
+      <PlanCard />
 
       <DataTable<Line>
         caption={t("portal.plan.usage")}
@@ -68,6 +50,45 @@ export function PlanPage() {
         </ul>
       </section>
     </div>
+  );
+}
+
+/** The company's plan and the state of its subscription, with the end of a trial and the sites it counts. */
+function PlanCard() {
+  const { t } = useTranslation();
+  const api = useApi();
+  const { planCode } = useEntitlements();
+  const subscription = useQuery({ queryKey: ["billing", "subscription"], queryFn: async () => (await api.GET("/api/v1/billing/subscription")).data });
+
+  return (
+    <section aria-labelledby="plan-heading" className="flex flex-col gap-2 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-5 shadow-[var(--karry-card-shadow)]">
+      <h2 id="plan-heading" className="text-base font-semibold">
+        {planCode ? t(`plans.${planCode}`, { defaultValue: planCode }) : t("common.loading")}
+      </h2>
+      {subscription.data && <SubscriptionState subscription={subscription.data} />}
+      <p className="text-text-muted">{t("portal.plan.change")}</p>
+    </section>
+  );
+}
+
+/** The subscription's state, the end of a trial and the sites it counts. */
+function SubscriptionState({ subscription }: { subscription: components["schemas"]["SubscriptionResponse"] }) {
+  const { t } = useTranslation();
+  const { status } = subscription;
+  return (
+    <>
+      {status && (
+        <p>
+          <StatusChip status={status === "active" || status === "trial" ? "ok" : "warning"}>
+            {t(`portal.plan.status.${status}`, { defaultValue: status })}
+          </StatusChip>
+        </p>
+      )}
+      {status === "trial" && subscription.trialEndsAt && (
+        <p className="text-text-muted">{t("portal.plan.trialEnds", { date: new Date(subscription.trialEndsAt) })}</p>
+      )}
+      <p className="text-text-muted">{t("portal.plan.sites", { count: subscription.sites })}</p>
+    </>
   );
 }
 

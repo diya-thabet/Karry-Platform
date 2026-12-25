@@ -1,27 +1,15 @@
 import { type Page } from "@playwright/test";
+import { field, pin, portal, signIn } from "./fieldTablet";
 import { expect, test } from "./guard";
-
-// Demo users from `Karry.Host seed-demo` (local stack only): <role>@<slug>.karry.test.
-const password = process.env.KARRY_DEMO_PASSWORD ?? "karry-demo-local-only";
-const portal = (slug: string) => `http://${slug}.localhost:5173`;
-// The built field app (vite preview, with its service worker); KARRY_E2E_FIELD_PORT runs it beside a dev server.
-const field = (slug: string) => `http://${slug}.localhost:${process.env.KARRY_E2E_FIELD_PORT ?? "5174"}`;
 
 // A field user of the demo (DEMO-<ROLE>, company-wide), unlocking the shared tablet with the demo PIN.
 const operator = "DEMO-OPERATOR";
-const pin = process.env.KARRY_DEMO_PIN ?? "804613";
 
 async function unlock(tablet: Page, employeeId: string, code: string) {
   await expect(tablet.getByRole("heading", { level: 1, name: "Déverrouiller la tablette" })).toBeVisible();
   await tablet.getByLabel(/Matricule/).fill(employeeId);
   await tablet.getByLabel(/Code PIN/).fill(code);
   await tablet.getByRole("button", { name: "Déverrouiller", exact: true }).click();
-}
-
-async function signIn(page: Page, username: string) {
-  await page.locator("#username").fill(username);
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
 }
 
 /** A new enrollment code from the portal's Site tablets screen (signed in as the site manager of company B). */

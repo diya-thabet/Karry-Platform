@@ -20,8 +20,8 @@ const open = shiftEntry({ id: id(0xe102), assetId: loader.id, shift, status: "op
 
 describe("the shift board (US-P2-VER-08)", () => {
   it("places each machine in service in its shift: not started, running, end missing an hour after the shift, ended", () => {
-    const during = boardOf([morning], [pelle, loader, truck, parked], [ended, open], [reviewItem({ recordId: ended.id })], new Date("2026-11-23T12:00:00Z"));
-    const after = boardOf([morning], [pelle, loader, truck], [ended, open], [reviewItem({ recordId: ended.id, status: "approved" })], new Date("2026-11-23T15:01:00Z"));
+    const during = boardOf({ shifts: [morning], machines: [pelle, loader, truck, parked], entries: [ended, open], items: [reviewItem({ recordId: ended.id })] }, new Date("2026-11-23T12:00:00Z"));
+    const after = boardOf({ shifts: [morning], machines: [pelle, loader, truck], entries: [ended, open], items: [reviewItem({ recordId: ended.id, status: "approved" })] }, new Date("2026-11-23T15:01:00Z"));
 
     expect(during[0]?.machines.map((m) => [m.machine.code, m.state, m.review, m.flags])).toEqual([
       ["PEL-01", "ended", "pending", 1], ["CHG-01", "running", "none", 0], ["DMP-01", "not_started", "none", 0],
@@ -36,7 +36,7 @@ describe("the shift board (US-P2-VER-08)", () => {
     const nightEntry = shiftEntry({ id: id(0xe104), assetId: truck.id, shift: { ...shift, code: "N" } });
     const otherDay = shiftEntry({ id: id(0xe105), assetId: truck.id, shift: { ...shift, date: "2026-11-22" } });
 
-    const board = boardOf([morning, night], [pelle, truck], [ended, handover, nightEntry, otherDay], [], new Date("2026-11-23T12:00:00Z"));
+    const board = boardOf({ shifts: [morning, night], machines: [pelle, truck], entries: [ended, handover, nightEntry, otherDay], items: [] }, new Date("2026-11-23T12:00:00Z"));
 
     expect(board.map((b) => b.machines.map((m) => `${m.machine.code}:${m.state}`))).toEqual([["PEL-01:running", "DMP-01:not_started"], ["PEL-01:not_started", "DMP-01:ended"]]);
   });

@@ -66,7 +66,7 @@ describe("shift entry rules (ADR-0034, shared vectors TC-P2-FO-012)", () => {
   });
 
   it.each(vectors.endFlags.map((v) => [v.name, v] as const))("raises the end flags of the vectors: %s", (_name, v) => {
-    expect(endFlags(v.meterKind, ticks(v.startedAt), tenths(v.startValue), ticks(v.endedAt), tenths(v.endValue))).toEqual(v.flags);
+    expect(endFlags(v.meterKind, { startedAt: ticks(v.startedAt), startTenths: tenths(v.startValue), endedAt: ticks(v.endedAt), endTenths: tenths(v.endValue) })).toEqual(v.flags);
   });
 
   it.each(vectors.startFlags.map((v) => [v.name, v] as const))("raises the start flags of the vectors: %s", (_name, v) => {

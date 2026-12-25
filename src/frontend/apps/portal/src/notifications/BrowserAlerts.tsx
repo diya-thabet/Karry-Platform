@@ -5,6 +5,16 @@ import { Button, Card } from "@karry/ui";
 import { useApi } from "../app/api";
 import { BrowserPushContext, browserPushStatus, disableBrowserPush, enableBrowserPush, realBrowserPush, type BrowserPushStatus } from "./push";
 
+/** What the card says in each state it is shown in. */
+const describe: Record<Exclude<BrowserPushStatus, "off">, (t: ReturnType<typeof useTranslation>["t"]) => string> = {
+  blocked: (t) => t("portal.push.blocked"),
+  on: (t) => t("portal.push.on"),
+  available: (t) => t("portal.push.description"),
+};
+
+/** Where a refused permission leaves the browser: blocked for good, or free to ask again. */
+const refusedStatus = (browser: ReturnType<typeof realBrowserPush>): BrowserPushStatus => (browser.permission() === "denied" ? "blocked" : "available");
+
 /**
  * Alerts in this browser (ADR-0039 §5): shown once push is on for the company and the browser can. The person turns
  * them on (the browser asks its permission) or off; an alert only says that something needs a look and opens the
@@ -35,7 +45,7 @@ export function BrowserAlerts() {
     try {
       if (on) {
         const enabled = await enableBrowserPush(api, browser);
-        setStatus(enabled ? "on" : browser.permission() === "denied" ? "blocked" : "available");
+        setStatus(enabled ? "on" : refusedStatus(browser));
         setFailed(!enabled);
       } else {
         await disableBrowserPush(api, browser);
@@ -55,7 +65,7 @@ export function BrowserAlerts() {
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 id="browser-alerts" className="text-lg font-semibold">{t("portal.push.title")}</h2>
           <p className="text-sm text-text-muted">
-            {status === "blocked" ? t("portal.push.blocked") : status === "on" ? t("portal.push.on") : t("portal.push.description")}
+            {describe[status](t)}
           </p>
         </div>
         {status === "available" && <Button variant="secondary" loading={busy} onClick={() => { void change(true); }}>{t("portal.push.enable")}</Button>}

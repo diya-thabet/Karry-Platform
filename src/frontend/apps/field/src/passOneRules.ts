@@ -77,6 +77,9 @@ export function passOneProblems(input: PassOneInput): PassOneProblem[] {
   return problems;
 }
 
+/** What the weighing is for, when it is for something: a ticket it corrects, an order it loads for. */
+const reasonsOf = ({ corrects, orderId }: PassOneInput) => ({ ...(corrects ? { corrects } : {}), ...(orderId ? { orderId } : {}) });
+
 /**
  * Keeps the first pass on the desk (ADR-0045 §6): the truck is now open, waiting for its second pass. Refused (null)
  * while a problem remains or while the truck is already open, so one truck is never on the scale twice.
@@ -98,8 +101,7 @@ export async function keepPassOne(db: KarryOfflineDb, truck: TruckRow, input: Pa
     id: uuidv7(), truckId: truck.id, plate: truck.plate, direction: input.direction, customerId: input.customerId, productId,
     driver: driver === "" ? null : driver, firstPass: { kg, at: who.at.toISOString(), photo }, weighmasterId: who.userId,
     ...(who.firstPassMs === undefined ? {} : { firstPassMs: who.firstPassMs }),
-    ...(input.corrects ? { corrects: input.corrects } : {}),
-    ...(input.orderId ? { orderId: input.orderId } : {}),
+    ...reasonsOf(input),
   };
   return db.transaction("rw", db.openTrucks, async () => {
     if (await db.openTrucks.where("truckId").equals(truck.id).count() > 0) {

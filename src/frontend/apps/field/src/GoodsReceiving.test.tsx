@@ -111,7 +111,7 @@ describe("goods received on the store tablet (US-P5-INV-04; ADR-0059 §11)", () 
       return kept ?? {};
     });
     await sign();
-    await saveDraft(environment.db, keeper.userId, "goodsReceiving", draft, new Date());
+    await saveDraft(environment.db, { operatorId: keeper.userId, form: "goodsReceiving" }, draft, new Date());
     cleanup();
 
     await open(environment);

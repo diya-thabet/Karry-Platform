@@ -127,7 +127,7 @@ describe("the store tablet (US-P5-INV-05 AC1, AC4; ADR-0059)", () => {
       return kept ?? {};
     });
     await bothSign();
-    await saveDraft(environment.db, keeper.userId, "partsIssue", draft, new Date());
+    await saveDraft(environment.db, { operatorId: keeper.userId, form: "partsIssue" }, draft, new Date());
     cleanup();
 
     await open(environment);

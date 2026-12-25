@@ -84,7 +84,7 @@ export function History({ db, session, now, onBack, onStart }: {
 
   const again = async (row: HistoryRow) => {
     if (row.start) {
-      await saveDraft(db, session.userId, "start", {
+      await saveDraft(db, { operatorId: session.userId, form: "start" }, {
         machineId: row.start.assetId, value: row.start.startValue, fuel: row.start.fuelStartPercent, remarks: row.start.remarks, photo: null,
       }, now());
       onStart();

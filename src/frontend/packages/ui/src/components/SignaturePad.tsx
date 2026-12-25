@@ -21,6 +21,9 @@ export interface SignaturePadProps {
   className?: string | undefined;
 }
 
+/** The pad as it is now: its pixels and the theme's text colour. */
+const paperOf = (element: HTMLCanvasElement) => ({ width: element.width, height: element.height, color: getComputedStyle(element).color });
+
 /** Keeps the stroke when the pen leaves the pad; a pointer already gone (lifted at that moment) only loses that. */
 function capture(event: PointerEvent<HTMLCanvasElement>, on: boolean) {
   try {
@@ -50,6 +53,8 @@ export function SignaturePad({ signer, summary, onConfirm, disabled = false, cla
   const [problem, setProblem] = useState<SignatureProblem | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const locked = disabled || busy;
+
   const redraw = useCallback(() => {
     const element = canvas.current;
     const context = element?.getContext("2d");
@@ -58,7 +63,7 @@ export function SignaturePad({ signer, summary, onConfirm, disabled = false, cla
     const { width, height } = element.getBoundingClientRect();
     element.width = Math.round(width * scale);
     element.height = Math.round(height * scale);
-    drawStrokes(context, strokes.current, element.width, element.height, getComputedStyle(element).color);
+    drawStrokes(context, strokes.current, paperOf(element));
   }, []);
 
   useEffect(() => {
@@ -83,7 +88,7 @@ export function SignaturePad({ signer, summary, onConfirm, disabled = false, cla
   };
 
   const down = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (disabled || busy || active.current !== null) return;
+    if (locked || active.current !== null) return;
     event.preventDefault();
     active.current = event.pointerId;
     capture(event, true);
@@ -98,7 +103,7 @@ export function SignaturePad({ signer, summary, onConfirm, disabled = false, cla
     stroke.push(point(event));
     const element = event.currentTarget;
     const context = element.getContext("2d");
-    if (context) drawStrokes(context, [stroke.slice(-2)], element.width, element.height, getComputedStyle(element).color);
+    if (context) drawStrokes(context, [stroke.slice(-2)], paperOf(element));
   };
 
   const up = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -147,7 +152,7 @@ export function SignaturePad({ signer, summary, onConfirm, disabled = false, cla
         className={cn(
           "h-48 w-full touch-none rounded-lg border-[length:var(--karry-border-width)] border-dashed border-border bg-surface text-text",
           problem && "border-danger",
-          (disabled || busy) && "cursor-not-allowed opacity-60",
+          locked && "cursor-not-allowed opacity-60",
         )}
         onPointerDown={down}
         onPointerMove={move}
@@ -160,7 +165,7 @@ export function SignaturePad({ signer, summary, onConfirm, disabled = false, cla
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={clear} disabled={disabled || busy || !drawn}>{t("common.signature.clear")}</Button>
+        <Button variant="secondary" onClick={clear} disabled={locked || !drawn}>{t("common.signature.clear")}</Button>
         <Button onClick={() => { void confirm(); }} disabled={disabled || !drawn} loading={busy}>{t("common.signature.confirm")}</Button>
       </div>
     </section>

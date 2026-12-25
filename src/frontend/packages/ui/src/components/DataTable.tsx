@@ -1,4 +1,4 @@
-import { useRef, type MouseEvent, type ReactNode } from "react";
+import { useRef, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Skeleton } from "./Skeleton";
 
@@ -10,16 +10,10 @@ export interface Column<T> {
   numeric?: boolean;
 }
 
-/**
- * Accessible data table: real <table>, caption for screen readers, row selection by keyboard. On a phone each row is a
- * card (first column as its title, the others as "label: value" lines); the explicit roles keep the table semantics
- * that some browsers drop when a table is not displayed as one. While the rows load, skeleton rows keep the table's
- * shape (UX-12): the empty state is only for a list that is really empty.
- */
 /** How far a finger must travel sideways for a swipe (px). */
 const swipeDistance = 80;
 
-export function DataTable<T>(props: {
+export interface DataTableProps<T> {
   caption: string;
   columns: Column<T>[];
   rows: T[];
@@ -34,9 +28,16 @@ export function DataTable<T>(props: {
    * direction (right in English, left in Arabic) or toward its start.
    */
   onSwipe?: ((row: T, direction: "end" | "start") => void) | undefined;
-}) {
-  const { t } = useTranslation();
-  const swipe = useRef<{ key: string; x: number; y: number } | null>(null);
+}
+
+/**
+ * Accessible data table: real <table>, caption for screen readers, row selection by keyboard. On a phone each row is a
+ * card (first column as its title, the others as "label: value" lines); the explicit roles keep the table semantics
+ * that some browsers drop when a table is not displayed as one. While the rows load, skeleton rows keep the table's
+ * shape (UX-12): the empty state is only for a list that is really empty.
+ */
+export function DataTable<T>(props: DataTableProps<T>) {
+  const swipe = useRef<SwipeStart | null>(null);
   const loading = props.loading === true && props.rows.length === 0;
   if (props.rows.length === 0 && !loading) {
     return <>{props.empty}</>;
@@ -54,58 +55,111 @@ export function DataTable<T>(props: {
           </tr>
         </thead>
         <tbody role="rowgroup" className="max-sm:flex max-sm:flex-col max-sm:gap-3">
-          {loading && [0, 1, 2].map((index) => (
-            <tr key={`loading-${String(index)}`} role="row" className="border-t-[length:var(--karry-border-width)] border-divider max-sm:block max-sm:rounded-xl max-sm:bg-surface max-sm:px-4 max-sm:py-3">
-              {props.columns.map((column, cell) => (
-                <td key={column.key} role="cell" className="px-4 py-3.5 max-sm:block max-sm:px-0 max-sm:py-1.5">
-                  {index === 0 && cell === 0 && <span className="sr-only">{t("common.loading")}</span>}
-                  <Skeleton className={`h-4 ${column.numeric ? "ms-auto w-16" : cell === 0 ? "w-3/4" : "w-1/2"}`} />
-                </td>
-              ))}
-            </tr>
-          ))}
+          {loading && [0, 1, 2].map((index) => <LoadingRow key={`loading-${String(index)}`} columns={props.columns} first={index === 0} />)}
           {props.rows.map((row) => {
             const key = props.rowKey(row);
-            const selected = key === props.selectedKey;
-            return (
-              <tr
-                key={key}
-                role="row"
-                aria-selected={props.onSelect ? selected : undefined}
-                tabIndex={props.onSelect ? 0 : undefined}
-                onClick={props.onSelect ? (event) => { if (!fromControl(event)) props.onSelect?.(row); } : undefined}
-                onKeyDown={props.onSelect ? (event) => {
-                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); props.onSelect?.(row); }
-                } : undefined}
-                onPointerDown={props.onSwipe ? (event) => { if (event.pointerType === "touch") swipe.current = { key, x: event.clientX, y: event.clientY }; } : undefined}
-                onPointerUp={props.onSwipe ? (event) => {
-                  const start = swipe.current;
-                  swipe.current = null;
-                  if (start?.key !== key) return;
-                  const dx = event.clientX - start.x;
-                  if (Math.abs(dx) < swipeDistance || Math.abs(dx) < 2 * Math.abs(event.clientY - start.y)) return;
-                  const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-                  props.onSwipe?.(row, (dx > 0) !== rtl ? "end" : "start");
-                } : undefined}
-                className={`border-t-[length:var(--karry-border-width)] border-divider transition-colors max-sm:block max-sm:rounded-xl max-sm:border-[length:var(--karry-border-width)] max-sm:bg-surface max-sm:px-4 max-sm:py-3 max-sm:shadow-[var(--karry-card-shadow)] ${props.onSelect ? "cursor-pointer hover:bg-surface-muted" : ""} ${selected ? "bg-primary-soft font-medium max-sm:bg-primary-soft" : ""}`}
-              >
-                {props.columns.map((column) => (
-                  <td
-                    key={column.key}
-                    role="cell"
-                    data-label={typeof column.header === "string" ? column.header : undefined}
-                    className={`px-4 py-3 align-middle ${column.numeric ? "text-end tabular-nums" : ""} ${phoneCell}`}
-                  >
-                    {column.cell(row)}
-                  </td>
-                ))}
-              </tr>
-            );
+            return <DataRow key={key} id={key} row={row} table={props} swipe={swipe} />;
           })}
         </tbody>
       </table>
     </div>
   );
+}
+
+/** A row on its way: a grey bar per cell, as wide as that column's values usually are. */
+function LoadingRow<T>({ columns, first }: { columns: Column<T>[]; first: boolean }) {
+  const { t } = useTranslation();
+  const width = (column: Column<T>, cell: number) => {
+    if (column.numeric) return "ms-auto w-16";
+    return cell === 0 ? "w-3/4" : "w-1/2";
+  };
+
+  return (
+    <tr role="row" className="border-t-[length:var(--karry-border-width)] border-divider max-sm:block max-sm:rounded-xl max-sm:bg-surface max-sm:px-4 max-sm:py-3">
+      {columns.map((column, cell) => (
+        <td key={column.key} role="cell" className="px-4 py-3.5 max-sm:block max-sm:px-0 max-sm:py-1.5">
+          {first && cell === 0 && <span className="sr-only">{t("common.loading")}</span>}
+          <Skeleton className={`h-4 ${width(column, cell)}`} />
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+function DataRow<T>({ id, row, table, swipe }: { id: string; row: T; table: DataTableProps<T>; swipe: RefObject<SwipeStart | null> }) {
+  const { columns, onSelect, onSwipe } = table;
+  const selected = id === table.selectedKey;
+  const swiped = useSwipe(id, swipe, onSwipe && ((direction) => { onSwipe(row, direction); }));
+  return (
+    <tr
+      role="row"
+      aria-selected={onSelect ? selected : undefined}
+      {...(onSelect && opening(() => { onSelect(row); }))}
+      {...swiped}
+      className={`border-t-[length:var(--karry-border-width)] border-divider transition-colors max-sm:block max-sm:rounded-xl max-sm:border-[length:var(--karry-border-width)] max-sm:bg-surface max-sm:px-4 max-sm:py-3 max-sm:shadow-[var(--karry-card-shadow)] ${onSelect ? "cursor-pointer hover:bg-surface-muted" : ""} ${selected ? "bg-primary-soft font-medium max-sm:bg-primary-soft" : ""}`}
+    >
+      {columns.map((column) => (
+        <td
+          key={column.key}
+          role="cell"
+          data-label={typeof column.header === "string" ? column.header : undefined}
+          className={`px-4 py-3 align-middle ${column.numeric ? "text-end tabular-nums" : ""} ${phoneCell}`}
+        >
+          {column.cell(row)}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+type RowEvents = HTMLAttributes<HTMLTableRowElement>;
+
+/** A row that opens: by a click anywhere outside its controls, or by Enter or Space while the row has the focus. */
+function opening(open: () => void): RowEvents {
+  return {
+    tabIndex: 0,
+    onClick: (event) => { if (!fromControl(event)) open(); },
+    onKeyDown: (event) => {
+      if (event.target === event.currentTarget && isOpenKey(event)) { event.preventDefault(); open(); }
+    },
+  };
+}
+
+const isOpenKey = (event: KeyboardEvent) => event.key === "Enter" || event.key === " ";
+
+/** Where a finger went down, and on which row. */
+interface SwipeStart {
+  key: string;
+  x: number;
+  y: number;
+}
+
+/** Follows a finger over a row; `start` is shared by the table's rows, so a swipe that ends on another row is none. */
+function useSwipe(key: string, start: RefObject<SwipeStart | null>, onSwipe: ((direction: "end" | "start") => void) | undefined): RowEvents {
+  if (!onSwipe) {
+    return {};
+  }
+
+  return {
+    onPointerDown: (event) => { if (event.pointerType === "touch") start.current = { key, x: event.clientX, y: event.clientY }; },
+    onPointerUp: (event) => {
+      const from = start.current;
+      start.current = null;
+      const direction = from?.key === key ? swipeDirection(from, event) : null;
+      if (direction) onSwipe(direction);
+    },
+  };
+}
+
+/** Toward the end or the start of the reading direction, or null when the finger did not move sideways enough. */
+function swipeDirection(from: SwipeStart, event: PointerEvent<HTMLElement>): "end" | "start" | null {
+  const dx = event.clientX - from.x;
+  if (Math.abs(dx) < swipeDistance || Math.abs(dx) < 2 * Math.abs(event.clientY - from.y)) {
+    return null;
+  }
+
+  const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+  return (dx > 0) !== rtl ? "end" : "start";
 }
 
 /**

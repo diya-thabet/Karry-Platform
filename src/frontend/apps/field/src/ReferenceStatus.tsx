@@ -6,7 +6,6 @@ import { Button, StatusChip, type Status } from "@karry/ui";
 import type { PullOutcome } from "./sync";
 import { nextSyncMs, whenQueued } from "./uploads";
 
-
 interface Snapshot {
   site: string | null;
   last: string | null;
@@ -34,13 +33,10 @@ const chips: Record<PullOutcome | "syncing", { status: Status; key: string }> = 
 };
 
 /**
- * The tablet's reference data on the home screen (US-P1-OFF-03 AC1/AC2): its site, when the data was last refreshed
- * and how much is kept offline. It exchanges with the server on opening, about every 5 minutes (every 2 while entries
- * wait to be sent, longer after failures: {@link nextSyncMs}), when the
- * network returns and on request.
+ * Exchanges with the server on opening, then again after {@link nextSyncMs}, when the network returns, when a command
+ * joins the outbox and on request; `data` is what the tablet holds after the last exchange.
  */
-export function ReferenceStatus({ db, device, pull }: { db: KarryOfflineDb; device: DeviceRecord; pull: () => Promise<PullOutcome> }) {
-  const { t } = useTranslation();
+function useExchange(db: KarryOfflineDb, device: DeviceRecord, pull: () => Promise<PullOutcome>) {
   const [state, setState] = useState<PullOutcome | "syncing">("syncing");
   const [data, setData] = useState<Snapshot | null>(null);
 
@@ -85,6 +81,33 @@ export function ReferenceStatus({ db, device, pull }: { db: KarryOfflineDb; devi
     };
   }, [db, device, pull, requested]);
 
+  return { state, data, refresh };
+}
+
+/** When the data was last refreshed and how much is kept, or that it never was. */
+function LastRefresh({ data }: { data: Snapshot | null }) {
+  const { t } = useTranslation();
+  if (!data?.last) {
+    return <p>{t("field.sync.never")}</p>;
+  }
+
+  return (
+    <>
+      <p>{t("field.sync.last", { at: new Date(data.last) })}</p>
+      <p className="text-text-muted">{t("field.sync.counts", { machines: data.machines, users: data.users })}</p>
+    </>
+  );
+}
+
+/**
+ * The tablet's reference data on the home screen (US-P1-OFF-03 AC1/AC2): its site, when the data was last refreshed
+ * and how much is kept offline. It exchanges with the server on opening, about every 5 minutes (every 2 while entries
+ * wait to be sent, longer after failures: {@link nextSyncMs}), when the
+ * network returns and on request.
+ */
+export function ReferenceStatus({ db, device, pull }: { db: KarryOfflineDb; device: DeviceRecord; pull: () => Promise<PullOutcome> }) {
+  const { t } = useTranslation();
+  const { state, data, refresh } = useExchange(db, device, pull);
   const chip = chips[state];
   return (
     <section aria-label={t("field.sync.label")} className="flex flex-col gap-3 rounded-xl border-[length:var(--karry-border-width)] border-divider bg-surface p-4">
@@ -96,8 +119,7 @@ export function ReferenceStatus({ db, device, pull }: { db: KarryOfflineDb; devi
         ? <p role="alert" className="font-medium text-danger">{t("field.sync.revoked")}</p>
         : (
             <>
-              <p>{data?.last ? t("field.sync.last", { at: new Date(data.last) }) : t("field.sync.never")}</p>
-              {data?.last && <p className="text-text-muted">{t("field.sync.counts", { machines: data.machines, users: data.users })}</p>}
+              <LastRefresh data={data} />
               <Button variant="secondary" disabled={state === "syncing"} onClick={refresh} className="self-start">
                 <RefreshCw aria-hidden className="size-5" />
                 {t("field.sync.refresh")}

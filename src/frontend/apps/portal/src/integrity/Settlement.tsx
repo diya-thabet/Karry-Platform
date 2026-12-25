@@ -7,6 +7,11 @@ import { useAccess, useApi, useWithStepUp } from "../app/api";
 import { handlesVersionConflict } from "../app/conflicts";
 import { flagsKey, FlagsSettlePermission, settlementCommentOk, settlementReasons, type IntegrityFlag } from "./api";
 
+const isConflict = (error: unknown) => error instanceof ApiError && error.status === 409;
+
+/** A continuity gap that is still open: the only flag settled here. */
+const isOpenGap = (flag: IntegrityFlag) => flag.rule === "RULE-FO-01" && flag.closedAt === null;
+
 /**
  * Settling a continuity gap (US-P2-FO-08, ADR-0037 §7): one person proposes a reason and what happened, another
  * approves or declines; proposing and approving ask for a recent sign-in. A change meanwhile (409) refreshes the list.
@@ -28,7 +33,7 @@ export function Settlement({ flag }: { flag: IntegrityFlag }) {
   const decision = {
     meta: handlesVersionConflict,
     onError: async (error: unknown) => {
-      if (error instanceof ApiError && error.status === 409) {
+      if (isConflict(error)) {
         toast({ status: "warning", title: t("portal.integrity.settle.changed") });
         await queryClient.invalidateQueries({ queryKey: flagsKey });
       }
@@ -50,7 +55,7 @@ export function Settlement({ flag }: { flag: IntegrityFlag }) {
     onSuccess: () => after(t("portal.integrity.settle.declined")),
   });
 
-  if (flag.rule !== "RULE-FO-01" || flag.closedAt !== null) {
+  if (!isOpenGap(flag)) {
     return null;
   }
 
@@ -62,13 +67,14 @@ export function Settlement({ flag }: { flag: IntegrityFlag }) {
           {t("portal.integrity.settle.pending", { reason: t(`portal.integrity.settle.reason.${pending.reason}`, { defaultValue: pending.reason }), comment: pending.comment })}
         </span>
       )}
-      {settle && !pending && <Button variant="secondary" onClick={() => { setProposing(true); }}>{t("portal.integrity.settle.action")}</Button>}
-      {settle && pending && (
-        <span className="flex flex-wrap gap-2">
-          <Button loading={approve.isPending} onClick={() => { approve.mutate(); }}>{t("portal.integrity.settle.approve")}</Button>
-          <Button variant="secondary" loading={decline.isPending} onClick={() => { decline.mutate(); }}>{t("portal.integrity.settle.decline")}</Button>
-        </span>
-      )}
+      {settle && (pending
+        ? (
+          <span className="flex flex-wrap gap-2">
+            <Button loading={approve.isPending} onClick={() => { approve.mutate(); }}>{t("portal.integrity.settle.approve")}</Button>
+            <Button variant="secondary" loading={decline.isPending} onClick={() => { decline.mutate(); }}>{t("portal.integrity.settle.decline")}</Button>
+          </span>
+        )
+        : <Button variant="secondary" onClick={() => { setProposing(true); }}>{t("portal.integrity.settle.action")}</Button>)}
       {proposing && <ProposeDialog flag={flag} onClose={() => { setProposing(false); }} decision={decision} after={after} />}
     </span>
   );

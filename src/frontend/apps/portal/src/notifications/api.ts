@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
-import { ApiError, type components } from "@karry/api-client";
+import { ApiError, type ApiClient, type components } from "@karry/api-client";
 import type { useTranslation } from "@karry/i18n";
 import { useApi } from "../app/api";
 
@@ -51,24 +51,34 @@ export function noticeText(t: TFunction, notice: Notice): string {
   return write ? write(t, notice) : t("portal.notice.other");
 }
 
+interface MyNotices {
+  items: Notice[];
+  unread: number;
+}
+
+async function fetchMyNotices(api: ApiClient, known: string | undefined): Promise<{ data: MyNotices; etag: string | null }> {
+  const { data, response } = await api.GET("/api/v1/notifications/mine", { headers: known ? { "If-None-Match": known } : {} });
+  return { data: { items: data?.items ?? [], unread: Number(data?.unread ?? 0) }, etag: response.headers.get("ETag") };
+}
+
+const isNotModified = (error: unknown) => error instanceof ApiError && error.status === 304;
+
 /**
  * The signed-in person's notifications and unread count (ADR-0039 §3), asked again every 30 s with the last answer's
  * `ETag`; a 304 keeps what is on screen (the API client throws on it, so it is caught here first).
  */
 export function useMyNotices() {
   const api = useApi();
-  const last = useRef<{ etag: string; data: { items: Notice[]; unread: number } } | null>(null);
+  const last = useRef<{ etag: string; data: MyNotices } | null>(null);
   return useQuery({
     queryKey: noticesKey,
     queryFn: async () => {
       try {
-        const answer = await api.GET("/api/v1/notifications/mine", { headers: last.current ? { "If-None-Match": last.current.etag } : {} });
-        const data = { items: answer.data?.items ?? [], unread: Number(answer.data?.unread ?? 0) };
-        const etag = answer.response.headers.get("ETag");
+        const { data, etag } = await fetchMyNotices(api, last.current?.etag);
         last.current = etag ? { etag, data } : null;
         return data;
       } catch (error) {
-        if (error instanceof ApiError && error.status === 304 && last.current) {
+        if (last.current && isNotModified(error)) {
           return last.current.data;
         }
 

@@ -41,9 +41,11 @@ const photoHash = (value: unknown) => (typeof value === "string" && value.starts
 
 const isShiftCommand = (type: string) => type === startCommand || type === endCommand;
 
+const isShiftSince = (command: OutboxRecord, since: number) => isShiftCommand(command.type) && !(Date.parse(command.deviceTime) < since);
+
 /** The entry and record of one of this operator's shift commands of the period; null for any other command. */
 function ownShiftRecord(command: OutboxRecord, operatorId: string, since: number): { entryId: string; record: Record<string, unknown> } | null {
-  if (!isShiftCommand(command.type) || Date.parse(command.deviceTime) < since) {
+  if (!isShiftSince(command, since)) {
     return null;
   }
 

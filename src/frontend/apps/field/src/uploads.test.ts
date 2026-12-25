@@ -8,6 +8,15 @@ const noLock: WithLock = (work) => work();
 
 interface Call { method: string; url: string; body: unknown; headers: Headers }
 
+function callOf(input: string | URL | Request, init?: RequestInit): Call {
+  return {
+    method: init?.method ?? "GET",
+    url: input instanceof Request ? input.url : input.toString(),
+    body: typeof init?.body === "string" ? JSON.parse(init.body) as unknown : init?.body,
+    headers: new Headers(init?.headers),
+  };
+}
+
 /**
  * A tablet's database with an enrolled device, and a fake server: presign answers a store URL (or `exists` for the
  * hashes in `stored`), the store takes any PUT, and a batch is answered by `answer` (by default everything accepted).
@@ -29,16 +38,23 @@ async function setup() {
     fail: null as Error | null,
   };
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const presign = ({ sha256 }: { sha256: string }) => json(200, stored.has(sha256)
+    ? { exists: true, key: sha256, url: null, headers: null, expiresAt: null }
+    : { exists: false, key: sha256, url: `http://store/${sha256}`, headers: { "Content-Type": "image/jpeg", "x-amz-checksum-sha256": "c" }, expiresAt: "x" });
+  const batch = ({ commands }: { commands: UploadedCommand[] }) => {
+    if (server.fail) {
+      throw server.fail;
+    }
+
+    const answer = server.answer(commands);
+    return json(answer.status, answer.body);
+  };
   const respond = (input: string | URL | Request, init?: RequestInit): Response => {
-    const url = input instanceof Request ? input.url : input.toString();
-    const method = init?.method ?? "GET";
-    const body = typeof init?.body === "string" ? JSON.parse(init.body) as unknown : init?.body;
-    calls.push({ method, url, body, headers: new Headers(init?.headers) });
+    const call = callOf(input, init);
+    const { method, url, body } = call;
+    calls.push(call);
     if (url === presignPath) {
-      const { sha256 } = body as { sha256: string };
-      return json(200, stored.has(sha256)
-        ? { exists: true, key: sha256, url: null, headers: null, expiresAt: null }
-        : { exists: false, key: sha256, url: `http://store/${sha256}`, headers: { "Content-Type": "image/jpeg", "x-amz-checksum-sha256": "c" }, expiresAt: "x" });
+      return presign(body as { sha256: string });
     }
 
     if (url.startsWith("http://store/")) {
@@ -47,12 +63,7 @@ async function setup() {
     }
 
     if (url === batchesPath) {
-      if (server.fail) {
-        throw server.fail;
-      }
-
-      const answer = server.answer((body as { commands: UploadedCommand[] }).commands);
-      return json(answer.status, answer.body);
+      return batch(body as { commands: UploadedCommand[] });
     }
 
     throw new Error(`unexpected ${method} ${url}`);

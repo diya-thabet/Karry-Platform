@@ -1,4 +1,4 @@
-import { decimalText } from "../materials/api";
+import { decimalText } from "../materials/decimals";
 import { lifeUnits, type Part, type PartInput } from "./api";
 
 export type LifeUnit = (typeof lifeUnits)[number];

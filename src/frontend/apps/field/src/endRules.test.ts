@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { openOfflineDb } from "@karry/offline";
-import { assessEnd, estimatedEndValue, findActiveShift } from "./endRules";
+import { findActiveShift } from "./activeShift";
+import { assessEnd, estimatedEndValue } from "./endRules";
 
 const start = { meterKind: "hours", startedAt: "2026-11-09T06:00:00Z", startValue: "100.0" };
 const at = (iso: string) => new Date(iso);

@@ -5,7 +5,7 @@ import { createI18n, I18nProvider } from "@karry/i18n";
 import { openOfflineDb, type DeviceRecord, type KarryOfflineDb } from "@karry/offline";
 import type { Camera, Photo } from "./camera";
 import { EndShift } from "./EndShift";
-import { findActiveShift } from "./endRules";
+import { findActiveShift } from "./activeShift";
 import { endCommand } from "./meterState";
 import type { FormEnvironment } from "./StartShift";
 

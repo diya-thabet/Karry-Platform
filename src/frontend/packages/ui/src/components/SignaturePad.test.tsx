@@ -6,8 +6,10 @@ import { signatureProblem, strokesJson, type SignatureStroke } from "./signature
 const i18n = await createI18n({ language: "en" });
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+type Position = [x: number, y: number];
+
 /** A stroke of `points` points from (x0, y0) to (x1, y1), normalised to the pad. */
-function line(points: number, x0: number, y0: number, x1: number, y1: number): SignatureStroke {
+function line(points: number, [x0, y0]: Position, [x1, y1]: Position): SignatureStroke {
   return Array.from({ length: points }, (_, i) => {
     const f = points === 1 ? 0 : i / (points - 1);
     return { t: i * 8, x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, p: 0.5 };
@@ -16,18 +18,18 @@ function line(points: number, x0: number, y0: number, x1: number, y1: number): S
 
 describe("signature minimums (ADR-0033 §2, TC-P2-SIG-008)", () => {
   it("refuses a tap, a dot, one stroke, too few points and a 3 px line, and accepts a real signature", () => {
-    const signature = [line(25, 0.1, 0.5, 0.45, 0.3), line(25, 0.5, 0.6, 0.9, 0.4)];
+    const signature = [line(25, [0.1, 0.5], [0.45, 0.3]), line(25, [0.5, 0.6], [0.9, 0.4])];
     // A 3 px line on a 600 px pad, drawn as two strokes with enough points: still too small.
-    const threePixels = [line(25, 0.5, 0.5, 0.5025, 0.5), line(25, 0.5025, 0.5, 0.505, 0.5)];
+    const threePixels = [line(25, [0.5, 0.5], [0.5025, 0.5]), line(25, [0.5025, 0.5], [0.505, 0.5])];
 
     expect(signatureProblem([])).toBe("tooFewStrokes");
-    expect(signatureProblem([line(1, 0.5, 0.5, 0.5, 0.5)])).toBe("tooFewStrokes");
-    expect(signatureProblem([line(60, 0.1, 0.5, 0.9, 0.5), []])).toBe("tooFewStrokes");
-    expect(signatureProblem([line(19, 0.1, 0.5, 0.9, 0.5), line(20, 0.1, 0.6, 0.9, 0.6)])).toBe("tooFewPoints");
+    expect(signatureProblem([line(1, [0.5, 0.5], [0.5, 0.5])])).toBe("tooFewStrokes");
+    expect(signatureProblem([line(60, [0.1, 0.5], [0.9, 0.5]), []])).toBe("tooFewStrokes");
+    expect(signatureProblem([line(19, [0.1, 0.5], [0.9, 0.5]), line(20, [0.1, 0.6], [0.9, 0.6])])).toBe("tooFewPoints");
     expect(signatureProblem(threePixels)).toBe("tooSmall");
-    expect(signatureProblem([line(20, 0, 0.5, 0.19, 0.5), line(20, 0, 0.4, 0.19, 0.4)])).toBe("tooSmall");
-    expect(signatureProblem([line(20, 0, 0.5, 0.2, 0.5), line(20, 0, 0.4, 0.2, 0.4)])).toBeNull();
-    expect(signatureProblem([line(20, 0.5, 0, 0.5, 0.2), line(20, 0.6, 0, 0.6, 0.2)])).toBeNull();
+    expect(signatureProblem([line(20, [0, 0.5], [0.19, 0.5]), line(20, [0, 0.4], [0.19, 0.4])])).toBe("tooSmall");
+    expect(signatureProblem([line(20, [0, 0.5], [0.2, 0.5]), line(20, [0, 0.4], [0.2, 0.4])])).toBeNull();
+    expect(signatureProblem([line(20, [0.5, 0], [0.5, 0.2]), line(20, [0.6, 0], [0.6, 0.2])])).toBeNull();
     expect(signatureProblem(signature)).toBeNull();
   });
 
@@ -66,7 +68,7 @@ describe("SignaturePad", () => {
     expect(screen.getByText("I confirm the values above.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
 
-    draw(canvas, line(1, 0.5, 0.5, 0.5, 0.5));
+    draw(canvas, line(1, [0.5, 0.5], [0.5, 0.5]));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A tap or a single line is not a signature.");
@@ -74,8 +76,8 @@ describe("SignaturePad", () => {
     expect(confirmed).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    draw(canvas, line(25, 0.1, 0.5, 0.45, 0.3));
-    draw(canvas, line(25, 0.5, 0.6, 0.9, 0.4));
+    draw(canvas, line(25, [0.1, 0.5], [0.45, 0.3]));
+    draw(canvas, line(25, [0.5, 0.6], [0.9, 0.4]));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     await vi.waitFor(() => { expect(confirmed).toHaveBeenCalledTimes(1); });

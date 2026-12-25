@@ -23,8 +23,14 @@ export async function readDraft<T extends Record<string, unknown>>(db: KarryOffl
   return draft.values as T;
 }
 
+/** Whose draft it is and of which form. */
+export interface DraftOwner {
+  operatorId: string;
+  form: string;
+}
+
 /** Keeps the form's values as they are now; nothing of a draft is signed or sent. */
-export async function saveDraft(db: KarryOfflineDb, operatorId: string, form: string, values: Record<string, unknown>, now: Date): Promise<void> {
+export async function saveDraft(db: KarryOfflineDb, { operatorId, form }: DraftOwner, values: Record<string, unknown>, now: Date): Promise<void> {
   await db.drafts.put({ id: key(operatorId, form), operatorId, form, updatedAt: now.toISOString(), values });
 }
 

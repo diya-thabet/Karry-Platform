@@ -231,7 +231,8 @@ function SiteForm({ site, defaultTimeZone }: { site: Site | null; defaultTimeZon
 
   const submit = () => {
     setChecked(true);
-    if (latitude !== null && longitude !== null && !boundaryIncomplete) {
+    const located = latitude !== null && longitude !== null;
+    if (located && !boundaryIncomplete) {
       save.mutate();
     }
   };

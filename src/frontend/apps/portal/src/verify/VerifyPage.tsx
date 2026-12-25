@@ -1,42 +1,12 @@
 import { useEffect, useState, type DragEvent } from "react";
-import { ApiError, type ApiClient } from "@karry/api-client";
+import type { ApiClient } from "@karry/api-client";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Card, EmptyState, ErrorState, LanguageSwitcher, StatusChip } from "@karry/ui";
 import { FileSearch, ShieldCheck } from "lucide-react";
+import { failure, verify, type Answer } from "./answer";
 import { sha256Of, type VerifiedDocument, type VerifyAddress } from "./verify";
 
-type Answer =
-  | { state: "checking" }
-  | { state: "verified"; document: VerifiedDocument }
-  | { state: "not-found" }
-  | { state: "limited" }
-  | { state: "failed"; correlationId?: string | undefined };
-
 type PdfCheck = { state: "idle" } | { state: "hashing" } | { state: "matches" } | { state: "differs" } | { state: "failed" };
-
-async function verify(api: ApiClient, address: VerifyAddress, pdfHash?: string): Promise<VerifiedDocument> {
-  const { data } = await api.POST("/api/v1/documents/verify/{envelopeId}", {
-    params: { path: { envelopeId: address.envelopeId } },
-    body: { token: address.token, pdfHash: pdfHash ?? null },
-  });
-  if (!data) {
-    throw new Error("The verification answer has no body.");
-  }
-
-  return data;
-}
-
-function failure(error: unknown): Answer {
-  if (error instanceof ApiError && error.code === "documents.not_found") {
-    return { state: "not-found" };
-  }
-
-  if (error instanceof ApiError && error.status === 429) {
-    return { state: "limited" };
-  }
-
-  return { state: "failed", correlationId: error instanceof ApiError ? error.correlationId : undefined };
-}
 
 /**
  * The public verification page (ADR-0040 §4, US-P2-SIG-06): opened from a document's QR, without sign-in. The token
@@ -88,20 +58,31 @@ export function VerifyPage({ api, address }: { api: ApiClient; address: VerifyAd
         <div className="w-44"><LanguageSwitcher /></div>
       </header>
 
-      {answer.state === "checking" && <p role="status" className="text-text-muted">{t("verify.checking")}</p>}
-      {answer.state === "not-found" && (
-        <EmptyState title={t("verify.notFound.title")} icon={FileSearch}>{t("verify.notFound.body")}</EmptyState>
-      )}
-      {answer.state === "limited" && <EmptyState title={t("verify.limited.title")}>{t("verify.limited.body")}</EmptyState>}
-      {answer.state === "failed" && <ErrorState correlationId={answer.correlationId} onRetry={retry} />}
-      {answer.state === "verified" && (
-        <>
-          <Verified document={answer.document} />
-          <PdfDrop check={pdf} onFile={(file) => { void comparePdf(file); }} />
-        </>
-      )}
+      {answer.state === "verified"
+        ? (
+          <>
+            <Verified document={answer.document} />
+            <PdfDrop check={pdf} onFile={(file) => { void comparePdf(file); }} />
+          </>
+        )
+        : <Unverified answer={answer} onRetry={retry} />}
     </main>
   );
+}
+
+/** Why no document is shown: still asking, unknown, asked too often, or the check itself failed. */
+function Unverified({ answer, onRetry }: { answer: Exclude<Answer, { state: "verified" }>; onRetry: () => void }) {
+  const { t } = useTranslation();
+  switch (answer.state) {
+    case "checking":
+      return <p role="status" className="text-text-muted">{t("verify.checking")}</p>;
+    case "not-found":
+      return <EmptyState title={t("verify.notFound.title")} icon={FileSearch}>{t("verify.notFound.body")}</EmptyState>;
+    case "limited":
+      return <EmptyState title={t("verify.limited.title")}>{t("verify.limited.body")}</EmptyState>;
+    case "failed":
+      return <ErrorState correlationId={answer.correlationId} onRetry={onRetry} />;
+  }
 }
 
 /** A label, its value, and whether the value is data shown as it is. */

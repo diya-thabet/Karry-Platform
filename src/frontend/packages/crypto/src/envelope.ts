@@ -60,7 +60,7 @@ function shape(value: unknown, required: string[], optional: string[] = []): val
 
 /** 1 to `maxEnvelopeEvidence` content hashes, none twice. */
 function isEvidence(value: unknown): boolean {
-  if (!Array.isArray(value) || value.length === 0 || value.length > maxEnvelopeEvidence) {
+  if (!Array.isArray(value) || !isWithin(value.length, 1, maxEnvelopeEvidence)) {
     return false;
   }
 

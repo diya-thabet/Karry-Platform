@@ -322,7 +322,8 @@ function InvoiceDialog({ tenantId, open, onOpenChange }: { tenantId: string; ope
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     setChecked(true);
-    if (!numberError && amount !== null && !datesError) {
+    const readable = !numberError && !datesError;
+    if (readable && amount !== null) {
       record.mutate();
     }
   };

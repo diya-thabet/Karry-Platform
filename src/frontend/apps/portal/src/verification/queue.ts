@@ -56,18 +56,7 @@ export async function fetchQueue(api: ApiClient, filters: QueueFilters, readEntr
   : Promise<{ rows: QueueRow[]; etag: string | undefined } | "unchanged"> {
   let answer;
   try {
-    answer = await api.GET("/api/v1/verification/items", {
-      params: {
-        query: {
-          sort: "risk",
-          limit: queueSize,
-          ...(filters.siteId ? { siteId: filters.siteId } : {}),
-          ...(filters.flag ? { flag: filters.flag } : {}),
-          ...(filters.overdue ? { overdue: true } : {}),
-        },
-      },
-      headers: etag ? { "If-None-Match": etag } : {},
-    });
+    answer = await askQueue(api, filters, etag);
   } catch (error) {
     if (error instanceof ApiError && error.status === 304) {
       return "unchanged";
@@ -77,12 +66,32 @@ export async function fetchQueue(api: ApiClient, filters: QueueFilters, readEntr
   }
 
   const items = answer.data?.items ?? [];
-  const ids = items.filter((item) => item.recordType === "fieldops.shift_entry").map((item) => item.recordId);
-  const entries = readEntries && ids.length > 0
-    ? (await api.GET("/api/v1/fieldops/entries", { params: { query: { ids, limit: 200 } } })).data?.items ?? []
-    : [];
+  const entries = readEntries ? await entriesOf(api, items) : [];
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   return { rows: items.map((item) => ({ item, entry: byId.get(item.recordId) })), etag: answer.response.headers.get("ETag") ?? undefined };
+}
+
+/** The filters that are set: an empty one is left out of the request. */
+const chosen = (filters: QueueFilters) => Object.fromEntries(Object.entries(filters).filter(([, value]) => Boolean(value))) as Partial<QueueFilters>;
+
+/** The first page of the filters in risk order, or a 304 when it is still the one `etag` names. */
+function askQueue(api: ApiClient, filters: QueueFilters, etag: string | undefined) {
+  return api.GET("/api/v1/verification/items", {
+    params: {
+      query: {
+        sort: "risk",
+        limit: queueSize,
+        ...chosen(filters),
+      },
+    },
+    headers: etag ? { "If-None-Match": etag } : {},
+  });
+}
+
+/** The shift entries the items are about, in one request; none is asked when no item is about one. */
+async function entriesOf(api: ApiClient, items: ReviewItem[]): Promise<ShiftEntry[]> {
+  const ids = items.filter((item) => item.recordType === "fieldops.shift_entry").map((item) => item.recordId);
+  return ids.length > 0 ? (await api.GET("/api/v1/fieldops/entries", { params: { query: { ids, limit: 200 } } })).data?.items ?? [] : [];
 }
 
 /**
@@ -147,4 +156,3 @@ export function useFieldAccountWarning(enabled: boolean) {
   });
   return answer.data?.unlinkedNamesake === true;
 }
-

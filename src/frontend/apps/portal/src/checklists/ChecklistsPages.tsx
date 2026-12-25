@@ -75,7 +75,8 @@ export function ChecklistPage({ assetType }: { assetType?: string }) {
   const versions = useChecklistVersions(assetType);
   const { loaded } = useCurrentTenant();
 
-  if (!loaded || (assetType !== undefined && versions.isPending)) {
+  const fetching = assetType !== undefined && versions.isPending;
+  if (!loaded || fetching) {
     return <PageSkeleton />;
   }
 
@@ -135,7 +136,8 @@ function ChecklistBuilder({ assetType, versions }: { assetType: string | undefin
 
   const submit = () => {
     setChecked(true);
-    if (type && problems.list === null && Object.keys(problems.items).length === 0) {
+    const complete = problems.list === null && Object.keys(problems.items).length === 0;
+    if (type && complete) {
       publish.mutate();
     }
   };

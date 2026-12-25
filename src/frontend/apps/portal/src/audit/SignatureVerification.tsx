@@ -13,13 +13,12 @@ const knownChecks = new Set(["envelope", "device_signature", "server_countersign
  * the server key and the time of the countersignature. Shown to people who may verify the trail; nothing otherwise.
  */
 export function SignatureVerification({ envelopeId }: { envelopeId: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { can } = useAccess();
   const verification = useEnvelopeVerification(envelopeId);
   // A version corrected in the office has no envelope: its trail is the versions and the ledger, not a signature.
   if (!can(AuditVerifyPermission) || envelopeId === noEnvelope) return null;
 
-  const at = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const result = verification.data;
 
   return (
@@ -30,21 +29,30 @@ export function SignatureVerification({ envelopeId }: { envelopeId: string }) {
         {verification.isError && <StatusChip status="warning">{t("portal.signature.unavailable")}</StatusChip>}
         {result && <StatusChip status={statusChip[result.status] ?? "warning"}>{t(`portal.signature.status.${result.status}`, { defaultValue: result.status })}</StatusChip>}
       </div>
-      {result && (
-        <>
-          <ul aria-label={t("portal.signature.checks")} className="flex flex-col gap-1">
-            {result.checks.map((check) => (
-              <li key={check.name} className="flex flex-wrap items-center justify-between gap-2">
-                <span>{knownChecks.has(check.name) ? t(`portal.signature.check.${check.name}`) : <code translate="no">{check.name}</code>}</span>
-                <StatusChip status={resultChip[check.result] ?? "warning"}>{t(`portal.signature.result.${check.result}`, { defaultValue: check.result })}</StatusChip>
-              </li>
-            ))}
-          </ul>
-          {result.countersignedAt && result.serverKeyId && (
-            <p className="text-text-muted">{t("portal.signature.countersigned", { at: at(result.countersignedAt), key: result.serverKeyId })}</p>
-          )}
-        </>
-      )}
+      {result && <Checks result={result} />}
     </section>
+  );
+}
+
+type Verification = NonNullable<ReturnType<typeof useEnvelopeVerification>["data"]>;
+
+/** Each check the server ran with its result, then when it countersigned and with which key. */
+function Checks({ result }: { result: Verification }) {
+  const { t, i18n } = useTranslation();
+  const at = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return (
+    <>
+      <ul aria-label={t("portal.signature.checks")} className="flex flex-col gap-1">
+        {result.checks.map((check) => (
+          <li key={check.name} className="flex flex-wrap items-center justify-between gap-2">
+            <span>{knownChecks.has(check.name) ? t(`portal.signature.check.${check.name}`) : <code translate="no">{check.name}</code>}</span>
+            <StatusChip status={resultChip[check.result] ?? "warning"}>{t(`portal.signature.result.${check.result}`, { defaultValue: check.result })}</StatusChip>
+          </li>
+        ))}
+      </ul>
+      {result.countersignedAt && result.serverKeyId && (
+        <p className="text-text-muted">{t("portal.signature.countersigned", { at: at(result.countersignedAt), key: result.serverKeyId })}</p>
+      )}
+    </>
   );
 }

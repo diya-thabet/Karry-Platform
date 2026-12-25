@@ -1,5 +1,5 @@
 import { handwrittenHashes, payloadHash, signEnvelope, utf8, type SignatureEnvelopeV1 } from "@karry/crypto";
-import { enqueue, uuidv7, type ChecklistTemplateRow, type KarryOfflineDb, type OutboxRecord } from "@karry/offline";
+import { enqueue, uuidv7, type ChecklistTemplateRow, type DeviceRecord, type KarryOfflineDb, type OutboxRecord } from "@karry/offline";
 import type { Photo } from "./camera";
 import { photoReference } from "./camera";
 import { checklistCommand, checklistRecordType, criticalNotOk, type Answer, type AnswerRecord, type ChecklistRecord } from "./checklistRules";
@@ -62,6 +62,13 @@ export class RecordRefused extends Error {
   }
 }
 
+/** A record with a problem is never signed. */
+function refuseIf(problem: string | null): void {
+  if (problem !== null) {
+    throw new RecordRefused(problem);
+  }
+}
+
 /** How long the tablet waits for a position before signing without one. */
 export const positionTimeoutMs = 10_000;
 
@@ -91,57 +98,78 @@ const round = (value: number, decimals: number) => Math.round(value * 10 ** deci
  * So does the clock offset the tablet knew when signing (`clock`, server − tablet), for the clock skew rule (RULE-FO-03).
  */
 export async function signStart(db: KarryOfflineDb, context: SigningContext, input: StartInput): Promise<OutboxRecord> {
-  const record: StartRecord = {
+  const record = startRecordOf(input);
+  refuseIf(startRecordProblem(record));
+  return signAndEnqueue(db, context, { type: startCommand, record, ...handedOver(input) });
+}
+
+function startRecordOf(input: StartInput): StartRecord {
+  return {
     rootId: input.rootId ?? uuidv7(), version: 1, assetId: input.assetId, meterId: input.meterId, startedAt: input.startedAt.toISOString(),
     startValue: input.startValue, fuelStartPercent: input.fuelStartPercent, startPhoto: photoReference(input.photo.capture.sha256),
     ...(input.previousRootId === undefined ? {} : { previousRootId: input.previousRootId }),
     ...(input.remarks === undefined ? {} : { remarks: input.remarks }),
   };
-  const problem = startRecordProblem(record);
-  if (problem !== null) {
-    throw new RecordRefused(problem);
-  }
-
-  return signAndEnqueue(db, context, startCommand, record, 1, input.photo, input.signature);
 }
 
 /** Signs the end of a shift entry (its next version) and puts it in the outbox, as {@link signStart} does. */
 export async function signEnd(db: KarryOfflineDb, context: SigningContext, input: EndInput): Promise<OutboxRecord> {
-  const record: EndRecord = {
+  const record = endRecordOf(input);
+  refuseIf(endRecordProblem(record));
+  return signAndEnqueue(db, context, { type: endCommand, record, ...handedOver(input) });
+}
+
+function endRecordOf(input: EndInput): EndRecord {
+  return {
     rootId: input.rootId, version: input.version, endedAt: input.endedAt.toISOString(), endValue: input.endValue,
     fuelEndPercent: input.fuelEndPercent, endPhoto: photoReference(input.photo.capture.sha256),
     ...(input.stoppages === undefined || input.stoppages.length === 0 ? {} : { stoppages: input.stoppages }),
     ...(input.remarks === undefined ? {} : { remarks: input.remarks }),
   };
-  const problem = endRecordProblem(record);
-  if (problem !== null) {
-    throw new RecordRefused(problem);
-  }
-
-  return signAndEnqueue(db, context, endCommand, record, input.version, input.photo, input.signature);
 }
 
-async function signAndEnqueue(
-  db: KarryOfflineDb, context: SigningContext, type: string, record: StartRecord | EndRecord, version: number, photo: Photo, signature: Handwriting,
-): Promise<OutboxRecord> {
+/** The evidence that goes with a start or an end. */
+const handedOver = ({ photo, signature }: StartInput | EndInput) => ({ photo, signature });
+
+/** The tablet as it was enrolled: its key signs, its ID is in every envelope. */
+async function enrolledDevice(db: KarryOfflineDb): Promise<DeviceRecord> {
   const device = await db.device.get("this");
   if (!device) {
     throw new Error("The tablet is not enrolled.");
   }
 
+  return device;
+}
+
+const positionOf = (context: SigningContext) => (context.position ?? (() => Promise.resolve(null)))();
+
+/** When, with which app and where the record is signed (ADR-0033 `context`). */
+const envelopeContext = (context: SigningContext, geo: Position | null): SignatureEnvelopeV1["context"] =>
+  ({ deviceTime: (context.now ?? (() => new Date()))().toISOString(), appVersion: context.appVersion, ...(geo === null ? {} : { geo }) });
+
+/** A start or an end ready to sign, with its meter photo and the operator's handwriting. */
+interface EntryToSign {
+  type: string;
+  record: StartRecord | EndRecord;
+  photo: Photo;
+  signature: Handwriting;
+}
+
+async function signAndEnqueue(db: KarryOfflineDb, context: SigningContext, { type, record, photo, signature }: EntryToSign): Promise<OutboxRecord> {
+  const device = await enrolledDevice(db);
   const png = signature.png as Uint8Array<ArrayBuffer>;
-  const geo = await (context.position ?? (() => Promise.resolve(null)))();
+  const geo = await positionOf(context);
   const envelope: SignatureEnvelopeV1 = {
     v: 1,
     envelopeId: uuidv7(),
     recordType,
     recordId: record.rootId,
-    recordVersion: version,
+    recordVersion: record.version,
     payloadHash: await payloadHash(record),
     evidence: [photoReference(photo.capture.sha256) as `sha256:${string}`],
     handwritten: await handwrittenHashes(signature.strokesJson, png),
     signer: { userId: context.userId, role: "operator", deviceId: device.deviceId },
-    context: { deviceTime: (context.now ?? (() => new Date()))().toISOString(), appVersion: context.appVersion, ...(geo === null ? {} : { geo }) },
+    context: envelopeContext(context, geo),
   };
   const signed = await signEnvelope(device.privateKey, envelope);
   return enqueue(db, {
@@ -163,6 +191,9 @@ export interface ChecklistInput {
   answers: { item: string; answer: Answer; photo?: Photo }[];
 }
 
+const answerRecord = ({ item, answer, photo }: ChecklistInput["answers"][number]): AnswerRecord =>
+  (photo ? { item, answer, photo: photoReference(photo.capture.sha256) } : { item, answer });
+
 /**
  * Signs a pre-start checklist (P2.6, ADR-0035 §3) and puts it in the outbox: the record, checked with the server's
  * answer rules, and an envelope naming it with the photos of the Not OK answers as evidence, signed with the device key
@@ -174,19 +205,15 @@ export async function signChecklist(db: KarryOfflineDb, context: SigningContext,
   const record: ChecklistRecord = {
     rootId: input.rootId ?? uuidv7(), version: 1, templateId: input.template.id, templateVersion: input.template.version, assetId: input.assetId,
     submittedAt: input.submittedAt.toISOString(),
-    answers: input.answers.map((a): AnswerRecord => (a.photo ? { item: a.item, answer: a.answer, photo: photoReference(a.photo.capture.sha256) } : { item: a.item, answer: a.answer })),
+    answers: input.answers.map(answerRecord),
   };
   const critical = criticalNotOk(input.template.items, record.answers);
   if (critical === null) {
     throw new RecordRefused("answers");
   }
 
-  const device = await db.device.get("this");
-  if (!device) {
-    throw new Error("The tablet is not enrolled.");
-  }
-
-  const geo = await (context.position ?? (() => Promise.resolve(null)))();
+  const device = await enrolledDevice(db);
+  const geo = await positionOf(context);
   const envelope: SignatureEnvelopeV1 = {
     v: 1,
     envelopeId: uuidv7(),
@@ -196,7 +223,7 @@ export async function signChecklist(db: KarryOfflineDb, context: SigningContext,
     payloadHash: await payloadHash(record),
     ...(photos.length === 0 ? {} : { evidence: photos.map((photo) => photoReference(photo.capture.sha256) as `sha256:${string}`) }),
     signer: { userId: context.userId, role: "operator", deviceId: device.deviceId },
-    context: { deviceTime: (context.now ?? (() => new Date()))().toISOString(), appVersion: context.appVersion, ...(geo === null ? {} : { geo }) },
+    context: envelopeContext(context, geo),
   };
   const signed = await signEnvelope(device.privateKey, envelope);
   const command = await enqueue(db, {

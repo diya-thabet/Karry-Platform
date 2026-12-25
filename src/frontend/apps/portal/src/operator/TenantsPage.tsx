@@ -67,12 +67,7 @@ export function TenantsPage() {
           {
             key: "status",
             header: t("portal.operator.state"),
-            cell: (tenant) => (
-              <div className="flex flex-wrap gap-1">
-                {tenant.status && <StatusChip status={statusLook[tenant.status] ?? "pending"}>{t(`portal.plan.status.${tenant.status}`, { defaultValue: tenant.status })}</StatusChip>}
-                {!tenant.complete && <StatusChip status="warning">{t("portal.operator.incomplete")}</StatusChip>}
-              </div>
-            ),
+            cell: (tenant) => <TenantState tenant={tenant} />,
           },
           { key: "sites", header: t("portal.operator.sites"), cell: (tenant) => count(tenant.sites) },
           { key: "assets", header: t("portal.operator.machines"), cell: (tenant) => count(tenant.assets) },
@@ -86,6 +81,17 @@ export function TenantsPage() {
         ]}
       />
       <NewCompanyDialog open={creating} onOpenChange={setCreating} />
+    </div>
+  );
+}
+
+/** A company's subscription state, and whether its set-up is not finished. */
+function TenantState({ tenant }: { tenant: OperatorTenant }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap gap-1">
+      {tenant.status && <StatusChip status={statusLook[tenant.status] ?? "pending"}>{t(`portal.plan.status.${tenant.status}`, { defaultValue: tenant.status })}</StatusChip>}
+      {!tenant.complete && <StatusChip status="warning">{t("portal.operator.incomplete")}</StatusChip>}
     </div>
   );
 }
@@ -151,7 +157,7 @@ function NewCompanyDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     setChecked(true);
-    if (!nameError && !slugError && !adminError) {
+    if ([nameError, slugError, adminError].every((problem) => problem === undefined)) {
       create.mutate();
     }
   };

@@ -66,7 +66,7 @@ describe("my history on the tablet (US-P2-FO-06)", () => {
 
   it("offers to continue a start left unsigned", async () => {
     const db = openOfflineDb(`history-${crypto.randomUUID()}`);
-    await saveDraft(db, operator.userId, "start", { machineId: null, value: "5.0", fuel: 50, remarks: "", photo: null }, now());
+    await saveDraft(db, { operatorId: operator.userId, form: "start" }, { machineId: null, value: "5.0", fuel: 50, remarks: "", photo: null }, now());
     const { onStart } = await open(db);
 
     fireEvent.click(await screen.findByRole("button", { name: "Reprendre" }));

@@ -60,12 +60,7 @@ export function SupportPage() {
             {
               key: "mode",
               header: t("portal.support.mode"),
-              cell: (s) => (
-                <span className="flex flex-col gap-1">
-                  <StatusChip status={s.mode === "break_glass" ? "warning" : "ok"}>{t(`portal.support.mode.${s.mode}`, { defaultValue: s.mode })}</StatusChip>
-                  {s.reason && <span className="text-sm text-text-muted" translate="no">{s.reason}</span>}
-                </span>
-              ),
+              cell: (s) => <AccessMode session={s} />,
             },
             { key: "until", header: t("portal.support.until"), cell: (s) => <time dateTime={s.endedAt ?? s.endsAt}>{dateTime(s.endedAt ?? s.endsAt)}</time> },
             {
@@ -91,9 +86,20 @@ export function SupportPage() {
   );
 }
 
+/** How support came in: with the company's code, or in an emergency with Karry's written reason. */
+function AccessMode({ session }: { session: Session }) {
+  const { t } = useTranslation();
+  return (
+    <span className="flex flex-col gap-1">
+      <StatusChip status={session.mode === "break_glass" ? "warning" : "ok"}>{t(`portal.support.mode.${session.mode}`, { defaultValue: session.mode })}</StatusChip>
+      {session.reason && <span className="text-sm text-text-muted" translate="no">{session.reason}</span>}
+    </span>
+  );
+}
+
 /** The code, shown once, with its expiry; past it, the dialog says so instead of showing a dead code. */
 function CodeDialog({ onClose }: { onClose: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const api = useApi();
   const queryClient = useQueryClient();
   const [expired, setExpired] = useState(false);
@@ -117,7 +123,6 @@ function CodeDialog({ onClose }: { onClose: () => void }) {
     void queryClient.invalidateQueries({ queryKey: sessionsKey });
     onClose();
   };
-  const until = consent ? new Intl.DateTimeFormat(intlLocale(i18n.language), { hour: "2-digit", minute: "2-digit" }).format(new Date(consent.expiresAt)) : "";
 
   return (
     <Dialog
@@ -140,14 +145,24 @@ function CodeDialog({ onClose }: { onClose: () => void }) {
             </>
           )}
     >
-      {consent && !expired && (
-        <div className="flex flex-col items-center gap-3">
-          <p className="whitespace-nowrap text-center font-mono text-xl font-semibold tracking-wider sm:text-2xl sm:tracking-widest" translate="no" aria-label={t("portal.support.code")}>{consent.code}</p>
-          <p className="text-sm text-text-muted">{t("portal.support.validUntil", { time: until })}</p>
-        </div>
-      )}
-      {consent && expired && <StatusChip status="warning">{t("portal.support.expired")}</StatusChip>}
+      {consent && <CodeShown consent={consent} expired={expired} />}
     </Dialog>
+  );
+}
+
+/** The code to read out and until when it works, or that it no longer does. */
+function CodeShown({ consent, expired }: { consent: Consent; expired: boolean }) {
+  const { t, i18n } = useTranslation();
+  if (expired) {
+    return <StatusChip status="warning">{t("portal.support.expired")}</StatusChip>;
+  }
+
+  const until = new Intl.DateTimeFormat(intlLocale(i18n.language), { hour: "2-digit", minute: "2-digit" }).format(new Date(consent.expiresAt));
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <p className="whitespace-nowrap text-center font-mono text-xl font-semibold tracking-wider sm:text-2xl sm:tracking-widest" translate="no" aria-label={t("portal.support.code")}>{consent.code}</p>
+      <p className="text-sm text-text-muted">{t("portal.support.validUntil", { time: until })}</p>
+    </div>
   );
 }
 

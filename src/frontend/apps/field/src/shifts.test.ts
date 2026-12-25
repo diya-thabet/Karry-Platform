@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import type { ShiftPatternRow } from "@karry/offline";
-import { instantOf, localDate, shiftAt } from "./shifts";
+import { shiftAt } from "./shifts";
+import { instantOf, localDate } from "./zoneClock";
 
 interface Vectors {
   patterns: Record<string, Omit<ShiftPatternRow, "id" | "siteId">[]>;
@@ -23,7 +24,7 @@ const versions = (pattern: string): ShiftPatternRow[] =>
 
 describe("shift resolution on the tablet (ADR-0024, ADR-0034 §2, shared vectors)", () => {
   it.each(vectors.cases.map((c) => [c.name, c] as const))("%s", (_name, c) => {
-    const shift = shiftAt(c.timeZone, versions(c.pattern), new Set(c.nonWorkingDays), Date.parse(c.at));
+    const shift = shiftAt({ timeZone: c.timeZone, versions: versions(c.pattern), nonWorkingDays: new Set(c.nonWorkingDays) }, Date.parse(c.at));
 
     expect(shift === null ? null : { date: shift.date, code: shift.code, startsAt: shift.startsAt, endsAt: shift.endsAt })
       .toEqual(c.shift === null ? null : { date: c.shift.date, code: c.shift.code, startsAt: Date.parse(c.shift.startsAt), endsAt: Date.parse(c.shift.endsAt) });
