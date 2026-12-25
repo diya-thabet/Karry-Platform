@@ -18,7 +18,7 @@ public sealed class DemoTrucksSeeder(IServiceScopeFactory scopes)
         ArgumentNullException.ThrowIfNull(demo);
         await using (var scope = Scope(tenant))
         {
-            var existing = await scope.ServiceProvider.GetRequiredService<TruckOperations>().SearchAsync(plate: null, status: null, haulerId: null, cancellationToken).ConfigureAwait(false);
+            var existing = await scope.ServiceProvider.GetRequiredService<TruckOperations>().SearchAsync(new TruckSearchInput(), cancellationToken).ConfigureAwait(false);
             if (existing.Value.Count > 0)
             {
                 return 0;

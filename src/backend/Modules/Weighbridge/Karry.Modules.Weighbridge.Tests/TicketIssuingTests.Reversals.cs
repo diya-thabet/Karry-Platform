@@ -15,6 +15,7 @@ using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using static Karry.Modules.Weighbridge.Tests.WeighbridgeCalls;
 
 namespace Karry.Modules.Weighbridge.Tests;
 
@@ -37,7 +38,7 @@ public sealed partial class TicketIssuingTests
 
         var id = Guid.Parse(reversal["reversalId"]!.GetValue<string>());
         outcome.Should().Be(new HandlerOutcome.Accepted(id));
-        var pending = await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/reversals/{id}", quarry.Office));
+        var pending = await Json(await host.SendAsync(ApiCall.Get($"/api/v1/weighbridge/reversals/{id}") with { Token = quarry.Office.Token }));
         (pending.GetProperty("status").GetString(), pending.GetProperty("ticketId").GetGuid(), pending.GetProperty("reason").GetString())
             .Should().Be(("pending", ticket.Id.Value, "Wrong product"));
         ReversalRules.Counted(ticket, ReversalStatus.Pending).NetKg.Should().Be(26_480m, "a pending reversal changes nothing");
@@ -50,7 +51,7 @@ public sealed partial class TicketIssuingTests
 
         using var again = await DecideAsync(quarry, effective, "decline", new { reason = "Changed my mind" });
         (again.StatusCode, await CodeAsync(again)).Should().Be((HttpStatusCode.Conflict, ReversalRules.Decided.Code));
-        (await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/reversals?ticketId={ticket.Id}&status=effective", quarry.Office)))
+        (await Json(await host.SendAsync(ApiCall.Get($"/api/v1/weighbridge/reversals?ticketId={ticket.Id}&status=effective") with { Token = quarry.Office.Token })))
             .GetProperty("items").GetArrayLength().Should().Be(1);
         (await LedgerAsync(quarry.Tenant)).Should().Be(
             "weighbridge.ticket_issued.v1,weighbridge.ticket_reversal_requested.v1,weighbridge.ticket_reversal_decided.v1");
@@ -136,7 +137,7 @@ public sealed partial class TicketIssuingTests
     public async Task The_desk_reverses_only_a_known_ticket_of_its_site_once_at_a_time_and_with_a_reason()
     {
         var (quarry, ticket) = await TicketAsync();
-        var other = await CreatedAsync("/api/v1/organization/sites", quarry.Office, OtherSite());
+        var other = await host.CreatedAsync(ApiCall.Post("/api/v1/organization/sites", OtherSite()) with { Token = quarry.Office.Token });
         var elsewhere = quarry with { Site = other, Desk = host.Desk(quarry.Tenant, other) };
         var unknown = Reversing(ticket, "Wrong product");
         unknown["ticketId"] = Guid.CreateVersion7().ToString();
@@ -172,7 +173,7 @@ public sealed partial class TicketIssuingTests
                 (HttpStatusCode.Unauthorized, PermissionMiddleware.StepUpCode),
                 (HttpStatusCode.Forbidden, PermissionMiddleware.ForbiddenCode),
                 (HttpStatusCode.NotFound, ReversalDecisions.NotFound.Code));
-        (await SendAsync(HttpMethod.Get, "/api/v1/weighbridge/reversals?status=later", quarry.Office)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await host.SendAsync(ApiCall.Get("/api/v1/weighbridge/reversals?status=later") with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -183,13 +184,13 @@ public sealed partial class TicketIssuingTests
         var reversal = await RequestedAsync(quarry, ticket);
         var id = reversal.GetProperty("id").GetGuid();
 
-        var changeReason = () => ExecuteAsync($"UPDATE weighbridge.ticket_reversals SET reason = 'Edited' WHERE id = '{id}'");
-        var delete = () => ExecuteAsync($"DELETE FROM weighbridge.ticket_reversals WHERE id = '{id}'");
+        var changeReason = () => host.ExecuteAsync($"UPDATE weighbridge.ticket_reversals SET reason = 'Edited' WHERE id = '{id}'");
+        var delete = () => host.ExecuteAsync($"DELETE FROM weighbridge.ticket_reversals WHERE id = '{id}'");
 
         await changeReason.Should().ThrowAsync<PostgresException>().WithMessage("*only the decision*");
         await delete.Should().ThrowAsync<PostgresException>().WithMessage("*never deleted*");
         (await DecideAsync(quarry, reversal, "countersign")).StatusCode.Should().Be(HttpStatusCode.OK);
-        var undo = () => ExecuteAsync($"UPDATE weighbridge.ticket_reversals SET status = 'Pending', decided_at = NULL WHERE id = '{id}'");
+        var undo = () => host.ExecuteAsync($"UPDATE weighbridge.ticket_reversals SET status = 'Pending', decided_at = NULL WHERE id = '{id}'");
         await undo.Should().ThrowAsync<PostgresException>().WithMessage("*decided once*");
     }
 
@@ -229,7 +230,7 @@ public sealed partial class TicketIssuingTests
     {
         var record = Reversing(ticket, "Wrong customer");
         (await ReverseAsync(desk, record)).Should().BeOfType<HandlerOutcome.Accepted>();
-        return await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/reversals/{record["reversalId"]}", desk.Office));
+        return await Json(await host.SendAsync(ApiCall.Get($"/api/v1/weighbridge/reversals/{record["reversalId"]}") with { Token = desk.Office.Token }));
     }
 
     private Task<HandlerOutcome> ReverseAsync(Quarry desk, JsonObject record) =>

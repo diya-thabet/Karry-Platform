@@ -64,44 +64,46 @@ public sealed partial class TicketIssuingTests
         var ids = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (var truck in days.GetProperty("trucks").EnumerateArray())
         {
-            ids[truck.GetProperty("id").GetString()!] = await CreatedAsync("/api/v1/weighbridge/trucks", quarry.Office, new
+            ids[truck.GetProperty("id").GetString()!] = await host.CreatedAsync(ApiCall.Post("/api/v1/weighbridge/trucks", new
             {
                 plate = truck.GetProperty("plate").GetString(),
                 tare = new { kg = truck.GetProperty("registered_tare_kg").GetDecimal(), on = Today, method = "weighed" },
                 maxPayloadKg = truck.GetProperty("max_payload_kg").GetDecimal(),
-            });
+            }) with
+            { Token = quarry.Office.Token });
         }
 
         foreach (var customer in days.GetProperty("customers").EnumerateArray())
         {
             var legalName = customer.GetProperty("legal_name").GetString()!;
-            var id = await CreatedAsync("/api/v1/sales/customers", quarry.Office, new { code = legalName[^2..].PadLeft(5, 'C'), legalName, basis = "t" });
+            var id = await host.CreatedAsync(ApiCall.Post("/api/v1/sales/customers", new { code = legalName[^2..].PadLeft(5, 'C'), legalName, basis = "t" }) with { Token = quarry.Office.Token });
             ids[customer.GetProperty("id").GetString()!] = id;
             if (customer.GetProperty("status").GetString() == "blocked")
             {
-                (await SendAsync(HttpMethod.Post, $"/api/v1/sales/customers/{id}/block", quarry.Office, new { reason = "Unpaid invoices" })).StatusCode.Should().Be(HttpStatusCode.OK);
+                (await host.SendAsync(ApiCall.Post($"/api/v1/sales/customers/{id}/block", new { reason = "Unpaid invoices" }) with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.OK);
             }
         }
 
         var lines = new List<object>();
         foreach (var product in days.GetProperty("products").EnumerateArray())
         {
-            var id = await CreatedAsync("/api/v1/sales/products", quarry.Office, new
+            var id = await host.CreatedAsync(ApiCall.Post("/api/v1/sales/products", new
             {
                 code = product.GetProperty("code").GetString(),
                 name = product.GetProperty("name").GetString(),
                 materialId = quarry.Material,
                 saleUnit = "t",
-            });
+            }) with
+            { Token = quarry.Office.Token });
             ids[product.GetProperty("id").GetString()!] = id;
             lines.Add(new { productId = id, unitPrice = 30m });
         }
 
         var price = new { siteId = quarry.Site, currency = "tnd", effectiveFrom = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), lines };
-        (await SendAsync(HttpMethod.Post, "/api/v1/sales/price-lists", quarry.Office, price)).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await host.SendAsync(ApiCall.Post("/api/v1/sales/price-lists", price) with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.Created);
         string[] week = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
         var shifts = new[] { new { code = "DAY", name = "Jour", start = "06:00", end = "18:00", days = week } };
-        (await SendAsync(HttpMethod.Put, $"/api/v1/organization/sites/{quarry.Site}/shift-patterns/{Today}", quarry.Office, new { shifts })).EnsureSuccessStatusCode();
+        (await host.SendAsync(ApiCall.Put($"/api/v1/organization/sites/{quarry.Site}/shift-patterns/{Today}", new { shifts }) with { Token = quarry.Office.Token })).EnsureSuccessStatusCode();
         return ids;
     }
 

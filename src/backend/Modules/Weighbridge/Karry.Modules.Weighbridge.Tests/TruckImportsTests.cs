@@ -1,12 +1,9 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using ClosedXML.Excel;
-using Karry.BuildingBlocks.Idempotency;
 using Karry.Testing;
-using Npgsql;
+using static Karry.Modules.Weighbridge.Tests.WeighbridgeCalls;
 
 namespace Karry.Modules.Weighbridge.Tests;
 
@@ -33,8 +30,8 @@ public sealed class TruckImportsTests(WeighbridgeHost host) : IClassFixture<Weig
     [Trait("TestCase", "TC-P3-WB-016")]
     public async Task Bad_rows_import_nothing_then_the_fixed_file_registers_every_truck_once_however_plates_are_written()
     {
-        var (tenant, token) = await TenantAsync();
-        await HaulerAsync(token, "Transports Ben Salah");
+        var (tenant, token) = await host.CompanyAsync();
+        await host.CreatedAsync(ApiCall.Post(Haulers, new { name = "Transports Ben Salah" }) with { Token = token });
 
         var job = await Imports.ImportAsync(tenant, "trucks", Workbook([
             ["123 TU 4567", "transports  ben salah", "14200", Yesterday, "weighed", "26000", "2+3"],
@@ -71,15 +68,15 @@ public sealed class TruckImportsTests(WeighbridgeHost host) : IClassFixture<Weig
         List<string?[]> rewritten = [["123-tu-4567", null, null, null, null, null, null], ["124 TU 4568", null, null, null, null, null, "3"]];
         var again = await Imports.ImportAndCommitAsync(tenant, "trucks", Workbook(rewritten), Ct);
         (again.GetProperty("created").GetInt32(), again.GetProperty("unchanged").GetInt32()).Should().Be((0, 2), "another way to write a plate is the same truck");
-        (await LedgerCountAsync(tenant, "weighbridge.truck_created.v1")).Should().Be(2);
+        (await host.LedgerCountAsync(tenant, "weighbridge.truck_created.v1")).Should().Be(2);
     }
 
     [Fact]
     public async Task Empty_cells_keep_the_tare_and_an_unverified_truck_stays_unverified_with_its_flag_open()
     {
-        var (tenant, token) = await TenantAsync();
+        var (tenant, token) = await host.CompanyAsync();
         await Imports.ImportAndCommitAsync(tenant, "trucks", Workbook([["200 TU 1000", null, "15000", Yesterday, "declared", "25000", "2+3"]]), Ct);
-        var unknown = await SendAsync(HttpMethod.Post, "/api/v1/weighbridge/trucks/unknown", token, new { plate = "201 TU 1001" });
+        var unknown = await host.SendAsync(ApiCall.Post(Trucks + "/unknown", new { plate = "201 TU 1001" }) with { Token = token });
         unknown.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var changed = await Imports.ImportAndCommitAsync(tenant, "trucks", Workbook([
@@ -96,17 +93,17 @@ public sealed class TruckImportsTests(WeighbridgeHost host) : IClassFixture<Weig
         var met = await FindAsync(token, "201TU1001");
         met.GetProperty("tare").GetProperty("kg").GetDecimal().Should().Be(13_900m);
         met.GetProperty("status").GetString().Should().Be("unverified", "verifying is not the import's decision");
-        (await ScalarAsync<long>($"SELECT count(*) FROM integrity.flags WHERE tenant_id = '{tenant}' AND rule = 'RULE-WB-09' AND closed_at IS NULL"))
+        (await host.ScalarAsync<long>($"SELECT count(*) FROM integrity.flags WHERE tenant_id = '{tenant}' AND rule = 'RULE-WB-09' AND closed_at IS NULL"))
             .Should().Be(1);
     }
 
     [Fact]
     public async Task An_archived_truck_is_refused_until_it_is_restored()
     {
-        var (tenant, token) = await TenantAsync();
+        var (tenant, token) = await host.CompanyAsync();
         await Imports.ImportAndCommitAsync(tenant, "trucks", Workbook([["300 TU 2000", null, null, null, null, null, "2"]]), Ct);
         var truck = await FindAsync(token, "300TU2000");
-        (await SendAsync(HttpMethod.Post, $"/api/v1/weighbridge/trucks/{truck.GetProperty("id").GetGuid()}/archive", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await host.SendAsync(ApiCall.Post($"{Trucks}/{truck.GetProperty("id").GetGuid()}/archive") with { Token = token })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var job = await Imports.ImportAsync(tenant, "trucks", Workbook([["300 TU 2000", null, null, null, null, null, "3"]]), Ct);
 
@@ -140,56 +137,10 @@ public sealed class TruckImportsTests(WeighbridgeHost host) : IClassFixture<Weig
 
     private async Task<JsonElement> FindAsync(string token, string plate)
     {
-        var response = await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/trucks?plate={Uri.EscapeDataString(plate)}", token);
+        var response = await host.SendAsync(ApiCall.Get($"{Trucks}?plate={Uri.EscapeDataString(plate)}") with { Token = token });
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         return (await Json(response)).GetProperty("items")[0];
     }
 
-    private async Task HaulerAsync(string token, string name)
-    {
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/weighbridge/haulers", token, new { name });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-    }
-
-    private async Task<(Guid Tenant, string Token)> TenantAsync()
-    {
-        var slug = $"w-{Guid.NewGuid():N}"[..20];
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/tenancy/tenants", TestTokens.ForPlatformOperator(), new { slug, name = $"Carrière {slug}" });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var tenant = (await Json(response)).GetProperty("id").GetGuid();
-        return (tenant, TestTokens.ForTenant(tenant, "admin-1"));
-    }
-
-    private Task<long> CountAsync(Guid tenant) => ScalarAsync<long>($"SELECT count(*) FROM weighbridge.trucks WHERE tenant_id = '{tenant}'");
-
-    private Task<long> LedgerCountAsync(Guid tenant, string eventType) =>
-        ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = '{eventType}'");
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        return (T)(await command.ExecuteScalarAsync(Ct))!;
-    }
-
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token, object? body = null)
-    {
-        using var request = new HttpRequestMessage(method, path);
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        if (method != HttpMethod.Get)
-        {
-            request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
-        }
-
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return await host.Client.SendAsync(request, Ct);
-    }
-
-    private static async Task<JsonElement> Json(HttpResponseMessage response) =>
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.Clone();
+    private Task<long> CountAsync(Guid tenant) => host.ScalarAsync<long>($"SELECT count(*) FROM weighbridge.trucks WHERE tenant_id = '{tenant}'");
 }

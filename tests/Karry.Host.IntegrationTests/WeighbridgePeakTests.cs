@@ -140,7 +140,7 @@ public sealed class WeighbridgePeakTests : IAsyncLifetime
         var truckIds = new List<Guid>();
         for (var i = 1; i <= Sites * TrucksPerSite; i++)
         {
-            truckIds.Add((await registry.SearchAsync($"RC-{i:0000}-B", status: null, haulerId: null, CancellationToken.None)).Value.Single().Id.Value);
+            truckIds.Add((await registry.SearchAsync(new TruckSearchInput($"RC-{i:0000}-B"), CancellationToken.None)).Value.Single().Id.Value);
         }
         return new Company(id, slug, product, [.. truckIds], siteIds.OrderBy(s => s.Key, StringComparer.Ordinal).Select(s => s.Value).ToArray());
     }

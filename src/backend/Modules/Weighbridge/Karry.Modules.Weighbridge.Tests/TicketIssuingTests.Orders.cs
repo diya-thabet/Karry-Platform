@@ -5,7 +5,9 @@ using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
 using Karry.SharedKernel.Tenancy;
+using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using static Karry.Modules.Weighbridge.Tests.WeighbridgeCalls;
 
 namespace Karry.Modules.Weighbridge.Tests;
 
@@ -32,8 +34,8 @@ public sealed partial class TicketIssuingTests
         var id = second["ticketId"]!.GetValue<string>();
         outcome.Should().BeEquivalentTo(new HandlerOutcome.Conflict(Guid.Parse(id), [TicketFlags.OrderOverTolerance]), "52.96 t is past 33 t, and never refused");
         (await TicketAsync(quarry, second)).Parties.OrderId.Should().Be(order);
-        (await ScalarAsync($"SELECT flags::text FROM verification.review_items WHERE record_id = '{id}'")).Should().Contain(TicketFlags.OrderOverTolerance);
-        var read = await Json(await SendAsync(HttpMethod.Get, $"/api/v1/sales/orders/{order}", quarry.Office));
+        (await host.ScalarAsync<string>($"SELECT flags::text FROM verification.review_items WHERE record_id = '{id}'")).Should().Contain(TicketFlags.OrderOverTolerance);
+        var read = await Json(await host.SendAsync(ApiCall.Get($"/api/v1/sales/orders/{order}") with { Token = quarry.Office.Token }));
         (read.GetProperty("delivered").GetDecimal(), read.GetProperty("tickets").GetInt32(), read.GetProperty("overTolerance").GetBoolean()).Should().Be((52.96m, 2, true));
     }
 
@@ -43,7 +45,7 @@ public sealed partial class TicketIssuingTests
     {
         var quarry = await QuarryAsync(Basis.Tonnes);
         var block = await quarry.ReserveAsync(host);
-        (await SendAsync(HttpMethod.Put, "/api/v1/sales/settings/order-tolerance", quarry.Office, new { orderTolerancePercent = 0m })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await host.SendAsync(ApiCall.Put("/api/v1/sales/settings/order-tolerance", new { orderTolerancePercent = 0m }) with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.OK);
         var order = await OrderAsync(quarry, new OrderFor { Quantity = 26.48m });
 
         var record = Naming(Record(quarry, TicketNumber.Final(block.First)), order);
@@ -57,10 +59,10 @@ public sealed partial class TicketIssuingTests
     {
         var quarry = await QuarryAsync(Basis.Tonnes);
         var block = await quarry.ReserveAsync(host);
-        var other = await CreatedAsync("/api/v1/sales/customers", quarry.Office, new { code = "CLI-2", legalName = "Routes du Sud", basis = "t" });
+        var other = await host.CreatedAsync(ApiCall.Post("/api/v1/sales/customers", new { code = "CLI-2", legalName = "Routes du Sud", basis = "t" }) with { Token = quarry.Office.Token });
         var anothers = await OrderAsync(quarry, new OrderFor { Quantity = 100m, Customer = other });
         var cancelled = await OrderAsync(quarry, new OrderFor { Quantity = 100m });
-        (await SendAsync(HttpMethod.Post, $"/api/v1/sales/orders/{cancelled}/cancel", quarry.Office, new { reason = "Chantier arrêté" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await host.SendAsync(ApiCall.Post($"/api/v1/sales/orders/{cancelled}/cancel", new { reason = "Chantier arrêté" }) with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var refusals = new List<HandlerOutcome>();
         foreach (var order in new[] { Guid.CreateVersion7(), anothers, cancelled })
@@ -115,7 +117,7 @@ public sealed partial class TicketIssuingTests
 
     /// <summary>An order of the quarry's product at its site, today, for its customer unless another is given.</summary>
     private async Task<Guid> OrderAsync(Quarry quarry, OrderFor order) =>
-        await CreatedAsync("/api/v1/sales/orders", quarry.Office, new
+        await host.CreatedAsync(ApiCall.Post("/api/v1/sales/orders", new
         {
             customerId = order.Customer ?? quarry.Customer,
             siteId = quarry.Site,
@@ -124,7 +126,8 @@ public sealed partial class TicketIssuingTests
             deliverFrom = Today,
             deliverTo = Today,
             reference = "BC-1",
-        });
+        }) with
+        { Token = quarry.Office.Token });
 
     private sealed record OrderFor
     {

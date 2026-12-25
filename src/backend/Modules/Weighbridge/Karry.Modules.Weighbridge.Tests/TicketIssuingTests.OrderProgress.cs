@@ -38,7 +38,7 @@ public sealed partial class TicketIssuingTests
     private async Task<ScaleTicket> NamingAsync(Quarry quarry, ScaleTicket ticket, Guid order, int copy)
     {
         var id = Guid.CreateVersion7();
-        await ExecuteAsync(Copy(ticket, $"'id', '{id}', 'order_id', '{order}', 'provisional_number', 'P-ORDER-{copy}'"));
+        await host.ExecuteAsync(Copy(ticket, $"'id', '{id}', 'order_id', '{order}', 'provisional_number', 'P-ORDER-{copy}'"));
         await using var scope = host.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(quarry.Tenant));
         return (await scope.ServiceProvider.GetRequiredService<ITicketStore>().FindAsync(new ScaleTicketId(id), Ct))!;

@@ -93,9 +93,19 @@ public interface IHaulerStore
     Task<bool> TrySaveAsync(Hauler hauler, CancellationToken cancellationToken);
 }
 
+/// <summary>A search as the desk types it: any part of a plate, a status (<c>active</c>, <c>unverified</c>, <c>archived</c>), a hauler.</summary>
+public sealed record TruckSearchInput(string? Plate = null, string? Status = null, Guid? HaulerId = null);
+
 /// <summary>Which trucks a search asks for; a part left out does not narrow it.</summary>
 public sealed record TruckSearch
 {
+    private static readonly Dictionary<string, TruckStatus> Statuses = new(StringComparer.Ordinal)
+    {
+        ["active"] = TruckStatus.Active,
+        ["unverified"] = TruckStatus.Unverified,
+        ["archived"] = TruckStatus.Archived,
+    };
+
     /// <summary>Letters and digits of a plate, or a part of one.</summary>
     public string? PlateKey { get; init; }
 
@@ -104,6 +114,23 @@ public sealed record TruckSearch
     public Guid? HaulerId { get; init; }
 
     public required int Limit { get; init; }
+
+    /// <summary>The search as it is asked (a plate or a part of it, a status, a hauler, all optional); null when the status is unknown.</summary>
+    internal static TruckSearch? From(TruckSearchInput input)
+    {
+        var asked = new TruckSearch
+        {
+            PlateKey = string.IsNullOrWhiteSpace(input.Plate) ? null : TruckRules.Key(input.Plate),
+            HaulerId = input.HaulerId,
+            Limit = TruckOperations.MaxResults,
+        };
+        if (string.IsNullOrEmpty(input.Status))
+        {
+            return asked;
+        }
+
+        return Statuses.TryGetValue(input.Status, out var status) ? asked with { Status = status } : null;
+    }
 }
 
 public interface ITruckStore
@@ -229,23 +256,12 @@ public sealed class TruckOperations(
     public static readonly Error StatusInvalid = Error.Validation("weighbridge.truck_status_invalid", "The status is active, unverified or archived.");
 
     /// <summary>Trucks by any part of the plate (spaces, dashes and case ignored), at most <see cref="MaxResults"/>.</summary>
-    public async Task<Result<IReadOnlyList<Truck>>> SearchAsync(string? plate, string? status, Guid? haulerId, CancellationToken cancellationToken)
+    public async Task<Result<IReadOnlyList<Truck>>> SearchAsync(TruckSearchInput input, CancellationToken cancellationToken)
     {
-        TruckStatus? wanted = status switch
-        {
-            null or "" => null,
-            "active" => TruckStatus.Active,
-            "unverified" => TruckStatus.Unverified,
-            "archived" => TruckStatus.Archived,
-            _ => (TruckStatus?)(TruckStatus)(-1),
-        };
-        if (wanted == (TruckStatus)(-1))
-        {
-            return StatusInvalid;
-        }
-
-        var key = string.IsNullOrWhiteSpace(plate) ? null : TruckRules.Key(plate);
-        return Result.Success(await store.SearchAsync(new TruckSearch { PlateKey = key, Status = wanted, HaulerId = haulerId, Limit = MaxResults }, cancellationToken).ConfigureAwait(false));
+        ArgumentNullException.ThrowIfNull(input);
+        return TruckSearch.From(input) is { } search
+            ? Result.Success(await store.SearchAsync(search, cancellationToken).ConfigureAwait(false))
+            : StatusInvalid;
     }
 
     public async Task<Result<Truck>> GetAsync(TruckId id, CancellationToken cancellationToken) =>
