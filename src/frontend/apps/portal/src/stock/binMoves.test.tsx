@@ -61,8 +61,8 @@ describe("stock moved between the bins of a store (C-50, ADR-0060 §14)", () => 
     fireEvent.click(screen.getByRole("option", { name: "FLT-001 — Filtre" }));
     expect(await optionsOf(/^Where line 1 is now/)).toEqual(["Not in a bin yet (3)", "A-01 (2)"]);
     fireEvent.click(screen.getByRole("option", { name: "A-01 (2)" }));
-    expect(await optionsOf(/^Bin line 1 goes to/)).toEqual(["B-02"]);
     expect(move()).toBeDisabled();
+    expect(await optionsOf(/^Bin line 1 goes to/)).toEqual(["B-02"]);
     fireEvent.click(screen.getByRole("option", { name: "B-02" }));
     fireEvent.change(screen.getByRole("textbox", { name: /^Quantity of line 1/ }), { target: { value: "1,5" } });
     const results = await axe.run(container, { rules: { "color-contrast": { enabled: false } } });
