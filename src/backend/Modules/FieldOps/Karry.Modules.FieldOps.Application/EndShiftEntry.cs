@@ -62,7 +62,7 @@ public sealed class EndShiftEntry(
 
         var (start, end, call) = accepted;
         // A version carries the entry's flags as of that version: the start's, then what the end raises (ADR-0034 §6).
-        var raised = new List<string>(ShiftEntryRules.EndFlags(start.MeterKind, start.StartedAt, start.StartValue, end.EndedAt, end.EndValue));
+        var raised = new List<string>(ShiftEntryRules.EndFlags(new MeterRun(start.MeterKind, start.StartedAt, start.StartValue, end.EndedAt, end.EndValue)));
         if (await StartShiftEntry.OverlapsAsync(store, start, end.EndedAt, cancellationToken).ConfigureAwait(false))
         {
             raised.Add(ShiftEntryFlags.Overlap);

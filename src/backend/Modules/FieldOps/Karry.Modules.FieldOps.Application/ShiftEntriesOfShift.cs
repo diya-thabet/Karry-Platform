@@ -10,8 +10,23 @@ public sealed class ShiftEntriesOfShift(IShiftEntryReader reader) : IShiftEntrie
         var versions = await reader.SearchAsync(
             new EntryQuery(null, IShiftEntriesOfShift.MaxEntries + 1) { SiteId = siteId, ShiftDate = shiftDate, ShiftCode = shiftCode }, cancellationToken)
             .ConfigureAwait(false);
-        return [.. versions.OrderBy(v => v.StartedAt).ThenBy(v => v.RootId).Select(v => new ShiftReportEntry(
-            v.RootId, v.Version, v.AssetId, v.OperatorId, v.MeterKind, v.StartedAt, v.StartValue, v.EndedAt, v.EndValue,
-            v.Status.ToString().ToLowerInvariant(), v.Flags, v.EnvelopeId, v.CorrectedBy, v.Estimated) { DeviceId = v.DeviceId })];
+        return [.. versions.OrderBy(v => v.StartedAt).ThenBy(v => v.RootId).Select(v => new ShiftReportEntry
+        {
+            RootId = v.RootId,
+            Version = v.Version,
+            AssetId = v.AssetId,
+            OperatorId = v.OperatorId,
+            MeterKind = v.MeterKind,
+            StartedAt = v.StartedAt,
+            StartValue = v.StartValue,
+            EndedAt = v.EndedAt,
+            EndValue = v.EndValue,
+            Status = v.Status.ToString().ToLowerInvariant(),
+            Flags = v.Flags,
+            EnvelopeId = v.EnvelopeId,
+            CorrectedBy = v.CorrectedBy,
+            Estimated = v.Estimated,
+            DeviceId = v.DeviceId,
+        })];
     }
 }

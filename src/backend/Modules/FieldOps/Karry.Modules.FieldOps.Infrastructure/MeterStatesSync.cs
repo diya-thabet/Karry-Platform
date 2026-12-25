@@ -53,8 +53,9 @@ internal sealed class MeterStatesSync(FieldOpsDbContext db) : ISyncSource
             }
         }
 
-        var latest = await LatestAsync(scope.SiteId, since is null, changed, [nameof(ShiftEntryStatus.Open), nameof(ShiftEntryStatus.Closed)], cancellationToken).ConfigureAwait(false);
-        var ended = (await LatestAsync(scope.SiteId, since is null, changed, [nameof(ShiftEntryStatus.Closed)], cancellationToken).ConfigureAwait(false))
+        var meters = new WantedMeters(scope.SiteId, since is null, changed);
+        var latest = await LatestAsync(meters, [nameof(ShiftEntryStatus.Open), nameof(ShiftEntryStatus.Closed)], cancellationToken).ConfigureAwait(false);
+        var ended = (await LatestAsync(meters, [nameof(ShiftEntryStatus.Closed)], cancellationToken).ConfigureAwait(false))
             .ToDictionary(e => e.MeterId);
 
         var rows = latest
@@ -68,13 +69,16 @@ internal sealed class MeterStatesSync(FieldOpsDbContext db) : ISyncSource
         return [new SyncDelta(Collection, [.. rows], [.. changed.Where(id => !kept.Contains(id))])];
     }
 
-    private async Task<List<ShiftEntryVersion>> LatestAsync(Guid site, bool all, Guid[] meters, string[] statuses, CancellationToken cancellationToken)
+    /// <summary>The meters asked about on a site: all of them (a snapshot), or those that changed.</summary>
+    private readonly record struct WantedMeters(Guid Site, bool All, Guid[] Changed);
+
+    private async Task<List<ShiftEntryVersion>> LatestAsync(WantedMeters meters, string[] statuses, CancellationToken cancellationToken)
     {
         var roots = await db.Database.SqlQueryRaw<Guid>(
                 LatestPerMeter,
-                new NpgsqlParameter("site", NpgsqlDbType.Uuid) { Value = site },
-                new NpgsqlParameter("all", NpgsqlDbType.Boolean) { Value = all },
-                new NpgsqlParameter("meters", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = meters },
+                new NpgsqlParameter("site", NpgsqlDbType.Uuid) { Value = meters.Site },
+                new NpgsqlParameter("all", NpgsqlDbType.Boolean) { Value = meters.All },
+                new NpgsqlParameter("meters", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = meters.Changed },
                 new NpgsqlParameter("statuses", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = statuses })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
         return await db.ShiftEntries.AsNoTracking()

@@ -275,7 +275,7 @@ public static class IntegrityFindings
             return [];
         }
 
-        if (!ShiftEntryRules.DeltaOutOfRange(entry.MeterKind, entry.StartedAt, entry.StartValue, endedAt, end, tolerance))
+        if (!ShiftEntryRules.DeltaOutOfRange(new MeterRun(entry.MeterKind, entry.StartedAt, entry.StartValue, endedAt, end), tolerance))
         {
             return [];
         }

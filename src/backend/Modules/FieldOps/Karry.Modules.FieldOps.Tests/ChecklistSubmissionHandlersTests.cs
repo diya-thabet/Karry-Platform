@@ -1,6 +1,4 @@
-using System.Buffers.Text;
 using System.Data.Common;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Devices;
@@ -13,7 +11,6 @@ using Karry.Modules.FieldOps.Domain;
 using Karry.Modules.FieldOps.Infrastructure;
 using Karry.Modules.Integrity.Infrastructure;
 using Karry.Modules.Organization.Contracts;
-using Karry.Modules.Trust.Contracts;
 using Karry.Modules.Trust.Infrastructure;
 using Karry.Modules.Verification.Infrastructure;
 using Karry.SharedKernel.Tenancy;
@@ -29,7 +26,7 @@ namespace Karry.Modules.FieldOps.Tests;
 /// start on the held machine is stored but flagged <c>ASSET_UNSAFE</c>.
 /// </summary>
 [Trait("Story", "US-P2-FO-02")]
-public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) : IClassFixture<FieldOpsDatabase>, IAsyncLifetime
+public sealed partial class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) : IClassFixture<FieldOpsDatabase>, IAsyncLifetime
 {
     private static readonly Guid TenantA = Guid.Parse("01970000-0000-7000-8000-00000000000a");
     private static readonly Guid Site = Guid.Parse("01970000-0000-7000-8000-000000000c01");
@@ -80,8 +77,8 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         var template = await PublishAsync(required: true);
         var root = Guid.CreateVersion7();
 
-        var first = await HandleAsync(Submit(root, template, Answers(("brakes", "ok", null), ("lights", "na", null))));
-        var again = await HandleAsync(Submit(root, template, Answers(("brakes", "ok", null), ("lights", "na", null))));
+        var first = await HandleAsync(Submit(new(template, Answers(("brakes", "ok", null), ("lights", "na", null))) { Root = root }));
+        var again = await HandleAsync(Submit(new(template, Answers(("brakes", "ok", null), ("lights", "na", null))) { Root = root }));
 
         first.Should().Be(new HandlerOutcome.Accepted(root));
         again.Should().Be(SubmitChecklist.Exists);
@@ -98,7 +95,7 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         var template = await PublishAsync(required: true);
         var root = Guid.CreateVersion7();
 
-        var outcome = await HandleAsync(Submit(root, template, Answers(("brakes", "not_ok", Photo), ("lights", "ok", null)), submittedAt: Morning));
+        var outcome = await HandleAsync(Submit(new(template, Answers(("brakes", "not_ok", Photo), ("lights", "ok", null))) { Root = root, SubmittedAt = Morning }));
         // Two operators, so the two open segments do not overlap one person's time.
         var before = await HandleAsync(Start(Morning.AddMinutes(-30), Guid.CreateVersion7()), StartShiftEntry.Name);
         var after = await HandleAsync(Start(Morning.AddMinutes(5), Guid.CreateVersion7()), StartShiftEntry.Name);
@@ -115,7 +112,7 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
     public async Task A_start_after_the_hold_was_released_is_not_flagged()
     {
         var template = await PublishAsync(required: true);
-        await HandleAsync(Submit(Guid.CreateVersion7(), template, Answers(("brakes", "not_ok", Photo), ("lights", "ok", null)), submittedAt: Morning));
+        await HandleAsync(Submit(new(template, Answers(("brakes", "not_ok", Photo), ("lights", "ok", null))) { SubmittedAt = Morning }));
         await ExecuteAsync("INSERT INTO fieldops.safety_hold_releases (id, tenant_id, asset_id, released_at, released_by, reason) "
             + $"SELECT id, tenant_id, asset_id, '{Morning.AddHours(1):O}', 'manager-1', 'Brakes adjusted and tested' FROM fieldops.safety_holds");
 
@@ -131,7 +128,7 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
     {
         var v1 = await PublishAsync(required: true);
         await PublishAsync(required: false, extra: "horn");
-        await HandleAsync(Submit(Guid.CreateVersion7(), v1, Answers(("brakes", "not_ok", Photo), ("lights", "ok", null)), submittedAt: Morning));
+        await HandleAsync(Submit(new(v1, Answers(("brakes", "not_ok", Photo), ("lights", "ok", null))) { SubmittedAt = Morning }));
 
         var held = await PullAsync();
         await ExecuteAsync("INSERT INTO fieldops.safety_hold_releases (id, tenant_id, asset_id, released_at, released_by, reason) "
@@ -157,7 +154,7 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         await PublishAsync(required: false, extra: "horn");
         var root = Guid.CreateVersion7();
 
-        (await HandleAsync(Submit(root, v1, Answers(("brakes", "ok", null), ("lights", "ok", null))))).Should().Be(new HandlerOutcome.Accepted(root));
+        (await HandleAsync(Submit(new(v1, Answers(("brakes", "ok", null), ("lights", "ok", null))) { Root = root }))).Should().Be(new HandlerOutcome.Accepted(root));
 
         (await RowsAsync("SELECT template_version::text FROM fieldops.checklist_submissions")).Should().Equal("1");
     }
@@ -168,15 +165,15 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         var template = await PublishAsync(required: true);
         JsonArray Ok() => Answers(("brakes", "ok", null), ("lights", "ok", null));
 
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Answers(("brakes", "ok", null))))).Should().Be(SubmitChecklist.Invalid, "every item is answered");
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Answers(("brakes", "not_ok", null), ("lights", "ok", null))))).Should().Be(SubmitChecklist.Invalid, "a critical Not OK needs its photo");
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Answers(("brakes", "ok", Photo), ("lights", "ok", null))))).Should().Be(SubmitChecklist.Invalid, "a photo goes with a Not OK");
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Answers(("brakes", "maybe", null), ("lights", "ok", null))))).Should().Be(SubmitChecklist.Invalid);
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Answers(("brakes", "ok", null), ("brakes", "ok", null))))).Should().Be(SubmitChecklist.Invalid);
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Ok(), templateVersion: 2))).Should().Be(SubmitChecklist.Invalid, "the server does not know that version");
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Ok(), asset: Truck))).Should().Be(SubmitChecklist.Invalid, "an excavator's checklist does not fit a truck");
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Ok(), asset: Guid.CreateVersion7()))).Should().Be(SubmitChecklist.AssetUnknown);
-        (await HandleAsync(Submit(Guid.CreateVersion7(), template, Ok(), recordType: ShiftEntryRules.RecordType))).Should().Be(SignedRecord.EnvelopeMismatch);
+        (await HandleAsync(Submit(new(template, Answers(("brakes", "ok", null)))))).Should().Be(SubmitChecklist.Invalid, "every item is answered");
+        (await HandleAsync(Submit(new(template, Answers(("brakes", "not_ok", null), ("lights", "ok", null)))))).Should().Be(SubmitChecklist.Invalid, "a critical Not OK needs its photo");
+        (await HandleAsync(Submit(new(template, Answers(("brakes", "ok", Photo), ("lights", "ok", null)))))).Should().Be(SubmitChecklist.Invalid, "a photo goes with a Not OK");
+        (await HandleAsync(Submit(new(template, Answers(("brakes", "maybe", null), ("lights", "ok", null)))))).Should().Be(SubmitChecklist.Invalid);
+        (await HandleAsync(Submit(new(template, Answers(("brakes", "ok", null), ("brakes", "ok", null)))))).Should().Be(SubmitChecklist.Invalid);
+        (await HandleAsync(Submit(new(template, Ok()) { TemplateVersion = 2 }))).Should().Be(SubmitChecklist.Invalid, "the server does not know that version");
+        (await HandleAsync(Submit(new(template, Ok()) { Asset = Truck }))).Should().Be(SubmitChecklist.Invalid, "an excavator's checklist does not fit a truck");
+        (await HandleAsync(Submit(new(template, Ok()) { Asset = Guid.CreateVersion7() }))).Should().Be(SubmitChecklist.AssetUnknown);
+        (await HandleAsync(Submit(new(template, Ok()) { RecordType = ShiftEntryRules.RecordType }))).Should().Be(SignedRecord.EnvelopeMismatch);
 
         (await ScalarAsync<long>("SELECT (SELECT count(*) FROM fieldops.checklist_submissions) + (SELECT count(*) FROM fieldops.safety_holds) + (SELECT count(*) FROM audit.signature_envelopes)"))
             .Should().Be(0);
@@ -190,10 +187,10 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         var template = await PublishAsync(required: true, at: Morning.AddDays(-7));
         var (checkedFirst, never, stale, late) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         JsonArray Ok() => Answers(("brakes", "ok", null), ("lights", "ok", null));
-        await HandleAsync(Submit(Guid.CreateVersion7(), template, Ok(), submittedAt: Morning.AddMinutes(-20), signer: checkedFirst));
-        await HandleAsync(Submit(Guid.CreateVersion7(), template, Ok(), submittedAt: Morning.AddMinutes(-90), signer: stale));
+        await HandleAsync(Submit(new(template, Ok()) { SubmittedAt = Morning.AddMinutes(-20), Signer = checkedFirst }));
+        await HandleAsync(Submit(new(template, Ok()) { SubmittedAt = Morning.AddMinutes(-90), Signer = stale }));
         // Another operator's checklist of the machine does not count for this one.
-        await HandleAsync(Submit(Guid.CreateVersion7(), template, Ok(), submittedAt: Morning.AddMinutes(50), signer: checkedFirst));
+        await HandleAsync(Submit(new(template, Ok()) { SubmittedAt = Morning.AddMinutes(50), Signer = checkedFirst }));
 
         (await HandleAsync(Start(Morning, checkedFirst), StartShiftEntry.Name)).Should().NotBeOfType<HandlerOutcome.Rejected>();
         (await HandleAsync(Start(Morning.AddHours(1), never), StartShiftEntry.Name)).Should().NotBeOfType<HandlerOutcome.Rejected>("the start is kept and flagged");
@@ -202,7 +199,7 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         (await ChecklistFlagsAsync()).Should().Equal($"{never}|open|excavator|{template.Version}", $"{stale}|open|excavator|{template.Version}", $"{late}|open|excavator|{template.Version}");
 
         // The late operator's checklist was signed before the start but kept offline: it arrives now.
-        await HandleAsync(Submit(Guid.CreateVersion7(), template, Ok(), submittedAt: Morning.AddHours(2).AddMinutes(-10), signer: late));
+        await HandleAsync(Submit(new(template, Ok()) { SubmittedAt = Morning.AddHours(2).AddMinutes(-10), Signer = late }));
 
         (await ChecklistFlagsAsync()).Should().Equal($"{never}|open|excavator|{template.Version}", $"{stale}|open|excavator|{template.Version}", $"{late}|re-evaluated|excavator|{template.Version}");
     }
@@ -245,57 +242,9 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         }
 
         var versions = await store.VersionsAsync("excavator", Ct);
-        var template = ChecklistTemplate.Publish(at is { } instant ? new FixedClock(instant) : TimeProvider.System, new TenantId(TenantA), "excavator", versions.Count + 1, required, items, "admin-1");
+        var template = ChecklistTemplate.Publish(at is { } instant ? new FixedClock(instant) : TimeProvider.System, new TenantId(TenantA), new ChecklistDraft("excavator", versions.Count + 1, required, items), "admin-1");
         (await store.TryAddAsync(template, Ct)).Should().BeTrue();
         return template;
-    }
-
-    private static JsonArray Answers(params (string Item, string Answer, string? Photo)[] answers) =>
-        [.. answers.Select(a => (JsonNode)(a.Photo is null
-            ? new JsonObject { ["item"] = a.Item, ["answer"] = a.Answer }
-            : new JsonObject { ["item"] = a.Item, ["answer"] = a.Answer, ["photo"] = a.Photo }))];
-
-    private JsonObject Submit(
-        Guid root, ChecklistTemplate template, JsonArray answers, DateTimeOffset? submittedAt = null, int? templateVersion = null, Guid? asset = null, string? recordType = null,
-        Guid? signer = null) =>
-        Signed(new JsonObject
-        {
-            ["rootId"] = root.ToString(),
-            ["version"] = 1,
-            ["templateId"] = template.Id.Value.ToString(),
-            ["templateVersion"] = templateVersion ?? template.Version,
-            ["assetId"] = (asset ?? Asset).ToString(),
-            ["submittedAt"] = (submittedAt ?? Morning).ToString("yyyy-MM-ddTHH:mm:ss.fffzzz", System.Globalization.CultureInfo.InvariantCulture),
-            ["answers"] = answers,
-        }, recordType ?? ChecklistRules.RecordType, signer);
-
-    private JsonObject Start(DateTimeOffset startedAt, Guid signer) => Signed(new JsonObject
-    {
-        ["rootId"] = Guid.CreateVersion7().ToString(),
-        ["version"] = 1,
-        ["assetId"] = Asset.ToString(),
-        ["meterId"] = HourMeter.ToString(),
-        ["startedAt"] = startedAt.ToString("yyyy-MM-ddTHH:mm:ss.fffzzz", System.Globalization.CultureInfo.InvariantCulture),
-        ["startValue"] = "100.0",
-        ["fuelStartPercent"] = 80,
-        ["startPhoto"] = Photo,
-    }, ShiftEntryRules.RecordType, signer);
-
-    private JsonObject Signed(JsonObject record, string recordType, Guid? signer = null)
-    {
-        using var recordDocument = JsonDocument.Parse(record.ToJsonString());
-        var envelope = new JsonObject
-        {
-            ["v"] = 1,
-            ["envelopeId"] = Guid.CreateVersion7().ToString(),
-            ["recordType"] = recordType,
-            ["recordId"] = record["rootId"]!.GetValue<string>(),
-            ["recordVersion"] = 1,
-            ["payloadHash"] = SignatureEnvelopes.PayloadHash(recordDocument.RootElement),
-            ["signer"] = new JsonObject { ["userId"] = (signer ?? Operator).ToString(), ["role"] = "operator", ["deviceId"] = Device.ToString() },
-            ["context"] = new JsonObject { ["deviceTime"] = "2026-11-09T06:02:11.250+00:00", ["appVersion"] = "1.5.0" },
-        };
-        return new JsonObject { ["record"] = record, ["envelope"] = envelope, ["deviceSignature"] = devices.Sign(envelope) };
     }
 
     /// <summary>Runs a handler as the Sync module does: in the tenant, joined to the upload's transaction, rolled back when rejected.</summary>
@@ -316,21 +265,6 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         return outcome;
     }
 
-    private async Task<List<string>> RowsAsync(string sql)
-    {
-        await using var connection = new NpgsqlConnection(database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        await using var reader = await command.ExecuteReaderAsync(Ct);
-        var rows = new List<string>();
-        while (await reader.ReadAsync(Ct))
-        {
-            rows.Add(reader.GetString(0));
-        }
-
-        return rows;
-    }
-
     /// <summary>The pull's collections from this module, as the Sync module asks for them (in the tenant, a snapshot).</summary>
     private async Task<List<SyncDelta>> PullAsync()
     {
@@ -345,69 +279,5 @@ public sealed class ChecklistSubmissionHandlersTests(FieldOpsDatabase postgres) 
         return deltas;
     }
 
-    private async Task ExecuteAsync(string sql)
-    {
-        await using var connection = new NpgsqlConnection(database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync(Ct);
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        await using var connection = new NpgsqlConnection(database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        return (T)(await command.ExecuteScalarAsync(Ct))!;
-    }
-
     private sealed record Joined(DbConnection Connection, DbTransaction Transaction) : ISyncTransaction;
-
-    private sealed class Assets : IAssetDirectory
-    {
-        public Dictionary<Guid, AssetSummary> All { get; } = [];
-
-        public Task<AssetSummary?> FindAsync(Guid assetId, CancellationToken cancellationToken) => Task.FromResult(All.GetValueOrDefault(assetId));
-    }
-
-    private sealed class Meters : IMeterDirectory
-    {
-        public Dictionary<Guid, MeterSummary> All { get; } = [];
-
-        public Task<MeterSummary?> FindAsync(Guid meterId, CancellationToken cancellationToken) => Task.FromResult(All.GetValueOrDefault(meterId));
-    }
-
-    /// <summary>Every start falls in a shift here: holds are what these tests look at.</summary>
-    /// <summary>A site without a drawn boundary: the geofence rule judges nothing.</summary>
-    private sealed class NoBoundary : ISiteGeofence
-    {
-        public Task<decimal?> MetresOutsideAsync(Guid siteId, decimal latitude, decimal longitude, CancellationToken cancellationToken) => Task.FromResult<decimal?>(null);
-    }
-
-    private sealed class AnyTimeShift : IShiftCalendar
-    {
-        public Task<ResolvedShift?> ResolveAsync(Guid siteId, DateTimeOffset instant, CancellationToken cancellationToken) =>
-            Task.FromResult<ResolvedShift?>(new ResolvedShift(DateOnly.FromDateTime(instant.UtcDateTime), "D", "Day", instant.AddHours(-1), instant.AddHours(7), "Etc/UTC"));
-    }
-
-    private sealed class Devices : IDeviceDirectory, IDisposable
-    {
-        private readonly ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-
-        public string Sign(JsonObject envelope)
-        {
-            using var document = JsonDocument.Parse(envelope.ToJsonString());
-            return Base64Url.EncodeToString(key.SignData(SignatureEnvelopes.Canonical(document.RootElement), HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
-        }
-
-        public Task<DeviceKey?> FindAsync(Guid deviceId, CancellationToken cancellationToken)
-        {
-            var parameters = key.ExportParameters(false);
-            return Task.FromResult(deviceId == Device ? new DeviceKey(deviceId, Guid.Empty, parameters.Q, false) : null);
-        }
-
-        public Task<bool> RememberAssertionAsync(Guid deviceId, string assertionId, DateTimeOffset expiresAt, CancellationToken cancellationToken) => Task.FromResult(true);
-
-        public void Dispose() => key.Dispose();
-    }
 }

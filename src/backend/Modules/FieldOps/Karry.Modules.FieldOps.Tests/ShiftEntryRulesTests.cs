@@ -30,7 +30,7 @@ public sealed class ShiftEntryRulesTests
             var endValue = Math.Max(0, startValue + (deltaTenths / 10m));
             var delta = endValue - startValue;
             var expected = delta < 0 || delta * 60 > minutes + 30;
-            return ShiftEntryRules.EndFlags("hours", start, startValue, end, endValue).Contains(ShiftEntryFlags.Delta) == expected;
+            return ShiftEntryRules.EndFlags(new MeterRun("hours", start, startValue, end, endValue)).Contains(ShiftEntryFlags.Delta) == expected;
         }, iter: Cases);
     }
 
@@ -38,14 +38,14 @@ public sealed class ShiftEntryRulesTests
     public void A_kilometre_meter_is_flagged_only_when_it_goes_back()
     {
         Gen.Select(Time, Gen.Int[1, 24 * 60], Value, Value).Sample((start, minutes, startValue, endValue) =>
-            ShiftEntryRules.EndFlags("km", start, startValue, start.AddMinutes(minutes), endValue).Contains(ShiftEntryFlags.Delta) == endValue < startValue, iter: Cases);
+            ShiftEntryRules.EndFlags(new MeterRun("km", start, startValue, start.AddMinutes(minutes), endValue)).Contains(ShiftEntryFlags.Delta) == endValue < startValue, iter: Cases);
     }
 
     [Fact]
     public void An_end_at_or_before_its_start_is_always_flagged_and_never_otherwise()
     {
         Gen.Select(Time, Gen.Int[-24 * 60, 24 * 60], Value, Value).Sample((start, minutes, startValue, endValue) =>
-            ShiftEntryRules.EndFlags("hours", start, startValue, start.AddMinutes(minutes), endValue).Contains(ShiftEntryFlags.EndBeforeStart) == minutes <= 0, iter: Cases);
+            ShiftEntryRules.EndFlags(new MeterRun("hours", start, startValue, start.AddMinutes(minutes), endValue)).Contains(ShiftEntryFlags.EndBeforeStart) == minutes <= 0, iter: Cases);
     }
 
     [Fact]

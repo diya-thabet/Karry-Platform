@@ -117,8 +117,20 @@ public sealed class IssuingTests(DocumentsHost host) : IClassFixture<DocumentsHo
     }
 
     private static ShiftReportEntry Entry(Guid root, Guid envelope, Guid tablet, decimal start) =>
-        new(root, 1, Field.Machine, Field.Operator, "hours", DateTimeOffset.UtcNow.AddHours(-8), start, DateTimeOffset.UtcNow, start + 8, "closed", [], envelope, null, false)
+        new()
         {
+            RootId = root,
+            Version = 1,
+            AssetId = Field.Machine,
+            OperatorId = Field.Operator,
+            MeterKind = "hours",
+            StartedAt = DateTimeOffset.UtcNow.AddHours(-8),
+            StartValue = start,
+            EndedAt = DateTimeOffset.UtcNow,
+            EndValue = start + 8,
+            Status = "closed",
+            Flags = [],
+            EnvelopeId = envelope,
             DeviceId = tablet,
         };
 

@@ -54,7 +54,8 @@ public sealed class ChecklistTemplates(IChecklistTemplateStore store, ITenantCon
 
         var versions = await store.VersionsAsync(assetType, cancellationToken).ConfigureAwait(false);
         var company = tenant.Current ?? throw new InvalidOperationException("Checklists need a tenant.");
-        var template = ChecklistTemplate.Publish(clock, company, assetType, versions.Count > 0 ? versions[0].Version + 1 : 1, command.Required, items.Value, caller.Subject);
+        var draft = new ChecklistDraft(assetType, versions.Count > 0 ? versions[0].Version + 1 : 1, command.Required, items.Value);
+        var template = ChecklistTemplate.Publish(clock, company, draft, caller.Subject);
         return await store.TryAddAsync(template, cancellationToken).ConfigureAwait(false) ? template : Concurrent;
     }
 }

@@ -19,6 +19,9 @@ public readonly record struct ChecklistTemplateId(Guid Value) : IEntityId<Checkl
 /// </summary>
 public sealed record ChecklistItem(string Code, IReadOnlyDictionary<string, string> Texts, bool Critical, bool PhotoOnNotOk);
 
+/// <summary>A version to publish: its number for the asset type, whether it is required before a start, and its checked items.</summary>
+public sealed record ChecklistDraft(string AssetType, int Version, bool Required, IReadOnlyList<ChecklistItem> Items);
+
 [EventType("fieldops.checklist_published.v1")]
 [AuditSubject("checklist_template", nameof(AssetType))]
 public sealed record ChecklistPublished(string AssetType, int Version, bool Required, IReadOnlyList<ChecklistItem> Items, string? Actor) : DomainEvent;
@@ -29,16 +32,9 @@ public sealed record ChecklistPublished(string AssetType, int Version, bool Requ
 /// </summary>
 public sealed class ChecklistTemplate : AggregateRoot<ChecklistTemplateId>, ITenantOwned
 {
-    private ChecklistTemplate(ChecklistTemplateId id, TenantId tenantId, string assetType, int version, bool required, IReadOnlyList<ChecklistItem> items, DateTimeOffset at, string? actor)
+    private ChecklistTemplate(ChecklistTemplateId id)
         : base(id)
     {
-        TenantId = tenantId;
-        AssetType = assetType;
-        Version = version;
-        Required = required;
-        Items = items;
-        PublishedAt = at;
-        PublishedBy = actor;
     }
 
     // EF Core
@@ -61,13 +57,23 @@ public sealed class ChecklistTemplate : AggregateRoot<ChecklistTemplateId>, ITen
 
     public string? PublishedBy { get; private set; }
 
-    /// <summary>Publishes <paramref name="version"/> (the one after the newest) of the asset type's checklist.</summary>
-    public static ChecklistTemplate Publish(TimeProvider clock, TenantId tenant, string assetType, int version, bool required, IReadOnlyList<ChecklistItem> items, string? actor)
+    /// <summary>Publishes <paramref name="draft"/>, the version after the newest of its asset type.</summary>
+    public static ChecklistTemplate Publish(TimeProvider clock, TenantId tenant, ChecklistDraft draft, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(draft);
         var at = clock.GetUtcNow();
-        var template = new ChecklistTemplate(EntityId.New<ChecklistTemplateId>(clock), tenant, assetType, version, required, items, at, actor);
-        template.Raise(new ChecklistPublished(assetType, version, required, items, actor) { OccurredAt = at });
+        var template = new ChecklistTemplate(EntityId.New<ChecklistTemplateId>(clock))
+        {
+            TenantId = tenant,
+            AssetType = draft.AssetType,
+            Version = draft.Version,
+            Required = draft.Required,
+            Items = draft.Items,
+            PublishedAt = at,
+            PublishedBy = actor,
+        };
+        template.Raise(new ChecklistPublished(draft.AssetType, draft.Version, draft.Required, draft.Items, actor) { OccurredAt = at });
         return template;
     }
 }

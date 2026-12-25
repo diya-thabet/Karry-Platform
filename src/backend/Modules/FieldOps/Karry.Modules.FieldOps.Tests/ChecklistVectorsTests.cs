@@ -26,7 +26,7 @@ public sealed class ChecklistVectorsTests
         var items = Vectors.GetProperty("template").EnumerateArray()
             .Select(i => new ChecklistItem(i.GetProperty("code").GetString()!, new Dictionary<string, string> { ["en"] = "x" }, i.GetProperty("critical").GetBoolean(), i.GetProperty("photoOnNotOk").GetBoolean()))
             .ToList();
-        var template = ChecklistTemplate.Publish(TimeProvider.System, new TenantId(Guid.CreateVersion7()), "excavator", 1, true, items, null);
+        var template = ChecklistTemplate.Publish(TimeProvider.System, new TenantId(Guid.CreateVersion7()), new ChecklistDraft("excavator", 1, true, items), null);
         var answers = vector.GetProperty("answers").EnumerateArray()
             .Select(a => new ChecklistAnswer(a[0].GetString()!, a[1].GetString()!, a[2].GetBoolean() ? photo : null))
             .ToList();
