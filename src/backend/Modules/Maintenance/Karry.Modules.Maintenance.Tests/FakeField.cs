@@ -35,9 +35,15 @@ public sealed class FakeField : IVerifiedUsage, IVerifiedSegments, IWorkingDays
 
     public void Showed(Guid machine, MeterReadingPoint point) => shown[machine] = point;
 
-    public Task<IReadOnlyList<DayUsage>> OfAssetAsync(Guid assetId, string meterKind, CancellationToken cancellationToken) =>
-        Broken ? throw new InvalidOperationException("The shifts cannot be read.") : Task.FromResult(days.GetValueOrDefault(assetId) ?? []);
+    public Task<IReadOnlyList<DayUsage>> DaysAsync(MachineMeter meter, DayRange range, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<DayUsage>>([.. Of(meter).Where(d => d.Day >= range.From && (range.To is null || d.Day <= range.To))]);
 
-    public Task<MeterReadingPoint?> LatestAsync(Guid assetId, string meterKind, CancellationToken cancellationToken) =>
-        Task.FromResult(shown.GetValueOrDefault(assetId));
+    public Task<IReadOnlyList<DayUsage>> LastDaysAsync(MachineMeter meter, int count, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<DayUsage>>([.. Of(meter).TakeLast(count)]);
+
+    private IOrderedEnumerable<DayUsage> Of(MachineMeter meter) =>
+        Broken ? throw new InvalidOperationException("The shifts cannot be read.") : (days.GetValueOrDefault(meter.AssetId) ?? []).OrderBy(d => d.Day);
+
+    public Task<MeterReadingPoint?> LatestAsync(MachineMeter meter, CancellationToken cancellationToken) =>
+        Task.FromResult(shown.GetValueOrDefault(meter.AssetId));
 }

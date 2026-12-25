@@ -36,9 +36,9 @@ public sealed class ReplacementOutlook(FittedMachines machines, PartCandidates p
         var today = day.Today;
         var found = new List<Replacing>();
         var undated = 0;
-        foreach (var (machine, _) in (await machines.SeenAsync([], cancellationToken).ConfigureAwait(false)).Where(m => Asked(query, m.Machine, m.SiteId)))
+        foreach (var fitted in (await machines.SeenAsync([], cancellationToken).ConfigureAwait(false)).Where(m => Asked(query, m.Machine, m.SiteId)))
         {
-            foreach (var part in await parts.DatedAsync(machine.AssetId, cancellationToken).ConfigureAwait(false))
+            foreach (var part in await parts.DatedAsync(fitted, cancellationToken).ConfigureAwait(false))
             {
                 var days = part.Life.Limiting?.Days;
                 if (DateOf(part, days, today) is not { } date)
@@ -49,7 +49,7 @@ public sealed class ReplacementOutlook(FittedMachines machines, PartCandidates p
                 {
                     found.Add(new Replacing
                     {
-                        Machine = machine,
+                        Machine = fitted.Machine,
                         Part = part.Part,
                         Date = date,
                         Scheduled = part.Planned,

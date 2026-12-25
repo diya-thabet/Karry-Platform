@@ -132,6 +132,7 @@ Lead time `30 days`, `τ_buffer = 7 days` → threshold `37 days`. `16 ≤ 37` �
 **GE-13: meter fallback**
 Hour meter fails at `900 h`; 30-day average before failure `10 h/day`; 6 operating days later:
 `U_estimated = 900 + 10 × 6 =` **960 h (ESTIMATED)**. Alerts continue using 960 h.
+A part fitted 2 operating days ago, while the meter already stood failed: `U_estimated = 0 + 10 × 2 =` **20 h (ESTIMATED)**.
 
 ---
 

@@ -45,7 +45,7 @@ public sealed record Due(DueState State, decimal? UseLeft, int? DaysLeft)
 
     /// <summary>
     /// The state from the interval, the use and the date. Overdue is past the date or past the use; due soon is inside
-    /// the window (a share of the use interval, a number of days); a use part that does not match the machine's meter
+    /// the window (a share of the use interval, a number of days but never more than half of the interval's); a use part that does not match the machine's meter
     /// does not count, and a task with nothing left that counts does not apply to the machine.
     /// </summary>
     public static Due Of(DueInput input)
@@ -64,6 +64,9 @@ public sealed record Due(DueState State, decimal? UseLeft, int? DaysLeft)
         }
 
         var soonUse = (input.Interval.Use ?? 0m) * input.Window.SharePercent / 100m;
-        return useLeft <= soonUse || daysLeft <= input.Window.Days ? DueState.DueSoon : DueState.Ok;
+        return useLeft <= soonUse || daysLeft <= SoonDays(input) ? DueState.DueSoon : DueState.Ok;
     }
+
+    /// <summary>A weekly task is not due again the day after it was done because the window is a week.</summary>
+    private static int SoonDays(DueInput input) => Math.Min(input.Window.Days, (input.Interval.Days ?? 0) / 2);
 }

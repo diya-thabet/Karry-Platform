@@ -37,6 +37,11 @@ internal sealed class ShiftEntryReader(FieldOpsDbContext db) : IShiftEntryReader
             entries = entries.Where(e => e.ShiftDate <= to);
         }
 
+        if (query.During is { From: var start, To: var end })
+        {
+            entries = entries.Where(e => e.StartedAt < end && (e.EndedAt == null || e.EndedAt > start));
+        }
+
         if (query.ShiftCode is { } code)
         {
             entries = entries.Where(e => e.ShiftCode == code);

@@ -10,7 +10,7 @@ public sealed class MachineWork(IVerifiedUsage usage, IWorkingDays calendar)
 {
     public async Task<DailyRate> RateAsync(Guid assetId, string meterKind, CancellationToken cancellationToken)
     {
-        var days = await usage.OfAssetAsync(assetId, meterKind, cancellationToken).ConfigureAwait(false);
+        var days = await usage.LastDaysAsync(new MachineMeter(assetId, meterKind), DailyRate.Window, cancellationToken).ConfigureAwait(false);
         return DailyRate.Of([.. days.Select(day => day.Amount)]);
     }
 
@@ -18,31 +18,51 @@ public sealed class MachineWork(IVerifiedUsage usage, IWorkingDays calendar)
     public async Task<MeterReading?> CurrentAsync(MeterSummary meter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(meter);
-        var shift = await usage.LatestAsync(meter.AssetId, meter.Kind, cancellationToken).ConfigureAwait(false);
-        var newest = shift is not null && !(meter.LastReadAt >= shift.At) ? shift.Value : meter.LastValue;
+        var (_, newest) = await NewestAsync(meter, cancellationToken).ConfigureAwait(false);
         return newest is { } value ? new MeterReading(meter.MeterId, meter.Kind, value) : null;
     }
 
+    /// <summary>What the meter showed last and when: the value and its date are of one reading.</summary>
+    private async Task<(DateTimeOffset? At, decimal? Value)> NewestAsync(MeterSummary meter, CancellationToken cancellationToken)
+    {
+        var shift = await usage.LatestAsync(new MachineMeter(meter.AssetId, meter.Kind), cancellationToken).ConfigureAwait(false);
+        return shift is not null && !(meter.LastReadAt >= shift.At) ? (shift.At, shift.Value) : (meter.LastReadAt, meter.LastValue);
+    }
+
     /// <summary>
-    /// A failed meter's last trusted value and the working days since: from the value and time of its failure where they
-    /// were recorded, else from its last reading.
+    /// A failed meter's last trusted value and the working days since, for parts fitted on these dates: from the value and
+    /// time of its failure where they were recorded, else from its last reading. On no site there is no calendar to count on.
     /// </summary>
     public async Task<MeterFailure> FailureAsync(MeterSummary meter, Lookback look, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(meter);
         ArgumentNullException.ThrowIfNull(look);
-        var failed = look.Changes.LastOrDefault(c => c.MeterId == meter.MeterId && c.Kind == "failed");
-        var last = failed?.Before ?? (await CurrentAsync(meter, cancellationToken).ConfigureAwait(false))?.Value;
-        var since = DayOf(failed?.At ?? meter.LastReadAt ?? look.Now).AddDays(1);
-        var days = look.SiteId is { } site ? await calendar.CountAsync(site, since, DayOf(look.Now), cancellationToken).ConfigureAwait(false) : 0;
-        return new MeterFailure(meter.MeterId, last, days);
+        // A failure that was repaired since says nothing of this one.
+        var failed = look.Changes.LastOrDefault(c => c.MeterId == meter.MeterId) is { Kind: "failed" } latest ? latest : null;
+        var newest = await NewestAsync(meter, cancellationToken).ConfigureAwait(false);
+        var failure = new MeterFailure(meter.MeterId, DayOf(failed?.At ?? newest.At ?? look.Now), failed?.Before ?? newest.Value);
+        if (look.SiteId is not { } site)
+        {
+            return failure;
+        }
+
+        var days = new Dictionary<DateOnly, int>();
+        foreach (var from in look.Fitted.Select(failure.BlindFrom).Distinct())
+        {
+            days[from] = await calendar.CountAsync(site, from.AddDays(1), DayOf(look.Now), cancellationToken).ConfigureAwait(false);
+        }
+
+        return failure with { WorkingDaysAfter = days };
     }
 
     private static DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime);
 }
 
-/// <summary>Where and when a machine is looked at, with the events of its meters.</summary>
-public sealed record Lookback(Guid? SiteId, DateTimeOffset Now, IReadOnlyList<MeterChange> Changes);
+/// <summary>Where and when a machine is looked at, with the events of its meters and the dates its parts were fitted.</summary>
+public sealed record Lookback(Guid? SiteId, DateTimeOffset Now, IReadOnlyList<MeterChange> Changes)
+{
+    public IReadOnlyCollection<DateOnly> Fitted { get; init; } = [];
+}
 
 /// <summary>The remaining life of the parts still on a machine (US-P4-MNT-04), computed each time it is read.</summary>
 public sealed class LifeForecaster(IMeterDirectory meters, IMeterEvents events, MachineWork work, TimeProvider clock)
@@ -56,15 +76,16 @@ public sealed class LifeForecaster(IMeterDirectory meters, IMeterEvents events, 
             return new Dictionary<InstallationId, RemainingLife>();
         }
 
-        var state = await StateAsync(assetId, parts.SiteId, cancellationToken).ConfigureAwait(false);
+        var dates = fitted.Select(i => DateOnly.FromDateTime(i.Part.InstalledAt.UtcDateTime)).ToHashSet();
+        var state = await StateAsync(assetId, (parts.SiteId, dates), cancellationToken).ConfigureAwait(false);
         return fitted.ToDictionary(i => i.Id, i => RemainingLife.Of(Wear.Of(i.Part, state)));
     }
 
-    private async Task<MachineState> StateAsync(Guid assetId, Guid? siteId, CancellationToken cancellationToken)
+    private async Task<MachineState> StateAsync(Guid assetId, (Guid? SiteId, IReadOnlyCollection<DateOnly> Fitted) on, CancellationToken cancellationToken)
     {
         var counting = (await meters.OfAssetAsync(assetId, cancellationToken).ConfigureAwait(false)).Where(m => m.Status != "replaced").ToList();
         var recorded = await events.OfMetersAsync([.. counting.Select(m => m.MeterId)], cancellationToken).ConfigureAwait(false);
-        var look = new Lookback(siteId, clock.GetUtcNow(), [.. recorded.Select(e => new MeterChange(e.MeterId, e.Kind, e.OccurredAt, e.ValueBefore, e.ValueAfter))]);
+        var look = new Lookback(on.SiteId, clock.GetUtcNow(), [.. recorded.Select(e => new MeterChange(e.MeterId, e.Kind, e.OccurredAt, e.ValueBefore, e.ValueAfter))]) { Fitted = on.Fitted };
         var current = new List<MeterReading>();
         var failures = new List<MeterFailure>();
         var rates = new Dictionary<string, DailyRate>();

@@ -22,10 +22,11 @@ public sealed class StopProposals(TaskCandidates tasks, PartCandidates parts, Fi
         "maintenance.grouping_tolerance_invalid", $"The tolerance is 0 to {Grouping.MaxTolerance} days.");
 
     /// <summary>Everything of one machine that will need a stop, as it stands now.</summary>
-    public async Task<IReadOnlyList<StopCandidate>> CandidatesAsync(Guid assetId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StopCandidate>> CandidatesAsync(FittedMachine machine, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(machine);
         var due = await tasks.AllAsync(day.Today, cancellationToken).ConfigureAwait(false);
-        return [.. due.Where(c => c.AssetId == assetId), .. await parts.AllAsync(assetId, cancellationToken).ConfigureAwait(false)];
+        return [.. due.Where(c => c.AssetId == machine.Machine.AssetId), .. await parts.AllAsync(machine, cancellationToken).ConfigureAwait(false)];
     }
 
     public async Task<Result<StopPlan>> ProposeAsync(int tolerance, CancellationToken cancellationToken)
@@ -39,9 +40,10 @@ public sealed class StopProposals(TaskCandidates tasks, PartCandidates parts, Fi
         var due = (await tasks.AllAsync(today, cancellationToken).ConfigureAwait(false)).ToLookup(c => c.AssetId);
         var stops = new List<MachineStop>();
         var unplaced = new List<Unplaced>();
-        foreach (var (machine, site) in await machines.SeenAsync([.. due.Select(g => g.Key)], cancellationToken).ConfigureAwait(false))
+        foreach (var fitted in await machines.SeenAsync([.. due.Select(g => g.Key)], cancellationToken).ConfigureAwait(false))
         {
-            var candidates = due[machine.AssetId].Concat(await parts.AllAsync(machine.AssetId, cancellationToken).ConfigureAwait(false)).ToList();
+            var (machine, site) = fitted;
+            var candidates = due[machine.AssetId].Concat(await parts.AllAsync(fitted, cancellationToken).ConfigureAwait(false)).ToList();
             var dated = candidates.Where(c => c.DueInDays <= HorizonDays).ToDictionary(c => c.Id);
             stops.AddRange(Grouping.Of(dated.Values.Select(c => c.ToItem()), tolerance)
                 .Where(stop => stop.Items.Count > 1)
@@ -53,13 +55,16 @@ public sealed class StopProposals(TaskCandidates tasks, PartCandidates parts, Fi
     }
 }
 
+/// <summary>A machine and the site it is on now; null when it is on none.</summary>
+public sealed record FittedMachine(AssetSummary Machine, Guid? SiteId);
+
 /// <summary>The machines in service that the caller sees: those named, and those with a part on them.</summary>
 public sealed class FittedMachines(IAssetDirectory assets, IInstallationStore installations, MachineRegistry registry)
 {
-    public async Task<IReadOnlyList<(AssetSummary Machine, Guid? SiteId)>> SeenAsync(IReadOnlyCollection<Guid> named, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<FittedMachine>> SeenAsync(IReadOnlyCollection<Guid> named, CancellationToken cancellationToken)
     {
         var fitted = await installations.FittedAsync(null, cancellationToken).ConfigureAwait(false);
         var found = await assets.FindManyAsync([.. named.Union(fitted.Select(i => i.Part.AssetId))], cancellationToken).ConfigureAwait(false);
-        return [.. found.Where(m => !m.Disposed && registry.Sees(m)).Select(m => (m, registry.SiteOf(m)))];
+        return [.. found.Where(m => !m.Disposed && registry.Sees(m)).Select(m => new FittedMachine(m, registry.SiteOf(m)))];
     }
 }

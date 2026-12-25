@@ -78,9 +78,12 @@ public sealed record LifeEstimate
 public sealed record RemainingLife
 {
     /// <summary>Changes whenever a figure could change for the same inputs.</summary>
-    public const string Formula = "rul-1";
+    public const string Formula = "rul-2";
 
     public required IReadOnlyList<LifeEstimate> Estimates { get; init; }
+
+    /// <summary>Beyond a century no date is given: a part that hardly wears would end past the calendar.</summary>
+    public const int FarthestDays = 36_500;
 
     public string FormulaVersion { get; init; } = Formula;
 

@@ -39,7 +39,7 @@ public sealed class DueBoard(PlanMachines machines, PlanRounds rounds, IVerified
 
         var anchors = await rounds.OfAsync([.. scoped.SelectMany(s => s.Plan.Tasks.Select(t => t.Id))], cancellationToken).ConfigureAwait(false);
         var replaced = ReplacedOn(scoped);
-        var items = new List<DueItem>();
+        var due = new List<Round>();
         foreach (var (plan, planMachines) in scoped)
         {
             foreach (var machine in planMachines)
@@ -47,31 +47,58 @@ public sealed class DueBoard(PlanMachines machines, PlanRounds rounds, IVerified
                 foreach (var task in plan.Tasks.Where(t => !replaced.Contains((t.Id, machine.Machine.AssetId))))
                 {
                     var anchor = anchors.GetValueOrDefault((task.Id, machine.Machine.AssetId), RoundAnchor.Unknown);
-                    items.Add(await ItemAsync(new Round(plan, task, machine), anchor, (today, window), cancellationToken).ConfigureAwait(false));
+                    due.Add(new Round(plan, task, machine, anchor));
                 }
             }
         }
 
-        return items;
+        var worked = await WorkedAsync(due, today, cancellationToken).ConfigureAwait(false);
+        return [.. due.Select(round => ItemOf(round, worked, (today, window)))];
     }
 
-    private sealed record Round(PreventivePlan Plan, PlanTask Task, PlanMachine Machine);
+    private sealed record Round(PreventivePlan Plan, PlanTask Task, PlanMachine Machine, RoundAnchor Anchor)
+    {
+        /// <summary>The meter the task counts on; null when it counts no use the machine measures.</summary>
+        public MachineMeter? Meter => Task.Interval.Unit is { } unit && Machine.MeterKinds.Contains(unit) ? new MachineMeter(Machine.Machine.AssetId, unit) : null;
+    }
+
+    /// <summary>The verified days of every meter counted on, read once each, from the day after the earliest round that needs it.</summary>
+    private async Task<IReadOnlyDictionary<MachineMeter, IReadOnlyList<DayUsage>>> WorkedAsync(List<Round> due, DateOnly today, CancellationToken cancellationToken)
+    {
+        var worked = new Dictionary<MachineMeter, IReadOnlyList<DayUsage>>();
+        foreach (var meter in due.Where(r => r.Meter is not null).GroupBy(r => r.Meter!))
+        {
+            var from = meter.Min(r => r.Anchor.Since ?? today).AddDays(1);
+            worked[meter.Key] = await usage.DaysAsync(meter.Key, new DayRange(from), cancellationToken).ConfigureAwait(false);
+        }
+
+        return worked;
+    }
 
     /// <summary>The tasks of a type's plan that a machine's own plan replaces on that machine.</summary>
     private static HashSet<(Guid TaskId, Guid AssetId)> ReplacedOn(List<(PreventivePlan Plan, IReadOnlyList<PlanMachine> Machines)> scoped) =>
         [.. scoped.Where(s => s.Plan.AssetId is not null)
             .SelectMany(s => s.Machines.SelectMany(m => s.Plan.Tasks.Where(t => t.Replaces is not null).Select(t => (t.Replaces!.Value, m.Machine.AssetId))))];
 
-    private async Task<DueItem> ItemAsync(Round round, RoundAnchor anchor, (DateOnly Today, DueWindow Window) at, CancellationToken cancellationToken)
+    private static DueItem ItemOf(Round round, IReadOnlyDictionary<MachineMeter, IReadOnlyList<DayUsage>> worked, (DateOnly Today, DueWindow Window) at)
     {
-        var interval = round.Task.Interval;
-        var kind = interval.Unit is { } unit && round.Machine.MeterKinds.Contains(unit) ? unit : null;
-        var since = anchor.Since ?? at.Today;
-        var used = kind is null ? 0m : await UseSinceAsync(round.Machine.Machine.AssetId, kind, since, cancellationToken).ConfigureAwait(false);
-        var due = Due.Of(new DueInput { Interval = interval, MeterKind = kind, Anchor = since, Today = at.Today, UseSince = used, Window = at.Window });
-        return new DueItem { Plan = round.Plan, Task = round.Task, Machine = round.Machine, Due = due, Since = anchor.Since, OpenWorkOrder = anchor.OpenWorkOrder };
+        var since = round.Anchor.Since ?? at.Today;
+        return new DueItem
+        {
+            Plan = round.Plan,
+            Task = round.Task,
+            Machine = round.Machine,
+            Due = Due.Of(new DueInput
+            {
+                Interval = round.Task.Interval,
+                MeterKind = round.Meter?.Kind,
+                Anchor = since,
+                Today = at.Today,
+                UseSince = round.Meter is { } meter ? worked[meter].Where(day => day.Day > since).Sum(day => day.Amount) : 0m,
+                Window = at.Window,
+            }),
+            Since = round.Anchor.Since,
+            OpenWorkOrder = round.Anchor.OpenWorkOrder,
+        };
     }
-
-    private async Task<decimal> UseSinceAsync(Guid assetId, string kind, DateOnly since, CancellationToken cancellationToken) =>
-        (await usage.OfAssetAsync(assetId, kind, cancellationToken).ConfigureAwait(false)).Where(day => day.Day > since).Sum(day => day.Amount);
 }

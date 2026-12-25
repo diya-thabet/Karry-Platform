@@ -41,6 +41,20 @@ public sealed class DueStateTests
         Of(new PlanInterval { Days = 30 }, useSince: 10_000m, daysLater).State.Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData(7, 0, DueState.Ok)]
+    [InlineData(7, 3, DueState.Ok)]
+    [InlineData(7, 4, DueState.DueSoon)]
+    [InlineData(7, 8, DueState.Overdue)]
+    [InlineData(1, 0, DueState.Ok)]
+    [InlineData(1, 1, DueState.DueSoon)]
+    [InlineData(14, 6, DueState.Ok)]
+    [InlineData(14, 7, DueState.DueSoon)]
+    public void A_short_interval_is_not_due_again_as_soon_as_it_is_done(int every, int daysLater, DueState expected)
+    {
+        Of(new PlanInterval { Days = every }, useSince: 0m, daysLater).State.Should().Be(expected);
+    }
+
     [Fact]
     public void Whichever_comes_first_decides_when_both_count()
     {

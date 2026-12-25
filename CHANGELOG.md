@@ -20,6 +20,14 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Fixed
 
+- Services due after many hours or kilometres now count all the verified work of a machine since the last service, and the
+  hours of a period, the stops of a shift and a part's wear chart go back as far as they are asked for; before, only the
+  latest entries were read.
+- Work signed on a tablet without a network is dated when it was done, not when the tablet found a network: downtime,
+  repair times and the next service count from there.
+- A part's days left are the same in the replacement outlook, the proposed stops and on the machine while a meter stands
+  failed, and a part fitted on a machine whose meter had already failed is no longer charged the days before it was fitted.
+- A weekly task is no longer due soon again the day after it was done, and the chart of a part that hardly wears opens.
 - A stock posting that was refused can be sent again unchanged once the stock is right; before, it got the old refusal back.
 - Someone who left the company is no longer named a store's keeper.
 - A weighbridge desk downloads only what changed; before, it downloaded all its data at every refresh.

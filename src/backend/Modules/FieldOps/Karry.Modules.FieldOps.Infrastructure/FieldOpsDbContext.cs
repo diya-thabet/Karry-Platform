@@ -53,6 +53,7 @@ public sealed class FieldOpsDbContext(DbContextOptions<FieldOpsDbContext> option
             entry.HasIndex(e => new { e.TenantId, e.MeterId, e.StartedAt });
             entry.HasIndex(e => new { e.TenantId, e.OperatorId, e.StartedAt });
             entry.HasIndex(e => new { e.TenantId, e.SiteId, e.ShiftDate });
+            entry.HasIndex(e => new { e.TenantId, e.AssetId, e.ShiftDate });
             entry.HasIndex(e => e.CommandId).IsUnique();
             // A photo used twice (RULE-FO-06) is looked up by its fingerprint.
             entry.HasIndex(e => new { e.TenantId, e.StartPhoto });
