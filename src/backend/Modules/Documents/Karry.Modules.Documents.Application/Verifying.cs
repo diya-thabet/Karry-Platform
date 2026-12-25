@@ -71,10 +71,7 @@ public sealed class DocumentVerification(IVerificationKeys keys, IServiceScopeFa
     {
         var id = Guid.TryParse(envelopeId, out var parsed) ? parsed : Guid.Empty;
         var key = id == Guid.Empty ? null : await keys.FindAsync(id, cancellationToken).ConfigureAwait(false);
-        var given = SHA256.HashData(Encoding.UTF8.GetBytes(token is { Length: <= MaxTokenLength } ? token : string.Empty));
-        var expected = key is null ? StandIn : Convert.FromHexString(key.TokenHash);
-        var match = CryptographicOperations.FixedTimeEquals(given, expected);
-        if (!match || key is null || token is not { Length: > 0 and <= MaxTokenLength })
+        if (!Matches(key, token) || key is null)
         {
             return NotFound;
         }
@@ -87,23 +84,43 @@ public sealed class DocumentVerification(IVerificationKeys keys, IServiceScopeFa
             return NotFound;
         }
 
-        var company = await scope.ServiceProvider.GetRequiredService<ITenantDirectory>().FindAsync(envelope.TenantId, cancellationToken).ConfigureAwait(false);
+        var document = await DescribedAsync(envelope, scope.ServiceProvider, cancellationToken).ConfigureAwait(false);
+        return document with { PdfMatches = PdfMatches(envelope, pdfHash) };
+    }
+
+    /// <summary>
+    /// Whether the token is the envelope's. Without an envelope the token's hash is compared with the stand-in all the
+    /// same (a miss costs what a wrong token costs), and the caller refuses whatever the answer is.
+    /// </summary>
+    private static bool Matches(VerificationKey? key, string? token)
+    {
+        var usable = token is { Length: > 0 and <= MaxTokenLength };
+        var given = SHA256.HashData(Encoding.UTF8.GetBytes(usable ? token! : string.Empty));
+        var expected = key is null ? StandIn : Convert.FromHexString(key.TokenHash);
+        return CryptographicOperations.FixedTimeEquals(given, expected) && usable;
+    }
+
+    /// <summary>What the page shows of the envelope, read in its company's scope.</summary>
+    private static async Task<VerifiedDocument> DescribedAsync(DocumentEnvelope envelope, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var company = await services.GetRequiredService<ITenantDirectory>().FindAsync(envelope.TenantId, cancellationToken).ConfigureAwait(false);
         var site = envelope.SiteId is { } siteId
-            ? await scope.ServiceProvider.GetRequiredService<ISiteDirectory>().FindAsync(siteId, cancellationToken).ConfigureAwait(false)
+            ? await services.GetRequiredService<ISiteDirectory>().FindAsync(siteId, cancellationToken).ConfigureAwait(false)
             : null;
-        var signature = envelope is { Signature: { } value, SignatureKeyId: { } keyId, SignedAt: { } signedAt }
-            ? new DocumentSignature(keyId, value, signedAt)
-            : null;
-        bool? pdfMatches = string.IsNullOrWhiteSpace(pdfHash)
-            ? null
-            : string.Equals(Normalized(pdfHash), envelope.PdfHash, StringComparison.Ordinal);
         return new VerifiedDocument(
             envelope.Id.Value, envelope.Type, company?.Name ?? string.Empty, site?.Code ?? string.Empty, site?.Name ?? string.Empty,
-            envelope.ShiftDate, envelope.ShiftCode ?? string.Empty, envelope.IssuedAt, envelope.ContentHash, envelope.PdfHash, signature, pdfMatches)
+            envelope.ShiftDate, envelope.ShiftCode ?? string.Empty, envelope.IssuedAt, envelope.ContentHash, envelope.PdfHash, SignatureOf(envelope), PdfMatches: null)
         {
             Reference = envelope.Reference,
         };
     }
+
+    private static DocumentSignature? SignatureOf(DocumentEnvelope envelope) =>
+        envelope is { Signature: { } value, SignatureKeyId: { } keyId, SignedAt: { } signedAt } ? new DocumentSignature(keyId, value, signedAt) : null;
+
+    /// <summary>Whether the visitor's PDF is the one issued; null when they sent none.</summary>
+    private static bool? PdfMatches(DocumentEnvelope envelope, string? pdfHash) =>
+        string.IsNullOrWhiteSpace(pdfHash) ? null : string.Equals(Normalized(pdfHash), envelope.PdfHash, StringComparison.Ordinal);
 
     /// <summary>A PDF hash as the envelope keeps it: <c>sha256:</c> and lower-case hex; a bare hex digest is accepted.</summary>
     private static string Normalized(string hash)

@@ -40,6 +40,9 @@ public interface IShiftReportRenderer
     byte[] Render(ShiftReportContent content, Uri verification, IReadOnlyDictionary<string, byte[]> images, string language);
 }
 
+/// <summary>A shift report to issue: the site, the shift, and the language of its titles (French when absent).</summary>
+public sealed record ShiftReportRequest(Guid SiteId, DateOnly Date, string? Shift, string? Language);
+
 /// <summary>An issued document: its envelope, the PDF, and the hashes the envelope keeps.</summary>
 public sealed record IssuedDocument(Guid EnvelopeId, byte[] Pdf, string ContentHash, string PdfHash);
 
@@ -58,9 +61,10 @@ public sealed class ShiftReportIssuing(
     IOptions<DocumentsOptions> options,
     TimeProvider clock)
 {
-    public async Task<Result<IssuedDocument>> IssueAsync(Guid siteId, DateOnly date, string? shift, string? language, CancellationToken cancellationToken)
+    public async Task<Result<IssuedDocument>> IssueAsync(ShiftReportRequest request, CancellationToken cancellationToken)
     {
-        var report = await contents.OfShiftAsync(siteId, date, shift, cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(request);
+        var report = await contents.OfShiftAsync(request.SiteId, request.Date, request.Shift, cancellationToken).ConfigureAwait(false);
         if (!report.IsSuccess)
         {
             return report.Error;
@@ -71,14 +75,14 @@ public sealed class ShiftReportIssuing(
         var id = EntityId.New<DocumentEnvelopeId>(clock);
         var token = DocumentEnvelope.NewToken();
         var content = report.Value.Content;
-        var pdf = renderer.Render(content, options.Value.VerificationFor(id.Value, token), images, language ?? "fr");
+        var pdf = renderer.Render(content, options.Value.VerificationFor(id.Value, token), images, request.Language ?? "fr");
         var pdfHash = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(pdf));
         store.Add(DocumentEnvelope.IssueShiftReport(clock, company, new ShiftReportDocument
         {
             Id = id,
-            SiteId = siteId,
-            ShiftDate = date,
-            ShiftCode = shift!,
+            SiteId = request.SiteId,
+            ShiftDate = request.Date,
+            ShiftCode = request.Shift!,
             ContentHash = content.Hash(),
             PdfHash = pdfHash,
             Token = token,

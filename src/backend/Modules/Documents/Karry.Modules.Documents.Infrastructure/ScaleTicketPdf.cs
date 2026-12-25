@@ -76,15 +76,16 @@ public static class ScaleTicketPdf
         var english = print.Language.StartsWith("en", StringComparison.OrdinalIgnoreCase);
         var roll = print.Layout == TicketLayout.Roll80;
         var document = new Document();
-        document.Info.Title = Title(content.Type, english);
+        var title = Title(content.Type);
+        document.Info.Title = english ? title.En : title.Fr;
         document.Styles[StyleNames.Normal]!.Font.Name = NotoFonts.Family;
         document.Styles[StyleNames.Normal]!.Font.Size = roll ? 8 : 9;
         var section = document.AddSection();
         Page(section.PageSetup, roll);
 
-        var title = section.AddParagraph(Heading(document.Info.Title, content));
-        title.Format.Font.Size = roll ? 11 : 14;
-        title.Format.Font.Bold = true;
+        var heading = section.AddParagraph(Heading(document.Info.Title, content));
+        heading.Format.Font.Size = roll ? 11 : 14;
+        heading.Format.Font.Bold = true;
         section.AddParagraph(content.Company).Format.Font.Bold = true;
         section.AddParagraph($"{content.Site.Code} · {content.Site.Name}").Format.SpaceAfter = Unit.FromPoint(6);
         var style = new Style(english, roll);
@@ -93,16 +94,12 @@ public static class ScaleTicketPdf
         return document;
     }
 
-    private static string Title(string type, bool english) => (type, english) switch
+    private static (string Fr, string En) Title(string type) => type switch
     {
-        (DocumentEnvelope.DeliveryNote, true) => "Delivery note",
-        (DocumentEnvelope.DeliveryNote, false) => "Bon de livraison",
-        (DocumentEnvelope.DailyClose, true) => "Daily close",
-        (DocumentEnvelope.DailyClose, false) => "Clôture journalière",
-        (DocumentEnvelope.OrderNote, true) => "Daily delivery note",
-        (DocumentEnvelope.OrderNote, false) => "Bon de livraison du jour",
-        (_, true) => "Weighbridge ticket",
-        _ => "Ticket de pesée",
+        DocumentEnvelope.DeliveryNote => ("Bon de livraison", "Delivery note"),
+        DocumentEnvelope.DailyClose => ("Clôture journalière", "Daily close"),
+        DocumentEnvelope.OrderNote => ("Bon de livraison du jour", "Daily delivery note"),
+        _ => ("Ticket de pesée", "Weighbridge ticket"),
     };
 
     /// <summary>The first line: a ticket's or a note's number, or the day of a close or an order's note.</summary>

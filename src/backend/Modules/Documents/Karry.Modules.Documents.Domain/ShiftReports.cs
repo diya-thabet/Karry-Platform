@@ -9,11 +9,23 @@ namespace Karry.Modules.Documents.Domain;
 /// of strings (column codes, then one row per entry). A column the reader's role may not see is absent, so two readers
 /// may get two contents; each issued document is bound to its own. Its hash is printed in the PDF's footer.
 /// </summary>
-public sealed record ShiftReportContent(
-    string Company, string SiteCode, string SiteName, DateOnly ShiftDate, string ShiftCode,
-    IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<string>> Rows)
+public sealed record ShiftReportContent
 {
     public const string Type = "shift_report";
+
+    public required string Company { get; init; }
+
+    public required string SiteCode { get; init; }
+
+    public required string SiteName { get; init; }
+
+    public required DateOnly ShiftDate { get; init; }
+
+    public required string ShiftCode { get; init; }
+
+    public required IReadOnlyList<string> Columns { get; init; }
+
+    public required IReadOnlyList<IReadOnlyList<string>> Rows { get; init; }
 
     /// <summary>The content in its canonical form (RFC 8785): the same content always gives the same bytes.</summary>
     public byte[] Canonical() => JsonCanonicalizer.Canonicalize(JsonSerializer.Serialize(new
