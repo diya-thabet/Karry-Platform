@@ -65,7 +65,7 @@ public sealed class ComponentImport(
             ["yesNo"] = ["yes", "no"],
         });
 
-    protected override void Add(ComponentSheet sheet) => store.Add(ComponentType.Create(clock, Tenant, sheet, caller.Subject));
+    protected override void Add(ComponentSheet sheet) => store.Add(ComponentType.Create(clock, Tenant, new ComponentDraft(sheet), caller.Subject));
 
     protected override Task<bool> TrySaveAsync(CancellationToken cancellationToken) => store.TrySaveAllAsync(cancellationToken);
 

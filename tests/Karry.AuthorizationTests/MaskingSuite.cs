@@ -99,25 +99,22 @@ public sealed partial class MaskingSuite : IDisposable
     [Fact]
     public void Every_success_response_is_json_or_a_reviewed_export()
     {
-        var others = new List<string>();
-        foreach (var path in Contract.GetProperty("paths").EnumerateObject())
-        {
-            foreach (var operation in path.Value.EnumerateObject())
-            {
-                var id = operation.Value.GetProperty("operationId").GetString()!;
-                foreach (var response in operation.Value.GetProperty("responses").EnumerateObject().Where(r => r.Name.StartsWith('2')))
-                {
-                    var types = response.Value.TryGetProperty("content", out var content) ? content.EnumerateObject().Select(c => c.Name).ToList() : [];
-                    if (types.Any(t => t != "application/json") && !ReviewedExports.ContainsKey(id))
-                    {
-                        others.Add($"{id} {response.Name}: {string.Join(", ", types)}");
-                    }
-                }
-            }
-        }
+        var others =
+            from path in Contract.GetProperty("paths").EnumerateObject()
+            from operation in path.Value.EnumerateObject()
+            let id = operation.Value.GetProperty("operationId").GetString()!
+            where !ReviewedExports.ContainsKey(id)
+            from response in operation.Value.GetProperty("responses").EnumerateObject()
+            where response.Name.StartsWith('2')
+            let types = ContentTypes(response.Value)
+            where types.Any(t => t != "application/json")
+            select $"{id} {response.Name}: {string.Join(", ", types)}";
 
         others.Should().BeEmpty("non-JSON responses bypass the masking serializer; write them with SensitiveExport and review them here");
     }
+
+    private static List<string> ContentTypes(JsonElement response) =>
+        response.TryGetProperty("content", out var content) ? [.. content.EnumerateObject().Select(c => c.Name)] : [];
 
     public static TheoryData<string> SensitiveTypes()
     {

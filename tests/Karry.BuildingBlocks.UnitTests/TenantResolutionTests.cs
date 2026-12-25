@@ -76,34 +76,26 @@ public sealed class TenantResolutionTests : IAsyncLifetime
         }
     }
 
-    public static TheoryData<string, string?, int, string> RejectedRequests => new()
+    public static TheoryData<Case> RejectedRequests => new()
     {
-        { "no token", null, 401, "" },
-        { "token without tenant claim", Token(), 403, "tenant.missing" },
-        { "tenant claim is not a UUID", Token(("tenant_id", "acme")), 403, "tenant.missing" },
-        { "tenant claim is the empty UUID", Token(("tenant_id", Guid.Empty.ToString())), 403, "tenant.missing" },
-        { "two tenant claims", Token(("tenant_id", TenantA.ToString()), ("tenant_id", Guid.CreateVersion7().ToString())), 403, "tenant.missing" },
-        { "token signed by another key", Token(new RsaSecurityKey(RSA.Create(2048)), ("tenant_id", TenantA.ToString())), 401, "" },
-        { "expired token", Token(expires: DateTime.UtcNow.AddMinutes(-10), claims: ("tenant_id", TenantA.ToString())), 401, "" },
-        { "valid token of a deactivated user", Token(("sub", "user-deactivated"), ("tenant_id", TenantA.ToString())), 401, "auth.revoked" },
+        new Case("no token", null, HttpStatusCode.Unauthorized, null),
+        new Case("token without tenant claim", Token(), HttpStatusCode.Forbidden, "tenant.missing"),
+        new Case("tenant claim is not a UUID", Token(("tenant_id", "acme")), HttpStatusCode.Forbidden, "tenant.missing"),
+        new Case("tenant claim is the empty UUID", Token(("tenant_id", Guid.Empty.ToString())), HttpStatusCode.Forbidden, "tenant.missing"),
+        new Case("two tenant claims", Token(("tenant_id", TenantA.ToString()), ("tenant_id", Guid.CreateVersion7().ToString())), HttpStatusCode.Forbidden, "tenant.missing"),
+        new Case("token signed by another key", Token(new RsaSecurityKey(RSA.Create(2048)), ("tenant_id", TenantA.ToString())), HttpStatusCode.Unauthorized, null),
+        new Case("expired token", Token(expires: DateTime.UtcNow.AddMinutes(-10), claims: ("tenant_id", TenantA.ToString())), HttpStatusCode.Unauthorized, null),
+        new Case("valid token of a deactivated user", Token(("sub", "user-deactivated"), ("tenant_id", TenantA.ToString())), HttpStatusCode.Unauthorized, "auth.revoked"),
     };
 
     [Theory]
     [MemberData(nameof(RejectedRequests))]
     [Trait("TestCase", "TC-P1-TEN-003")]
-    public async Task A_request_without_exactly_one_valid_tenant_is_rejected_before_any_database_access(
-        string scenario, string? token, int status, string code)
+    public async Task A_request_without_exactly_one_valid_tenant_is_rejected_before_any_database_access(Case expected)
     {
-        var response = await SendAsync("/api/v1/probe/notes", token);
+        await ExpectAsync("/api/v1/probe/notes", expected);
 
-        ((int)response.StatusCode).Should().Be(status, scenario);
-        if (code.Length > 0)
-        {
-            var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).RootElement;
-            problem.GetProperty("code").GetString().Should().Be(code);
-        }
-
-        connections.Opened.Should().Be(0, $"{scenario}: no database connection may be opened");
+        connections.Opened.Should().Be(0, $"{expected.Scenario}: no database connection may be opened");
     }
 
     [Fact]
@@ -138,32 +130,25 @@ public sealed class TenantResolutionTests : IAsyncLifetime
         otherUser.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    public static TheoryData<string, string?, int, string> OperatorSignIns => new()
+    public static TheoryData<Case> OperatorSignIns => new()
     {
-        { "password and one-time password", Token(("platform_role", "operator"), ("amr", "pwd"), ("amr", "otp")), 200, "" },
-        { "hardware key", Token(("platform_role", "operator"), ("amr", "hwk")), 200, "" },
-        { "password only", Token(("platform_role", "operator"), ("amr", "pwd")), 401, KarryPolicies.MfaRequiredCode },
-        { "no amr at all", Token(("platform_role", "operator")), 401, KarryPolicies.MfaRequiredCode },
-        { "factor names are exact", Token(("platform_role", "operator"), ("amr", "OTP")), 401, KarryPolicies.MfaRequiredCode },
-        { "a company's user with a second factor", Token(("tenant_id", TenantA.ToString()), ("amr", "otp")), 403, "auth.forbidden" },
-        { "a company's user without a second factor", Token(("tenant_id", TenantA.ToString()), ("amr", "pwd")), 403, "auth.forbidden" },
-        { "another platform role", Token(("platform_role", "auditor"), ("amr", "otp")), 403, "auth.forbidden" },
-        { "no token", null, 401, "auth.unauthenticated" },
+        new Case("password and one-time password", Token(("platform_role", "operator"), ("amr", "pwd"), ("amr", "otp")), HttpStatusCode.OK, null),
+        new Case("hardware key", Token(("platform_role", "operator"), ("amr", "hwk")), HttpStatusCode.OK, null),
+        new Case("password only", Token(("platform_role", "operator"), ("amr", "pwd")), HttpStatusCode.Unauthorized, KarryPolicies.MfaRequiredCode),
+        new Case("no amr at all", Token(("platform_role", "operator")), HttpStatusCode.Unauthorized, KarryPolicies.MfaRequiredCode),
+        new Case("factor names are exact", Token(("platform_role", "operator"), ("amr", "OTP")), HttpStatusCode.Unauthorized, KarryPolicies.MfaRequiredCode),
+        new Case("a company's user with a second factor", Token(("tenant_id", TenantA.ToString()), ("amr", "otp")), HttpStatusCode.Forbidden, "auth.forbidden"),
+        new Case("a company's user without a second factor", Token(("tenant_id", TenantA.ToString()), ("amr", "pwd")), HttpStatusCode.Forbidden, "auth.forbidden"),
+        new Case("another platform role", Token(("platform_role", "auditor"), ("amr", "otp")), HttpStatusCode.Forbidden, "auth.forbidden"),
+        new Case("no token", null, HttpStatusCode.Unauthorized, "auth.unauthenticated"),
     };
 
     [Theory]
     [MemberData(nameof(OperatorSignIns))]
     [Trait("Story", "US-P1-OPS-03")]
-    public async Task Operator_endpoints_need_a_second_factor_in_the_token(string scenario, string? token, int status, string code)
+    public async Task Operator_endpoints_need_a_second_factor_in_the_token(Case expected)
     {
-        var response = await SendAsync("/api/v1/probe/operators", token);
-
-        ((int)response.StatusCode).Should().Be(status, scenario);
-        if (code.Length > 0)
-        {
-            var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).RootElement;
-            problem.GetProperty("code").GetString().Should().Be(code, scenario);
-        }
+        await ExpectAsync("/api/v1/probe/operators", expected);
     }
 
     [Fact]
@@ -171,6 +156,21 @@ public sealed class TenantResolutionTests : IAsyncLifetime
     {
         (await SendAsync("/api/v1/probe/platform", Token())).StatusCode.Should().Be(HttpStatusCode.OK);
         (await SendAsync("/api/v1/probe/platform", token: null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>A token and the answer it gets: the status, and the problem's code where it has one.</summary>
+    public sealed record Case(string Scenario, string? Token, HttpStatusCode Status, string? Code);
+
+    private async Task ExpectAsync(string path, Case expected)
+    {
+        var response = await SendAsync(path, expected.Token);
+
+        response.StatusCode.Should().Be(expected.Status, expected.Scenario);
+        if (expected.Code is not null)
+        {
+            var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).RootElement;
+            problem.GetProperty("code").GetString().Should().Be(expected.Code, expected.Scenario);
+        }
     }
 
     private async Task<HttpResponseMessage> SendAsync(string path, string? token)

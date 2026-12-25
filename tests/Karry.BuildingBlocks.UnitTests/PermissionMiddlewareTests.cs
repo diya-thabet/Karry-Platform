@@ -82,27 +82,32 @@ public sealed class PermissionMiddlewareTests : IAsyncLifetime
     [Fact]
     public async Task An_endpoint_that_declares_no_permission_is_refused_for_everyone()
     {
-        var response = await SendAsync("GET", "/t/undeclared", "admin");
+        var response = await SendAsync(new("/t/undeclared") { Subject = "admin" });
 
         await ExpectProblemAsync(response, HttpStatusCode.Forbidden, PermissionMiddleware.UndeclaredCode);
         handled.Should().Be(0);
     }
 
-    [Theory]
-    [InlineData("admin", "/t/billing", 200)]
-    [InlineData("weighmaster-a", "/t/billing", 403)]
-    [InlineData("weighmaster-a", "/t/tickets", 200)]
-    [InlineData("unknown-subject", "/t/tickets", 403)]
-    [InlineData(null, "/t/tickets", 403)]
-    [InlineData("weighmaster-a", "/t/both", 403)]
-    [InlineData("admin", "/t/both", 200)]
-    public async Task The_caller_needs_every_permission_the_endpoint_names(string? subject, string path, int status)
+    public static TheoryData<Call, HttpStatusCode> Calls => new()
     {
-        var response = await SendAsync("GET", path, subject);
+        { new("/t/billing") { Subject = "admin" }, HttpStatusCode.OK },
+        { new("/t/billing") { Subject = "weighmaster-a" }, HttpStatusCode.Forbidden },
+        { new("/t/tickets") { Subject = "weighmaster-a" }, HttpStatusCode.OK },
+        { new("/t/tickets") { Subject = "unknown-subject" }, HttpStatusCode.Forbidden },
+        { new("/t/tickets"), HttpStatusCode.Forbidden },
+        { new("/t/both") { Subject = "weighmaster-a" }, HttpStatusCode.Forbidden },
+        { new("/t/both") { Subject = "admin" }, HttpStatusCode.OK },
+    };
 
-        ((int)response.StatusCode).Should().Be(status);
-        handled.Should().Be(status == 200 ? 1 : 0);
-        if (status == 403)
+    [Theory]
+    [MemberData(nameof(Calls))]
+    public async Task The_caller_needs_every_permission_the_endpoint_names(Call call, HttpStatusCode status)
+    {
+        var response = await SendAsync(call);
+
+        response.StatusCode.Should().Be(status);
+        handled.Should().Be(status == HttpStatusCode.OK ? 1 : 0);
+        if (status == HttpStatusCode.Forbidden)
         {
             await ExpectProblemAsync(response, HttpStatusCode.Forbidden, PermissionMiddleware.ForbiddenCode);
         }
@@ -111,7 +116,7 @@ public sealed class PermissionMiddlewareTests : IAsyncLifetime
     [Fact]
     public async Task A_misspelt_permission_refuses_the_endpoint_instead_of_opening_it()
     {
-        var response = await SendAsync("GET", "/t/typo", "admin");
+        var response = await SendAsync(new("/t/typo") { Subject = "admin" });
 
         await ExpectProblemAsync(response, HttpStatusCode.Forbidden, PermissionMiddleware.UndeclaredCode);
     }
@@ -119,8 +124,8 @@ public sealed class PermissionMiddlewareTests : IAsyncLifetime
     [Fact]
     public async Task The_endpoint_sees_the_scope_of_the_caller_for_its_filters()
     {
-        var site = await (await SendAsync("GET", "/t/tickets", "weighmaster-a")).Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        var all = await (await SendAsync("GET", "/t/tickets", "admin")).Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        var site = await (await SendAsync(new("/t/tickets") { Subject = "weighmaster-a" })).Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        var all = await (await SendAsync(new("/t/tickets") { Subject = "admin" })).Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
 
         site.GetProperty("all").GetBoolean().Should().BeFalse();
         site.GetProperty("sites").EnumerateArray().Select(s => s.GetGuid()).Should().Equal(SiteA);
@@ -130,24 +135,24 @@ public sealed class PermissionMiddlewareTests : IAsyncLifetime
     [Fact]
     public async Task Any_member_endpoints_and_endpoints_without_tenant_are_not_permission_checked()
     {
-        (await SendAsync("GET", "/t/me", "unknown-subject")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await SendAsync("GET", "/t/operator", subject: null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SendAsync(new("/t/me") { Subject = "unknown-subject" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SendAsync(new("/t/operator"))).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Theory]
     [Trait("TestCase", "TC-P1-IAM-009")]
-    [InlineData(null, 401)]
-    [InlineData(-301, 401)]
-    [InlineData(-299, 200)]
-    [InlineData(0, 200)]
-    public async Task A_privileged_change_needs_a_sign_in_of_the_last_five_minutes(int? signedInSecondsAgo, int status)
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData(-301, HttpStatusCode.Unauthorized)]
+    [InlineData(-299, HttpStatusCode.OK)]
+    [InlineData(0, HttpStatusCode.OK)]
+    public async Task A_privileged_change_needs_a_sign_in_of_the_last_five_minutes(int? signedInSecondsAgo, HttpStatusCode status)
     {
         var authTime = signedInSecondsAgo is { } offset ? Now.AddSeconds(offset).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 
-        var response = await SendAsync("POST", "/t/billing/plan", "admin", authTime);
+        var response = await SendAsync(new("/t/billing/plan") { Method = HttpMethod.Post, Subject = "admin", SignedInAt = authTime });
 
-        ((int)response.StatusCode).Should().Be(status);
-        if (status == 401)
+        response.StatusCode.Should().Be(status);
+        if (status == HttpStatusCode.Unauthorized)
         {
             await ExpectProblemAsync(response, HttpStatusCode.Unauthorized, PermissionMiddleware.StepUpCode);
             response.Headers.WwwAuthenticate.ToString().Should().Contain("error=\"insufficient_user_authentication\"").And.Contain("max_age=300");
@@ -162,7 +167,7 @@ public sealed class PermissionMiddlewareTests : IAsyncLifetime
     [InlineData("99999999999999")]
     public async Task A_malformed_sign_in_time_counts_as_no_sign_in(string authTime)
     {
-        var response = await SendAsync("POST", "/t/billing/plan", "admin", authTime);
+        var response = await SendAsync(new("/t/billing/plan") { Method = HttpMethod.Post, Subject = "admin", SignedInAt = authTime });
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -170,7 +175,7 @@ public sealed class PermissionMiddlewareTests : IAsyncLifetime
     [Fact]
     public async Task Step_up_comes_after_the_permission_check_so_it_reveals_nothing_to_a_caller_without_the_permission()
     {
-        var response = await SendAsync("POST", "/t/billing/plan", "weighmaster-a", Now.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var response = await SendAsync(new("/t/billing/plan") { Method = HttpMethod.Post, Subject = "weighmaster-a", SignedInAt = Now.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture) });
 
         await ExpectProblemAsync(response, HttpStatusCode.Forbidden, PermissionMiddleware.ForbiddenCode);
     }
@@ -209,15 +214,25 @@ public sealed class PermissionMiddlewareTests : IAsyncLifetime
         return Results.Ok();
     }
 
-    private async Task<HttpResponseMessage> SendAsync(string method, string path, string? subject, string? authTime = null)
+    /// <summary>A call as the fake sign-in sees it: who, and when they signed in (as their token writes it).</summary>
+    public sealed record Call(string Path)
     {
-        using var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (subject is not null)
+        public HttpMethod Method { get; init; } = HttpMethod.Get;
+
+        public string? Subject { get; init; }
+
+        public string? SignedInAt { get; init; }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(Call call)
+    {
+        using var request = new HttpRequestMessage(call.Method, call.Path);
+        if (call.Subject is { } subject)
         {
             request.Headers.Add("X-Sub", subject);
         }
 
-        if (authTime is not null)
+        if (call.SignedInAt is { } authTime)
         {
             request.Headers.Add("X-Auth-Time", authTime);
         }
