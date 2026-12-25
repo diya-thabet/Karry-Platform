@@ -152,28 +152,28 @@ internal static class WorkerServices
     /// <summary>The scheduled jobs of this host: anchoring only when configured, the sign-in import only with Keycloak.</summary>
     public static IReadOnlyList<ScheduledJob> Jobs(bool anchoring, bool keycloak) =>
     [
-        ScheduledJob.Of<SubscriptionLifecycleJob>("subscription-lifecycle", SubscriptionLifecycleJob.Schedule),
-        ScheduledJob.Of<UsageSnapshotJob>("usage-snapshot", UsageSnapshotJob.Schedule),
-        ScheduledJob.Of<ShiftInstanceJob>("shift-instances", ShiftInstanceJob.Schedule),
-        ScheduledJob.Of<ImportRetentionJob>("import-retention", ImportRetentionJob.Schedule),
-        ScheduledJob.Of<ExportRetentionJob>("export-retention", ExportRetentionJob.Schedule),
-        ScheduledJob.Of<SyncGapJob>("sync-gaps", SyncGapJob.Schedule),
-        ScheduledJob.Of<ReviewEscalationJob>("review-escalation", ReviewEscalationJob.Schedule),
-        ScheduledJob.Of<UnsettledGapsJob>("unsettled-gaps", UnsettledGapsJob.Schedule),
-        ScheduledJob.Of<MissingEndJob>("missing-ends", MissingEndJob.Schedule),
-        ScheduledJob.Of<ProcurementAlertJob>("procurement-alerts", ProcurementAlertJob.Schedule),
-        ScheduledJob.Of<StockLedgerCheckJob>("stock-ledger-check", StockLedgerCheckJob.Schedule),
-        ScheduledJob.Of<PreventiveWorkJob>("preventive-work", PreventiveWorkJob.Schedule),
-        ScheduledJob.Of<DigestJob>("digests", DigestJob.Schedule),
-        ScheduledJob.Of<MonthlyReportJob>("monthly-reports", MonthlyReportJob.Schedule),
-        ScheduledJob.Of<EmailDeliveryJob>("email-deliveries", EmailDeliveryJob.Schedule),
-        ScheduledJob.Of<PhoneMessageJob>("phone-messages", PhoneMessageJob.Schedule),
-        ScheduledJob.Of<PushDeliveryJob>("push-deliveries", PushDeliveryJob.Schedule),
-        ScheduledJob.Of<NoticeRetentionJob>("notice-retention", NoticeRetentionJob.Schedule),
-        ScheduledJob.Of<DocumentSigningJob>("document-signing", DocumentSigningJob.Schedule),
-        ScheduledJob.Of<CountersignJob>("countersign", CountersignJob.Schedule),
-        .. anchoring ? [ScheduledJob.Of<LedgerAnchoringJob>("ledger-anchoring", LedgerAnchoringJob.Schedule)] : Array.Empty<ScheduledJob>(),
-        .. keycloak ? [ScheduledJob.Of<SignInFailureImportJob>("sign-in-failure-import", SignInFailureImportJob.Schedule)] : Array.Empty<ScheduledJob>(),
+        ScheduledJobs.Of<SubscriptionLifecycleJob>("subscription-lifecycle", SubscriptionLifecycleJob.Schedule),
+        ScheduledJobs.Of<UsageSnapshotJob>("usage-snapshot", UsageSnapshotJob.Schedule),
+        ScheduledJobs.Of<ShiftInstanceJob>("shift-instances", ShiftInstanceJob.Schedule),
+        ScheduledJobs.Of<ImportRetentionJob>("import-retention", ImportRetentionJob.Schedule),
+        ScheduledJobs.Of<ExportRetentionJob>("export-retention", ExportRetentionJob.Schedule),
+        ScheduledJobs.Of<SyncGapJob>("sync-gaps", SyncGapJob.Schedule),
+        ScheduledJobs.Of<ReviewEscalationJob>("review-escalation", ReviewEscalationJob.Schedule),
+        ScheduledJobs.Of<UnsettledGapsJob>("unsettled-gaps", UnsettledGapsJob.Schedule),
+        ScheduledJobs.Of<MissingEndJob>("missing-ends", MissingEndJob.Schedule),
+        ScheduledJobs.Of<ProcurementAlertJob>("procurement-alerts", ProcurementAlertJob.Schedule),
+        ScheduledJobs.Of<StockLedgerCheckJob>("stock-ledger-check", StockLedgerCheckJob.Schedule),
+        ScheduledJobs.Of<PreventiveWorkJob>("preventive-work", PreventiveWorkJob.Schedule),
+        ScheduledJobs.Of<DigestJob>("digests", DigestJob.Schedule),
+        ScheduledJobs.Of<MonthlyReportJob>("monthly-reports", MonthlyReportJob.Schedule),
+        ScheduledJobs.Of<EmailDeliveryJob>("email-deliveries", EmailDeliveryJob.Schedule),
+        ScheduledJobs.Of<PhoneMessageJob>("phone-messages", PhoneMessageJob.Schedule),
+        ScheduledJobs.Of<PushDeliveryJob>("push-deliveries", PushDeliveryJob.Schedule),
+        ScheduledJobs.Of<NoticeRetentionJob>("notice-retention", NoticeRetentionJob.Schedule),
+        ScheduledJobs.Of<DocumentSigningJob>("document-signing", DocumentSigningJob.Schedule),
+        ScheduledJobs.Of<CountersignJob>("countersign", CountersignJob.Schedule),
+        .. anchoring ? [ScheduledJobs.Of<LedgerAnchoringJob>("ledger-anchoring", LedgerAnchoringJob.Schedule)] : Array.Empty<ScheduledJob>(),
+        .. keycloak ? [ScheduledJobs.Of<SignInFailureImportJob>("sign-in-failure-import", SignInFailureImportJob.Schedule)] : Array.Empty<ScheduledJob>(),
     ];
 }
 
@@ -181,17 +181,20 @@ internal static class WorkerServices
 /// A job with its cron schedule plus one run at start-up (catch-up after downtime; the staleness alerts read the first
 /// run's time). Two triggers: a cron trigger's first fire is its next cron time, even with StartNow().
 /// </summary>
-internal sealed record ScheduledJob(Type JobType, string Name, string Cron, Action<IQuartzBuilder, JobKey> AddJob)
+internal sealed record ScheduledJob(Type JobType, string Name, string Cron, Action<IQuartzBuilder, JobKey> AddJob);
+
+internal static class ScheduledJobs
 {
     public static ScheduledJob Of<TJob>(string name, string cron)
         where TJob : IJob =>
         new(typeof(TJob), name, cron, (quartz, key) => quartz.AddJob<TJob>(options => options.WithIdentity(key)));
 
-    public void Add(IQuartzBuilder quartz)
+    public static void Add(this ScheduledJob scheduled, IQuartzBuilder quartz)
     {
-        var job = new JobKey(Name);
-        AddJob(quartz, job);
-        quartz.AddTrigger(trigger => trigger.ForJob(job).WithIdentity($"{Name}-schedule").WithCronSchedule(Cron));
-        quartz.AddTrigger(trigger => trigger.ForJob(job).WithIdentity($"{Name}-start-up").StartNow());
+        var (_, name, cron, addJob) = scheduled;
+        var job = new JobKey(name);
+        addJob(quartz, job);
+        quartz.AddTrigger(trigger => trigger.ForJob(job).WithIdentity($"{name}-schedule").WithCronSchedule(cron));
+        quartz.AddTrigger(trigger => trigger.ForJob(job).WithIdentity($"{name}-start-up").StartNow());
     }
 }

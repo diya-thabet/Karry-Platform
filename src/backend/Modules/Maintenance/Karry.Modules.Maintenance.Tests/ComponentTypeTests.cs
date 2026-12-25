@@ -21,7 +21,7 @@ public sealed class ComponentTypeTests
     };
 
     private static ComponentType Filter(bool unconfirmed = false) =>
-        ComponentType.Create(Clock, TenantId.From(Guid.NewGuid()), Sheet(unconfirmed: unconfirmed), "planner");
+        ComponentType.Create(Clock, TenantId.From(Guid.NewGuid()), new ComponentDraft(Sheet(unconfirmed: unconfirmed)), "planner");
 
     [Fact]
     public void A_new_part_is_active_under_its_name_whatever_the_capitals_and_says_so_in_the_ledger()

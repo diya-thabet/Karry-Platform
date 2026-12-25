@@ -82,7 +82,7 @@ public sealed class ComponentCatalog(IComponentStore store, IAssetTypeBook types
     private async Task<Result<ComponentType>> AddAsync(ComponentSheet sheet, string? libraryKey, CancellationToken cancellationToken)
     {
         var company = tenant.Current ?? throw new InvalidOperationException("Maintenance needs a tenant.");
-        var part = ComponentType.Create(clock, company, sheet, caller.Subject, libraryKey);
+        var part = ComponentType.Create(clock, company, new ComponentDraft(sheet, libraryKey), caller.Subject);
         return await store.TrySaveAsync(part, cancellationToken).ConfigureAwait(false) ? part : NameTaken;
     }
 

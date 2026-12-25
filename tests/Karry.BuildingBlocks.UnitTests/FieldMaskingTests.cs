@@ -133,19 +133,28 @@ public sealed class FieldMaskingTests : IAsyncLifetime
         body.Should().NotContain(MarginCanary.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
-    [Theory]
-    [InlineData("commercial", """{"siteId":null,"unitPrice":12.5,"lines":[{"margin":3}]}""", 200, null)]
-    [InlineData("site-manager", """{"siteId":null,"unitPrice":12.5,"lines":[]}""", 403, Price)]
-    [InlineData("site-manager", """{"siteId":null,"lines":[{"margin":3}]}""", 403, Margin)]
-    [InlineData("site-manager", """{"siteId":null,"customer":"Béton Sahel","lines":[{}]}""", 200, null)]
-    public async Task Setting_a_sensitive_field_needs_the_write_level(string subject, string json, int status, string? field)
+    /// <summary>What someone sends, the answer, and the field it names when it is refused.</summary>
+    public sealed record Attempt(string Subject, string Json, HttpStatusCode Status, string? Field);
+
+    public static TheoryData<Attempt> Attempts => new()
     {
+        new Attempt("commercial", """{"siteId":null,"unitPrice":12.5,"lines":[{"margin":3}]}""", HttpStatusCode.OK, null),
+        new Attempt("site-manager", """{"siteId":null,"unitPrice":12.5,"lines":[]}""", HttpStatusCode.Forbidden, Price),
+        new Attempt("site-manager", """{"siteId":null,"lines":[{"margin":3}]}""", HttpStatusCode.Forbidden, Margin),
+        new Attempt("site-manager", """{"siteId":null,"customer":"Béton Sahel","lines":[{}]}""", HttpStatusCode.OK, null),
+    };
+
+    [Theory]
+    [MemberData(nameof(Attempts))]
+    public async Task Setting_a_sensitive_field_needs_the_write_level(Attempt attempt)
+    {
+        var (subject, json, status, field) = attempt;
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/probe/tickets") { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
         request.Headers.Add("X-Sub", subject);
 
         var response = await client!.SendAsync(request, TestContext.Current.CancellationToken);
 
-        ((int)response.StatusCode).Should().Be(status, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         if (field is not null)
         {
             var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);

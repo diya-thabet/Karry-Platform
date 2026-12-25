@@ -70,24 +70,15 @@ public static class ArchitectureRules
         where Hosts.Contains(reference)
         select $"{project.Name} references {reference}: hosts are composition roots and must not be referenced.";
 
-    public static IEnumerable<string> KernelProjectsStayAtTheBottom(ProjectGraph graph)
-    {
-        if (graph.Projects.TryGetValue(SharedKernel, out var kernel))
-        {
-            foreach (var reference in kernel.ProjectReferences)
-            {
-                yield return $"{SharedKernel} references {reference}: the shared kernel must not depend on any project.";
-            }
-        }
+    public static IEnumerable<string> KernelProjectsStayAtTheBottom(ProjectGraph graph) =>
+        ReferencesOf(graph, SharedKernel)
+            .Select(reference => $"{SharedKernel} references {reference}: the shared kernel must not depend on any project.")
+            .Concat(ReferencesOf(graph, BuildingBlocks)
+                .Where(reference => reference != SharedKernel)
+                .Select(reference => $"{BuildingBlocks} references {reference}: building blocks may only depend on {SharedKernel}."));
 
-        if (graph.Projects.TryGetValue(BuildingBlocks, out var blocks))
-        {
-            foreach (var reference in blocks.ProjectReferences.Where(r => r != SharedKernel))
-            {
-                yield return $"{BuildingBlocks} references {reference}: building blocks may only depend on {SharedKernel}.";
-            }
-        }
-    }
+    private static IEnumerable<string> ReferencesOf(ProjectGraph graph, string project) =>
+        graph.Projects.TryGetValue(project, out var found) ? found.ProjectReferences : [];
 
     public static IEnumerable<string> EveryProjectIsInTheSolution(ProjectGraph graph) =>
         graph.Projects.Keys
