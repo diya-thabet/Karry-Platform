@@ -28,6 +28,7 @@ public static class AssetsInfrastructure
         services.AddSingleton<ILabelSheet, LabelSheet>();
         services.AddScoped<IMeterStore, MeterStore>();
         services.AddScoped<MeterOperations>();
+        services.AddScoped<MeterEventOperations>();
         services.AddScoped<IMeterDirectory, MeterDirectory>();
         services.AddScoped<IAssetDirectory, AssetDirectory>();
         services.AddSingleton<Contracts.IAssetTypeBook, AssetTypeBook>();

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using Karry.SharedKernel.Domain;
 using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Results;
@@ -209,26 +207,14 @@ public sealed class Asset : AggregateRoot<AssetId>, ITenantOwned
     }
 
     /// <summary>Moves the asset to another site (a new arrival in its history); false when it is already there.</summary>
-    public Result<bool> MoveTo(TimeProvider clock, Guid siteId, string? actor)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        if (Status == AssetStatus.Disposed)
+    public Result<bool> MoveTo(TimeProvider clock, Guid siteId, string? actor) =>
+        ChangeInUse(clock, siteId == SiteId, at =>
         {
-            return AssetRules.Disposed;
-        }
-
-        if (siteId == SiteId)
-        {
-            return false;
-        }
-
-        var from = SiteId;
-        ChangedAt = clock.GetUtcNow();
-        SiteId = siteId;
-        sites.Add(new SiteAssignment(TenantId, siteId, ChangedAt));
-        Raise(new AssetMoved(Id.Value, Code, from, siteId, actor) { OccurredAt = ChangedAt });
-        return true;
-    }
+            var from = SiteId;
+            SiteId = siteId;
+            sites.Add(new SiteAssignment(TenantId, siteId, at));
+            return new AssetMoved(Id.Value, Code, from, siteId, actor) { OccurredAt = at };
+        });
 
     /// <summary>A new label token for a lost or damaged label; the old label stops resolving.</summary>
     public void ReissueLabel(TimeProvider clock, string? actor)
@@ -240,45 +226,21 @@ public sealed class Asset : AggregateRoot<AssetId>, ITenantOwned
     }
 
     /// <summary>The photo becomes <paramref name="photo"/> (null removes it); false when unchanged. A disposed asset keeps its photo.</summary>
-    public Result<bool> SetPhoto(TimeProvider clock, AssetPhoto? photo, string? actor)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        if (Status == AssetStatus.Disposed)
+    public Result<bool> SetPhoto(TimeProvider clock, AssetPhoto? photo, string? actor) =>
+        ChangeInUse(clock, photo?.Sha256 == Photo?.Sha256, at =>
         {
-            return AssetRules.Disposed;
-        }
-
-        if (photo?.Sha256 == Photo?.Sha256)
-        {
-            return false;
-        }
-
-        Photo = photo;
-        ChangedAt = clock.GetUtcNow();
-        Raise(new AssetPhotoChanged(Id.Value, Code, photo?.Sha256, actor) { OccurredAt = ChangedAt });
-        return true;
-    }
+            Photo = photo;
+            return new AssetPhotoChanged(Id.Value, Code, photo?.Sha256, actor) { OccurredAt = at };
+        });
 
     /// <summary>The fuel tank becomes <paramref name="litres"/> (null: unknown); false when unchanged. A disposed asset keeps its tank.</summary>
-    public Result<bool> SetFuelTank(TimeProvider clock, decimal? litres, string? actor)
-    {
-        ArgumentNullException.ThrowIfNull(clock);
-        if (Status == AssetStatus.Disposed)
+    public Result<bool> SetFuelTank(TimeProvider clock, decimal? litres, string? actor) =>
+        ChangeInUse(clock, litres == FuelTankLitres, at =>
         {
-            return AssetRules.Disposed;
-        }
-
-        if (litres == FuelTankLitres)
-        {
-            return false;
-        }
-
-        var from = FuelTankLitres;
-        FuelTankLitres = litres;
-        ChangedAt = clock.GetUtcNow();
-        Raise(new AssetFuelTankChanged(Id.Value, Code, from, litres, actor) { OccurredAt = ChangedAt });
-        return true;
-    }
+            var from = FuelTankLitres;
+            FuelTankLitres = litres;
+            return new AssetFuelTankChanged(Id.Value, Code, from, litres, actor) { OccurredAt = at };
+        });
 
     /// <summary>New status; false when unchanged. Leaving <see cref="AssetStatus.Disposed"/> counts the asset again.</summary>
     public bool SetStatus(TimeProvider clock, AssetStatus status, string? actor)
@@ -297,6 +259,25 @@ public sealed class Asset : AggregateRoot<AssetId>, ITenantOwned
         return true;
     }
 
+    /// <summary>Refused on a disposed asset, false when it is already so; otherwise the change is made and its event raised.</summary>
+    private Result<bool> ChangeInUse(TimeProvider clock, bool already, Func<DateTimeOffset, DomainEvent> change)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (Status == AssetStatus.Disposed)
+        {
+            return AssetRules.Disposed;
+        }
+
+        if (already)
+        {
+            return false;
+        }
+
+        ChangedAt = clock.GetUtcNow();
+        Raise(change(ChangedAt));
+        return true;
+    }
+
     private void Apply(AssetDetails details)
     {
         Name = details.Name;
@@ -310,237 +291,4 @@ public sealed class Asset : AggregateRoot<AssetId>, ITenantOwned
     }
 
     private AssetSnapshot Snapshot() => new(Code, Name, Type, Make, Model, SerialNumber, Plate, Year, AcquiredOn);
-}
-
-/// <summary>Asset input rules (US-P1-AST-02 AC1).</summary>
-public static partial class AssetRules
-{
-    public const int CodeMaxLength = 20;
-    public const int NameMaxLength = 100;
-    public const int MakeMaxLength = 60;
-    public const int SerialMaxLength = 40;
-    public const int PlateMaxLength = 20;
-
-    /// <summary>The oldest year and acquisition date accepted: older entries are typing mistakes.</summary>
-    public const int FirstYear = 1950;
-
-    public static readonly Error CodeInvalid = Error.Validation(
-        "assets.code_invalid", "A code is 1 to 20 capital letters, digits, dashes, dots or slashes, starting with a letter or digit.");
-
-    public static readonly Error NameInvalid = Error.Validation("assets.name_invalid", $"A name is 1 to {NameMaxLength} characters.");
-
-    public static readonly Error TypeInvalid = Error.Validation("assets.type_invalid", "Choose a type from the catalogue.");
-
-    public static readonly Error StatusInvalid = Error.Validation("assets.status_invalid", "The status is active, in-repair, idle or disposed.");
-
-    /// <summary>The most a machine's fuel tank holds (the biggest haul trucks carry about 5 000 L).</summary>
-    public const decimal FuelTankMaxLitres = 10_000m;
-
-    public static readonly Error FuelTankInvalid = Error.Validation(
-        "assets.fuel_tank_invalid", $"A fuel tank holds more than 0 and at most {FuelTankMaxLitres:0} litres, to 0.1 L.");
-
-    public static readonly Error Disposed = Error.Conflict("assets.asset_disposed", "A disposed asset keeps its details; bring it back into use first.");
-
-    public static Error TextTooLong(string field, int max) =>
-        Error.Validation("assets.text_too_long", $"The {field} is at most {max} characters.").With("field", field).With("max", max);
-
-    public static Error YearInvalid(int last) =>
-        Error.Validation("assets.year_invalid", $"The year is from {FirstYear} to {last}.").With("last", last);
-
-    public static Error AcquiredOnInvalid(DateOnly today) =>
-        Error.Validation("assets.acquired_on_invalid", $"The acquisition date is from {FirstYear}-01-01 to today.")
-            .With("today", today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
-
-    /// <summary>The tank capacity (litres); null clears it.</summary>
-    public static Result<decimal?> FuelTank(decimal? litres)
-    {
-        var valid = litres is not { } l || (l is > 0 and <= FuelTankMaxLitres && decimal.Round(l, 1) == l);
-        return valid ? litres : FuelTankInvalid;
-    }
-
-    public static Result<string> Code(string? code)
-    {
-        var value = code?.Trim().ToUpperInvariant();
-        return value is not null && CodePattern().IsMatch(value) ? value : CodeInvalid;
-    }
-
-    /// <summary>
-    /// Validates and normalizes what describes an asset: blanks become null, serial numbers and plates are upper-case
-    /// with single spaces, the year is up to next year (a machine ordered now) and the acquisition date up to today.
-    /// </summary>
-    public static Result<AssetDetails> Details(AssetDescription described, DateOnly today)
-    {
-        ArgumentNullException.ThrowIfNull(described);
-        var (name, type, make, model, serialNumber, plate, year, acquiredOn) = described;
-        var trimmedName = name?.Trim();
-        if (trimmedName is not { Length: > 0 and <= NameMaxLength })
-        {
-            return NameInvalid;
-        }
-
-        if (AssetTypes.Find(type) is null)
-        {
-            return TypeInvalid;
-        }
-
-        if ((TextProblem(make, model, serialNumber, plate) ?? DateProblem(year, acquiredOn, today)) is { } problem)
-        {
-            return problem;
-        }
-
-        return new AssetDetails(trimmedName, type!, Optional(make), Optional(model), Optional(serialNumber)?.ToUpperInvariant(), Optional(plate)?.ToUpperInvariant(), year, acquiredOn);
-    }
-
-    /// <summary>The first of make, model, serial number and plate longer than allowed.</summary>
-    private static Error? TextProblem(string? make, string? model, string? serialNumber, string? plate)
-    {
-        var texts = new[] { ("make", make, MakeMaxLength), ("model", model, MakeMaxLength), ("serialNumber", serialNumber, SerialMaxLength), ("plate", plate, PlateMaxLength) };
-        return texts.FirstOrDefault(t => Optional(t.Item2)?.Length > t.Item3) is { Item1: { } field, Item3: var max } ? TextTooLong(field, max) : null;
-    }
-
-    /// <summary>The year up to next year, the acquisition date up to today; neither before <see cref="FirstYear"/>.</summary>
-    private static Error? DateProblem(int? year, DateOnly? acquiredOn, DateOnly today)
-    {
-        if (year is { } y && !YearFits(y, today))
-        {
-            return YearInvalid(today.Year + 1);
-        }
-
-        return acquiredOn is { } on && !AcquiredFits(on, today) ? AcquiredOnInvalid(today) : null;
-    }
-
-    private static bool YearFits(int year, DateOnly today) => year >= FirstYear && year <= today.Year + 1;
-
-    private static bool AcquiredFits(DateOnly on, DateOnly today) => on.Year >= FirstYear && on <= today;
-
-    public static Result<AssetStatus> Status(string? status) => status switch
-    {
-        "active" => AssetStatus.Active,
-        "in-repair" => AssetStatus.InRepair,
-        "idle" => AssetStatus.Idle,
-        "disposed" => AssetStatus.Disposed,
-        _ => StatusInvalid,
-    };
-
-    public static string StatusCode(AssetStatus status) => status switch
-    {
-        AssetStatus.Active => "active",
-        AssetStatus.InRepair => "in-repair",
-        AssetStatus.Idle => "idle",
-        AssetStatus.Disposed => "disposed",
-        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
-    };
-
-    public static string MeterKindCode(MeterKind kind) => kind switch
-    {
-        MeterKind.Hours => "hours",
-        MeterKind.Km => "km",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
-    };
-
-    /// <summary>Trimmed with inner runs of spaces collapsed; null when blank.</summary>
-    private static string? Optional(string? value)
-    {
-        var text = value is null ? null : Spaces().Replace(value.Trim(), " ");
-        return string.IsNullOrEmpty(text) ? null : text;
-    }
-
-    [GeneratedRegex("^[A-Z0-9][A-Z0-9./-]{0,19}$", RegexOptions.CultureInvariant)]
-    private static partial Regex CodePattern();
-
-    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
-    private static partial Regex Spaces();
-}
-
-/// <summary>
-/// What an asset's QR label encodes (ADR-0026): <c>KRY1:</c> and a 128-bit random token in base32 (26 characters). It
-/// says nothing about the asset or the company; it resolves only inside the company's register.
-/// </summary>
-public static partial class AssetLabels
-{
-    public const string Prefix = "KRY1:";
-    public const int TokenLength = 26;
-
-    private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-
-    public static string Text(string token) => Prefix + token;
-
-    /// <summary>The token of a scanned label (with or without the prefix, any case), or null when it cannot be one.</summary>
-    public static string? Token(string? label)
-    {
-        var text = label?.Trim().ToUpperInvariant();
-        if (text is not null && text.StartsWith(Prefix, StringComparison.Ordinal))
-        {
-            text = text[Prefix.Length..];
-        }
-
-        return text is not null && TokenPattern().IsMatch(text) ? text : null;
-    }
-
-    public static string NewToken()
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        RandomNumberGenerator.Fill(bytes);
-        var token = new char[TokenLength];
-        int buffer = 0, bits = 0, i = 0;
-        foreach (var b in bytes)
-        {
-            buffer = (buffer << 8) | b;
-            bits += 8;
-            while (bits >= 5)
-            {
-                token[i++] = Alphabet[(buffer >> (bits - 5)) & 31];
-                bits -= 5;
-            }
-        }
-
-        token[i] = Alphabet[(buffer << (5 - bits)) & 31];
-        return new string(token);
-    }
-
-    [GeneratedRegex("^[A-Z2-7]{26}$", RegexOptions.CultureInvariant)]
-    private static partial Regex TokenPattern();
-}
-
-/// <summary>An asset photo as stored: fingerprint (it names the object), media type and size.</summary>
-public sealed record AssetPhoto(string Sha256, string ContentType, int Bytes);
-
-/// <summary>Asset photos (US-P1-AST-02 AC1): JPEG, PNG or WebP up to 5 MB, the type read from the content, never from the request.</summary>
-public static class AssetPhotos
-{
-    public const int MaxBytes = 5 * 1024 * 1024;
-
-    public static readonly Error TypeUnsupported = Error.Validation("assets.photo_type_unsupported", "A photo is a JPEG, PNG or WebP image.");
-
-    public static readonly Error TooLarge = Error.Validation("assets.photo_too_large", "A photo is at most 5 MB.").With("maxBytes", MaxBytes);
-
-    public static readonly Error NotFound = Error.NotFound("assets.photo_not_found", "This asset has no photo.");
-
-    public static readonly Error Unavailable = Error.BusinessRule("assets.photos_unavailable", "Photo storage is not configured on this server.");
-
-    /// <summary>The object key under the company's prefix: the fingerprint changes with the photo, so a new photo never overwrites the old one.</summary>
-    public static string Key(AssetId asset, AssetPhoto photo) => $"{asset}/photo-{photo.Sha256}";
-
-    public static Result<AssetPhoto> Create(ReadOnlySpan<byte> content)
-    {
-        if (content.Length > MaxBytes)
-        {
-            return TooLarge;
-        }
-
-        if (Sniff(content) is not { } type)
-        {
-            return TypeUnsupported;
-        }
-
-        return new AssetPhoto(Convert.ToHexStringLower(SHA256.HashData(content)), type, content.Length);
-    }
-
-    public static string? Sniff(ReadOnlySpan<byte> content) => content switch
-    {
-        [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, ..] => "image/png",
-        [0xFF, 0xD8, 0xFF, ..] => "image/jpeg",
-        [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..] => "image/webp",
-        _ => null,
-    };
 }
