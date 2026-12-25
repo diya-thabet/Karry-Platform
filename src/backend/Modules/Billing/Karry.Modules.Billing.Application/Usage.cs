@@ -115,7 +115,7 @@ public sealed partial class SnapshotUsage(IServiceScopeFactory scopes, TimeProvi
                     }
                     else
                     {
-                        store.Add(UsageSnapshot.Take(tenant, line.Metric, now, line.Usage, line.Limit));
+                        store.Add(UsageSnapshot.Take(tenant, now, new UsageCount(line.Metric, line.Usage, line.Limit)));
                     }
 
                     if (line.State != SoftLimit.Within)
