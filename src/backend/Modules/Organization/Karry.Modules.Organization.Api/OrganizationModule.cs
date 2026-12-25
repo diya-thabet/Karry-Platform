@@ -42,6 +42,13 @@ public sealed class OrganizationModule : IModule
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
+        MapSites(endpoints);
+        MapShiftPatterns(endpoints);
+        MapWorkingDays(endpoints);
+    }
+
+    private static void MapSites(IEndpointRouteBuilder endpoints)
+    {
         // The sites the caller may see (a site role: only its sites); archived ones on request.
         endpoints.MapGet("/sites", ListSitesAsync)
             .RequirePermission(OrganizationPermissions.SitesRead)
@@ -78,7 +85,10 @@ public sealed class OrganizationModule : IModule
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("RestoreSite");
+    }
 
+    private static void MapShiftPatterns(IEndpointRouteBuilder endpoints)
+    {
         // Shift patterns (US-P1-ORG-02 AC1): versions by the local date they start on; only future ones change.
         endpoints.MapGet("/sites/{siteId:guid}/shift-patterns", ListShiftPatternsAsync)
             .RequirePermission(OrganizationPermissions.SitesRead)
@@ -100,7 +110,11 @@ public sealed class OrganizationModule : IModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithName("RemoveShiftPattern");
+    }
 
+    /// <summary>The non-working days, and the shifts that follow from the rules.</summary>
+    private static void MapWorkingDays(IEndpointRouteBuilder endpoints)
+    {
         // Non-working days (US-P1-ORG-02 AC2): public holidays, closures; no shift starts on them. Listed by range
         // (by default the year from the site's today).
         endpoints.MapGet("/sites/{siteId:guid}/non-working-days", ListNonWorkingDaysAsync)
@@ -142,9 +156,9 @@ public sealed class OrganizationModule : IModule
     }
 
     private static async Task<Results<Ok<ShiftPatternResponse>, ProblemHttpResult>> SetShiftPatternAsync(
-        Guid siteId, DateOnly effectiveFrom, ShiftPatternInput request, [FromServices] ShiftOperations shifts, CancellationToken cancellationToken)
+        Guid siteId, DateOnly effectiveFrom, ShiftPatternInput request, [AsParameters] ShiftCall call)
     {
-        var result = await shifts.SetPatternAsync(new SiteId(siteId), effectiveFrom, request, cancellationToken).ConfigureAwait(false);
+        var result = await call.Shifts.SetPatternAsync(new SiteId(siteId), effectiveFrom, request, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(ShiftPatternResponse.From(result.Value)) : result.Error.ToProblem();
     }
 
@@ -163,9 +177,9 @@ public sealed class OrganizationModule : IModule
     }
 
     private static async Task<Results<Ok<NonWorkingDayResponse>, ProblemHttpResult>> SetNonWorkingDayAsync(
-        Guid siteId, DateOnly date, NonWorkingDayInput request, [FromServices] ShiftOperations shifts, CancellationToken cancellationToken)
+        Guid siteId, DateOnly date, NonWorkingDayInput request, [AsParameters] ShiftCall call)
     {
-        var result = await shifts.SetNonWorkingDayAsync(new SiteId(siteId), date, request, cancellationToken).ConfigureAwait(false);
+        var result = await call.Shifts.SetNonWorkingDayAsync(new SiteId(siteId), date, request, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(NonWorkingDayResponse.From(result.Value)) : result.Error.ToProblem();
     }
 
@@ -205,12 +219,11 @@ public sealed class OrganizationModule : IModule
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the form was filled from; a newer site is a 409 (H-C1).</summary>
     private static async Task<Results<Ok<SiteResponse>, ProblemHttpResult>> ChangeSiteAsync(
-        Guid siteId, SiteInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response, [FromServices] SiteOperations sites,
-        CancellationToken cancellationToken)
+        Guid siteId, SiteInput request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] SiteCall call)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         return expected.IsSuccess
-            ? Respond(await sites.ChangeAsync(new SiteId(siteId), request, cancellationToken, expected.Value).ConfigureAwait(false), response)
+            ? Respond(await call.Sites.ChangeAsync(new SiteId(siteId), request, call.CancellationToken, expected.Value).ConfigureAwait(false), call.Response)
             : expected.Error.ToProblem();
     }
 
@@ -233,6 +246,12 @@ public sealed class OrganizationModule : IModule
         return TypedResults.Ok(SiteResponse.From(result.Value));
     }
 }
+
+/// <summary>What the host gives a site handler: the operations, the response (its <c>ETag</c>), the request's cancellation.</summary>
+internal readonly record struct SiteCall([property: FromServices] SiteOperations Sites, HttpResponse Response, CancellationToken CancellationToken);
+
+/// <summary>What the host gives a shift handler: the operations and the request's cancellation.</summary>
+internal readonly record struct ShiftCall([property: FromServices] ShiftOperations Shifts, CancellationToken CancellationToken);
 
 public sealed record SiteListResponse(IReadOnlyList<SiteResponse> Items);
 

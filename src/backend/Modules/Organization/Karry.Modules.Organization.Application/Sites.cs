@@ -36,23 +36,25 @@ public static class OrganizationPermissions
 /// <summary>Site input as the API receives it; <c>Boundary</c> is a GeoJSON polygon's coordinates ([longitude, latitude]).</summary>
 public sealed record SiteInput(
     string? Code, string? Name, string? Type, AddressInput? Address, LocationInput? Location,
-    IReadOnlyList<IReadOnlyList<IReadOnlyList<double>>>? Boundary, string? TimeZone, string? Currency)
+    IReadOnlyList<IReadOnlyList<IReadOnlyList<double>>>? Boundary, string? TimeZone, string? Currency);
+
+internal static class SiteInputs
 {
-    public Result<SiteDetails> Validate() => SiteRules.Validate(new SiteFields
+    public static Result<SiteDetails> Validate(this SiteInput input) => SiteRules.Validate(new SiteFields
     {
-        Code = Code,
-        Name = Name,
-        Type = Type,
-        AddressLine = Address?.Line,
-        City = Address?.City,
-        Region = Address?.Region,
-        PostalCode = Address?.PostalCode,
-        Country = Address?.Country,
-        Latitude = Location?.Latitude ?? double.NaN,
-        Longitude = Location?.Longitude ?? double.NaN,
-        Boundary = Boundary,
-        TimeZone = TimeZone,
-        Currency = Currency,
+        Code = input.Code,
+        Name = input.Name,
+        Type = input.Type,
+        AddressLine = input.Address?.Line,
+        City = input.Address?.City,
+        Region = input.Address?.Region,
+        PostalCode = input.Address?.PostalCode,
+        Country = input.Address?.Country,
+        Latitude = input.Location?.Latitude ?? double.NaN,
+        Longitude = input.Location?.Longitude ?? double.NaN,
+        Boundary = input.Boundary,
+        TimeZone = input.TimeZone,
+        Currency = input.Currency,
     });
 }
 
