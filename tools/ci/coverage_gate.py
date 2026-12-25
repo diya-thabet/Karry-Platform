@@ -152,12 +152,20 @@ def main(argv: list[str]) -> int:
     total_fails = args.total_threshold is not None and total.percent < args.total_threshold
 
     publish(table(results, failing, total, args), args.summary)
+    problems = complaints(failing, total if total_fails else None, args)
+    for problem in problems:
+        print(f"Coverage gate FAILED: {problem}", file=sys.stderr)
+    return 1 if problems else 0
+
+
+def complaints(failing: list[AssemblyCoverage], short_total: AssemblyCoverage | None, args: argparse.Namespace) -> list[str]:
+    """What is wrong: the assemblies below their floor, and the total when it is below its own."""
+    found = []
     if failing:
-        names = ", ".join(f"{r.name} ({r.percent:.1f} %)" for r in failing)
-        print(f"Coverage gate FAILED: {names} below {args.threshold:g} %", file=sys.stderr)
-    if total_fails:
-        print(f"Coverage gate FAILED: all gated assemblies together {total.percent:.1f} % below {args.total_threshold:g} %", file=sys.stderr)
-    return 1 if failing or total_fails else 0
+        found.append(f"{', '.join(f'{r.name} ({r.percent:.1f} %)' for r in failing)} below {args.threshold:g} %")
+    if short_total:
+        found.append(f"{short_total.name} together {short_total.percent:.1f} % below {args.total_threshold:g} %")
+    return found
 
 
 def publish(text: str, summary: str | None) -> None:

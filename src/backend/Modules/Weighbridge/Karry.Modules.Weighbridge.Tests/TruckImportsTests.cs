@@ -43,7 +43,7 @@ public sealed class TruckImportsTests(WeighbridgeHost host) : IClassFixture<Weig
             ["123-tu-4567", null, null, null, null, null, null],                      // row 8: same plate as row 2
         ]), Ct);
 
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Should().BeEquivalentTo([
+        (await Imports.IssuesAsync(job, "error", Ct)).Should().BeEquivalentTo([
             (2, "A2", "imports.key_duplicate"),
             (8, "A8", "imports.key_duplicate"),
             (3, "B3", "weighbridge.truck_hauler_unknown"),
@@ -52,7 +52,7 @@ public sealed class TruckImportsTests(WeighbridgeHost host) : IClassFixture<Weig
             (6, "F6", "imports.number_invalid"),
             (7, "G7", "weighbridge.truck_axles_invalid"),
         ]);
-        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Imports.RequestCommitAsync(job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await CountAsync(tenant)).Should().Be(0, "nothing is half-imported");
 
         List<string?[]> good = [["123 TU 4567", "Transports Ben Salah", "14200", Yesterday, "weighed", "26000", "2+3"], ["124tu4568", null, null, null, null, null, "3"]];
@@ -107,7 +107,7 @@ public sealed class TruckImportsTests(WeighbridgeHost host) : IClassFixture<Weig
 
         var job = await Imports.ImportAsync(tenant, "trucks", Workbook([["300 TU 2000", null, null, null, null, null, "3"]]), Ct);
 
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Should().BeEquivalentTo([(2, "A2", "weighbridge.truck_archived")]);
+        (await Imports.IssuesAsync(job, "error", Ct)).Should().BeEquivalentTo([(2, "A2", "weighbridge.truck_archived")]);
     }
 
     private static byte[] Workbook(List<string?[]> rows)

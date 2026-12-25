@@ -30,9 +30,9 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
 
         var stopwatch = Stopwatch.StartNew();
         var job = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, broken), Ct);
-        var report = await Imports.JobAsync(tenant, job, Ct);
+        var report = await Imports.JobAsync(job, Ct);
         (report.GetProperty("status").GetString(), report.GetProperty("rows").GetInt32()).Should().Be(("validated", 1000));
-        var errors = await Imports.IssuesAsync(tenant, job, "error", Ct);
+        var errors = await Imports.IssuesAsync(job, "error", Ct);
         errors.Select(e => e.Row).Distinct().Should().HaveCount(20, "20 rows are wrong, each reported");
         errors.Should().Contain([
             (9, "A9", "assets.code_invalid"),
@@ -43,12 +43,12 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
             (259, "J259", "imports.date_invalid"),
             (309, "I309", "assets.year_invalid"),
         ]);
-        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Imports.RequestCommitAsync(job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await host.UsageAsync(tenant)).Should().Be(0, "nothing is committed while one error remains");
 
         var fixedJob = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows), Ct);
-        (await Imports.JobAsync(tenant, fixedJob, Ct)).GetProperty("errors").GetInt32().Should().Be(0);
-        (await Imports.RequestCommitAsync(tenant, fixedJob, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Imports.JobAsync(fixedJob, Ct)).GetProperty("errors").GetInt32().Should().Be(0);
+        (await Imports.RequestCommitAsync(fixedJob, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
         await host.RunImportsAsync();
         stopwatch.Stop();
 
@@ -57,9 +57,9 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     }
 
     /// <summary>The thousand machines, each ledgered, with their types' default meters (100 haul trucks have hours and km).</summary>
-    private async Task FleetShouldBeCommittedAsync(Guid tenant, Guid job)
+    private async Task FleetShouldBeCommittedAsync(Guid tenant, TenantImport job)
     {
-        var committed = await Imports.JobAsync(tenant, job, Ct);
+        var committed = await Imports.JobAsync(job, Ct);
         (committed.GetProperty("status").GetString(), committed.GetProperty("created").GetInt32()).Should().Be(("committed", 1000));
         (await host.UsageAsync(tenant)).Should().Be(1000);
         (await host.ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_registered.v1'")).Should().Be(1000);
@@ -74,10 +74,10 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         var headers = DemoFleetFile.Headers.ToArray();
 
         var job = await Imports.ImportAsync(tenant, "assets", Workbook(headers, File(withMistakes: true)), Ct);
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Select(i => (i.Row, i.Cell, i.Code))
+        (await Imports.IssuesAsync(job, "error", Ct)).Select(i => (i.Row, i.Cell, i.Code))
             .Should().Equal(DemoFleetFile.ExpectedIssues.Select(i => (i.Row, (string?)i.Cell, (string?)i.Code)), "every planted mistake, and nothing else");
-        (await Imports.IssuesAsync(tenant, job, "warning", Ct)).Should().BeEmpty();
-        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Imports.IssuesAsync(job, "warning", Ct)).Should().BeEmpty();
+        (await Imports.RequestCommitAsync(job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 
         var done = await Imports.ImportAndCommitAsync(tenant, "assets", Workbook(headers, File(withMistakes: false)), Ct);
         (done.GetProperty("created").GetInt32(), done.GetProperty("rows").GetInt32()).Should().Be((60, 60));
@@ -93,25 +93,25 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         await Imports.ImportAndCommitAsync(tenant, "assets", Workbook(AssetHeaders, rows), Ct);
 
         var again = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows), Ct);
-        (await Imports.PreviewAsync(tenant, again, Ct)).Should().AllSatisfy(r => r.Action.Should().Be("unchanged"));
-        await Imports.RequestCommitAsync(tenant, again, Ct);
+        (await Imports.PreviewAsync(again, Ct)).Should().AllSatisfy(r => r.Action.Should().Be("unchanged"));
+        await Imports.RequestCommitAsync(again, Ct);
         await host.RunImportsAsync();
-        var repeated = await Imports.JobAsync(tenant, again, Ct);
+        var repeated = await Imports.JobAsync(again, Ct);
         (repeated.GetProperty("created").GetInt32(), repeated.GetProperty("unchanged").GetInt32()).Should().Be((0, 5));
         (await host.UsageAsync(tenant)).Should().Be(5, "TC-P1-ORG-002: no duplicates");
 
         rows[1] = rows[1] with { Name = "Pelle renommée" };
         rows[2] = rows[2] with { Site = "car-nord" }; // PEL-0003 was on CAR-SUD; codes match without case
         var changed = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows), Ct);
-        (await Imports.PreviewAsync(tenant, changed, Ct)).Select(r => r.Action).Should().Equal("unchanged", "update", "update", "unchanged", "unchanged");
-        await Imports.RequestCommitAsync(tenant, changed, Ct);
+        (await Imports.PreviewAsync(changed, Ct)).Select(r => r.Action).Should().Equal("unchanged", "update", "update", "unchanged", "unchanged");
+        await Imports.RequestCommitAsync(changed, Ct);
         await host.RunImportsAsync();
 
-        (await Imports.JobAsync(tenant, changed, Ct)).GetProperty("updated").GetInt32().Should().Be(2);
+        (await Imports.JobAsync(changed, Ct)).GetProperty("updated").GetInt32().Should().Be(2);
 
         var twice = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, [Fleet(7), Fleet(8), Fleet(7) with { Code = "pel-0007" }]), Ct);
-        (await Imports.IssuesAsync(tenant, twice, "error", Ct)).Should().Equal((2, "A2", "imports.key_duplicate"), (4, "A4", "imports.key_duplicate"));
-        (await Imports.PreviewAsync(tenant, twice, Ct)).Should().Equal(("PEL-0008", "create"));
+        (await Imports.IssuesAsync(twice, "error", Ct)).Should().Equal((2, "A2", "imports.key_duplicate"), (4, "A4", "imports.key_duplicate"));
+        (await Imports.PreviewAsync(twice, Ct)).Should().Equal(("PEL-0008", "create"));
         (await host.ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_changed.v1'")).Should().Be(1);
         (await host.ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_moved.v1'")).Should().Be(1);
     }
@@ -123,15 +123,15 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         await host.SiteAsync(tenant, "CAR-SUD");
         var north = await host.SiteAsync(tenant, "CAR-NORD");
         var job = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, [.. Enumerable.Range(1, 4).Select(i => Fleet(i))]), Ct);
-        (await Imports.JobAsync(tenant, job, Ct)).GetProperty("errors").GetInt32().Should().Be(0);
-        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Imports.JobAsync(job, Ct)).GetProperty("errors").GetInt32().Should().Be(0);
+        (await Imports.RequestCommitAsync(job, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         (await host.AdminAsync(tenant, ApiCall.Post($"/api/v1/organization/sites/{north}/archive"))).IsSuccessStatusCode.Should().BeTrue();
         await host.RunImportsAsync();
 
-        var after = await Imports.JobAsync(tenant, job, Ct);
+        var after = await Imports.JobAsync(job, Ct);
         (after.GetProperty("status").GetString(), after.GetProperty("errors").GetInt32()).Should().Be(("validated", 2));
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Select(i => i.Code).Should().AllBe("assets.site_invalid");
+        (await Imports.IssuesAsync(job, "error", Ct)).Select(i => i.Code).Should().AllBe("assets.site_invalid");
         (await host.UsageAsync(tenant)).Should().Be(0, "the rows on the other site are not written either");
     }
 
@@ -151,11 +151,11 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
             ["PEL-0002", "litres", "10", null],
         ]);
         var job = await Imports.ImportAsync(tenant, "meters", file, Ct);
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Should().Equal(
+        (await Imports.IssuesAsync(job, "error", Ct)).Should().Equal(
             (4, "C4", "assets.reading_invalid"),
             (5, "A5", "assets.asset_not_found"),
             (6, "B6", "assets.meter_kind_invalid"));
-        (await Imports.PreviewAsync(tenant, job, Ct)).Should().Equal(("PEL-0001/hours", "update"), ("PEL-0001/km", "create"));
+        (await Imports.PreviewAsync(job, Ct)).Should().Equal(("PEL-0001/hours", "update"), ("PEL-0001/km", "create"));
 
         var clean = await Imports.ImportAndCommitAsync(tenant, "meters", Workbook(MeterHeaders, [["PEL-0001", "hours", "4250.5", yesterday], ["PEL-0001", "km", "120", null]]), Ct);
         (clean.GetProperty("created").GetInt32(), clean.GetProperty("updated").GetInt32()).Should().Be((1, 1));
@@ -163,8 +163,8 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
             .Should().Be(4250.5m);
 
         var backwards = await Imports.ImportAsync(tenant, "meters", Workbook(MeterHeaders, [["PEL-0001", "hours", "4250.5", null], ["PEL-0001", "km", "100", null]]), Ct);
-        (await Imports.PreviewAsync(tenant, backwards, Ct)).Should().Equal(("PEL-0001/hours", "unchanged"));
-        (await Imports.IssuesAsync(tenant, backwards, "error", Ct)).Should().Equal((3, "C3", "assets.reading_decreased"));
+        (await Imports.PreviewAsync(backwards, Ct)).Should().Equal(("PEL-0001/hours", "unchanged"));
+        (await Imports.IssuesAsync(backwards, "error", Ct)).Should().Equal((3, "C3", "assets.reading_decreased"));
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
 
         host.Limits.ByTenant[tenant] = 2; // the grace allows 3
         var job = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, [.. Enumerable.Range(1, 4).Select(i => Fleet(i) with { Site = "CAR-NORD" })]), Ct);
-        var issues = await Imports.IssuesAsync(tenant, job, "error", Ct);
+        var issues = await Imports.IssuesAsync(job, "error", Ct);
         issues.Should().Equal((0, null, "billing.limit_reached"));
     }
 

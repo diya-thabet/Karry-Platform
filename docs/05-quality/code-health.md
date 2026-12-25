@@ -109,6 +109,8 @@ limits or exclusions. A file that would get worse at 10 is listed below with the
 | 16, Materials with its tests | A material is made from a draft; its events, its rules and the density rules have files of their own; what is derived from a density version is outside it (`DensityVersions`), and a test pins the JSON the ledger stores; the suites share `MaterialsCalls` and `MaterialsWorkbook` |
 | 17, Imports with its tests | An uploaded file and what a validation counted are values of their own; the worker's run is split into the reasons to refuse a file and the work on it, in its own file with the retention job beside it; paging has one place (`ImportPaging`); the template writer has one method per part of the workbook; the suites share `ImportsCalls`, `ImportsReports` and `ImportsWorkbook` |
 | 18, shared leftovers | The workers' recurring jobs are a list (`ScheduledJobs`); a component type is made from a draft (`ComponentDraft`); the architecture rules, the masking suite and the middleware, tenant, masking and rate-limit unit tests are split by purpose |
+| 19, shared test helpers | The login page reader, the test tablet, the import driver and the sync host are split by purpose; a tablet command is made in one place (`TabletCommands`); an import run is one record (`TenantImport`) |
+| 20, tools | A dashboard graph is a `Panel`; the data generators take their plan as one record (output byte-identical for three seeds); the coverage gate, ZAP summary, sign-in branding and load script are split by step |
 
 Left from batch 1: `JsonCanonicalizer` and the ledger writer (with the signatures), the shared `Error` type (a code and a
 message are text by nature), and test files whose only finding is the share of plain values. `RequestLimitTests` has a race

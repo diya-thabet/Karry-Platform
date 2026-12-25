@@ -237,10 +237,9 @@ class _Run:
 ZONE = timezone.utc  # the pilot sites are on UTC+00:00; the offset is written out in every timestamp
 
 
-def generate(*, seed: int = 1, sites: int = 2, assets: int = 5, days: int = 7, start: date = date(2026, 11, 2),
-             anomaly_rate: float = 0.05, anomalies: tuple[str, ...] = ANOMALIES,
-             replacement_rate: float = 0.005) -> dict:
-    plan = Plan(seed, sites, assets, days, start, anomaly_rate, anomalies, replacement_rate)
+def generate(**options) -> dict:
+    """The data of a Plan, whose fields are the options."""
+    plan = Plan(**options)
     plan.check()
     return _Run(plan).result()
 

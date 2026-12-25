@@ -85,21 +85,23 @@ class Anomalies(unittest.TestCase):
             if previous_end[entry["assetId"]] is not None:  # after a missing end there is nothing to continue
                 continues = entry["start"]["reading"] == previous_end[entry["assetId"]]
                 self.assertEqual(not continues, "continuity_gap" in flags, entry["id"])
-            if entry["end"] is None:
-                self.assertEqual(flags, ["missing_end"])
-            else:
-                self.assertEqual(delta(entry) < 0, "negative_delta" in flags)
-                oversized = entry["unit"] == "h" and delta(entry) > gen.SHIFT_HOURS + Decimal("0.5")
-                self.assertEqual(oversized, "oversized_delta" in flags)
-                self.assertEqual(entry["end"]["photo"] in photos | {entry["start"]["photo"]}, "reused_photo" in flags)
-                previous_end[entry["assetId"]] = entry["end"]["reading"]
             skew = datetime.fromisoformat(entry["start"]["deviceTime"]) - datetime.fromisoformat(entry["start"]["at"])
             self.assertEqual(abs(skew) > gen.SKEW_LIMIT, "clock_skew" in flags)
-            photos.add(entry["start"]["photo"])
-            if entry["end"]:
-                photos.add(entry["end"]["photo"])
-            if entry["end"] is None:
-                previous_end[entry["assetId"]] = None  # the next start is compared with nothing recorded
+            self.check_end(entry, photos)
+            photos.update(entry[side]["photo"] for side in ("start", "end") if entry[side])
+            # After a missing end, the next start is compared with nothing recorded.
+            previous_end[entry["assetId"]] = entry["end"]["reading"] if entry["end"] else None
+
+    def check_end(self, entry: dict, photos: set[str]) -> None:
+        """The flags an end gets: missing, a wrong length, or a photo already used."""
+        flags = entry["expected_flags"]
+        if entry["end"] is None:
+            self.assertEqual(flags, ["missing_end"])
+            return
+        self.assertEqual(delta(entry) < 0, "negative_delta" in flags)
+        oversized = entry["unit"] == "h" and delta(entry) > gen.SHIFT_HOURS + Decimal("0.5")
+        self.assertEqual(oversized, "oversized_delta" in flags)
+        self.assertEqual(entry["end"]["photo"] in photos | {entry["start"]["photo"]}, "reused_photo" in flags)
 
     def test_unknown_kinds_and_bad_rates_are_refused(self) -> None:
         with self.assertRaises(ValueError):

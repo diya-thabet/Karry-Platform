@@ -43,7 +43,7 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
 
         var job = await imports.ImportAsync(tenant, "users", Workbook(broken), Ct);
 
-        (await imports.IssuesAsync(tenant, job, "error", Ct)).Should().BeEquivalentTo([
+        (await imports.IssuesAsync(job, "error", Ct)).Should().BeEquivalentTo([
             (2, "C2", "imports.key_duplicate"),
             (3, "F3", "identity.role_privileged"),
             (4, "C4", "identity.email_invalid"),
@@ -52,7 +52,7 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
             (7, "G7", "identity.site_invalid"),
             (8, "C8", "imports.key_duplicate"),
         ]);
-        (await imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await imports.RequestCommitAsync(job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 
         var phone = $"+2169{Random.Shared.Next(1000000, 9999999)}";
         var done = await imports.ImportAndCommitAsync(tenant, "users",
@@ -92,7 +92,7 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
         Row[] rows = [Field("Sami", "OP-1", Roles.Operator), Field("Ali", "OP-2", Roles.Mechanic)];
         await imports.ImportAndCommitAsync(tenant, "users", Workbook(rows), Ct);
 
-        var again = await imports.CommitAsync(tenant, await imports.ImportAsync(tenant, "users", Workbook(rows), Ct), Ct);
+        var again = await imports.CommitAsync(await imports.ImportAsync(tenant, "users", Workbook(rows), Ct), Ct);
         (again.GetProperty("created").GetInt32(), again.GetProperty("unchanged").GetInt32()).Should().Be((0, 2), "TC-P1-ORG-002 on the employee ID");
 
         var added = await imports.ImportAndCommitAsync(tenant, "users", Workbook(rows[0] with { Role = Roles.Weighmaster }), Ct);
@@ -103,7 +103,7 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
         var ali = await ScalarAsync<Guid>($"SELECT id FROM identity.users WHERE tenant_id = '{tenant}' AND employee_id = 'OP-2'");
         (await api.SendAsync(ApiCall.Post($"/api/v1/identity/users/{ali}/deactivate") with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var refused = await imports.ImportAsync(tenant, "users", Workbook(rows), Ct);
-        (await imports.IssuesAsync(tenant, refused, "error", Ct)).Should().ContainSingle().Which.Should().Be((3, "E3", "identity.user_deactivated"));
+        (await imports.IssuesAsync(refused, "error", Ct)).Should().ContainSingle().Which.Should().Be((3, "E3", "identity.user_deactivated"));
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class UserImportsTests(IdentityHost host) : IClassFixture<Identity
         var tooMany = await imports.ImportAsync(tenant, "users", Workbook(
             Office("A", $"a-{Guid.NewGuid():N}@iso.test", Roles.Commercial), Office("B", $"b-{Guid.NewGuid():N}@iso.test", Roles.Commercial),
             Office("C", $"c-{Guid.NewGuid():N}@iso.test", Roles.Commercial)), Ct);
-        (await imports.IssuesAsync(tenant, tooMany, "error", Ct)).Should().ContainSingle().Which.Should().Be((0, null, "billing.limit_reached"));
+        (await imports.IssuesAsync(tooMany, "error", Ct)).Should().ContainSingle().Which.Should().Be((0, null, "billing.limit_reached"));
 
         var fieldOnly = await imports.ImportAndCommitAsync(tenant, "users",
             Workbook([.. Enumerable.Range(1, 5).Select(i => Field($"Op{i}", $"OP-{i}", Roles.Operator))]), Ct);

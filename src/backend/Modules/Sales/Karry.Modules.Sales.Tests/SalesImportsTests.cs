@@ -45,7 +45,7 @@ public sealed class SalesImportsTests(SalesHost host) : IClassFixture<SalesHost>
 
         var job = await Imports.ImportAsync(tenant, "customers", Workbook(CustomerHeaders, broken), Ct);
 
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Should().BeEquivalentTo([
+        (await Imports.IssuesAsync(job, "error", Ct)).Should().BeEquivalentTo([
             (11, "D11", "imports.number_invalid"),
             (51, "E51", "sales.customer_basis_invalid"),
             (101, "I101", "sales.customer_contact_invalid"),
@@ -53,7 +53,7 @@ public sealed class SalesImportsTests(SalesHost host) : IClassFixture<SalesHost>
             (2, "A2", "imports.key_duplicate"),
             (201, "A201", "imports.key_duplicate"),
         ]);
-        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Imports.RequestCommitAsync(job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await CountAsync(tenant, "customers")).Should().Be(0, "nothing is half-imported");
 
         var done = await Imports.ImportAndCommitAsync(tenant, "customers", Workbook(CustomerHeaders, rows), Ct);
@@ -63,7 +63,7 @@ public sealed class SalesImportsTests(SalesHost host) : IClassFixture<SalesHost>
         second.GetProperty("allowedSiteIds").GetArrayLength().Should().Be(1);
         second.GetProperty("contacts")[0].GetProperty("email").GetString().Should().Be("achats2@client.example");
 
-        var again = await Imports.CommitAsync(tenant, await Imports.ImportAsync(tenant, "customers", Workbook(CustomerHeaders, rows), Ct), Ct);
+        var again = await Imports.CommitAsync(await Imports.ImportAsync(tenant, "customers", Workbook(CustomerHeaders, rows), Ct), Ct);
         (again.GetProperty("created").GetInt32(), again.GetProperty("unchanged").GetInt32()).Should().Be((0, 200));
         (await host.LedgerCountAsync(tenant, "sales.customer_created.v1")).Should().Be(200);
     }
@@ -102,7 +102,7 @@ public sealed class SalesImportsTests(SalesHost host) : IClassFixture<SalesHost>
             ["SAB", "Sable", "INCONNU", null],
             ["G-4/8", "Gravier 4/8", "MAT-816", "sac"],
         ]), Ct);
-        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Should().BeEquivalentTo([
+        (await Imports.IssuesAsync(job, "error", Ct)).Should().BeEquivalentTo([
             (3, "C3", "sales.product_material_not_sold"),
             (4, "C4", "sales.product_material_not_sold"),
             (5, "D5", "sales.product_sale_unit_invalid"),
@@ -117,7 +117,7 @@ public sealed class SalesImportsTests(SalesHost host) : IClassFixture<SalesHost>
 
         (await host.SendAsync(ApiCall.Post($"{Products}/{product.GetProperty("id").GetGuid()}/archive") with { Token = token })).IsSuccessStatusCode.Should().BeTrue();
         var archived = await Imports.ImportAsync(tenant, "products", Workbook(ProductHeaders, [["G-8/16", "Gravier lavé", "MAT-816", null]]), Ct);
-        (await Imports.IssuesAsync(tenant, archived, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "A2", "sales.product_archived"));
+        (await Imports.IssuesAsync(archived, "error", Ct)).Should().ContainSingle().Which.Should().Be((2, "A2", "sales.product_archived"));
     }
 
     private static byte[] Workbook(string[] headers, List<string?[]> rows)

@@ -31,23 +31,28 @@ def findings(results):
                 yield report.stem, alert
 
 
+def judged(risk, plugin, allowed):
+    """High always fails; medium fails unless it is accepted."""
+    listed = plugin in allowed
+    if risk == "3":
+        return "FAIL"
+    if risk == "2" and not listed:
+        return "FAIL"
+    return "accepted" if listed else "ok"
+
+
+def row_of(target, alert, allowed):
+    risk, plugin = alert["riskcode"], alert["pluginid"]
+    where = alert.get("instances", [{}])[0].get("uri", "")
+    return target, RISK.get(risk, risk), plugin, alert["alert"], alert.get("count", ""), where, judged(risk, plugin, allowed)
+
+
 def main(argv):
     results, accepted_path = argv
     allowed = accepted(accepted_path)
-    failures = 0
-    rows = []
-    for target, alert in findings(results):
-        risk = alert["riskcode"]
-        plugin = alert["pluginid"]
-        where = alert.get("instances", [{}])[0].get("uri", "")
-        verdict = "ok"
-        if risk == "3" or (risk == "2" and plugin not in allowed):
-            verdict = "FAIL"
-            failures += 1
-        elif plugin in allowed:
-            verdict = "accepted"
-        rows.append((target, RISK.get(risk, risk), plugin, alert["alert"], alert.get("count", ""), where, verdict))
+    rows = [row_of(target, alert, allowed) for target, alert in findings(results)]
     rows.sort(key=lambda r: (r[6] != "FAIL", r[1] not in ("High", "Medium"), r[0], r[2]))
+    failures = sum(1 for row in rows if row[6] == "FAIL")
     print("| Target | Risk | Rule | Finding | Count | Example | Verdict |")
     print("|---|---|---|---|---|---|---|")
     for row in rows:

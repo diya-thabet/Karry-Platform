@@ -128,7 +128,7 @@ public sealed class DeviceApiTests(IdentityHost host) : IClassFixture<IdentityHo
         var company = await CompanyAsync();
         var code = await CodeAsync(company);
         using var tablet = new TestTablet(host.Client, host.Clock.GetUtcNow);
-        using var thief = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var thief = new TabletSigningKey();
 
         await TenantMembers.ExpectProblemAsync(await tablet.EnrollAsync(company.Slug, code, proofKey: thief), HttpStatusCode.BadRequest, "devices.key_invalid");
         (await tablet.EnrollAsync(company.Slug, code)).StatusCode.Should().Be(HttpStatusCode.Created);

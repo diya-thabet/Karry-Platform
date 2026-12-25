@@ -129,5 +129,5 @@ internal static class FuelPayloads
         _ => [],
     };
 
-    internal static JsonObject Command(TestTablet tablet, long sequence, string type, JsonObject payload) => tablet.Command(sequence, payload, type: type);
+    internal static JsonObject Command(TestTablet tablet, long sequence, string type, JsonObject payload) => tablet.CommandOf(type, sequence, payload);
 }

@@ -78,17 +78,21 @@ def intervals_of(data: dict) -> list[dict]:
         if dispense.get("asset_id"):
             by_asset.setdefault(dispense["asset_id"], []).append(dispense)
 
-    intervals: list[dict] = []
-    for asset_id, refuels in by_asset.items():
-        for previous, current in zip(refuels, refuels[1:]):
-            usage = Decimal(current["meter"]) - Decimal(previous["meter"])
-            interval = {"asset_id": asset_id, "type": asset_type[asset_id], "dispense_id": current["id"], "at": current["at"],
-                        "litres": Decimal(current["litres"]), "usage": usage}
-            if usage > 0:
-                interval["rate"] = interval["litres"] / usage
-            intervals.append(interval)
+    intervals = [interval_between(previous, current, asset_type)
+                 for refuels in by_asset.values() for previous, current in zip(refuels, refuels[1:])]
     intervals.sort(key=lambda item: item["at"])
     return intervals
+
+
+def interval_between(previous: dict, current: dict, asset_type: dict[str, str]) -> dict:
+    """What a machine used between two refuels; no rate when its meter did not move."""
+    asset_id = current["asset_id"]
+    usage = Decimal(current["meter"]) - Decimal(previous["meter"])
+    interval = {"asset_id": asset_id, "type": asset_type[asset_id], "dispense_id": current["id"], "at": current["at"],
+                "litres": Decimal(current["litres"]), "usage": usage}
+    if usage > 0:
+        interval["rate"] = interval["litres"] / usage
+    return interval
 
 
 def baseline_sample(interval: dict, earlier: list[dict]) -> tuple[list[Decimal], str]:

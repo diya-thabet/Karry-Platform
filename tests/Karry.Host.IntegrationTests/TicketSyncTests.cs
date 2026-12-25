@@ -120,7 +120,7 @@ public sealed class TicketSyncTests(SyncHost host) : IClassFixture<SyncHost>
             ["context"] = new JsonObject { ["deviceTime"] = "2026-12-02T10:02:11.250+00:00", ["appVersion"] = "1.4.0" },
         };
         var payload = new JsonObject { ["record"] = record, ["envelope"] = envelope, ["deviceSignature"] = desk.SignEnvelope(envelope) };
-        return desk.Command(1, payload, type: "weighbridge.ticket.issue.v1");
+        return desk.CommandOf("weighbridge.ticket.issue.v1", 1, payload);
     }
 
     private HttpRequestMessage Print(Company company, string ticketId)

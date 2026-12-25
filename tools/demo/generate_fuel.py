@@ -279,14 +279,15 @@ class _FuelSite:
         return (ordered * Decimal("0.985")).quantize(CENT)  # 1.5 % short at the dip
 
 
-def generate(*, seed: int = 1, sites: int = 1, machines: int = 8, days: int = 30, start: date = date(2026, 11, 2)) -> dict:
-    plan = FuelPlan(seed, sites, machines, days, start)
-    if machines < 4:
+def generate(**options) -> dict:
+    """The data of a FuelPlan, whose fields are the options."""
+    plan = FuelPlan(**options)
+    if plan.machines < 4:
         raise ValueError("machines are at least 4: the seeded anomalies use the first four")
-    g = Generator(seed)
-    data: dict = {"seed": seed, "start": start.isoformat(), "days": days, "sites": [], "storages": [], "assets": [],
+    g = Generator(plan.seed)
+    data: dict = {"seed": plan.seed, "start": plan.start.isoformat(), "days": plan.days, "sites": [], "storages": [], "assets": [],
                   "deliveries": [], "dispenses": [], "dips": [], "seeded": []}
-    for site_index in range(sites):
+    for site_index in range(plan.sites):
         _FuelSite(g, data, plan, site_index).month()
 
     data["golden"] = {**fuel_oracle.consumption(data), **fuel_oracle.reconciliation(data)}
