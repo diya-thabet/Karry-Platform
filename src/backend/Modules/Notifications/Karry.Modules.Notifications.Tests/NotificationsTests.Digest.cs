@@ -24,7 +24,7 @@ public sealed partial class NotificationsTests
     [Trait("TestCase", "TC-P2-NOT-003")]
     public async Task At_seven_site_time_each_manager_gets_one_digest_of_the_sites_counts_and_their_notices()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (conakry, tokyo) = (Site("CKY", "Africa/Conakry"), Site("TYO", "Asia/Tokyo"));
         host.Organization.OfCompany[tenant] = [conakry, tokyo];
         host.Organization.Counts[conakry.Id] = new ReviewCounts(3, 1, 2);
@@ -66,7 +66,7 @@ public sealed partial class NotificationsTests
     [Trait("TestCase", "TC-P2-NOT-003")]
     public async Task A_person_who_turned_the_digest_off_and_a_quiet_site_get_nothing_and_a_notice_alone_is_enough()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (busy, quiet) = (Site("BSY", "Europe/Paris"), Site("QUI", "Europe/Paris"));
         host.Organization.OfCompany[tenant] = [busy, quiet];
         host.Organization.Counts[busy.Id] = new ReviewCounts(4, 0, 0);
@@ -112,7 +112,7 @@ public sealed partial class NotificationsTests
     private async Task NoticeAtAsync(Guid tenant, string type, Guid site, DateTimeOffset at)
     {
         var notice = new Notice(Guid.CreateVersion7(), type, new Dictionary<string, string>(), "/assets/integrity", site);
-        await PublishAsync(tenant, notice);
+        await host.PublishAsync(tenant, notice);
         await using var admin = new NpgsqlConnection(host.Database.Admin);
         await admin.OpenAsync(Ct);
         await using var move = new NpgsqlCommand("UPDATE notifications.notifications SET created_at = @at WHERE source_event_id = @source", admin);

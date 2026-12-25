@@ -25,7 +25,7 @@ public sealed partial class NotificationsTests
     [Trait("Story", "US-P2-OFF-04")]
     public async Task A_person_subscribes_while_push_is_on_and_each_notice_alerts_their_browser_once_until_it_is_sent()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (site, manager) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("site-manager", site)] = [manager];
         host.People.UserOf[$"mgr-{tenant}"] = manager;
@@ -53,15 +53,15 @@ public sealed partial class NotificationsTests
                 .Should().Be((HttpStatusCode.BadRequest, HttpStatusCode.Forbidden, HttpStatusCode.NoContent, HttpStatusCode.NoContent));
         }
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
         (await PingsAsync(tenant)).Should().ContainSingle("one push waits per subscription, however many notices come");
 
         (await host.Services.GetRequiredService<DeliverPushes>().RunAtAsync(DateTimeOffset.UtcNow, Ct)).Failed.Should().Be(0);
         host.Push.Pinged.Count(e => e == endpoint).Should().Be(1);
         (await PingsAsync(tenant)).Single().Status.Should().Be(DeliveryStatus.Sent);
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.MissingEnd, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.MissingEnd, new Dictionary<string, string>(), "/assets/integrity", site));
         (await PingsAsync(tenant)).Should().HaveCount(1, "a notice without the push channel (a digest kind) is not pushed");
 
         using (var removed = await SendJsonAsync(HttpMethod.Post, token, "/api/v1/notifications/push/subscription/remove", new { endpoint }))
@@ -69,7 +69,7 @@ public sealed partial class NotificationsTests
             removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
         }
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
         (await PingsAsync(tenant)).Should().HaveCount(1, "an unsubscribed browser is not alerted");
     }
 
@@ -77,7 +77,7 @@ public sealed partial class NotificationsTests
     [Trait("Story", "US-P2-OFF-04")]
     public async Task A_rejection_alerts_the_sites_tablets_unless_its_operator_turned_push_off_and_a_gone_tablet_is_forgotten()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (site, elsewhere, driver) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.UserOf[$"drv-{tenant}"] = driver;
         host.Push.OnFor[tenant] = true;
@@ -88,7 +88,7 @@ public sealed partial class NotificationsTests
         await DeviceSubscribesAsync(tenant, new DeviceCaller(Guid.CreateVersion7(), elsewhere, Revoked: false), far);
         host.Push.Answer(other, PushOutcome.Gone);
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.ReviewRejected, new Dictionary<string, string>(), "/history", site) { Person = driver });
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.ReviewRejected, new Dictionary<string, string>(), "/history", site) { Person = driver });
         await host.Services.GetRequiredService<DeliverPushes>().RunAtAsync(DateTimeOffset.UtcNow, Ct);
 
         host.Push.Pinged.Should().Contain(tablet).And.NotContain(far, "another site's tablet holds nothing of this site");
@@ -103,7 +103,7 @@ public sealed partial class NotificationsTests
         }
 
         var before = (await PingsAsync(tenant)).Count;
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.ReviewRejected, new Dictionary<string, string>(), "/history", site) { Person = driver });
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.ReviewRejected, new Dictionary<string, string>(), "/history", site) { Person = driver });
         (await PingsAsync(tenant)).Should().HaveCount(before, "the operator turned push off for rejections");
 
         await using (var scope = Scope(tenant))
@@ -115,7 +115,7 @@ public sealed partial class NotificationsTests
     [Fact]
     public async Task A_failed_push_is_tried_again_after_a_minute_and_given_up_after_four_attempts()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (site, manager) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("maintenance-planner", site)] = [manager];
         host.People.UserOf[$"pl-{tenant}"] = manager;
@@ -131,7 +131,7 @@ public sealed partial class NotificationsTests
             host.Push.Answer(endpoint, PushOutcome.Failed);
         }
 
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site));
         var at = DateTimeOffset.UtcNow;
         await host.Services.GetRequiredService<DeliverPushes>().RunAtAsync(at, Ct);
         var first = (await PingsAsync(tenant)).Single();

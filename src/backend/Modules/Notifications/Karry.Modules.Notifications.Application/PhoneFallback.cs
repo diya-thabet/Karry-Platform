@@ -22,7 +22,7 @@ public sealed class PhoneFallback(INotificationStore store, NoticeDelivery notic
         var key = $"{Kind}:{delivery.Key}";
         if (!await store.EmailQueuedAsync(key, cancellationToken).ConfigureAwait(false))
         {
-            store.Add(EmailDelivery.Queue(clock, delivery.TenantId, delivery.RecipientId, Kind, key, "Karry · alerte / alert", delivery.Text));
+            store.Add(EmailDelivery.Queue(clock, delivery.TenantId, new EmailDraft(delivery.RecipientId, Kind, key, "Karry · alerte / alert", delivery.Text)));
         }
 
         if (delivery.LastError != "no_number")

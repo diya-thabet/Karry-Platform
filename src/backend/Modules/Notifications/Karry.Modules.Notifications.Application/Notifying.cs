@@ -68,12 +68,7 @@ public interface INotificationStore
 }
 
 /// <summary>What carries a notice beyond the notification centre: the push services and, for some, an e-mail.</summary>
-public sealed record NoticeSenders(PushFanOut Push, NoticeMail Mail, PhoneAlerts Phone, ITenantDirectory Tenants)
-{
-    /// <summary>False for a demo company: its notifications stay in the app, and no push, phone message or e-mail leaves for it (ADR-0054).</summary>
-    public async Task<bool> MayMessageAsync(TenantId tenant, CancellationToken cancellationToken) =>
-        await Tenants.FindAsync(tenant, cancellationToken).ConfigureAwait(false) is not { Demo: true };
-}
+public sealed record NoticeSenders(PushFanOut Push, NoticeMail Mail, PhoneAlerts Phone, ITenantDirectory Tenants);
 
 /// <summary>
 /// Who receives a notice and what they get (ADR-0039 §1, §2): the rule of its type gives the audience, resolved now
@@ -101,14 +96,15 @@ public sealed class NoticeDelivery(INotificationStore store, INoticeAudiences au
 
         // Only what every reader may see is kept (ADR-0039 §6, TC-P2-NOT-004), whatever the producer sent.
         var parameters = NoticeRules.Mask(rule, notice.Parameters);
+        var content = new NoticeContent(notice.SourceEventId, notice.Type, parameters, notice.Link, notice.SiteId);
         foreach (var recipient in reached)
         {
-            store.Add(Notification.For(clock, tenant, recipient, notice.Type, parameters, notice.Link, notice.SiteId, notice.SourceEventId));
+            store.Add(Notification.For(clock, tenant, recipient, content));
         }
 
         // Web Push (ADR-0039 §5), in the same transaction: only for the people reached now, so a redelivered event alerts nobody twice.
         var alert = new PushAlert(tenant, rule, notice);
-        var outgoing = await senders.MayMessageAsync(tenant, cancellationToken).ConfigureAwait(false);
+        var outgoing = await MayMessageAsync(tenant, cancellationToken).ConfigureAwait(false);
         if (outgoing)
         {
             await senders.Push.QueueAsync(alert, reached, cancellationToken).ConfigureAwait(false);
@@ -123,6 +119,10 @@ public sealed class NoticeDelivery(INotificationStore store, INoticeAudiences au
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
         return reached.Count;
     }
+
+    /// <summary>False for a demo company: its notifications stay in the app, and no push, phone message or e-mail leaves for it (ADR-0054).</summary>
+    private async Task<bool> MayMessageAsync(TenantId tenant, CancellationToken cancellationToken) =>
+        await senders.Tenants.FindAsync(tenant, cancellationToken).ConfigureAwait(false) is not { Demo: true };
 
     /// <summary>The rule of a type, or null when nobody hears of it: a company may switch a default rule off (ADR-0039 §2).</summary>
     private async Task<AudienceRule?> RuleInForceAsync(string type, CancellationToken cancellationToken)

@@ -44,10 +44,10 @@ public sealed partial class NotificationsTests
 
     private async Task<(string Reference, Guid Tenant)> SentMessageAsync(string number)
     {
-        var (tenant, site, manager) = (await ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
+        var (tenant, site, manager) = (await host.ProvisionAsync(), Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.Holders[("site-manager", site)] = [manager];
         host.People.Numbers[manager] = number;
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.TankVariance, new Dictionary<string, string>(), "/assets/integrity", site));
         await host.Services.GetRequiredService<DeliverPhoneMessages>().RunAtAsync(DateTimeOffset.UtcNow.AddMinutes(1), Ct);
         return (host.Phones.Received.Single(m => m.Number == number).Reference, tenant);
     }

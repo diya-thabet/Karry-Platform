@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Identity.Contracts;
 using Karry.Modules.Notifications.Domain;
@@ -56,9 +54,9 @@ public sealed class DailyDigests(
             return 0;
         }
 
-        var portal = addresses.PortalFor(summary.Slug);
         var switchedOff = (await store.RuleSettingsAsync(cancellationToken).ConfigureAwait(false))
             .Where(s => !s.Enabled).Select(s => s.Type).ToHashSet(StringComparer.Ordinal);
+        var round = new Round(company, now, addresses.PortalFor(summary.Slug), switchedOff);
         var queued = 0;
         foreach (var site in (await sites.ListAsync(cancellationToken).ConfigureAwait(false)).Where(s => !s.Archived))
         {
@@ -67,7 +65,7 @@ public sealed class DailyDigests(
                 continue;
             }
 
-            queued += await QueueSiteAsync(company, site, window, now, portal, switchedOff, cancellationToken).ConfigureAwait(false);
+            queued += await QueueSiteAsync(round, await ReadAsync(round, site, window, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
         }
 
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);
@@ -93,109 +91,56 @@ public sealed class DailyDigests(
         return new DigestWindow(local.Date.ToDateOnly(), from, to);
     }
 
-    private async Task<int> QueueSiteAsync(
-        TenantId company, SiteSummary site, DigestWindow window, DateTimeOffset now, Uri portal, HashSet<string> switchedOff, CancellationToken cancellationToken)
+    /// <summary>One run of the digests: the company, when, its portal, and the notice types it switched off.</summary>
+    private sealed record Round(TenantId Company, DateTimeOffset Now, Uri Portal, HashSet<string> SwitchedOff);
+
+    /// <summary>What a site's digest of the day can say: its notices, its managers, and its review counts (null: none, or nothing to count).</summary>
+    private sealed record SiteDay(SiteSummary Site, DateOnly Day, IReadOnlyList<Notification> Notices, HashSet<Guid> Managers, ReviewCounts? Counts);
+
+    private async Task<SiteDay> ReadAsync(Round round, SiteSummary site, DigestWindow window, CancellationToken cancellationToken)
     {
-        var types = DigestTypes.Where(type => !switchedOff.Contains(type)).ToList();
+        var types = DigestTypes.Where(type => !round.SwitchedOff.Contains(type)).ToList();
         var notices = types.Count == 0 ? [] : await store.SiteNoticesAsync(site.Id, types, window.From, window.To, cancellationToken).ConfigureAwait(false);
         var managers = (await audiences.HoldersAsync([ManagerRole], site.Id, cancellationToken).ConfigureAwait(false)).ToHashSet();
-        var counts = switchedOff.Contains(CountsType) ? null : await reviews.OfSiteAsync(site.Id, window.From, now, cancellationToken).ConfigureAwait(false);
+        var counts = round.SwitchedOff.Contains(CountsType) ? null : await reviews.OfSiteAsync(site.Id, window.From, round.Now, cancellationToken).ConfigureAwait(false);
+        return new SiteDay(site, window.Day, notices, managers, counts is { } c && c.Pending + c.Overdue + c.Corrected > 0 ? counts : null);
+    }
 
+    /// <summary>Queues the site's digest for each of its people who has something to read and was not sent it yet.</summary>
+    private async Task<int> QueueSiteAsync(Round round, SiteDay day, CancellationToken cancellationToken)
+    {
         var queued = 0;
-        foreach (var person in managers.Concat(notices.Select(n => n.RecipientId)).Distinct())
+        foreach (var person in day.Managers.Concat(day.Notices.Select(n => n.RecipientId)).Distinct())
         {
-            var key = $"{Kind}:{person:N}:{site.Id:N}:{window.Day:yyyy-MM-dd}";
+            var key = $"{Kind}:{person:N}:{day.Site.Id:N}:{day.Day:yyyy-MM-dd}";
             if (await store.EmailQueuedAsync(key, cancellationToken).ConfigureAwait(false))
             {
                 continue;
             }
 
-            var off = (await store.PreferencesOfAsync(person, cancellationToken).ConfigureAwait(false))
-                .Where(p => p.Channel == NoticeChannels.Digest && !p.Enabled).Select(p => p.Type).ToHashSet(StringComparer.Ordinal);
-            var mine = notices.Where(n => n.RecipientId == person && !off.Contains(n.Type))
-                .GroupBy(n => n.Type).Select(g => (Type: g.Key, Count: g.Count())).OrderBy(g => g.Type, StringComparer.Ordinal).ToList();
-            var theirCounts = managers.Contains(person) && !off.Contains(CountsType) && counts is { } c && c.Pending + c.Overdue + c.Corrected > 0 ? counts : null;
-            if (mine.Count == 0 && theirCounts is null)
+            if (await DigestOfAsync(day, person, cancellationToken).ConfigureAwait(false) is not { } digest)
             {
                 continue;
             }
 
-            store.Add(EmailDelivery.Queue(clock, company, person, Kind, key, Subject(site, window.Day), Text(site, window.Day, theirCounts, mine, portal)));
+            var email = new EmailDraft(person, Kind, key, DigestText.Subject(digest), DigestText.Of(digest, round.Portal));
+            store.Add(EmailDelivery.Queue(clock, round.Company, email));
             queued++;
         }
 
         return queued;
     }
 
-    internal static string Subject(SiteSummary site, DateOnly day) =>
-        $"Karry · {site.Code} · {day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
-
-    /// <summary>The digest's text: counts and links, in French then English.</summary>
-    public static string Text(SiteSummary site, DateOnly day, ReviewCounts? counts, IReadOnlyList<(string Type, int Count)> notices, Uri portal)
+    /// <summary>What the person's digest says after their own choices, or null when there is nothing to say.</summary>
+    private async Task<SiteDigest?> DigestOfAsync(SiteDay day, Guid person, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(site);
-        ArgumentNullException.ThrowIfNull(notices);
-        var date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var review = new Uri(portal, "/review");
-        var centre = new Uri(portal, "/notifications");
-        var text = new StringBuilder();
-        Section(text, $"Résumé du {date} pour {site.Code} · {site.Name}", counts,
-            ("Saisies à contrôler", "Dont en retard", "Corrigées depuis hier 07:00"), notices, French, review, centre, "Ouvrir le contrôle", "Toutes vos notifications");
-        text.AppendLine().AppendLine("---").AppendLine();
-        Section(text, $"Digest of {date} for {site.Code} · {site.Name}", counts,
-            ("Entries to review", "Of which overdue", "Corrected since yesterday 07:00"), notices, English, review, centre, "Open the review queue", "All your notifications");
-        return text.ToString().TrimEnd();
+        var off = (await store.PreferencesOfAsync(person, cancellationToken).ConfigureAwait(false))
+            .Where(p => p.Channel == NoticeChannels.Digest && !p.Enabled).Select(p => p.Type).ToHashSet(StringComparer.Ordinal);
+        var mine = day.Notices.Where(n => n.RecipientId == person && !off.Contains(n.Type))
+            .GroupBy(n => n.Type).Select(g => (Type: g.Key, Count: g.Count())).OrderBy(g => g.Type, StringComparer.Ordinal).ToList();
+        var counts = day.Managers.Contains(person) && !off.Contains(CountsType) ? day.Counts : null;
+        return mine.Count == 0 && counts is null ? null : new SiteDigest(day.Site, day.Day, counts, mine);
     }
-
-    private static void Section(
-        StringBuilder text, string title, ReviewCounts? counts, (string Pending, string Overdue, string Corrected) labels,
-        IReadOnlyList<(string Type, int Count)> notices, IReadOnlyDictionary<string, string> names, Uri review, Uri centre, string openReview, string openCentre)
-    {
-        text.AppendLine(title).AppendLine();
-        if (counts is not null)
-        {
-            text.AppendLine(CultureInfo.InvariantCulture, $"- {labels.Pending} : {counts.Pending}");
-            text.AppendLine(CultureInfo.InvariantCulture, $"- {labels.Overdue} : {counts.Overdue}");
-            text.AppendLine(CultureInfo.InvariantCulture, $"- {labels.Corrected} : {counts.Corrected}");
-            text.AppendLine(CultureInfo.InvariantCulture, $"{openReview} : {review}").AppendLine();
-        }
-
-        if (notices.Count > 0)
-        {
-            foreach (var (type, count) in notices)
-            {
-                text.AppendLine(CultureInfo.InvariantCulture, $"- {names.GetValueOrDefault(type, type)} : {count}");
-            }
-
-            text.AppendLine(CultureInfo.InvariantCulture, $"{openCentre} : {centre}");
-        }
-    }
-
-    private static readonly Dictionary<string, string> French = new(StringComparer.Ordinal)
-    {
-        ["review.escalated"] = "Contrôles en retard qui vous sont remontés",
-        ["integrity.fraud_suspected"] = "Soupçons de fraude",
-        ["integrity.missing_end"] = "Fins de poste manquantes",
-        ["fuel.tank_variance"] = "Écarts de stock de carburant",
-        ["maintenance.part_to_order"] = "Pièces à commander",
-        ["maintenance.order_overdue"] = "Commandes de pièces en retard",
-        ["maintenance.work_to_verify"] = "Travaux à vérifier",
-        ["maintenance.service_due"] = "Entretiens à approuver",
-        ["maintenance.breakdown_reported"] = "Pannes signalées",
-    };
-
-    private static readonly Dictionary<string, string> English = new(StringComparer.Ordinal)
-    {
-        ["review.escalated"] = "Overdue reviews escalated to you",
-        ["integrity.fraud_suspected"] = "Fraud suspicions",
-        ["integrity.missing_end"] = "Missing shift ends",
-        ["fuel.tank_variance"] = "Fuel stock variances",
-        ["maintenance.part_to_order"] = "Parts to order",
-        ["maintenance.order_overdue"] = "Overdue part orders",
-        ["maintenance.work_to_verify"] = "Work to verify",
-        ["maintenance.service_due"] = "Services to approve",
-        ["maintenance.breakdown_reported"] = "Breakdowns reported",
-    };
 }
 
 /// <summary>A site's digest day and the period it covers (yesterday 07:00 to today 07:00, local).</summary>

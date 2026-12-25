@@ -11,7 +11,7 @@ public sealed partial class NotificationsTests
     [Fact]
     public async Task Notices_e_mails_and_pushes_older_than_ninety_days_are_deleted_and_younger_ones_kept()
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         var (me, site) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         host.People.UserOf[$"me-{tenant}"] = me;
         host.People.Holders[("site-manager", site)] = [me];
@@ -23,9 +23,9 @@ public sealed partial class NotificationsTests
         }
 
         var old = new Notice(Guid.CreateVersion7(), NoticeTypes.AssetUnsafe, new Dictionary<string, string>(), "/assets/holds", site);
-        await PublishAsync(tenant, old);
+        await host.PublishAsync(tenant, old);
         await QueueAsync(tenant, me);
-        await PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.MissingEnd, new Dictionary<string, string>(), "/assets/integrity", site));
+        await host.PublishAsync(tenant, new Notice(Guid.CreateVersion7(), NoticeTypes.MissingEnd, new Dictionary<string, string>(), "/assets/integrity", site));
         await AgeAsync(tenant, "notifications", $"source_event_id = '{old.SourceEventId}'");
         await AgeAsync(tenant, "email_deliveries", "true");
         await AgeAsync(tenant, "push_pings", "true");

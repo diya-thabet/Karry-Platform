@@ -122,7 +122,7 @@ public sealed partial class VapidPushSender : IPushSender, IDisposable
 
         var point = Base64Url.DecodeFromChars(settings.PublicKey);
         var scalar = Base64Url.DecodeFromChars(settings.PrivateKey);
-        if (point is not [0x04, ..] || point.Length != 65 || scalar.Length != 32)
+        if ((point.Length, scalar.Length) != (65, 32) || point[0] != 0x04)
         {
             throw new InvalidOperationException("Notifications:WebPush keys must be a P-256 public point (65 bytes) and private scalar (32 bytes), base64url.");
         }
