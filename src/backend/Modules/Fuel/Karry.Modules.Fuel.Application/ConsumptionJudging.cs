@@ -34,8 +34,8 @@ public sealed class ConsumptionJudging(ConsumptionReading reading, IMeterDirecto
                 ? [await FindingAsync(new Anomaly(machine, judged, filledFrom[judged.Interval.Current.Id], filledFrom[judged.Interval.Previous.Id]), cancellationToken).ConfigureAwait(false)]
                 : [];
             await integrity.SyncAsync(
-                transaction.Connection, transaction.Transaction, new FlagSubject(Subject, judged.Interval.Current.Id), IntegrityRules.FuelConsumption,
-                machine.SiteAt(judged.Interval.Current.At) ?? arriving.SiteId, findings, cancellationToken).ConfigureAwait(false);
+                transaction.Connection, transaction.Transaction,
+                new RuleFindings(new FlagSubject(Subject, judged.Interval.Current.Id), IntegrityRules.FuelConsumption, machine.SiteAt(judged.Interval.Current.At) ?? arriving.SiteId, findings), cancellationToken).ConfigureAwait(false);
         }
     }
 

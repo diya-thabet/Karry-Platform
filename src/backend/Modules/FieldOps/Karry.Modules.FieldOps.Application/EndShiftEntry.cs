@@ -174,9 +174,13 @@ public sealed class EndShiftEntry(
         await IntegrityFindings.SyncSignerAsync(signers, target, part, cancellationToken).ConfigureAwait(false);
         var subject = new FlagSubject(IntegrityFindings.ShiftEntry, rootId);
         var tolerance = (await integrity.SettingsAsync(IntegrityRules.Delta, cancellationToken).ConfigureAwait(false)).Thresholds["toleranceHours"];
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, subject, IntegrityRules.Delta, siteId, IntegrityFindings.Delta(ended, tolerance), cancellationToken)
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(subject, IntegrityRules.Delta, siteId, IntegrityFindings.Delta(ended, tolerance)), cancellationToken)
             .ConfigureAwait(false);
-        await integrity.SyncAsync(transaction.Connection, transaction.Transaction, subject, IntegrityRules.MissingEnd, siteId, [], cancellationToken).ConfigureAwait(false);
+        await integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(subject, IntegrityRules.MissingEnd, siteId, []), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

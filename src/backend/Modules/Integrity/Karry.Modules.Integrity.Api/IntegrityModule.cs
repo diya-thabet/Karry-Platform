@@ -99,23 +99,21 @@ public sealed class IntegrityModule : IModule
     /// be switched off. <c>If-Match</c>: the rule's <c>version</c> the form was filled from (<c>"0"</c>: the defaults); a
     /// newer one is a 409 (H-C1).
     /// </summary>
-    private static async Task<Results<Ok<RuleResponse>, ProblemHttpResult>> SetRuleAsync(
-        string rule, RuleSettingsInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] RuleSettingOperations rules, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<RuleResponse>, ProblemHttpResult>> SetRuleAsync([AsParameters] RuleCall call, RuleSettingsInput request)
     {
-        var expected = RecordVersionHttp.Expected(ifMatch);
+        var expected = RecordVersionHttp.Expected(call.IfMatch);
         if (!expected.IsSuccess)
         {
             return expected.Error.ToProblem();
         }
 
-        var result = await rules.SetAsync(rule, request, expected.Value, cancellationToken).ConfigureAwait(false);
+        var result = await call.Rules.SetAsync(call.Rule, request, expected.Value, call.CancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
-        response.SetETag(result.Value.Version);
+        call.Response.SetETag(result.Value.Version);
         return TypedResults.Ok(RuleResponse.From(result.Value));
     }
 
@@ -124,45 +122,28 @@ public sealed class IntegrityModule : IModule
     /// approves it. <c>unexplained</c> raises RULE-FO-11 at once; <c>data_entry_error</c> is refused: the entry is
     /// corrected instead. Recent sign-in; <c>If-Match</c>: the flag's <c>version</c>.
     /// </summary>
-    private static async Task<Results<Ok<IntegrityFlagResponse>, ProblemHttpResult>> ProposeSettlementAsync(
-        Guid flagId, SettlementInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] FlagSettlements settlements, CancellationToken cancellationToken)
-    {
-        var expected = RecordVersionHttp.Expected(ifMatch);
-        return expected.IsSuccess
-            ? Settled(await settlements.ProposeAsync(flagId, request, expected.Value, cancellationToken).ConfigureAwait(false), response)
-            : expected.Error.ToProblem();
-    }
+    private static Task<Results<Ok<IntegrityFlagResponse>, ProblemHttpResult>> ProposeSettlementAsync([AsParameters] SettlementCall call, SettlementInput request) =>
+        SettleAsync(call, seen => call.Settlements.ProposeAsync(seen, request, call.CancellationToken));
 
     /// <summary>Approves another person's settlement: the gap closes as <c>settled:&lt;reason&gt;</c> and is never raised again. Recent sign-in.</summary>
-    private static async Task<Results<Ok<IntegrityFlagResponse>, ProblemHttpResult>> ConfirmSettlementAsync(
-        Guid flagId, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response, [FromServices] FlagSettlements settlements, CancellationToken cancellationToken)
-    {
-        var expected = RecordVersionHttp.Expected(ifMatch);
-        return expected.IsSuccess
-            ? Settled(await settlements.ConfirmAsync(flagId, expected.Value, cancellationToken).ConfigureAwait(false), response)
-            : expected.Error.ToProblem();
-    }
+    private static Task<Results<Ok<IntegrityFlagResponse>, ProblemHttpResult>> ConfirmSettlementAsync([AsParameters] SettlementCall call) =>
+        SettleAsync(call, seen => call.Settlements.ConfirmAsync(seen, call.CancellationToken));
 
     /// <summary>Declines (or, by its proposer, withdraws) a settlement: the gap stays open.</summary>
-    private static async Task<Results<Ok<IntegrityFlagResponse>, ProblemHttpResult>> DeclineSettlementAsync(
-        Guid flagId, SettlementDeclineInput request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response,
-        [FromServices] FlagSettlements settlements, CancellationToken cancellationToken)
-    {
-        var expected = RecordVersionHttp.Expected(ifMatch);
-        return expected.IsSuccess
-            ? Settled(await settlements.DeclineAsync(flagId, request, expected.Value, cancellationToken).ConfigureAwait(false), response)
-            : expected.Error.ToProblem();
-    }
+    private static Task<Results<Ok<IntegrityFlagResponse>, ProblemHttpResult>> DeclineSettlementAsync([AsParameters] SettlementCall call, SettlementDeclineInput request) =>
+        SettleAsync(call, seen => call.Settlements.DeclineAsync(seen, request, call.CancellationToken));
 
-    private static Results<Ok<IntegrityFlagResponse>, ProblemHttpResult> Settled(Result<IntegrityFlag> result, HttpResponse response)
+    /// <summary>One step of a settlement on the flag as the caller saw it; the answer carries its new version (<c>ETag</c>).</summary>
+    private static async Task<Results<Ok<IntegrityFlagResponse>, ProblemHttpResult>> SettleAsync(SettlementCall call, Func<SeenFlag, Task<Result<IntegrityFlag>>> step)
     {
+        var seen = call.Seen();
+        var result = seen.IsSuccess ? await step(seen.Value).ConfigureAwait(false) : seen.Error;
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
-        response.SetETag(result.Value.Version);
+        call.Response.SetETag(result.Value.Version);
         return TypedResults.Ok(IntegrityFlagResponse.From(result.Value));
     }
 
@@ -171,83 +152,11 @@ public sealed class IntegrityModule : IModule
     /// <c>cursor</c> is the last flag ID of the previous page.
     /// </summary>
     private static async Task<Results<Ok<IntegrityFlagListResponse>, ProblemHttpResult>> SearchFlagsAsync(
-        Guid? siteId, string? rule, string? status, string? subjectType, Guid? subjectId, Guid? cursor, int? limit,
-        [FromServices] FlagReading flags, CancellationToken cancellationToken)
+        [AsParameters] FlagSearchCall call, [FromServices] FlagReading flags, CancellationToken cancellationToken)
     {
-        var result = await flags.SearchAsync(siteId, rule, status, subjectType, subjectId, cursor, limit, cancellationToken).ConfigureAwait(false);
+        var result = await flags.SearchAsync(call.Search(), cancellationToken).ConfigureAwait(false);
         return result.IsSuccess
             ? TypedResults.Ok(new IntegrityFlagListResponse([.. result.Value.Items.Select(IntegrityFlagResponse.From)], result.Value.NextCursor))
             : result.Error.ToProblem();
-    }
-}
-
-/// <summary>The rules of the catalogue, in its order.</summary>
-public sealed record RuleListResponse(IReadOnlyList<RuleResponse> Items);
-
-/// <summary>A threshold of a rule: the company's value, the catalogue's default, the range it may take and its unit.</summary>
-public sealed record ThresholdResponse(string Name, decimal Value, decimal Default, decimal Min, decimal Max, int Decimals, string Unit);
-
-/// <summary>
-/// A rule as the company runs it (ADR-0036 §1): <c>security</c> rules are always on; <c>changedAt</c> null while the
-/// company runs the catalogue's defaults; <c>version</c> for <c>If-Match</c>.
-/// </summary>
-public sealed record RuleResponse(
-    string Rule, string Severity, bool Security, bool Enabled, IReadOnlyList<ThresholdResponse> Thresholds, DateTimeOffset? ChangedAt, string? ChangedBy, string Version)
-{
-    public static RuleResponse From(EffectiveRule rule)
-    {
-        ArgumentNullException.ThrowIfNull(rule);
-        var values = rule.Thresholds;
-        return new(
-            rule.Definition.Code, rule.Definition.Severity, rule.Definition.Security, rule.Enabled,
-            [.. rule.Definition.Thresholds.Select(t => new ThresholdResponse(t.Name, values[t.Name], t.Default, t.Min, t.Max, t.Decimals, t.Unit))],
-            rule.Setting?.ChangedAt, rule.Setting?.ChangedBy, RecordVersionHttp.ETag(rule.Version));
-    }
-}
-
-/// <summary>A page of flags, newest first; <c>nextCursor</c> when more follow.</summary>
-public sealed record IntegrityFlagListResponse(IReadOnlyList<IntegrityFlagResponse> Items, Guid? NextCursor);
-
-/// <summary>An entity a flag is about or linked to.</summary>
-public sealed record IntegrityFlagSubjectResponse(string Type, Guid Id);
-
-/// <summary>A settlement waiting for another person's approval (ADR-0037 §7).</summary>
-public sealed record IntegrityFlagSettlementResponse(string Reason, string Comment, string? ProposedBy, DateTimeOffset ProposedAt);
-
-/// <summary>
-/// A flag (ADR-0036 §2): the rule and its severity, what it is about and linked to, the evidence and the values its
-/// explanation names; <c>closedAt</c>, <c>closeReason</c> (<c>settled:&lt;reason&gt;</c> when a person settled it) and
-/// <c>closedBy</c> once it no longer holds or was settled; <c>settlement</c> while one waits for approval;
-/// <c>fraudSuspectedAt</c> when RULE-FO-11 was raised about it; <c>version</c> for <c>If-Match</c>.
-/// </summary>
-public sealed record IntegrityFlagResponse(
-    Guid Id, string Rule, string Severity, IntegrityFlagSubjectResponse Subject, string Key, Guid? SiteId, IReadOnlyList<IntegrityFlagSubjectResponse> Related,
-    IReadOnlyList<string> Evidence, IReadOnlyDictionary<string, string> Details, DateTimeOffset OpenedAt, DateTimeOffset? ClosedAt, string? CloseReason)
-{
-    public string? ClosedBy { get; init; }
-
-    /// <summary>The case handling the flag, when one does (ADR-0048).</summary>
-    public Guid? CaseId { get; init; }
-
-    public IntegrityFlagSettlementResponse? Settlement { get; init; }
-
-    public DateTimeOffset? FraudSuspectedAt { get; init; }
-
-    public string Version { get; init; } = "";
-
-    public static IntegrityFlagResponse From(IntegrityFlag f)
-    {
-        ArgumentNullException.ThrowIfNull(f);
-        return new(f.Id.Value, f.Rule, f.Severity, new(f.SubjectType, f.SubjectId), f.Key, f.SiteId, [.. f.Related.Select(r => new IntegrityFlagSubjectResponse(r.Type, r.Id))],
-            f.Evidence, f.Details, f.OpenedAt, f.ClosedAt, f.CloseReason)
-        {
-            ClosedBy = f.ClosedBy,
-            Settlement = f is { SettlementReason: { } reason, SettlementComment: { } comment, SettlementProposedAt: { } at }
-                ? new(reason, comment, f.SettlementProposedBy, at)
-                : null,
-            FraudSuspectedAt = f.FraudSuspectedAt,
-            CaseId = f.CaseId?.Value,
-            Version = RecordVersionHttp.ETag(f.Version),
-        };
     }
 }

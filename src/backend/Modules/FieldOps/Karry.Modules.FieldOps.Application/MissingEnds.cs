@@ -59,8 +59,8 @@ public sealed class MissingEndCheck(IOpenSegments segments, IIntegrityFlags inte
             foreach (var segment in overdue)
             {
                 await integrity.SyncAsync(
-                    transaction.Connection, transaction.Transaction, new FlagSubject(IntegrityFindings.ShiftEntry, segment.RootId), IntegrityRules.MissingEnd, segment.SiteId,
-                    [Finding(segment, grace)], cancellationToken).ConfigureAwait(false);
+                    transaction.Connection, transaction.Transaction,
+                    new RuleFindings(new FlagSubject(IntegrityFindings.ShiftEntry, segment.RootId), IntegrityRules.MissingEnd, segment.SiteId, [Finding(segment, grace)]), cancellationToken).ConfigureAwait(false);
             }
         }, cancellationToken).ConfigureAwait(false);
         return overdue.Count;

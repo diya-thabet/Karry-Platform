@@ -237,8 +237,9 @@ public sealed partial class SyncUploads(
         };
         var finding = new Finding("revoked", [new FlagSubject("device", upload.Caller.DeviceId)], [], details);
         var transaction = upload.Session.Transaction;
-        return integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(QuarantinedCommand, command.Id.Value),
-            IntegrityRules.RevokedDevice, upload.Caller.SiteId, [finding], cancellationToken);
+        return integrity.SyncAsync(
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(new FlagSubject(QuarantinedCommand, command.Id.Value), IntegrityRules.RevokedDevice, upload.Caller.SiteId, [finding]), cancellationToken);
     }
 
     private void LogPlan(Guid deviceId, UploadPlan plan)

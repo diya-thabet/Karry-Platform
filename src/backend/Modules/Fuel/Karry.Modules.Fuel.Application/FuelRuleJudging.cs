@@ -73,8 +73,8 @@ public sealed class FuelRuleJudging(IIntegrityFlags integrity, TankVarianceJudgi
             ["margin"] = finding.MarginPercent.ToString("0.#", CultureInfo.InvariantCulture),
         };
         return integrity.SyncAsync(
-            transaction.Connection, transaction.Transaction, new FlagSubject(DispenseSubject, finding.DispenseId), IntegrityRules.DispenseOverTank,
-            finding.SiteId, [new Finding("over-tank", [], [], details)], cancellationToken);
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(new FlagSubject(DispenseSubject, finding.DispenseId), IntegrityRules.DispenseOverTank, finding.SiteId, [new Finding("over-tank", [], [], details)]), cancellationToken);
     }
 
     public const string DeliverySubject = "fuel_delivery";
@@ -106,7 +106,7 @@ public sealed class FuelRuleJudging(IIntegrityFlags integrity, TankVarianceJudgi
             ["tolerance"] = finding.ToleranceIs.ToString("0.#", CultureInfo.InvariantCulture),
         };
         return integrity.SyncAsync(
-            transaction.Connection, transaction.Transaction, new FlagSubject(DeliverySubject, check.DeliveryId), IntegrityRules.DeliveryVariance,
-            check.SiteId, [new Finding("variance", [], [], details)], cancellationToken);
+            transaction.Connection, transaction.Transaction,
+            new RuleFindings(new FlagSubject(DeliverySubject, check.DeliveryId), IntegrityRules.DeliveryVariance, check.SiteId, [new Finding("variance", [], [], details)]), cancellationToken);
     }
 }

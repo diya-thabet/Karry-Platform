@@ -32,8 +32,9 @@ public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, 
         // One call per rule: it gives everything the rule finds on the ticket now.
         foreach (var rule in found.GroupBy(f => f.Rule, f => f.Finding, StringComparer.Ordinal))
         {
-            await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(WeighbridgeRules.TicketSubject, ticket.Id.Value), rule.Key,
-                ticket.SiteId, [.. rule], cancellationToken).ConfigureAwait(false);
+            await integrity.SyncAsync(
+                transaction.Connection, transaction.Transaction,
+                new RuleFindings(new FlagSubject(WeighbridgeRules.TicketSubject, ticket.Id.Value), rule.Key, ticket.SiteId, [.. rule]), cancellationToken).ConfigureAwait(false);
             raised.Add(rule.Key);
         }
 
@@ -85,8 +86,9 @@ public sealed class TicketRuleJudging(ITruckStore trucks, ITicketStore tickets, 
                     ["minimum"] = minimum.ToString(CultureInfo.InvariantCulture),
                 };
                 var finding = new Finding(before.Id.Value.ToString(), [new FlagSubject(WeighbridgeRules.TicketSubject, before.Id.Value)], [], details);
-                await integrity.SyncAsync(transaction.Connection, transaction.Transaction, new FlagSubject(WeighbridgeRules.TicketSubject, after.Id.Value),
-                    IntegrityRules.QuickReturn, after.SiteId, [finding], cancellationToken).ConfigureAwait(false);
+                await integrity.SyncAsync(
+                    transaction.Connection, transaction.Transaction,
+                    new RuleFindings(new FlagSubject(WeighbridgeRules.TicketSubject, after.Id.Value), IntegrityRules.QuickReturn, after.SiteId, [finding]), cancellationToken).ConfigureAwait(false);
                 late |= after.Id == ticket.Id;
             }
         }

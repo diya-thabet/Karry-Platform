@@ -64,34 +64,33 @@ public sealed class RuleSettingOperations(IRuleSettingStore store, ITenantContex
             return RecordVersions.Conflict;
         }
 
-        var thresholds = input.Thresholds ?? new Dictionary<string, decimal>();
+        var change = new RuleChange(input.Enabled, input.Thresholds ?? new Dictionary<string, decimal>(), caller.Subject);
+        var applied = Apply(setting, definition, change);
+        if (!applied.IsSuccess)
+        {
+            return applied.Error;
+        }
+
+        var (current, changed) = applied.Value;
+        return !changed || await store.TrySaveAsync(current, cancellationToken).ConfigureAwait(false)
+            ? new EffectiveRule(definition, current)
+            : RecordVersions.Conflict;
+    }
+
+    /// <summary>The settings with the change made, and whether it changed anything (nothing to save otherwise).</summary>
+    private readonly record struct Applied(RuleSetting Setting, bool Changed);
+
+    /// <summary>Changes the company's settings of the rule, or makes its first ones.</summary>
+    private Result<Applied> Apply(RuleSetting? setting, RuleDefinition definition, RuleChange change)
+    {
         if (setting is null)
         {
             var company = tenant.Current ?? throw new InvalidOperationException("Rule settings belong to a tenant.");
-            var created = RuleSetting.Create(clock, company, definition, new RuleChange(input.Enabled, thresholds, caller.Subject));
-            if (!created.IsSuccess)
-            {
-                return created.Error;
-            }
-
-            setting = created.Value;
-        }
-        else
-        {
-            var changed = setting.Change(clock, definition, new RuleChange(input.Enabled, thresholds, caller.Subject));
-            if (!changed.IsSuccess)
-            {
-                return changed.Error;
-            }
-
-            if (!changed.Value)
-            {
-                return new EffectiveRule(definition, setting);
-            }
+            var created = RuleSetting.Create(clock, company, definition, change);
+            return created.IsSuccess ? new Applied(created.Value, Changed: true) : created.Error;
         }
 
-        return await store.TrySaveAsync(setting, cancellationToken).ConfigureAwait(false)
-            ? new EffectiveRule(definition, setting)
-            : RecordVersions.Conflict;
+        var changed = setting.Change(clock, definition, change);
+        return changed.IsSuccess ? new Applied(setting, changed.Value) : changed.Error;
     }
 }

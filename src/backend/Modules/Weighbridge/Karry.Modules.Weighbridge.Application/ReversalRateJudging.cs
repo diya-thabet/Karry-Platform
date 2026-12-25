@@ -28,7 +28,9 @@ public sealed class ReversalRateJudging(ITicketReversalStore reversals, IUserNam
             ["median"] = Percent(median),
             ["days"] = days.ToString(CultureInfo.InvariantCulture),
         })).ToList();
-        await integrity.SyncAsync(connection, transaction, new FlagSubject(WeighbridgeRules.SiteSubject, siteId), IntegrityRules.ReversalRate, siteId, findings, cancellationToken)
+        await integrity.SyncAsync(
+            connection, transaction,
+            new RuleFindings(new FlagSubject(WeighbridgeRules.SiteSubject, siteId), IntegrityRules.ReversalRate, siteId, findings), cancellationToken)
             .ConfigureAwait(false);
     }
 
