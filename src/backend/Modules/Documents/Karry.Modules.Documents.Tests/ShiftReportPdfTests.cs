@@ -87,10 +87,16 @@ public sealed class ShiftReportPdfTests
         ShiftReportPdf.Qr(new Uri("https://karry.test/verify/other#t")).Should().NotEqual(qr);
     }
 
-    private static ShiftReportContent Content(int count) => new(
-        "Carrière Démo B", "CAR-KAK", "Carrière de Kakoulima", new DateOnly(2026, 11, 26), "M",
-        ["machine", "operator", "start", "end", "delta", "unit", "status", "review", "controller", "flags", "signature"],
-        [.. Enumerable.Range(0, count).Select(i => (IReadOnlyList<string>)[
+    private static ShiftReportContent Content(int count) => new()
+    {
+        Company = "Carrière Démo B",
+        SiteCode = "CAR-KAK",
+        SiteName = "Carrière de Kakoulima",
+        ShiftDate = new DateOnly(2026, 11, 26),
+        ShiftCode = "M",
+        Columns = ["machine", "operator", "start", "end", "delta", "unit", "status", "review", "controller", "flags", "signature"],
+        Rows = [.. Enumerable.Range(0, count).Select(i => (IReadOnlyList<string>)[
             $"PEL-{(i % 12) + 1:00}", "Mamadou Diallo", $"{1250 + (i * 8)}.0", $"{1258 + (i * 8)}.0", "8.0", "hours", "closed", "approved", "Awa Camara",
-            i % 11 == 0 ? "RULE-FO-01" : "", Signature])]);
+            i % 11 == 0 ? "RULE-FO-01" : "", Signature])],
+    };
 }

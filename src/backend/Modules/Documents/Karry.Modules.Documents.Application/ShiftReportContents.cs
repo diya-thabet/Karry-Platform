@@ -61,6 +61,9 @@ public sealed record ShiftReportRow(
     Guid RootId, Guid? SiteId, string Machine, string Operator, string Start, string End, string Delta, string Unit, string Status, string Review,
     string Controller, string Flags, string Signature) : ISiteScoped;
 
+/// <summary>What the report is about: the company, the site and the shift.</summary>
+public sealed record ShiftReportHeading(string Company, SiteSummary Site, DateOnly Date, string Shift);
+
 /// <summary>The report's columns (ADR-0040 §2): codes the PDF writes in the reader's words; a sensitive one names its field.</summary>
 public static class ShiftReportColumns
 {
@@ -110,8 +113,7 @@ public sealed class ShiftReportContents(
             return ShiftInvalid;
         }
 
-        var scope = caller.Current.ScopeOf(DocumentsPermissions.ShiftReportsRead);
-        if (!scope.TenantWide && !scope.Sites.Contains(siteId))
+        if (!caller.Current.ScopeOf(DocumentsPermissions.ShiftReportsRead).CoversSite(siteId))
         {
             return NotFound; // another site is not yours: the same answer as an unknown one
         }
@@ -130,19 +132,25 @@ public sealed class ShiftReportContents(
         }
 
         var (rows, imageKeys) = await RowsAsync(company.Value, siteId, found, cancellationToken).ConfigureAwait(false);
-        return new ShiftReport(Compose(caller.Current, ShiftReportColumns.All, rows, summary.Name, site, date, shift), imageKeys);
+        return new ShiftReport(Compose(caller.Current, ShiftReportColumns.All, rows, new ShiftReportHeading(summary.Name, site, date, shift)), imageKeys);
     }
 
     /// <summary>The masked table (TC-P2-DOC-003): the columns the reader may see, and each cell or its mask.</summary>
     public static ShiftReportContent Compose(
-        CallerAccess reader, IReadOnlyList<ExportColumn<ShiftReportRow>> columns, IReadOnlyList<ShiftReportRow> rows,
-        string company, SiteSummary site, DateOnly date, string shift)
+        CallerAccess reader, IReadOnlyList<ExportColumn<ShiftReportRow>> columns, IReadOnlyList<ShiftReportRow> rows, ShiftReportHeading heading)
     {
-        ArgumentNullException.ThrowIfNull(site);
+        ArgumentNullException.ThrowIfNull(heading);
         var shown = SensitiveExport.Columns(reader, columns, rows);
-        return new ShiftReportContent(
-            company, site.Code, site.Name, date, shift, [.. shown.Select(c => c.Header)],
-            [.. rows.Select(row => (IReadOnlyList<string>)[.. shown.Select(c => SensitiveExport.Cell(reader, c, row)?.ToString() ?? string.Empty)])]);
+        return new ShiftReportContent
+        {
+            Company = heading.Company,
+            SiteCode = heading.Site.Code,
+            SiteName = heading.Site.Name,
+            ShiftDate = heading.Date,
+            ShiftCode = heading.Shift,
+            Columns = [.. shown.Select(c => c.Header)],
+            Rows = [.. rows.Select(row => (IReadOnlyList<string>)[.. shown.Select(c => SensitiveExport.Cell(reader, c, row)?.ToString() ?? string.Empty)])],
+        };
     }
 
     private async Task<(IReadOnlyList<ShiftReportRow> Rows, IReadOnlyDictionary<string, string> ImageKeys)> RowsAsync(
@@ -154,44 +162,59 @@ public sealed class ShiftReportContents(
         var deciders = await names.BySubjectAsync([.. outcomes.Values.Select(o => o.DecidedBy).OfType<string>().Distinct(StringComparer.Ordinal)], cancellationToken)
             .ConfigureAwait(false);
         var signatures = await images.ImageHashesAsync([.. found.Select(e => e.EnvelopeId).Distinct()], cancellationToken).ConfigureAwait(false);
+        var known = new Known(outcomes, people, deciders, signatures, await MachinesAsync(found, cancellationToken).ConfigureAwait(false));
+        return ([.. found.Select(e => Row(siteId, e, known))], ImageKeys(company, found, signatures));
+    }
+
+    /// <summary>The code of each machine, empty for one Assets no longer knows.</summary>
+    private async Task<Dictionary<Guid, string>> MachinesAsync(IReadOnlyList<ShiftReportEntry> found, CancellationToken cancellationToken)
+    {
         var machines = new Dictionary<Guid, string>();
         foreach (var asset in found.Select(e => e.AssetId).Distinct())
         {
             machines[asset] = (await assets.FindAsync(asset, cancellationToken).ConfigureAwait(false))?.Code ?? string.Empty;
         }
 
-        // The signature images: under the tablet that signed each entry, by the image's hash (sha256 hex).
-        var imageKeys = new Dictionary<string, string>(StringComparer.Ordinal);
+        return machines;
+    }
+
+    /// <summary>The signature images: under the tablet that signed each entry, by the image's hash (sha256 hex).</summary>
+    private static Dictionary<string, string> ImageKeys(Guid company, IReadOnlyList<ShiftReportEntry> found, IReadOnlyDictionary<Guid, string> signatures)
+    {
+        var keys = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in found)
         {
             if (signatures.GetValueOrDefault(entry.EnvelopeId) is { } image && image.StartsWith("sha256:", StringComparison.Ordinal))
             {
-                imageKeys[image] = EvidenceKeys.For(company, entry.DeviceId, image["sha256:".Length..]);
+                keys[image] = EvidenceKeys.For(company, entry.DeviceId, image["sha256:".Length..]);
             }
         }
 
-        IReadOnlyList<ShiftReportRow> rows =
-        [
-            .. found.Select(e =>
-            {
-                var outcome = outcomes.GetValueOrDefault(e.RootId);
-                return new ShiftReportRow(
-                    e.RootId,
-                    siteId,
-                    machines.GetValueOrDefault(e.AssetId, string.Empty),
-                    people.GetValueOrDefault(e.OperatorId, string.Empty),
-                    Number(e.StartValue),
-                    e.EndValue is { } end ? Number(end) : string.Empty,
-                    e.EndValue is { } stop ? Number(stop - e.StartValue) : string.Empty,
-                    e.MeterKind,
-                    e.Status,
-                    outcome?.Status ?? "not_reviewed",
-                    outcome?.DecidedBy is { } subject ? deciders.GetValueOrDefault(subject, subject) : string.Empty,
-                    string.Join(' ', e.Flags),
-                    signatures.GetValueOrDefault(e.EnvelopeId, string.Empty));
-            }),
-        ];
-        return (rows, imageKeys);
+        return keys;
+    }
+
+    /// <summary>What the other modules say of the entries: their reviews, the people, who decided, the signatures and the machines.</summary>
+    private sealed record Known(
+        IReadOnlyDictionary<Guid, ReviewOutcome> Outcomes, IReadOnlyDictionary<Guid, string> People, IReadOnlyDictionary<string, string> Deciders,
+        IReadOnlyDictionary<Guid, string> Signatures, IReadOnlyDictionary<Guid, string> Machines);
+
+    private static ShiftReportRow Row(Guid siteId, ShiftReportEntry e, Known known)
+    {
+        var outcome = known.Outcomes.GetValueOrDefault(e.RootId);
+        return new ShiftReportRow(
+            e.RootId,
+            siteId,
+            known.Machines.GetValueOrDefault(e.AssetId, string.Empty),
+            known.People.GetValueOrDefault(e.OperatorId, string.Empty),
+            Number(e.StartValue),
+            e.EndValue is { } end ? Number(end) : string.Empty,
+            e.EndValue is { } stop ? Number(stop - e.StartValue) : string.Empty,
+            e.MeterKind,
+            e.Status,
+            outcome?.Status ?? "not_reviewed",
+            outcome?.DecidedBy is { } subject ? known.Deciders.GetValueOrDefault(subject, subject) : string.Empty,
+            string.Join(' ', e.Flags),
+            known.Signatures.GetValueOrDefault(e.EnvelopeId, string.Empty));
     }
 
     /// <summary>A meter value as the content keeps it: invariant, one decimal at least (the PDF writes it in the reader's locale).</summary>

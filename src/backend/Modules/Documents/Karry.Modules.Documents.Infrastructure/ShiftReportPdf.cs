@@ -3,44 +3,9 @@ using Karry.Modules.Documents.Domain;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
-using PdfSharp.Fonts;
 using QRCoder;
 
 namespace Karry.Modules.Documents.Infrastructure;
-
-/// <summary>
-/// Noto Sans, embedded in the assembly from <c>Documents/Fonts</c> (SIL OFL 1.1), is every PDF's font (ADR-0040 §1):
-/// a report looks the same wherever it is made, and no machine font ends in a document.
-/// </summary>
-internal sealed class NotoFonts : IFontResolver
-{
-    public const string Family = "Noto Sans";
-
-    private static readonly Lock Gate = new();
-
-    /// <summary>Registers the fonts once per process: PDFsharp takes one resolver, and refuses a second.</summary>
-    public static void Register()
-    {
-        lock (Gate)
-        {
-            if (GlobalFontSettings.FontResolver is not NotoFonts)
-            {
-                GlobalFontSettings.FontResolver = new NotoFonts();
-            }
-        }
-    }
-
-    public FontResolverInfo? ResolveTypeface(string familyName, bool isBold, bool isItalic) => new(isBold ? "NotoSans-Bold" : "NotoSans-Regular");
-
-    public byte[]? GetFont(string faceName)
-    {
-        using var stream = typeof(NotoFonts).Assembly.GetManifestResourceStream($"Karry.Documents.Fonts.{faceName}.ttf")
-            ?? throw new InvalidOperationException($"The font {faceName} is not embedded in the Documents module.");
-        using var bytes = new MemoryStream();
-        stream.CopyTo(bytes);
-        return bytes.ToArray();
-    }
-}
 
 /// <summary>
 /// The shift report as a PDF (ADR-0040 §1, §3, US-P2-SIG-05): A4 landscape, a header naming the company, site and shift,
@@ -117,41 +82,63 @@ public static class ShiftReportPdf
     {
         var table = section.AddTable();
         table.Borders.Width = 0.25;
-        var signature = -1;
-        for (var i = 0; i < content.Columns.Count; i++)
+        foreach (var code in content.Columns)
         {
-            var code = content.Columns[i];
-            table.AddColumn(Unit.FromCentimeter(code switch { "signature" => 3.4, "operator" or "controller" => 3.4, "flags" => 3.0, "unit" or "delta" => 1.6, _ => 2.2 }));
-            signature = code == "signature" ? i : signature;
+            table.AddColumn(Unit.FromCentimeter(Width(code)));
         }
 
-        var head = table.AddRow();
-        head.HeadingFormat = true;
-        head.Format.Font.Bold = true;
-        for (var i = 0; i < content.Columns.Count; i++)
-        {
-            var code = content.Columns[i];
-            head.Cells[i].AddParagraph(Titles.TryGetValue(code, out var t) ? (english ? t.En : t.Fr) : code);
-        }
-
+        Head(table.AddRow(), content.Columns, english);
         foreach (var values in content.Rows)
         {
             var row = table.AddRow();
             row.VerticalAlignment = VerticalAlignment.Center;
             for (var i = 0; i < values.Count; i++)
             {
-                if (i == signature && images.TryGetValue(values[i], out var png))
+                if (content.Columns[i] == Signature)
                 {
-                    var image = row.Cells[i].AddParagraph().AddImage("base64:" + Convert.ToBase64String(png));
-                    image.Width = Unit.FromCentimeter(3.0);
-                    image.LockAspectRatio = true;
+                    Sign(row.Cells[i], images.GetValueOrDefault(values[i]));
                 }
-                else if (i != signature)
+                else
                 {
                     row.Cells[i].AddParagraph(values[i]);
                 }
             }
         }
+    }
+
+    private const string Signature = "signature";
+
+    /// <summary>A column's width, in centimetres.</summary>
+    private static double Width(string code) => code switch
+    {
+        Signature or "operator" or "controller" => 3.4,
+        "flags" => 3.0,
+        "unit" or "delta" => 1.6,
+        _ => 2.2,
+    };
+
+    /// <summary>The titles, repeated on every page, in the reader's language.</summary>
+    private static void Head(Row head, IReadOnlyList<string> columns, bool english)
+    {
+        head.HeadingFormat = true;
+        head.Format.Font.Bold = true;
+        for (var i = 0; i < columns.Count; i++)
+        {
+            head.Cells[i].AddParagraph(Titles.TryGetValue(columns[i], out var t) ? (english ? t.En : t.Fr) : columns[i]);
+        }
+    }
+
+    /// <summary>The signature as it was drawn; the cell stays empty when its image is not at hand.</summary>
+    private static void Sign(Cell cell, byte[]? png)
+    {
+        if (png is null)
+        {
+            return;
+        }
+
+        var image = cell.AddParagraph().AddImage("base64:" + Convert.ToBase64String(png));
+        image.Width = Unit.FromCentimeter(3.0);
+        image.LockAspectRatio = true;
     }
 
     private static void Footer(Section section, string hash, Uri verification, bool english)
@@ -198,68 +185,5 @@ public static class ShiftReportPdf
         }
 
         return GreyPng.Encode(size, size, pixels);
-    }
-}
-
-/// <summary>A minimal 8-bit grey PNG writer (a format PDFsharp's core build reads).</summary>
-internal static class GreyPng
-{
-    public static byte[] Encode(int width, int height, byte[] pixels)
-    {
-        var raw = new byte[height * (width + 1)];
-        for (var y = 0; y < height; y++)
-        {
-            Buffer.BlockCopy(pixels, y * width, raw, (y * (width + 1)) + 1, width); // filter byte 0: none
-        }
-
-        using var png = new MemoryStream();
-        png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-        var header = new byte[13];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(header, width);
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
-        header[8] = 8; // bit depth
-        header[9] = 0; // grey
-        Chunk(png, "IHDR", header);
-        using (var compressed = new MemoryStream())
-        {
-            using (var zlib = new System.IO.Compression.ZLibStream(compressed, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
-            {
-                zlib.Write(raw);
-            }
-
-            Chunk(png, "IDAT", compressed.ToArray());
-        }
-
-        Chunk(png, "IEND", []);
-        return png.ToArray();
-    }
-
-    private static void Chunk(Stream png, string type, byte[] data)
-    {
-        var length = new byte[4];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(length, data.Length);
-        png.Write(length);
-        var typed = new byte[4 + data.Length];
-        System.Text.Encoding.ASCII.GetBytes(type).CopyTo(typed, 0);
-        data.CopyTo(typed, 4);
-        png.Write(typed);
-        var crc = new byte[4];
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(crc, Crc32(typed));
-        png.Write(crc);
-    }
-
-    private static uint Crc32(byte[] bytes)
-    {
-        var crc = 0xFFFFFFFFu;
-        foreach (var b in bytes)
-        {
-            crc ^= b;
-            for (var k = 0; k < 8; k++)
-            {
-                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
-            }
-        }
-
-        return ~crc;
     }
 }

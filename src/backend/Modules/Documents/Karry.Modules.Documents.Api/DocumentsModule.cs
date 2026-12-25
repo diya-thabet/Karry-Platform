@@ -67,11 +67,10 @@ public sealed class DocumentsModule : IModule
     /// issued (TC-P2-DOC-002). Every miss is the same 404 <c>documents.not_found</c>.
     /// </summary>
     private static async Task<Results<Ok<VerifiedDocument>, ProblemHttpResult>> VerifyAsync(
-        string envelopeId, VerifyDocumentRequest? request, HttpResponse response, [FromServices] DocumentVerification verification,
-        CancellationToken cancellationToken)
+        [AsParameters] VerifyCall call, VerifyDocumentRequest? request)
     {
-        response.Headers.CacheControl = "no-store";
-        var result = await verification.VerifyAsync(envelopeId, request?.Token, request?.PdfHash, cancellationToken).ConfigureAwait(false);
+        call.Response.Headers.CacheControl = "no-store";
+        var result = await call.Verification.VerifyAsync(call.EnvelopeId, request?.Token, request?.PdfHash, call.CancellationToken).ConfigureAwait(false);
         return result.IsSuccess ? TypedResults.Ok(result.Value) : result.Error.ToProblem();
     }
 
@@ -81,10 +80,10 @@ public sealed class DocumentsModule : IModule
     /// ledgered with the content and PDF hashes. <c>language</c>: <c>fr</c> (default) or <c>en</c>.
     /// </summary>
     private static async Task<Results<FileContentHttpResult, ProblemHttpResult>> ShiftReportAsync(
-        Guid siteId, DateOnly date, string? shift, string? language, HttpResponse response,
-        [FromServices] ShiftReportIssuing issuing, CancellationToken cancellationToken)
+        [AsParameters] ShiftReportPdfRequest request, HttpResponse response, [FromServices] ShiftReportIssuing issuing, CancellationToken cancellationToken)
     {
-        var result = await issuing.IssueAsync(siteId, date, shift, language, cancellationToken).ConfigureAwait(false);
+        var report = new ShiftReportRequest(request.SiteId, request.Date, request.Shift, request.Language);
+        var result = await issuing.IssueAsync(report, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
@@ -92,8 +91,38 @@ public sealed class DocumentsModule : IModule
 
         response.Headers[EnvelopeHeader] = result.Value.EnvelopeId.ToString("D");
         response.Headers.CacheControl = "no-store";
-        return TypedResults.File(result.Value.Pdf, "application/pdf", $"shift-report-{date:yyyy-MM-dd}-{shift}.pdf");
+        return TypedResults.File(result.Value.Pdf, "application/pdf", $"shift-report-{request.Date:yyyy-MM-dd}-{request.Shift}.pdf");
     }
+}
+
+/// <summary>The shift report asked for, in the query string.</summary>
+internal sealed class ShiftReportPdfRequest
+{
+    [FromQuery(Name = "siteId")]
+    public required Guid SiteId { get; init; }
+
+    [FromQuery(Name = "date")]
+    public required DateOnly Date { get; init; }
+
+    [FromQuery(Name = "shift")]
+    public string? Shift { get; init; }
+
+    [FromQuery(Name = "language")]
+    public string? Language { get; init; }
+}
+
+/// <summary>What a public verification needs: the ID as it was typed, the response (never cached), the check.</summary>
+internal sealed class VerifyCall
+{
+    [FromRoute(Name = "envelopeId")]
+    public required string EnvelopeId { get; init; }
+
+    public HttpResponse Response { get; init; } = null!;
+
+    [FromServices]
+    public DocumentVerification Verification { get; init; } = null!;
+
+    public CancellationToken CancellationToken { get; init; }
 }
 
 /// <summary>The token from the QR's fragment and, optionally, the SHA-256 of a PDF the visitor dropped on the page.</summary>
