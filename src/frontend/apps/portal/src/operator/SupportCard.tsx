@@ -46,12 +46,7 @@ export function SupportCard({ tenantId, tenantName }: { tenantId: string; tenant
           {
             key: "mode",
             header: t("portal.support.mode"),
-            cell: (s) => (
-              <span className="flex flex-col gap-1">
-                <StatusChip status={s.mode === "break_glass" ? "warning" : "ok"}>{t(`portal.support.mode.${s.mode}`, { defaultValue: s.mode })}</StatusChip>
-                {s.reason && <span className="text-sm text-text-muted" translate="no">{s.reason}</span>}
-              </span>
-            ),
+            cell: (s) => <SessionMode session={s} />,
           },
           { key: "status", header: t("portal.support.status"), cell: (s) => <StatusChip status={s.active ? "error" : "pending"}>{t(s.active ? "portal.support.active" : "portal.support.over")}</StatusChip> },
           {
@@ -71,23 +66,30 @@ export function SupportCard({ tenantId, tenantName }: { tenantId: string; tenant
   );
 }
 
-/** With the company's code, or emergency access with a reason; the visit starts as soon as the API opens the session. */
-function OpenDialog({ tenantId, onOpened, onClose }: { tenantId: string; onOpened: (session: SupportSession) => void; onClose: () => void }) {
+function SessionMode({ session }: { session: SupportSession }) {
   const { t } = useTranslation();
+  return (
+    <span className="flex flex-col gap-1">
+      <StatusChip status={session.mode === "break_glass" ? "warning" : "ok"}>{t(`portal.support.mode.${session.mode}`, { defaultValue: session.mode })}</StatusChip>
+      {session.reason && <span className="text-sm text-text-muted" translate="no">{session.reason}</span>}
+    </span>
+  );
+}
+
+type Mode = "consent" | "break_glass";
+
+/** Whether the code, or the written reason, can be sent (the reason: 30 to 500 characters, ADR-0029 §4). */
+function isFilled(mode: Mode, code: string, reason: string) {
+  return mode === "consent" ? code !== "" : reason.length >= reasonMin && reason.length <= reasonMax;
+}
+
+/** Opens a session on the company, with its code or a written reason. */
+function useOpenSession(tenantId: string, onOpened: (session: SupportSession) => void) {
   const api = useApi();
-  const [mode, setMode] = useState<"consent" | "break_glass">("consent");
-  const [code, setCode] = useState("");
-  const [reason, setReason] = useState("");
-  const [checked, setChecked] = useState(false);
-  const trimmed = reason.trim();
-  const codeError = checked && mode === "consent" && code.trim() === "" ? t("portal.operator.support.codeRequired") : undefined;
-  const reasonError = checked && mode === "break_glass" && (trimmed.length < reasonMin || trimmed.length > reasonMax)
-    ? t("portal.operator.support.reasonLength", { min: reasonMin, max: reasonMax })
-    : undefined;
-  const open = useMutation({
-    mutationFn: async () => (await api.POST("/api/v1/identity/tenants/{tenantId}/support-sessions", {
+  return useMutation({
+    mutationFn: async (body: { code: string | null; reason: string | null }) => (await api.POST("/api/v1/identity/tenants/{tenantId}/support-sessions", {
       params: { path: { tenantId } },
-      body: mode === "consent" ? { code: code.trim().toUpperCase(), reason: null } : { code: null, reason: trimmed },
+      body,
     })).data,
     onSuccess: (session) => {
       if (session) {
@@ -95,12 +97,25 @@ function OpenDialog({ tenantId, onOpened, onClose }: { tenantId: string; onOpene
       }
     },
   });
+}
+
+/** With the company's code, or emergency access with a reason; the visit starts as soon as the API opens the session. */
+function OpenDialog({ tenantId, onOpened, onClose }: { tenantId: string; onOpened: (session: SupportSession) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [mode, setMode] = useState<Mode>("consent");
+  const [code, setCode] = useState("");
+  const [reason, setReason] = useState("");
+  const [checked, setChecked] = useState(false);
+  const trimmed = reason.trim();
+  const emergency = mode === "break_glass";
+  const filled = isFilled(mode, code.trim(), trimmed);
+  const invalid = checked && !filled;
+  const open = useOpenSession(tenantId, onOpened);
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     setChecked(true);
-    const valid = mode === "consent" ? code.trim() !== "" : trimmed.length >= reasonMin && trimmed.length <= reasonMax;
-    if (valid) {
-      open.mutate();
+    if (filled) {
+      open.mutate(mode === "consent" ? { code: code.trim().toUpperCase(), reason: null } : { code: null, reason: trimmed });
     }
   };
 
@@ -114,8 +129,8 @@ function OpenDialog({ tenantId, onOpened, onClose }: { tenantId: string; onOpene
       footer={(
         <>
           <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
-          <Button onClick={submit} variant={mode === "break_glass" ? "danger" : "primary"} loading={open.isPending}>
-            {t(mode === "break_glass" ? "portal.operator.support.openEmergency" : "portal.operator.support.open")}
+          <Button onClick={submit} variant={emergency ? "danger" : "primary"} loading={open.isPending}>
+            {t(emergency ? "portal.operator.support.openEmergency" : "portal.operator.support.open")}
           </Button>
         </>
       )}
@@ -130,35 +145,47 @@ function OpenDialog({ tenantId, onOpened, onClose }: { tenantId: string; onOpene
             { value: "break_glass", label: t("portal.support.mode.break_glass") },
           ]}
         />
-        {mode === "consent"
-          ? (
-            <TextField
-              label={t("portal.support.code")}
-              description={t("portal.operator.support.codeHint")}
-              value={code}
-              onChange={(event) => { setCode(event.target.value); }}
-              autoComplete="off"
-              spellCheck={false}
-              className="font-mono uppercase tracking-wider"
-              error={codeError}
-              required
-            />
-          )
-          : (
-            <>
-              <p role="note" className="rounded-lg border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-3 text-sm">{t("portal.operator.support.emergencyWarning")}</p>
-              <TextAreaField
-                label={t("portal.operator.support.reason")}
-                description={t("portal.operator.support.reasonHint", { min: reasonMin, count: trimmed.length })}
-                value={reason}
-                onChange={(event) => { setReason(event.target.value); }}
-                maxLength={reasonMax}
-                error={reasonError}
-                required
-              />
-            </>
-          )}
+        {emergency
+          ? <ReasonField value={reason} onChange={setReason} invalid={invalid} />
+          : <CodeField value={code} onChange={setCode} invalid={invalid} />}
       </form>
     </Dialog>
+  );
+}
+
+interface AccessFieldProps { value: string; onChange: (value: string) => void; invalid: boolean }
+
+function CodeField({ value, onChange, invalid }: AccessFieldProps) {
+  const { t } = useTranslation();
+  return (
+    <TextField
+      label={t("portal.support.code")}
+      description={t("portal.operator.support.codeHint")}
+      value={value}
+      onChange={(event) => { onChange(event.target.value); }}
+      autoComplete="off"
+      spellCheck={false}
+      className="font-mono uppercase tracking-wider"
+      error={invalid ? t("portal.operator.support.codeRequired") : undefined}
+      required
+    />
+  );
+}
+
+function ReasonField({ value, onChange, invalid }: AccessFieldProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p role="note" className="rounded-lg border-[length:var(--karry-border-width)] border-warning bg-warning-soft p-3 text-sm">{t("portal.operator.support.emergencyWarning")}</p>
+      <TextAreaField
+        label={t("portal.operator.support.reason")}
+        description={t("portal.operator.support.reasonHint", { min: reasonMin, count: value.trim().length })}
+        value={value}
+        onChange={(event) => { onChange(event.target.value); }}
+        maxLength={reasonMax}
+        error={invalid ? t("portal.operator.support.reasonLength", { min: reasonMin, max: reasonMax }) : undefined}
+        required
+      />
+    </>
   );
 }

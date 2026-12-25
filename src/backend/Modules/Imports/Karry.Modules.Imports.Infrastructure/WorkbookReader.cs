@@ -19,6 +19,8 @@ public static class WorkbookInspector
     /// <summary>Above this unpacked size, a compression ratio over 100 : 1 is refused (real workbooks stay far below).</summary>
     private const long RatioCheckedFrom = 10L * 1024 * 1024;
 
+    private static readonly string[] WorkbookParts = ["[content_types].xml", "xl/workbook.xml"];
+
     private static readonly string[] ActiveParts = ["xl/vbaproject.bin", "xl/activex/", "xl/embeddings/", "xl/externallinks/"];
 
     public static Result<bool> Check(byte[] file)
@@ -33,29 +35,32 @@ public static class WorkbookInspector
         {
             using var zip = new ZipArchive(new MemoryStream(file, writable: false), ZipArchiveMode.Read);
             var names = zip.Entries.Select(e => e.FullName.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
-            if (!names.Contains("[content_types].xml") || !names.Contains("xl/workbook.xml"))
+            if (!names.IsSupersetOf(WorkbookParts))
             {
                 return ImportErrors.FileTypeUnsupported;
             }
 
-            if (names.Any(name => ActiveParts.Any(part => name.StartsWith(part, StringComparison.Ordinal))))
+            if (names.Any(IsActive))
             {
                 return ImportErrors.FileActiveContent;
             }
 
-            var unpacked = zip.Entries.Sum(e => e.Length);
-            var packed = Math.Max(1, zip.Entries.Sum(e => e.CompressedLength));
-            if (unpacked > MaxUnpackedBytes || (unpacked > RatioCheckedFrom && unpacked / packed > 100))
-            {
-                return ImportErrors.FileTooManyRows;
-            }
+            return IsTooLarge(zip) ? ImportErrors.FileTooManyRows : true;
         }
         catch (InvalidDataException)
         {
             return ImportErrors.FileTypeUnsupported;
         }
+    }
 
-        return true;
+    private static bool IsActive(string name) => ActiveParts.Any(part => name.StartsWith(part, StringComparison.Ordinal));
+
+    /// <summary>Too large once unpacked, or packed far tighter than a real workbook (a zip bomb).</summary>
+    private static bool IsTooLarge(ZipArchive zip)
+    {
+        var unpacked = zip.Entries.Sum(e => e.Length);
+        var packed = Math.Max(1, zip.Entries.Sum(e => e.CompressedLength));
+        return unpacked > MaxUnpackedBytes || (unpacked > RatioCheckedFrom && unpacked / packed > 100);
     }
 }
 
@@ -100,14 +105,35 @@ public sealed class WorkbookReader : IWorkbookReader
         }
 
         var issues = new List<ImportIssue>();
-        var byHeader = new Dictionary<string, ImportColumn>(StringComparer.Ordinal);
-        foreach (var column in columns)
+        var positions = Positions(sheet, lastColumn, columns, issues);
+        foreach (var missing in columns.Where(c => c.Required && !positions.ContainsValue(c)))
         {
-            byHeader.TryAdd(Header(column.English), column);
-            byHeader.TryAdd(Header(column.French), column);
-            byHeader.TryAdd(Header(column.Key), column);
+            issues.Add(new ImportIssue(1, missing.Key, null, "imports.column_missing", ImportSeverity.Error, Args("header", missing.English)));
         }
 
+        return new WorkbookContent(Rows(sheet, lastRow, positions, issues), issues);
+    }
+
+    /// <summary>The rows below the headers, without the empty ones.</summary>
+    private static List<ImportRow> Rows(IXLWorksheet sheet, int lastRow, Dictionary<int, ImportColumn> positions, List<ImportIssue> issues)
+    {
+        var rows = new List<ImportRow>();
+        for (var number = 2; number <= lastRow; number++)
+        {
+            var cells = Cells(sheet.Row(number), positions, issues);
+            if (cells.Values.Any(c => c.Text is not null))
+            {
+                rows.Add(new ImportRow(number, cells));
+            }
+        }
+
+        return rows;
+    }
+
+    /// <summary>Which column of the sheet holds which import column, by row 1; unknown and repeated headers become issues.</summary>
+    private static Dictionary<int, ImportColumn> Positions(IXLWorksheet sheet, int lastColumn, IReadOnlyList<ImportColumn> columns, List<ImportIssue> issues)
+    {
+        var byHeader = ByHeader(columns);
         var positions = new Dictionary<int, ImportColumn>();
         for (var index = 1; index <= lastColumn; index++)
         {
@@ -133,34 +159,40 @@ public sealed class WorkbookReader : IWorkbookReader
             }
         }
 
-        foreach (var missing in columns.Where(c => c.Required && !positions.ContainsValue(c)))
+        return positions;
+    }
+
+    /// <summary>The import columns by every header they answer to: English, French, or the key.</summary>
+    private static Dictionary<string, ImportColumn> ByHeader(IReadOnlyList<ImportColumn> columns)
+    {
+        var byHeader = new Dictionary<string, ImportColumn>(StringComparer.Ordinal);
+        foreach (var column in columns)
         {
-            issues.Add(new ImportIssue(1, missing.Key, null, "imports.column_missing", ImportSeverity.Error, Args("header", missing.English)));
+            byHeader.TryAdd(Header(column.English), column);
+            byHeader.TryAdd(Header(column.French), column);
+            byHeader.TryAdd(Header(column.Key), column);
         }
 
-        var rows = new List<ImportRow>();
-        for (var number = 2; number <= lastRow; number++)
-        {
-            var cells = new Dictionary<string, ImportCell>(StringComparer.Ordinal);
-            foreach (var (index, column) in positions)
-            {
-                var cell = sheet.Cell(number, index);
-                var text = Text(cell, out var problem);
-                var reference = cell.Address.ToStringRelative();
-                cells[column.Key] = new ImportCell(reference, text);
-                if (problem is not null)
-                {
-                    issues.Add(new ImportIssue(number, column.Key, reference, problem.Value.Code, problem.Value.Severity));
-                }
-            }
+        return byHeader;
+    }
 
-            if (cells.Values.Any(c => c.Text is not null))
+    /// <summary>One row's cells by import column; a cell read with a problem adds an issue.</summary>
+    private static Dictionary<string, ImportCell> Cells(IXLRow row, Dictionary<int, ImportColumn> positions, List<ImportIssue> issues)
+    {
+        var cells = new Dictionary<string, ImportCell>(StringComparer.Ordinal);
+        foreach (var (index, column) in positions)
+        {
+            var cell = row.Cell(index);
+            var text = Text(cell, out var problem);
+            var reference = cell.Address.ToStringRelative();
+            cells[column.Key] = new ImportCell(reference, text);
+            if (problem is not null)
             {
-                rows.Add(new ImportRow(number, cells));
+                issues.Add(new ImportIssue(row.RowNumber(), column.Key, reference, problem.Value.Code, problem.Value.Severity));
             }
         }
 
-        return new WorkbookContent(rows, issues);
+        return cells;
     }
 
     /// <summary>A header as compared: trimmed, lower case, single spaces, without the required-column star.</summary>

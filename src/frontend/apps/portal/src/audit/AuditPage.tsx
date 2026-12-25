@@ -28,8 +28,9 @@ export function AuditPage() {
   const { loaded, can } = useAccess();
   const reads = can(AuditReadPermission);
   const verifies = can(AuditVerifyPermission);
+  const allowed = reads || verifies;
 
-  if (loaded && !reads && !verifies) {
+  if (loaded && !allowed) {
     return (
       <div className="flex flex-col gap-4">
         <PageHeader title={t("portal.nav.audit")} />
@@ -49,7 +50,7 @@ export function AuditPage() {
 
 /** The last check of the trail's hash chain and anchors, and a button to run one now. */
 function IntegrityCheck() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const api = useApi();
   const queryClient = useQueryClient();
   const latest = useLatestVerification();
@@ -58,8 +59,6 @@ function IntegrityCheck() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: latestVerificationKey }),
   });
   const report = latest.data?.verification;
-  const by = latest.data?.verifiedByName ?? latest.data?.verifiedBy;
-  const at = (value: string) => new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 
   return (
     <Card
@@ -70,27 +69,37 @@ function IntegrityCheck() {
       <div role="status" className="flex flex-col gap-2 text-sm">
         {latest.isPending && <p>{t("common.loading")}</p>}
         {!latest.isPending && !report && <p>{t("portal.audit.integrity.never")}</p>}
-        {report && (
-          <>
-            <div>
-              {report.valid
-                ? <StatusChip status="ok">{t("portal.audit.integrity.intact")}</StatusChip>
-                : <StatusChip status="error">{t("portal.audit.integrity.broken")}</StatusChip>}
-            </div>
-            <p>{t("portal.audit.integrity.checked", { entries: Number(report.entriesChecked), anchors: Number(report.anchorsChecked ?? 0) })}</p>
-            {!report.valid && (
-              <p className="font-medium text-danger">
-                {t("portal.audit.integrity.firstBroken", { sequence: Number(report.firstBrokenSequence ?? 0) })}
-                {report.problem && <> <span translate="no">{report.problem}</span></>}
-              </p>
-            )}
-            <p className="text-text-muted">
-              {by ? t("portal.audit.integrity.when", { at: at(report.verifiedAt), by }) : t("portal.audit.integrity.whenNoOne", { at: at(report.verifiedAt) })}
-            </p>
-          </>
-        )}
+        {latest.data && report && <IntegrityReport report={report} by={latest.data.verifiedByName ?? latest.data.verifiedBy} />}
       </div>
     </Card>
+  );
+}
+
+type Verification = NonNullable<NonNullable<ReturnType<typeof useLatestVerification>["data"]>["verification"]>;
+
+/** What the last check found, when it ran and who ran it (no one: the daily job). */
+function IntegrityReport({ report, by }: { report: Verification; by: string | null }) {
+  const { t, i18n } = useTranslation();
+  const at = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" }).format(new Date(report.verifiedAt));
+
+  return (
+    <>
+      <div>
+        {report.valid
+          ? <StatusChip status="ok">{t("portal.audit.integrity.intact")}</StatusChip>
+          : <StatusChip status="error">{t("portal.audit.integrity.broken")}</StatusChip>}
+      </div>
+      <p>{t("portal.audit.integrity.checked", { entries: Number(report.entriesChecked), anchors: Number(report.anchorsChecked ?? 0) })}</p>
+      {!report.valid && (
+        <p className="font-medium text-danger">
+          {t("portal.audit.integrity.firstBroken", { sequence: Number(report.firstBrokenSequence ?? 0) })}
+          {report.problem && <> <span translate="no">{report.problem}</span></>}
+        </p>
+      )}
+      <p className="text-text-muted">
+        {by ? t("portal.audit.integrity.when", { at, by }) : t("portal.audit.integrity.whenNoOne", { at })}
+      </p>
+    </>
   );
 }
 
@@ -234,7 +243,6 @@ function AuditLog() {
 /** One entry: what changed (before → after), the fields the policy hides, and the whole event as recorded. */
 function EntryDialog({ entry, person, at, onClose }: { entry: AuditEntry | null; person: string; at: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const masked = entry ? maskedFieldsOf(entry) : [];
   const envelope = entry ? envelopeOf(entry.eventType, entry.event) : null;
 
   return (
@@ -249,53 +257,79 @@ function EntryDialog({ entry, person, at, onClose }: { entry: AuditEntry | null;
         <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto text-sm">
           <p><span className="font-medium">{eventName(t, entry.eventType)}</span> <code translate="no" className="text-xs text-text-muted">{entry.eventType}</code></p>
           {envelope && <SignatureVerification envelopeId={envelope} />}
-          {entry.changes.length > 0
-            ? (
-              <table className="w-full text-start">
-                <caption className="sr-only">{t("portal.audit.changes")}</caption>
-                <thead>
-                  <tr className="text-text-muted">
-                    <th scope="col" className="py-1 pe-2 font-medium">{t("portal.audit.field")}</th>
-                    <th scope="col" className="py-1 pe-2 font-medium">{t("portal.audit.before")}</th>
-                    <th scope="col" className="py-1 font-medium">{t("portal.audit.after")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entry.changes.map((change) => (
-                    <tr key={change.path} className="border-t border-divider align-top">
-                      <th scope="row" className="py-1 pe-2 font-normal"><code translate="no">{change.path}</code></th>
-                      <td className="break-all py-1 pe-2" translate="no">{shownValue(change.before)}</td>
-                      <td className="break-all py-1" translate="no">{shownValue(change.after)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )
-            : <p className="text-text-muted">{t("portal.audit.noChanges")}</p>}
-          {masked.length > 0 && (
-            <div className="flex flex-col gap-1">
-              <p>{t("portal.audit.maskedFields")}</p>
-              <ul className="flex flex-col gap-1">
-                {masked.map((field) => (
-                  <li key={field} className="flex items-center gap-2">
-                    <code translate="no">{field}</code>
-                    <MaskedValue label={t("portal.audit.masked")} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {entry.event
-            ? (
-              <details>
-                <summary className="cursor-pointer">{t("portal.audit.recorded")}</summary>
-                <pre translate="no" className="mt-2 overflow-x-auto rounded-lg bg-surface-muted p-3 text-xs">{JSON.stringify(entry.event, null, 2)}</pre>
-              </details>
-            )
-            : <p className="text-text-muted">{t("portal.audit.unknownEvent")}</p>}
+          <Changes changes={entry.changes} />
+          <MaskedFields fields={maskedFieldsOf(entry)} />
+          <RecordedEvent event={entry.event} />
         </div>
       )}
     </Dialog>
+  );
+}
+
+/** The fields the event changed, before → after. */
+function Changes({ changes }: { changes: AuditEntry["changes"] }) {
+  const { t } = useTranslation();
+  if (changes.length === 0) {
+    return <p className="text-text-muted">{t("portal.audit.noChanges")}</p>;
+  }
+
+  return (
+    <table className="w-full text-start">
+      <caption className="sr-only">{t("portal.audit.changes")}</caption>
+      <thead>
+        <tr className="text-text-muted">
+          <th scope="col" className="py-1 pe-2 font-medium">{t("portal.audit.field")}</th>
+          <th scope="col" className="py-1 pe-2 font-medium">{t("portal.audit.before")}</th>
+          <th scope="col" className="py-1 font-medium">{t("portal.audit.after")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {changes.map((change) => (
+          <tr key={change.path} className="border-t border-divider align-top">
+            <th scope="row" className="py-1 pe-2 font-normal"><code translate="no">{change.path}</code></th>
+            <td className="break-all py-1 pe-2" translate="no">{shownValue(change.before)}</td>
+            <td className="break-all py-1" translate="no">{shownValue(change.after)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The fields the policy hides from this person. */
+function MaskedFields({ fields }: { fields: string[] }) {
+  const { t } = useTranslation();
+  if (fields.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      <p>{t("portal.audit.maskedFields")}</p>
+      <ul className="flex flex-col gap-1">
+        {fields.map((field) => (
+          <li key={field} className="flex items-center gap-2">
+            <code translate="no">{field}</code>
+            <MaskedValue label={t("portal.audit.masked")} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The whole event as recorded, or that this version does not know it. */
+function RecordedEvent({ event }: { event: AuditEntry["event"] }) {
+  const { t } = useTranslation();
+  if (!event) {
+    return <p className="text-text-muted">{t("portal.audit.unknownEvent")}</p>;
+  }
+
+  return (
+    <details>
+      <summary className="cursor-pointer">{t("portal.audit.recorded")}</summary>
+      <pre translate="no" className="mt-2 overflow-x-auto rounded-lg bg-surface-muted p-3 text-xs">{JSON.stringify(event, null, 2)}</pre>
+    </details>
   );
 }
 
