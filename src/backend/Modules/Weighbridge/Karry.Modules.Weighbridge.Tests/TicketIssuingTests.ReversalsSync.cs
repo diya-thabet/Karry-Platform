@@ -4,6 +4,7 @@ using Karry.Modules.Weighbridge.Domain;
 using Karry.Modules.Weighbridge.Infrastructure;
 using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Tenancy;
+using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Karry.Modules.Weighbridge.Tests;
@@ -22,7 +23,7 @@ public sealed partial class TicketIssuingTests
         var effective = await EffectiveAsync(quarry, original);
         var other = await IssuedAsync(quarry, Record(quarry, TicketNumber.Final(original.Number!.Value + 1)));
         var pending = (await RequestedAsync(quarry, other)).GetProperty("id").GetGuid();
-        var site = await CreatedAsync("/api/v1/organization/sites", quarry.Office, OtherSite());
+        var site = await host.CreatedAsync(ApiCall.Post("/api/v1/organization/sites", OtherSite()) with { Token = quarry.Office.Token });
 
         var desk = await PulledAsync(quarry.Tenant, new SyncScope(quarry.Desk.Id, quarry.Site) { Role = DeviceRoles.Weighbridge });
         var elsewhere = await PulledAsync(quarry.Tenant, new SyncScope(Guid.CreateVersion7(), site) { Role = DeviceRoles.Weighbridge });
