@@ -36,7 +36,7 @@ internal sealed record DemoDesk(Guid Product, IReadOnlyDictionary<string, Guid> 
         var ids = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (var truck in history.Trucks)
         {
-            var found = await registry.SearchAsync(truck.Plate, status: null, haulerId: null, cancellationToken).ConfigureAwait(false);
+            var found = await registry.SearchAsync(new TruckSearchInput(truck.Plate), cancellationToken).ConfigureAwait(false);
             ids[truck.Id] = found.Value.Single().Id.Value;
         }
 

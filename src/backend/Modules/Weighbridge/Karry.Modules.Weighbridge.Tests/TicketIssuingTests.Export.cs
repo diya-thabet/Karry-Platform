@@ -34,7 +34,7 @@ public sealed partial class TicketIssuingTests
         unpriced[0].Should().EndWith(";quantity;unit", "without the right to read prices the columns are not there at all");
         unpriced.Should().NotContain(l => l.Contains("794", StringComparison.Ordinal));
 
-        using var workbook = new XLWorkbook(new MemoryStream(await (await SendAsync(HttpMethod.Get, path + "&format=xlsx", quarry.Office)).Content.ReadAsByteArrayAsync(Ct)));
+        using var workbook = new XLWorkbook(new MemoryStream(await (await host.SendAsync(ApiCall.Get(path + "&format=xlsx") with { Token = quarry.Office.Token })).Content.ReadAsByteArrayAsync(Ct)));
         var sheet = workbook.Worksheet("tickets");
         sheet.RowsUsed().Count().Should().Be(4);
         sheet.Column(13).CellsUsed().Skip(1).Sum(c => c.GetValue<decimal>()).Should().Be(794.40m, "the file totals what was delivered");
@@ -47,15 +47,15 @@ public sealed partial class TicketIssuingTests
         var (quarry, _) = await TicketAsync();
         var export = "/api/v1/weighbridge/tickets/export";
 
-        (await SendAsync(HttpMethod.Get, $"{export}?siteId={Guid.CreateVersion7()}", quarry.Office)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await SendAsync(HttpMethod.Get, $"{export}?siteId={quarry.Site}", quarry.Office)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await SendAsync(HttpMethod.Get, $"{export}?siteId={quarry.Site}&from=2026-01-01&to=2026-04-02", quarry.Office)).StatusCode.Should().Be(HttpStatusCode.OK, "92 days");
-        (await SendAsync(HttpMethod.Get, $"{export}?siteId={quarry.Site}&from=2026-01-01&to=2026-04-03", quarry.Office)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await host.SendAsync(ApiCall.Get($"{export}?siteId={Guid.CreateVersion7()}") with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await host.SendAsync(ApiCall.Get($"{export}?siteId={quarry.Site}") with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await host.SendAsync(ApiCall.Get($"{export}?siteId={quarry.Site}&from=2026-01-01&to=2026-04-02") with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.OK, "92 days");
+        (await host.SendAsync(ApiCall.Get($"{export}?siteId={quarry.Site}&from=2026-01-01&to=2026-04-03") with { Token = quarry.Office.Token })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     private async Task<string[]> CsvAsync(string path, Office office)
     {
-        var response = await SendAsync(HttpMethod.Get, path, office);
+        var response = await host.SendAsync(ApiCall.Get(path) with { Token = office.Token });
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         var text = Encoding.UTF8.GetString(await response.Content.ReadAsByteArrayAsync(Ct)).TrimStart('﻿');
         return text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);

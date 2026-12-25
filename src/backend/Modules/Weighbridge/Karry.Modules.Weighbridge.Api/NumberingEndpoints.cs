@@ -93,22 +93,18 @@ internal static class NumberingEndpoints
     }
 
     /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the form was filled from; a newer setting is a 409 (H-C1).</summary>
-    private static async Task<Results<Ok<NumberingSettingsResponse>, ProblemHttpResult>> SetPolicyAsync(
-        NumberingPolicyRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] NumberingCall call)
-    {
-        var expected = RecordVersionHttp.Expected(ifMatch);
-        if (!expected.IsSuccess)
-        {
-            return expected.Error.ToProblem();
-        }
-
-        var result = await call.Numbering.SetPolicyAsync(request.Policy, expected.Value, call.CancellationToken).ConfigureAwait(false);
-        return Answer(result, call.Response);
-    }
+    private static Task<Results<Ok<NumberingSettingsResponse>, ProblemHttpResult>> SetPolicyAsync(
+        NumberingPolicyRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] NumberingCall call) =>
+        ChangeAsync(ifMatch, call, version => call.Numbering.SetPolicyAsync(request.Policy, version, call.CancellationToken));
 
     /// <summary><c>If-Match</c> as for the policy; <c>allowed</c>: whether a desk may issue on a single pass with the stored tare.</summary>
-    private static async Task<Results<Ok<NumberingSettingsResponse>, ProblemHttpResult>> SetStoredTareAsync(
-        StoredTareRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] NumberingCall call)
+    private static Task<Results<Ok<NumberingSettingsResponse>, ProblemHttpResult>> SetStoredTareAsync(
+        StoredTareRequest request, [FromHeader(Name = "If-Match")] string? ifMatch, [AsParameters] NumberingCall call) =>
+        ChangeAsync(ifMatch, call, version => call.Numbering.SetStoredTareAsync(request.Allowed, version, call.CancellationToken));
+
+    /// <summary>One change of the settings, from the version the form was filled from, and the settings as they are after it.</summary>
+    private static async Task<Results<Ok<NumberingSettingsResponse>, ProblemHttpResult>> ChangeAsync(
+        string? ifMatch, NumberingCall call, Func<uint?, Task<Result<NumberingSettings>>> change)
     {
         var expected = RecordVersionHttp.Expected(ifMatch);
         if (!expected.IsSuccess)
@@ -116,18 +112,13 @@ internal static class NumberingEndpoints
             return expected.Error.ToProblem();
         }
 
-        var result = await call.Numbering.SetStoredTareAsync(request.Allowed, expected.Value, call.CancellationToken).ConfigureAwait(false);
-        return Answer(result, call.Response);
-    }
-
-    private static Results<Ok<NumberingSettingsResponse>, ProblemHttpResult> Answer(Result<NumberingSettings> result, HttpResponse response)
-    {
+        var result = await change(expected.Value).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
-        response.SetETag(result.Value.Version);
+        call.Response.SetETag(result.Value.Version);
         return TypedResults.Ok(NumberingSettingsResponse.From(result.Value));
     }
 

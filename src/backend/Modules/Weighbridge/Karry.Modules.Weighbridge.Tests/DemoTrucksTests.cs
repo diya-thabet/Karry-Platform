@@ -32,7 +32,7 @@ public sealed class DemoTrucksTests(WeighbridgeHost host) : IClassFixture<Weighb
 
         await using var scope = host.Services.CreateAsyncScope();
         DemoCaller.ActAsTenantAdmin(scope.ServiceProvider, new TenantId(tenant));
-        var trucks = (await scope.ServiceProvider.GetRequiredService<TruckOperations>().SearchAsync(plate: null, status: "active", haulerId: null, Ct)).Value;
+        var trucks = (await scope.ServiceProvider.GetRequiredService<TruckOperations>().SearchAsync(new TruckSearchInput(Status: "active"), Ct)).Value;
         trucks.Select(t => (t.Plate, t.Tare?.Kg)).Should().BeEquivalentTo([("RC-2741-B", (decimal?)14_250m), ("RC-3315-C", (decimal?)12_800m)]);
     }
 

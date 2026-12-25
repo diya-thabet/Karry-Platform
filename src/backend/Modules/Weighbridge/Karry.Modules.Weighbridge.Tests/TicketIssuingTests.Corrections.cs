@@ -2,7 +2,9 @@ using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Sync;
 using Karry.Modules.Weighbridge.Application;
 using Karry.Modules.Weighbridge.Domain;
+using Karry.Testing;
 using Npgsql;
+using static Karry.Modules.Weighbridge.Tests.WeighbridgeCalls;
 
 namespace Karry.Modules.Weighbridge.Tests;
 
@@ -24,7 +26,7 @@ public sealed partial class TicketIssuingTests
 
         ticket.Corrects.Should().Be(new TicketCorrection { TicketId = original.Id.Value, ReversalId = reversal });
         (await TicketFlagsAsync(quarry.Tenant)).Should().BeEmpty("the reversed ticket was no trip: the correction is not a quick return (RULE-WB-03)");
-        var read = await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/tickets/{ticket.Id}", quarry.Office));
+        var read = await Json(await host.SendAsync(ApiCall.Get($"/api/v1/weighbridge/tickets/{ticket.Id}") with { Token = quarry.Office.Token }));
         (read.GetProperty("corrects").GetProperty("ticketId").GetGuid(), read.GetProperty("corrects").GetProperty("reversalId").GetGuid())
             .Should().Be((original.Id.Value, reversal));
         (await HandleAsync(quarry, Signed(quarry, Correcting(quarry, original.Number!.Value + 2, original.Id.Value, reversal))))
@@ -39,13 +41,13 @@ public sealed partial class TicketIssuingTests
         var pending = (await RequestedAsync(quarry, original)).GetProperty("id").GetGuid();
         var (_, other) = await TicketAsync();
         var next = original.Number!.Value + 1;
-        var site = await CreatedAsync("/api/v1/organization/sites", quarry.Office, OtherSite());
+        var site = await host.CreatedAsync(ApiCall.Post("/api/v1/organization/sites", OtherSite()) with { Token = quarry.Office.Token });
         var elsewhere = quarry with { Site = site, Desk = host.Desk(quarry.Tenant, site) };
         var invalid = new HandlerOutcome.Rejected(ReversalRules.CorrectionInvalid.Code, false);
 
         (await CorrectAsync(quarry, Correcting(quarry, next, original.Id.Value, pending))).Should().Be(invalid, "a pending reversal leaves the original standing");
         (await CorrectAsync(quarry, Correcting(quarry, next, original.Id.Value, Guid.CreateVersion7()))).Should().Be(invalid, "no such reversal");
-        await DecideAsync(quarry, await Json(await SendAsync(HttpMethod.Get, $"/api/v1/weighbridge/reversals/{pending}", quarry.Office)), "countersign");
+        await DecideAsync(quarry, await Json(await host.SendAsync(ApiCall.Get($"/api/v1/weighbridge/reversals/{pending}") with { Token = quarry.Office.Token })), "countersign");
         (await CorrectAsync(quarry, Correcting(quarry, next, other.Id.Value, pending))).Should().Be(invalid, "the reversal is of another ticket");
         (await CorrectAsync(elsewhere, Correcting(quarry, next, original.Id.Value, pending))).Should().Be(invalid, "the reversal was made at another site");
         var halfNamed = Correcting(quarry, next, original.Id.Value, pending);
@@ -62,8 +64,8 @@ public sealed partial class TicketIssuingTests
         var reversal = await EffectiveAsync(quarry, original);
         var ticket = await IssuedAsync(quarry, Correcting(quarry, original.Number!.Value + 1, original.Id.Value, reversal));
 
-        var half = () => ExecuteAsync(Copy(ticket, "'corrects_ticket_id', null"));
-        var twice = () => ExecuteAsync(Copy(ticket, "'provisional_number', 'P-COPY-1'"));
+        var half = () => host.ExecuteAsync(Copy(ticket, "'corrects_ticket_id', null"));
+        var twice = () => host.ExecuteAsync(Copy(ticket, "'provisional_number', 'P-COPY-1'"));
 
         await half.Should().ThrowAsync<PostgresException>().WithMessage("*ck_scale_tickets_corrects*");
         await twice.Should().ThrowAsync<PostgresException>().WithMessage("*ix_scale_tickets_tenant_id_corrects_reversal_id*");
