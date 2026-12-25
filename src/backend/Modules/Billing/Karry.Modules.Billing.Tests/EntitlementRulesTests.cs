@@ -32,12 +32,12 @@ public sealed class EntitlementRulesTests
     [InlineData(AddOns.EdgeAgent, Features.EdgeAgent)]
     [InlineData(AddOns.Telematics, Features.Telematics)]
     public void An_add_on_adds_its_feature(string addOn, string feature) =>
-        Resolve(addOns: new Dictionary<string, int> { [addOn] = 1 }).Includes(feature).Should().BeTrue();
+        Resolve(new SubscriptionOptions { AddOns = new Dictionary<string, int> { [addOn] = 1 } }).Includes(feature).Should().BeTrue();
 
     [Fact]
     public void Per_site_limits_scale_with_sites_and_extra_assets_and_edge_agents_with_their_add_on()
     {
-        var entitlements = Resolve(sites: 3, extraAssets: 10, addOns: new Dictionary<string, int> { [AddOns.EdgeAgent] = 2 });
+        var entitlements = Resolve(new SubscriptionOptions { Sites = 3, ExtraAssets = 10, AddOns = new Dictionary<string, int> { [AddOns.EdgeAgent] = 2 } });
 
         entitlements.TotalLimit(Limits.AssetsPerSite).Should().Be((50 * 3) + 10);
         entitlements.TotalLimit(Limits.EdgeAgentsPerSite).Should().Be(2 * 3, "two edge agent licences per site on three sites");
@@ -47,7 +47,7 @@ public sealed class EntitlementRulesTests
     [Fact]
     public void Sales_overrides_add_features_and_replace_limits()
     {
-        var entitlements = Resolve(extraFeatures: [Features.Plant], limitOverrides: new Dictionary<string, int> { [Limits.OfficeUsers] = 25 });
+        var entitlements = Resolve(new SubscriptionOptions { ExtraFeatures = [Features.Plant], LimitOverrides = new Dictionary<string, int> { [Limits.OfficeUsers] = 25 } });
 
         entitlements.Includes(Features.Plant).Should().BeTrue();
         entitlements.TotalLimit(Limits.OfficeUsers).Should().Be(25);
@@ -63,11 +63,10 @@ public sealed class EntitlementRulesTests
         entitlements.Sites.Should().Be(1);
     }
 
-    private TenantEntitlements Resolve(int sites = 1, int extraAssets = 0, Dictionary<string, int>? addOns = null, string[]? extraFeatures = null,
-        Dictionary<string, int>? limitOverrides = null)
+    private TenantEntitlements Resolve(SubscriptionOptions? bought = null)
     {
         var subscription = Subscription.StartTrial(clock, new TenantId(Guid.CreateVersion7()), professional, actor: null);
-        subscription.ChangeTerms(clock, SubscriptionTerms.Of(professional, BillingPeriod.Monthly, new SubscriptionOptions { Sites = sites, ExtraAssets = extraAssets, AddOns = addOns, ExtraFeatures = extraFeatures, LimitOverrides = limitOverrides }), "op");
+        subscription.ChangeTerms(clock, SubscriptionTerms.Of(professional, BillingPeriod.Monthly, bought), "op");
         return EntitlementRules.Resolve(professional, subscription);
     }
 }

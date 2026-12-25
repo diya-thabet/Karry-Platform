@@ -188,13 +188,15 @@ public sealed class SubscriptionTests
         var subscription = In(SubscriptionStatus.Active);
         var issued = new DateOnly(2026, 10, 1);
 
-        Invoice.Record(clock, subscription, " ", 590m, "EUR", issued, issued, "op").Error!.Code.Should().Be("billing.invoice_number_invalid");
-        Invoice.Record(clock, subscription, "K-1", 590.001m, "EUR", issued, issued, "op").Error!.Code.Should().Be("billing.invoice_amount_invalid");
-        Invoice.Record(clock, subscription, "K-1", 0m, "EUR", issued, issued, "op").Error!.Code.Should().Be("billing.invoice_amount_invalid");
-        Invoice.Record(clock, subscription, "K-1", 590m, "EUX", issued, issued, "op").Error!.Code.Should().Be("billing.currency_unsupported");
-        Invoice.Record(clock, subscription, "K-1", 590m, "EUR", issued, issued.AddDays(-1), "op").Error!.Code.Should().Be("billing.invoice_dates_invalid");
+        var draft = new InvoiceDraft("K-1", 590m, "EUR", issued, issued);
 
-        var invoice = Invoice.Record(clock, subscription, "K-1", 590m, "EUR", issued, issued.AddDays(30), "op").Value;
+        Invoice.Record(clock, subscription, draft with { Number = " " }, "op").Error!.Code.Should().Be("billing.invoice_number_invalid");
+        Invoice.Record(clock, subscription, draft with { Amount = 590.001m }, "op").Error!.Code.Should().Be("billing.invoice_amount_invalid");
+        Invoice.Record(clock, subscription, draft with { Amount = 0m }, "op").Error!.Code.Should().Be("billing.invoice_amount_invalid");
+        Invoice.Record(clock, subscription, draft with { Currency = "EUX" }, "op").Error!.Code.Should().Be("billing.currency_unsupported");
+        Invoice.Record(clock, subscription, draft with { DueOn = issued.AddDays(-1) }, "op").Error!.Code.Should().Be("billing.invoice_dates_invalid");
+
+        var invoice = Invoice.Record(clock, subscription, draft with { DueOn = issued.AddDays(30) }, "op").Value;
         invoice.MarkPaid(clock, issued.AddDays(10), "op").Value.Should().BeTrue();
         invoice.MarkPaid(clock, issued.AddDays(10), "op").Value.Should().BeFalse("the same payment again is a no-op");
         invoice.MarkPaid(clock, issued.AddDays(11), "op").Error!.Code.Should().Be("billing.invoice_already_paid");
@@ -207,51 +209,35 @@ public sealed class SubscriptionTests
         return subscription.Status;
     }
 
+    /// <summary>How each state is reached: from which one, and by what.</summary>
+    private static readonly Dictionary<SubscriptionStatus, (SubscriptionStatus From, Action<Subscription, FakeTimeProvider> Step)> Steps = new()
+    {
+        [SubscriptionStatus.Expired] = (SubscriptionStatus.Trial, (subscription, clock) => Wait(subscription, clock, days: 30)),
+        [SubscriptionStatus.Active] = (SubscriptionStatus.Trial, (subscription, clock) => subscription.Activate(clock, "op")),
+        [SubscriptionStatus.PastDue] = (SubscriptionStatus.Active, (subscription, clock) => subscription.RecordMissedPayment(clock, "op")),
+        [SubscriptionStatus.Restricted] = (SubscriptionStatus.PastDue, (subscription, clock) => Wait(subscription, clock, days: 14)),
+        [SubscriptionStatus.Suspended] = (SubscriptionStatus.PastDue, (subscription, clock) => Wait(subscription, clock, days: 30)),
+        [SubscriptionStatus.Cancelled] = (SubscriptionStatus.Active, (subscription, clock) => subscription.Cancel(clock, "op")),
+        [SubscriptionStatus.Deleted] = (SubscriptionStatus.Cancelled, (subscription, clock) => Wait(subscription, clock, days: 90)),
+    };
+
+    private static void Wait(Subscription subscription, FakeTimeProvider clock, int days)
+    {
+        clock.Advance(TimeSpan.FromDays(days));
+        subscription.Advance(clock);
+    }
+
     /// <summary>A subscription brought to <paramref name="state"/> by the public operations only.</summary>
     private Subscription In(SubscriptionStatus state)
     {
-        var subscription = Subscription.StartTrial(clock, Tenant, Professional, actor: null);
-        void Days(int days)
+        if (state == SubscriptionStatus.Trial)
         {
-            clock.Advance(TimeSpan.FromDays(days));
-            subscription.Advance(clock);
+            return Subscription.StartTrial(clock, Tenant, Professional, actor: null);
         }
 
-        switch (state)
-        {
-            case SubscriptionStatus.Trial:
-                break;
-            case SubscriptionStatus.Expired:
-                Days(30);
-                break;
-            case SubscriptionStatus.Active:
-                subscription.Activate(clock, "op");
-                break;
-            case SubscriptionStatus.PastDue:
-                subscription.Activate(clock, "op");
-                subscription.RecordMissedPayment(clock, "op");
-                break;
-            case SubscriptionStatus.Restricted:
-                subscription.Activate(clock, "op");
-                subscription.RecordMissedPayment(clock, "op");
-                Days(14);
-                break;
-            case SubscriptionStatus.Suspended:
-                subscription.Activate(clock, "op");
-                subscription.RecordMissedPayment(clock, "op");
-                Days(30);
-                break;
-            case SubscriptionStatus.Cancelled:
-                subscription.Activate(clock, "op");
-                subscription.Cancel(clock, "op");
-                break;
-            case SubscriptionStatus.Deleted:
-                subscription.Activate(clock, "op");
-                subscription.Cancel(clock, "op");
-                Days(90);
-                break;
-        }
-
+        var (from, step) = Steps[state];
+        var subscription = In(from);
+        step(subscription, clock);
         subscription.Status.Should().Be(state, "the test setup must reach the state");
         return subscription;
     }

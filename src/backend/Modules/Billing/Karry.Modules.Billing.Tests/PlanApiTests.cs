@@ -1,6 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Karry.BuildingBlocks.Api;
 using Karry.BuildingBlocks.Idempotency;
@@ -16,6 +14,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using static Karry.Modules.Billing.Tests.BillingCalls;
 
 namespace Karry.Modules.Billing.Tests;
 
@@ -89,7 +88,7 @@ public sealed class PlanApiTests(BillingHost host) : IClassFixture<BillingHost>
     [Trait("TestCase", "TC-P1-BIL-001")]
     public async Task The_four_plans_of_the_business_model_are_seeded_as_version_1()
     {
-        var plans = await ItemsAsync(await SendAsync(HttpMethod.Get, "/api/v1/billing/plans"));
+        var plans = await ItemsAsync(await host.OperatorAsync(ApiCall.Get("/api/v1/billing/plans")));
 
         var byCode = plans.ToDictionary(p => p.GetProperty("code").GetString()!);
         byCode.Keys.Should().Contain(["starter", "professional", "business", "enterprise"]);
@@ -122,25 +121,25 @@ public sealed class PlanApiTests(BillingHost host) : IClassFixture<BillingHost>
     public async Task Publishing_a_plan_again_adds_a_version_and_keeps_the_old_one()
     {
         var code = $"p-{Guid.NewGuid():N}"[..20];
-        var first = await PublishAsync(code, officeUsers: 5);
-        var second = await PublishAsync(code, officeUsers: 8);
+        var first = await host.OperatorAsync(Publish(code, officeUsers: 5));
+        var second = await host.OperatorAsync(Publish(code, officeUsers: 8));
 
         first.StatusCode.Should().Be(HttpStatusCode.Created);
         second.StatusCode.Should().Be(HttpStatusCode.Created);
         (await Json(second)).GetProperty("version").GetInt32().Should().Be(2);
 
-        var versions = await ItemsAsync(await SendAsync(HttpMethod.Get, $"/api/v1/billing/plans/{code}"));
+        var versions = await ItemsAsync(await host.OperatorAsync(ApiCall.Get($"/api/v1/billing/plans/{code}")));
         versions.Select(v => v.GetProperty("version").GetInt32()).Should().Equal(2, 1);
         Limit(versions[1], "office-users").Should().Be(5, "version 1 is unchanged");
 
-        var latest = await ItemsAsync(await SendAsync(HttpMethod.Get, "/api/v1/billing/plans"));
+        var latest = await ItemsAsync(await host.OperatorAsync(ApiCall.Get("/api/v1/billing/plans")));
         latest.Where(p => p.GetProperty("code").GetString() == code).Should().ContainSingle().Which.GetProperty("version").GetInt32().Should().Be(2);
     }
 
     [Fact]
     public async Task A_plan_naming_an_unknown_feature_is_refused()
     {
-        var response = await PublishAsync($"p-{Guid.NewGuid():N}"[..20], officeUsers: 5, feature: "teleportation");
+        var response = await host.OperatorAsync(ApiCall.Post("/api/v1/billing/plans", Plan($"p-{Guid.NewGuid():N}"[..20], officeUsers: 5, "teleportation")));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await Json(response)).GetProperty("code").GetString().Should().Be("billing.feature_unknown");
@@ -149,7 +148,7 @@ public sealed class PlanApiTests(BillingHost host) : IClassFixture<BillingHost>
     [Fact]
     public async Task An_unknown_plan_code_is_404()
     {
-        var response = await SendAsync(HttpMethod.Get, "/api/v1/billing/plans/no-such-plan");
+        var response = await host.OperatorAsync(ApiCall.Get("/api/v1/billing/plans/no-such-plan"));
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Json(response)).GetProperty("code").GetString().Should().Be("billing.plan_not_found");
@@ -160,47 +159,25 @@ public sealed class PlanApiTests(BillingHost host) : IClassFixture<BillingHost>
     {
         var tenantToken = TestTokens.ForTenant(Guid.CreateVersion7());
 
-        (await SendAsync(HttpMethod.Get, "/api/v1/billing/plans", tenantToken)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PublishAsync("starter", officeUsers: 99, token: tenantToken)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await SendAsync(HttpMethod.Get, "/api/v1/billing/plans", token: string.Empty)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await host.SendAsync(ApiCall.Get("/api/v1/billing/plans") with { Token = tenantToken })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await host.SendAsync(Publish("starter", officeUsers: 99) with { Token = tenantToken })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await host.Client.SendAsync(ApiCall.Get("/api/v1/billing/plans"), Ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     private static int Limit(JsonElement plan, string code) => plan.GetProperty("limits").GetProperty(code).GetInt32();
 
     private static List<string> Features(JsonElement plan) => [.. plan.GetProperty("features").EnumerateArray().Select(f => f.GetString()!)];
 
-    private async Task<HttpResponseMessage> PublishAsync(string code, int officeUsers, string feature = "field-operations", string? token = null)
+    private static ApiCall Publish(string code, int officeUsers) => ApiCall.Post("/api/v1/billing/plans", Plan(code, officeUsers, "field-operations"));
+
+    private static object Plan(string code, int officeUsers, string feature) => new
     {
-        var body = new
-        {
-            code,
-            name = "Test plan",
-            features = new[] { feature },
-            limits = new Dictionary<string, int> { ["office-users"] = officeUsers },
-            prices = new[] { new { currency = "EUR", period = "monthly", perSite = 100m, extraAsset = (decimal?)2m } },
-        };
-        return await SendAsync(HttpMethod.Post, "/api/v1/billing/plans", token, body);
-    }
-
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? token = null, object? body = null)
-    {
-        using var request = new HttpRequestMessage(method, path);
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-            request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
-        }
-
-        token ??= TestTokens.ForPlatformOperator();
-        if (token.Length > 0)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
-
-        return await host.Client.SendAsync(request, Ct);
-    }
-
-    private static async Task<JsonElement> Json(HttpResponseMessage response) => await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        code,
+        name = "Test plan",
+        features = new[] { feature },
+        limits = new Dictionary<string, int> { ["office-users"] = officeUsers },
+        prices = new[] { new { currency = "EUR", period = "monthly", perSite = 100m, extraAsset = (decimal?)2m } },
+    };
 
     private static async Task<List<JsonElement>> ItemsAsync(HttpResponseMessage response)
     {

@@ -115,7 +115,7 @@ public sealed class SubscriptionOperations(ISubscriptionStore store, IPlanStore 
             return NotFound;
         }
 
-        var invoice = Invoice.Record(clock, subscription, command.Number, command.Amount, command.Currency, command.IssuedOn, command.DueOn, actor);
+        var invoice = Invoice.Record(clock, subscription, new InvoiceDraft(command.Number, command.Amount, command.Currency, command.IssuedOn, command.DueOn), actor);
         if (!invoice.IsSuccess)
         {
             return invoice.Error;
