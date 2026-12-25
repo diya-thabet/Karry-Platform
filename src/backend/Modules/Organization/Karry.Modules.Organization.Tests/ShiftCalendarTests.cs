@@ -249,7 +249,8 @@ public sealed class ShiftCalendarTests
                 var declared = LocalDate.FromDateOnly(shift.Date).At(LocalTime.FromTimeOnly(definition.Start));
                 var start = Local(shift.StartsAt, c.Zone);
                 var inGap = zone.MapLocal(declared).Count == 0;
-                if (shift.EndsAt <= shift.StartsAt || start.Date != declared.Date || (inGap ? start <= declared : start != declared))
+                bool[] holds = [shift.EndsAt > shift.StartsAt, start.Date == declared.Date, inGap ? start > declared : start == declared];
+                if (holds.Contains(false))
                 {
                     return false;
                 }
@@ -265,7 +266,7 @@ public sealed class ShiftCalendarTests
         Case.Sample(c =>
         {
             var shifts = ShiftCalendar.Compute(c.Zone, [(c.From, c.Shifts)], c.Holidays, c.From, c.To);
-            return shifts.All(s => (s.Length - c.Shifts.Single(d => d.Code == s.Code).WallLength).Duration() <= TimeSpan.FromHours(1));
+            return shifts.All(s => (s.Length - c.Shifts.Single(d => d.Code == s.Code).WallLength()).Duration() <= TimeSpan.FromHours(1));
         });
     }
 
