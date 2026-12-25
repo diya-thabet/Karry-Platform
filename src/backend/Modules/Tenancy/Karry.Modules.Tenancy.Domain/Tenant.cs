@@ -41,7 +41,7 @@ public sealed class Tenant : AggregateRoot<TenantId>, ITenantAudited
         Name = name;
         CreatedAt = createdAt;
         Status = TenantStatus.Active;
-        ApplySettings(TenantSettings.DefaultsFor(name));
+        ApplySettings(TenantSettingsRules.DefaultsFor(name));
     }
 
     public TenantSlug Slug { get; private set; }

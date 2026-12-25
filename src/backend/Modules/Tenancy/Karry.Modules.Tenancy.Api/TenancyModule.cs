@@ -107,53 +107,29 @@ public sealed class TenancyModule : IModule
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("GetTenantLogo");
 
-        // The company's settings (US-P1-TEN-04): a full replacement, audited, seen by every member at their next read.
-        endpoints.MapPut("/settings", UpdateSettingsAsync)
-            .RequirePermission(TenancyPermissions.SettingsManage)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithName("UpdateTenantSettings");
-
-        // The logo as the request body (PNG, JPEG or WebP, at most 256 KB); its type is read from the content.
-        endpoints.MapPut("/settings/logo", SetLogoAsync)
-            .RequirePermission(TenancyPermissions.SettingsManage)
-            .Accepts<IFormFile>("image/png", "image/jpeg", "image/webp")
-            .WithMaxBody(2L * TenantLogo.MaxBytes)
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithName("SetTenantLogo");
-
-        endpoints.MapDelete("/settings/logo", RemoveLogoAsync)
-            .RequirePermission(TenancyPermissions.SettingsManage)
-            .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict)
-            .WithName("RemoveTenantLogo");
+        SettingsEndpoints.Map(endpoints);
     }
 
     private static async Task<Results<Created<ProvisionedTenantResponse>, Ok<ProvisionedTenantResponse>, ProblemHttpResult>> ProvisionAsync(
-        ProvisionTenant request, ClaimsPrincipal caller, [FromServices] ProvisionTenantHandler handler, [FromServices] IServiceScopeFactory scopes,
-        CancellationToken cancellationToken)
+        ProvisionTenant request, ClaimsPrincipal caller, [AsParameters] ProvisionCall call, CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(request, cancellationToken).ConfigureAwait(false);
+        var result = await call.Handler.HandleAsync(request, cancellationToken).ConfigureAwait(false);
         if (!result.IsSuccess)
         {
             return result.Error.ToProblem();
         }
 
         var tenant = result.Value;
-        var invitation = request.Admin is null ? null : await InviteFirstAdminAsync(tenant.Id, request.Admin, caller, scopes, cancellationToken).ConfigureAwait(false);
+        var invitation = request.Admin is not { } admin
+            ? null
+            : await InviteFirstAdminAsync(
+                new TenantId(tenant.Id), new FirstAdminToInvite(admin.FirstName, admin.LastName, admin.Email, caller.FindFirst("sub")?.Value), call.Scopes, cancellationToken).ConfigureAwait(false);
         var body = new ProvisionedTenantResponse(tenant.Id, tenant.Slug, tenant.Name, tenant.CreatedAt, invitation);
         return tenant.Created
             ? TypedResults.Created($"/api/v1/tenancy/tenants/{tenant.Id}", body)
             : TypedResults.Ok(body);
     }
 
-    /// <summary>
-    /// In its own scope: the invitation works under the new tenant, while this request stays a platform request. The
-    /// tenant exists whatever happens here; the operator repeats the (idempotent) provisioning to retry the invitation.
-    /// </summary>
     private static async Task<Ok<OperatorTenantListResponse>> ListTenantsAsync([FromServices] TenantOverview overview, CancellationToken cancellationToken)
     {
         var rows = await overview.ListAsync(cancellationToken).ConfigureAwait(false);
@@ -165,8 +141,12 @@ public sealed class TenancyModule : IModule
         return TypedResults.Ok(new OperatorTenantListResponse([.. rows.Select(OperatorTenantResponse.From)], [.. totals]));
     }
 
+    /// <summary>
+    /// In its own scope: the invitation works under the new tenant, while this request stays a platform request. The
+    /// tenant exists whatever happens here; the operator repeats the (idempotent) provisioning to retry the invitation.
+    /// </summary>
     private static async Task<AdminInvitationResponse> InviteFirstAdminAsync(
-        Guid tenant, FirstAdmin admin, ClaimsPrincipal caller, IServiceScopeFactory scopes, CancellationToken cancellationToken)
+        TenantId tenant, FirstAdminToInvite admin, IServiceScopeFactory scopes, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         if (scope.ServiceProvider.GetService<IFirstAdminInvitation>() is not { } invitations)
@@ -174,8 +154,7 @@ public sealed class TenancyModule : IModule
             return new AdminInvitationResponse(Invited: false, Delivered: false, Error: "identity.unavailable");
         }
 
-        var invited = await invitations.InviteAsync(
-            new TenantId(tenant), new FirstAdminToInvite(admin.FirstName, admin.LastName, admin.Email, caller.FindFirst("sub")?.Value), cancellationToken).ConfigureAwait(false);
+        var invited = await invitations.InviteAsync(tenant, admin, cancellationToken).ConfigureAwait(false);
         return invited.IsSuccess
             ? new AdminInvitationResponse(invited.Value.Invited, invited.Value.Delivered, Error: null)
             : new AdminInvitationResponse(Invited: false, Delivered: false, invited.Error.Code);
@@ -188,53 +167,7 @@ public sealed class TenancyModule : IModule
         var current = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(t => t.Id == id, cancellationToken).ConfigureAwait(false);
         return current is null
             ? SharedKernel.Results.Error.NotFound("tenant.not_found", "The company of this account does not exist.").ToProblem()
-            : Respond(current, response);
-    }
-
-    /// <summary><c>If-Match</c>: the <c>ETag</c> (or <c>version</c>) the form was filled from; newer settings are a 409 (H-C1).</summary>
-    private static async Task<Results<Ok<TenantResponse>, ProblemHttpResult>> UpdateSettingsAsync(
-        UpdateTenantSettings request, [FromHeader(Name = "If-Match")] string? ifMatch, HttpResponse response, ClaimsPrincipal caller,
-        [FromServices] ITenantContext tenant, [FromServices] TenantSettingsOperations settings, CancellationToken cancellationToken)
-    {
-        var expected = RecordVersionHttp.Expected(ifMatch);
-        if (!expected.IsSuccess)
-        {
-            return expected.Error.ToProblem();
-        }
-
-        var result = await settings.UpdateAsync(Own(tenant), request, caller.FindFirst("sub")?.Value, cancellationToken, expected.Value).ConfigureAwait(false);
-        return result.IsSuccess ? Respond(result.Value, response) : result.Error.ToProblem();
-    }
-
-    private static async Task<Results<Ok<TenantResponse>, ProblemHttpResult>> SetLogoAsync(
-        HttpRequest request, HttpResponse response, ClaimsPrincipal caller, [FromServices] ITenantContext tenant, [FromServices] TenantSettingsOperations settings,
-        CancellationToken cancellationToken)
-    {
-        // One byte more than allowed is enough to refuse; a larger body is never read into memory.
-        var buffer = new byte[TenantLogo.MaxBytes + 1];
-        var length = 0;
-        int read;
-        while (length < buffer.Length && (read = await request.Body.ReadAsync(buffer.AsMemory(length), cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            length += read;
-        }
-
-        var result = await settings.SetLogoAsync(Own(tenant), buffer.AsMemory(0, length), caller.FindFirst("sub")?.Value, cancellationToken)
-            .ConfigureAwait(false);
-        return result.IsSuccess ? Respond(result.Value, response) : result.Error.ToProblem();
-    }
-
-    private static async Task<Results<Ok<TenantResponse>, ProblemHttpResult>> RemoveLogoAsync(
-        HttpResponse response, ClaimsPrincipal caller, [FromServices] ITenantContext tenant, [FromServices] TenantSettingsOperations settings, CancellationToken cancellationToken)
-    {
-        var result = await settings.RemoveLogoAsync(Own(tenant), caller.FindFirst("sub")?.Value, cancellationToken).ConfigureAwait(false);
-        return result.IsSuccess ? Respond(result.Value, response) : result.Error.ToProblem();
-    }
-
-    private static Ok<TenantResponse> Respond(Tenant tenant, HttpResponse response)
-    {
-        response.SetETag(tenant.Version);
-        return TypedResults.Ok(TenantResponse.From(tenant));
+            : TenantResponse.Answer(current, response);
     }
 
     private static async Task<IResult> LogoAsync(string slug, HttpContext context, [FromServices] TenancyDbContext db, CancellationToken cancellationToken)
@@ -259,9 +192,6 @@ public sealed class TenancyModule : IModule
         return TypedResults.File(logo.Content, logo.ContentType, entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{logo.Sha256}\""));
     }
 
-    private static TenantId Own(ITenantContext tenant) =>
-        tenant.Current ?? throw new InvalidOperationException("Tenant-scoped endpoint reached without a tenant.");
-
     private static async Task<Results<Ok<TenantBrandingResponse>, ProblemHttpResult>> BrandingAsync(
         string slug, [FromServices] TenancyDbContext db, CancellationToken cancellationToken)
     {
@@ -275,26 +205,8 @@ public sealed class TenancyModule : IModule
     }
 }
 
-/// <summary>The caller's company with its settings (US-P1-TEN-04); <c>LogoUrl</c> is null without a logo.</summary>
-public sealed record TenantResponse(
-    Guid Id, string Slug, string Name, DateTimeOffset CreatedAt, string LegalName, string? PrimaryColour, string Language, string Currency,
-    string UnitSystem, string TimeZone, int FiscalYearStartMonth, string? LogoUrl, DateTimeOffset? SettingsChangedAt, string Version)
-{
-    public static TenantResponse From(Tenant tenant)
-    {
-        ArgumentNullException.ThrowIfNull(tenant);
-        return new(tenant.Id.Value, tenant.Slug.Value, tenant.Name, tenant.CreatedAt, tenant.LegalName, tenant.PrimaryColour, tenant.Language,
-            tenant.Currency, tenant.UnitSystem.ToString().ToLowerInvariant(), tenant.TimeZone, tenant.FiscalYearStartMonth, LogoAddress(tenant),
-            tenant.SettingsChangedAt, RecordVersionHttp.ETag(tenant.Version));
-    }
-
-    /// <summary>Public address of the logo; the fingerprint in it changes with the image, so caches never show an old one.</summary>
-    public static string? LogoAddress(Tenant tenant)
-    {
-        ArgumentNullException.ThrowIfNull(tenant);
-        return tenant.LogoSha256 is { } sha ? $"/api/v1/tenancy/public/{tenant.Slug.Value}/logo?v={sha[..12]}" : null;
-    }
-}
+/// <summary>What the host gives the provisioning: its handler, and the scopes the invitation runs in.</summary>
+internal readonly record struct ProvisionCall([property: FromServices] ProvisionTenantHandler Handler, [property: FromServices] IServiceScopeFactory Scopes);
 
 /// <summary>The provisioned tenant; <c>AdminInvitation</c> is the outcome of the first administrator invitation when one was requested.</summary>
 public sealed record ProvisionedTenantResponse(Guid Id, string Slug, string Name, DateTimeOffset CreatedAt, AdminInvitationResponse? AdminInvitation);

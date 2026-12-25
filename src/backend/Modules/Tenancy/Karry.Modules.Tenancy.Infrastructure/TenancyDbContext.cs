@@ -35,7 +35,7 @@ public sealed class TenancyDbContext(DbContextOptions<TenancyDbContext> options)
             tenant.HasIndex(t => t.Slug).IsUnique();
             tenant.Property(t => t.Name).HasMaxLength(Tenant.NameMaxLength);
             tenant.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
-            tenant.Property(t => t.LegalName).HasMaxLength(TenantSettings.LegalNameMaxLength);
+            tenant.Property(t => t.LegalName).HasMaxLength(TenantSettingsRules.LegalNameMaxLength);
             tenant.Property(t => t.PrimaryColour).HasMaxLength(7);
             tenant.Property(t => t.Language).HasMaxLength(8);
             tenant.Property(t => t.Currency).HasMaxLength(3);

@@ -8,6 +8,7 @@ using Karry.Modules.Materials.Application;
 using Karry.Modules.Organization.Application;
 using Karry.Modules.Organization.Contracts;
 using Karry.Modules.Tenancy.Application;
+using Karry.Modules.Tenancy.Domain;
 using Karry.SharedKernel.Tenancy;
 
 namespace Karry.Host.Demo;

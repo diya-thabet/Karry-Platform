@@ -24,10 +24,6 @@ public static class TenancyPermissions
     ];
 }
 
-/// <summary>New settings, every field given (a full replacement).</summary>
-public sealed record UpdateTenantSettings(
-    string? LegalName, string? PrimaryColour, string? Language, string? Currency, string? UnitSystem, string? TimeZone, int FiscalYearStartMonth);
-
 /// <summary>Persistence port of the settings: the catalog row is changed in the tenant's own unit of work (its ledger).</summary>
 public interface ITenantSettingsStore
 {
@@ -43,6 +39,15 @@ public interface ITenantSettingsStore
     Task<bool> TrySaveAsync(Tenant tenant, TenantLogo? logo, bool removeLogo, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The settings a person saves, and who; <c>ExpectedVersion</c> is the version they edited (the form's <c>If-Match</c>),
+/// null to change whatever is there.
+/// </summary>
+public sealed record SettingsChange(UpdateTenantSettings Settings, string? Actor)
+{
+    public uint? ExpectedVersion { get; init; }
+}
+
 /// <summary>US-P1-TEN-04: settings and logo changes, each audited in the company's ledger and visible at once.</summary>
 public sealed class TenantSettingsOperations(ITenantSettingsStore store, IEnumerable<ICompanyCurrencyUse> uses, TimeProvider clock)
 {
@@ -50,15 +55,13 @@ public sealed class TenantSettingsOperations(ITenantSettingsStore store, IEnumer
         "tenant.currency_in_use", "Stores hold stock, or goods are on the road, valued in the company's present currency. Empty the stores and finish the transfers before you change the currency.");
 
     /// <summary>
-    /// New settings. With <paramref name="expectedVersion"/> (the form's <c>If-Match</c>), only the version the person
-    /// edited is changed; otherwise <see cref="RecordVersions.Conflict"/> and nothing is saved (H-C1).
+    /// New settings. With an expected version, only the version the person edited is changed; otherwise
+    /// <see cref="RecordVersions.Conflict"/> and nothing is saved (H-C1).
     /// </summary>
-    public async Task<Result<Tenant>> UpdateAsync(
-        TenantId tenant, UpdateTenantSettings request, string? actor, CancellationToken cancellationToken, uint? expectedVersion = null)
+    public async Task<Result<Tenant>> UpdateAsync(TenantId tenant, SettingsChange change, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(request);
-        var settings = TenantSettings.Create(request.LegalName, request.PrimaryColour, request.Language, request.Currency, request.UnitSystem,
-            request.TimeZone, request.FiscalYearStartMonth);
+        ArgumentNullException.ThrowIfNull(change);
+        var settings = TenantSettingsRules.Create(change.Settings);
         if (!settings.IsSuccess)
         {
             return settings.Error;
@@ -70,7 +73,7 @@ public sealed class TenantSettingsOperations(ITenantSettingsStore store, IEnumer
             return NotFound;
         }
 
-        if (!RecordVersions.Matches(current.Version, expectedVersion))
+        if (!RecordVersions.Matches(current.Version, change.ExpectedVersion))
         {
             return RecordVersions.Conflict;
         }
@@ -80,7 +83,7 @@ public sealed class TenantSettingsOperations(ITenantSettingsStore store, IEnumer
             return CurrencyInUse;
         }
 
-        return !current.ChangeSettings(settings.Value, actor, clock.GetUtcNow())
+        return !current.ChangeSettings(settings.Value, change.Actor, clock.GetUtcNow())
             || await store.TrySaveAsync(current, logo: null, removeLogo: false, cancellationToken).ConfigureAwait(false)
             ? current
             : RecordVersions.Conflict;
