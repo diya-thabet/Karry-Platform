@@ -21,13 +21,6 @@ using Npgsql;
 
 namespace Karry.Modules.Tenancy.Tests;
 
-/// <summary>Companies that another module (Inventory) says hold something worth money, and in which currency.</summary>
-public sealed class ValuedCompanies(ITenantContext tenant, ConcurrentDictionary<Guid, string> currencyOf) : Contracts.ICompanyCurrencyUse
-{
-    public Task<bool> IsValuedInAnotherAsync(string currency, CancellationToken cancellationToken) =>
-        Task.FromResult(currencyOf.TryGetValue(tenant.Current!.Value.Value, out var held) && held != currency);
-}
-
 /// <summary>
 /// The Tenancy module on real PostgreSQL, migrated by the migration runner as <c>karry_owner</c> and used as
 /// <c>karry_app</c>, behind the real pipeline (conventions, tenancy, idempotency) with test-issuer tokens.
