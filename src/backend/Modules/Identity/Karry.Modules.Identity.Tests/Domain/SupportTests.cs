@@ -46,7 +46,7 @@ public sealed class SupportTests
     {
         var (consent, _) = SupportConsent.Create(clock, Tenant, "admin");
 
-        var session = SupportSession.WithConsent(clock, Tenant, consent, "op-1", "  Ops Karry ");
+        var session = SupportSession.WithConsent(clock, consent, new SupportOperator("op-1", "  Ops Karry "));
 
         session.Should().BeEquivalentTo(new
         {
@@ -81,25 +81,25 @@ public sealed class SupportTests
     [InlineData("Customer unreachable")]
     [InlineData("   Production incident at Sfax 1   ")] // 29 characters once trimmed
     public void Break_glass_needs_a_written_reason_of_thirty_characters(string? reason) =>
-        SupportSession.BreakGlass(clock, Tenant, "op-1", null, reason).Error.Should().Be(SupportSession.ReasonTooShort);
+        SupportSession.BreakGlass(clock, Tenant, new SupportOperator("op-1", null), reason).Error.Should().Be(SupportSession.ReasonTooShort);
 
     [Fact]
     public void Break_glass_keeps_its_reason_trimmed_and_at_most_five_hundred_characters()
     {
-        SupportSession.BreakGlass(clock, Tenant, "op-1", null, " Production incident at Sfax 12 ").Value.Reason.Should().HaveLength(30);
-        var session = SupportSession.BreakGlass(clock, Tenant, "op-1", "Ops", "  Incident INC-42: weighbridge totals wrong at the Sfax site  ").Value;
+        SupportSession.BreakGlass(clock, Tenant, new SupportOperator("op-1", null), " Production incident at Sfax 12 ").Value.Reason.Should().HaveLength(30);
+        var session = SupportSession.BreakGlass(clock, Tenant, new SupportOperator("op-1", "Ops"), "  Incident INC-42: weighbridge totals wrong at the Sfax site  ").Value;
         session.Should().BeEquivalentTo(new { Mode = SupportMode.BreakGlass, Reason = "Incident INC-42: weighbridge totals wrong at the Sfax site", ConsentId = (SupportConsentId?)null });
         session.DomainEvents.OfType<SupportSessionStarted>().Single().Should().BeEquivalentTo(new { Mode = "break_glass", session.Reason, ConsentId = (Guid?)null });
 
-        SupportSession.BreakGlass(clock, Tenant, "op-1", "Ops", new string('y', 600)).Value.Reason.Should().HaveLength(SupportSession.ReasonMaxLength);
-        SupportSession.BreakGlass(clock, Tenant, "op-1", new string('n', 300), new string('y', 40)).Value.OperatorName.Should().HaveLength(SupportSession.OperatorNameMaxLength);
-        SupportSession.BreakGlass(clock, Tenant, "op-1", " ", new string('y', 40)).Value.OperatorName.Should().BeNull();
+        SupportSession.BreakGlass(clock, Tenant, new SupportOperator("op-1", "Ops"), new string('y', 600)).Value.Reason.Should().HaveLength(SupportSession.ReasonMaxLength);
+        SupportSession.BreakGlass(clock, Tenant, new SupportOperator("op-1", new string('n', 300)), new string('y', 40)).Value.OperatorName.Should().HaveLength(SupportSession.OperatorNameMaxLength);
+        SupportSession.BreakGlass(clock, Tenant, new SupportOperator("op-1", " "), new string('y', 40)).Value.OperatorName.Should().BeNull();
     }
 
     [Fact]
     public void A_session_ends_once_early_and_not_after_its_hour()
     {
-        var session = SupportSession.BreakGlass(clock, Tenant, "op-1", "Ops", new string('r', 40)).Value;
+        var session = SupportSession.BreakGlass(clock, Tenant, new SupportOperator("op-1", "Ops"), new string('r', 40)).Value;
         clock.Advance(TimeSpan.FromMinutes(20));
 
         session.End(clock, "admin", byOperator: false).IsSuccess.Should().BeTrue();
@@ -108,7 +108,7 @@ public sealed class SupportTests
         session.DomainEvents.OfType<SupportSessionEnded>().Single().Should().BeEquivalentTo(new { SessionId = session.Id.Value, Actor = "admin", ByOperator = false });
         session.End(clock, "admin", byOperator: false).Error.Should().Be(SupportSession.AlreadyEnded);
 
-        var other = SupportSession.BreakGlass(clock, Tenant, "op-1", "Ops", new string('r', 40)).Value;
+        var other = SupportSession.BreakGlass(clock, Tenant, new SupportOperator("op-1", "Ops"), new string('r', 40)).Value;
         clock.Advance(TimeSpan.FromHours(1));
         other.End(clock, "op-1", byOperator: true).Error.Should().Be(SupportSession.AlreadyEnded);
         other.EndedAt.Should().BeNull();

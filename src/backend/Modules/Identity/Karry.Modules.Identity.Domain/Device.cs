@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using Karry.SharedKernel.Domain;
 using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Results;
@@ -47,74 +46,6 @@ public sealed record DeviceEnrolled(Guid DeviceId, Guid SiteId, Guid EnrollmentI
 [EventType("identity.device_revoked.v1")]
 [AuditSubject("device", nameof(DeviceId))]
 public sealed record DeviceRevoked(Guid DeviceId, string? Actor) : DomainEvent;
-
-/// <summary>
-/// The code a tablet types or scans to enrol (ADR-0028 §2): 80 random bits as 16 Crockford base-32 characters,
-/// shown as <c>XXXX-XXXX-XXXX-XXXX</c>. Typing is forgiving: case, dashes and spaces are ignored and the letters
-/// people confuse with digits (O, I, L) read as those digits. Only the SHA-256 of the normalized code is stored.
-/// </summary>
-public static class EnrollmentCode
-{
-    public const int Length = 16;
-
-    private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-    public static string New()
-    {
-        Span<byte> random = stackalloc byte[10];
-        RandomNumberGenerator.Fill(random);
-        var bits = new System.Numerics.BigInteger(random, isUnsigned: true, isBigEndian: true);
-        var code = new StringBuilder(Length + 3);
-        for (var i = Length - 1; i >= 0; i--)
-        {
-            code.Append(Alphabet[(int)((bits >> (5 * i)) & 31)]);
-            if (i is 12 or 8 or 4)
-            {
-                code.Append('-');
-            }
-        }
-
-        return code.ToString();
-    }
-
-    /// <summary>The code as compared (16 characters of the alphabet), or null when what was typed cannot be one.</summary>
-    public static string? Normalize(string? typed)
-    {
-        if (typed is null)
-        {
-            return null;
-        }
-
-        var code = new StringBuilder(Length);
-        foreach (var read in typed.ToUpperInvariant().Select(AsTyped).Where(c => c != Separator))
-        {
-            if (!Fits(code, read))
-            {
-                return null;
-            }
-
-            code.Append(read);
-        }
-
-        return code.Length == Length ? code.ToString() : null;
-    }
-
-    private const char Separator = '\0';
-
-    /// <summary>A typed character as the code reads it: O is 0, I and L are 1, hyphens and spaces separate.</summary>
-    private static char AsTyped(char c) => c switch
-    {
-        'O' => '0',
-        'I' or 'L' => '1',
-        '-' or ' ' => Separator,
-        _ => c,
-    };
-
-    /// <summary>A character of the alphabet, while the code is not full.</summary>
-    private static bool Fits(StringBuilder code, char read) => Alphabet.Contains(read, StringComparison.Ordinal) && code.Length < Length;
-
-    public static string Hash(string normalized) => Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(normalized)));
-}
 
 /// <summary>A code to enrol one tablet on one site: valid 15 minutes, single use (US-P1-OFF-02 AC1, TC-P1-OFF-002).</summary>
 public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenantOwned
@@ -191,12 +122,6 @@ public sealed class DeviceEnrollment : AggregateRoot<DeviceEnrollmentId>, ITenan
     }
 }
 
-/// <summary>
-/// The key a tablet presents to enrol: the P-256 point (x, y) and its proof of possession, a signature over
-/// <c>karry-enroll:&lt;code as typed&gt;</c> (<paramref name="TypedCode"/>).
-/// </summary>
-public sealed record TabletKey(string TypedCode, byte[] X, byte[] Y, byte[] Proof);
-
 /// <summary>What a tablet says about itself at enrollment: the name it is given, and its model, platform and app version.</summary>
 public sealed record TabletDetails(string? Name, string? Model, string? Platform, string? AppVersion);
 
@@ -261,7 +186,7 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
         ArgumentNullException.ThrowIfNull(enrollment);
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(details);
-        if (!ProvesKey(key.X, key.Y, key.Proof, $"karry-enroll:{key.TypedCode}"))
+        if (!key.IsProven())
         {
             return Error.Validation("devices.key_invalid", "The tablet's key or its proof is not valid.");
         }
@@ -329,29 +254,6 @@ public sealed class Device : AggregateRoot<DeviceId>, ITenantOwned
 
         LastSeenAt = now;
         return true;
-    }
-
-    /// <summary>Two 32-byte coordinates (P-256).</summary>
-    private static bool IsPoint(byte[] x, byte[] y) => x is { Length: 32 } && y is { Length: 32 };
-
-    private static bool ProvesKey(byte[] x, byte[] y, byte[] proof, string text)
-    {
-        if (!IsPoint(x, y) || proof is not { Length: 64 })
-        {
-            return false;
-        }
-
-        try
-        {
-            using var key = ECDsa.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = x, Y = y } });
-            return key.VerifyData(Encoding.UTF8.GetBytes(text), proof, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
-        }
-        catch (Exception exception) when (exception is CryptographicException or NotSupportedException)
-        {
-            // Not a point of the curve: OpenSSL (Linux) throws CryptographicException, Windows CNG
-            // PlatformNotSupportedException ("the curve or its parameters are not valid").
-            return false;
-        }
     }
 
     private static string? Clip(string? text, int max) => string.IsNullOrWhiteSpace(text) ? null : text.Trim()[..Math.Min(text.Trim().Length, max)];

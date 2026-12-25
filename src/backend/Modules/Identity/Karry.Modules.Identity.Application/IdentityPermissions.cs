@@ -69,33 +69,34 @@ public sealed class UserAdministration(ICallerAccess caller, AuthorizationCatalo
     public Error? CheckGrant(TenantRoles roles, IReadOnlyList<RoleAssignment>? assignments)
     {
         ArgumentNullException.ThrowIfNull(roles);
-        var manage = Access.ScopeOf(IdentityPermissions.UsersManage);
-        foreach (var assignment in assignments ?? [])
+        return (assignments ?? []).Select(assignment => GrantRefusal(roles, assignment)).FirstOrDefault(refused => refused is not null);
+    }
+
+    /// <summary>Why the caller may not give this one: a site they do not manage, or a privileged right they do not hold there.</summary>
+    private Error? GrantRefusal(TenantRoles roles, RoleAssignment? assignment)
+    {
+        if (assignment is null || roles.Find(assignment.Role) is not { } role)
         {
-            if (assignment is null || roles.Find(assignment.Role) is not { } role)
-            {
-                continue; // the domain rejects unknown roles with a validation error
-            }
-
-            var inScope = assignment.SiteId is { } site ? manage.CoversSite(site) : manage.TenantWide;
-            if (!inScope)
-            {
-                return Error.Forbidden("identity.scope_exceeded", "You can only give roles within the sites you manage.");
-            }
-
-            // What this assignment would give, permission by permission, compared with what the caller holds there.
-            var granted = CallerAccess.From(catalog, [roles.Resolve(assignment)]);
-            foreach (var code in granted.Granted)
-            {
-                var privileged = catalog.Permission(code)!.Privileged || role.Privileged;
-                if (privileged && !Contains(Access.ScopeOf(code), granted.ScopeOf(code)))
-                {
-                    return Error.Forbidden("identity.escalation", "You cannot give a role with rights you do not have yourself.");
-                }
-            }
+            return null; // the domain rejects unknown roles with a validation error
         }
 
-        return null;
+        if (!InScope(assignment))
+        {
+            return Error.Forbidden("identity.scope_exceeded", "You can only give roles within the sites you manage.");
+        }
+
+        // What this assignment would give, permission by permission, compared with what the caller holds there.
+        var granted = CallerAccess.From(catalog, [roles.Resolve(assignment)]);
+        return granted.Granted.Where(code => role.Privileged || catalog.Permission(code)!.Privileged)
+            .Any(code => !Contains(Access.ScopeOf(code), granted.ScopeOf(code)))
+            ? Error.Forbidden("identity.escalation", "You cannot give a role with rights you do not have yourself.")
+            : null;
+    }
+
+    private bool InScope(RoleAssignment assignment)
+    {
+        var manage = Access.ScopeOf(IdentityPermissions.UsersManage);
+        return assignment.SiteId is { } site ? manage.CoversSite(site) : manage.TenantWide;
     }
 
     private static bool Contains(ScopeSet holder, ScopeSet given) =>

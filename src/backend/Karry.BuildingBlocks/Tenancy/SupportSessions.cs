@@ -25,6 +25,16 @@ public sealed class SupportCallContext
     }
 }
 
+/// <summary>One request Karry support made in a session: method, route template (never the values in the address) and the status it got.</summary>
+public sealed record RecordedSupportRequest(TenantId Tenant, Guid SessionId)
+{
+    public required string Method { get; init; }
+
+    public required string Path { get; init; }
+
+    public required int Status { get; init; }
+}
+
 /// <summary>
 /// The support sessions of the current tenant, as the middleware needs them (implemented by the Identity module).
 /// Called with the session's tenant set, so a session of another tenant is simply not found (row-level security).
@@ -35,7 +45,7 @@ public interface ISupportSessionAccess
     Task<bool> IsActiveAsync(Guid sessionId, string operatorSubject, CancellationToken cancellationToken);
 
     /// <summary>Records one request of the session in the tenant's ledger (<c>identity.support_request.v1</c>).</summary>
-    Task RecordRequestAsync(TenantId tenant, Guid sessionId, string method, string path, int status, CancellationToken cancellationToken);
+    Task RecordRequestAsync(RecordedSupportRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>

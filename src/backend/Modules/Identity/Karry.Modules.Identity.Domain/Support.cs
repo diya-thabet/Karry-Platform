@@ -59,19 +59,14 @@ public sealed class SupportConsent : AggregateRoot<SupportConsentId>, ITenantOwn
 
     public static readonly Error Invalid = Error.BusinessRule("support.consent_invalid", "This support code is not valid, has expired or was already used. Ask the company for a new one.");
 
-    private SupportConsent(SupportConsentId id, TenantId tenantId, string codeHash, DateTimeOffset createdAt, string? createdBy)
+    private SupportConsent(SupportConsentId id)
         : base(id)
     {
-        TenantId = tenantId;
-        CodeHash = codeHash;
-        CreatedAt = createdAt;
-        ExpiresAt = createdAt + Lifetime;
-        CreatedBy = createdBy;
     }
 
     public TenantId TenantId { get; private set; }
 
-    public string CodeHash { get; private set; }
+    public string CodeHash { get; private set; } = null!;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -85,7 +80,15 @@ public sealed class SupportConsent : AggregateRoot<SupportConsentId>, ITenantOwn
     {
         ArgumentNullException.ThrowIfNull(clock);
         var code = EnrollmentCode.New();
-        var consent = new SupportConsent(EntityId.New<SupportConsentId>(clock), tenant, EnrollmentCode.Hash(EnrollmentCode.Normalize(code)!), clock.GetUtcNow(), actor);
+        var now = clock.GetUtcNow();
+        var consent = new SupportConsent(EntityId.New<SupportConsentId>(clock))
+        {
+            TenantId = tenant,
+            CodeHash = EnrollmentCode.Hash(EnrollmentCode.Normalize(code)!),
+            CreatedAt = now,
+            ExpiresAt = now + Lifetime,
+            CreatedBy = actor,
+        };
         consent.Raise(new SupportConsentCreated(consent.Id.Value, consent.ExpiresAt, actor) { OccurredAt = consent.CreatedAt });
         return (consent, code);
     }
@@ -104,6 +107,9 @@ public sealed class SupportConsent : AggregateRoot<SupportConsentId>, ITenantOwn
         return this;
     }
 }
+
+/// <summary>The operator who opens a session, as the token names them.</summary>
+public sealed record SupportOperator(string Subject, string? Name);
 
 /// <summary>
 /// One operator looking at one company, read only, for at most one hour (ADR-0029 §4, US-P1-OPS-03 AC3). Ends at
@@ -125,18 +131,9 @@ public sealed class SupportSession : AggregateRoot<SupportSessionId>, ITenantOwn
 
     public static readonly Error AlreadyEnded = Error.BusinessRule("support.session_ended", "This support session has already ended.");
 
-    private SupportSession(
-        SupportSessionId id, TenantId tenantId, SupportMode mode, string operatorSubject, string? operatorName, string? reason, SupportConsentId? consentId, DateTimeOffset startedAt)
+    private SupportSession(SupportSessionId id)
         : base(id)
     {
-        TenantId = tenantId;
-        Mode = mode;
-        OperatorSubject = operatorSubject;
-        OperatorName = operatorName;
-        Reason = reason;
-        ConsentId = consentId;
-        StartedAt = startedAt;
-        EndsAt = startedAt + Lifetime;
     }
 
     public TenantId TenantId { get; private set; }
@@ -144,7 +141,7 @@ public sealed class SupportSession : AggregateRoot<SupportSessionId>, ITenantOwn
     public SupportMode Mode { get; private set; }
 
     /// <summary>The operator's Keycloak subject: only that operator can use the session.</summary>
-    public string OperatorSubject { get; private set; }
+    public string OperatorSubject { get; private set; } = null!;
 
     public string? OperatorName { get; private set; }
 
@@ -168,14 +165,14 @@ public sealed class SupportSession : AggregateRoot<SupportSessionId>, ITenantOwn
     public DateTimeOffset Until => EndedAt ?? EndsAt;
 
     /// <summary>Opens a session with the company's code (already checked and used).</summary>
-    public static SupportSession WithConsent(TimeProvider clock, TenantId tenant, SupportConsent consent, string operatorSubject, string? operatorName)
+    public static SupportSession WithConsent(TimeProvider clock, SupportConsent consent, SupportOperator by)
     {
         ArgumentNullException.ThrowIfNull(consent);
-        return Start(clock, tenant, SupportMode.Consent, operatorSubject, operatorName, reason: null, consent.Id);
+        return Start(clock, consent.TenantId, by, new Grounds(SupportMode.Consent, Reason: null, consent.Id));
     }
 
     /// <summary>Opens a session without the company: refused without a written reason of at least 30 characters.</summary>
-    public static Result<SupportSession> BreakGlass(TimeProvider clock, TenantId tenant, string operatorSubject, string? operatorName, string? reason)
+    public static Result<SupportSession> BreakGlass(TimeProvider clock, TenantId tenant, SupportOperator by, string? reason)
     {
         var written = reason?.Trim() ?? string.Empty;
         if (written.Length < ReasonMinLength)
@@ -183,8 +180,11 @@ public sealed class SupportSession : AggregateRoot<SupportSessionId>, ITenantOwn
             return ReasonTooShort;
         }
 
-        return Start(clock, tenant, SupportMode.BreakGlass, operatorSubject, operatorName, written.Length > ReasonMaxLength ? written[..ReasonMaxLength] : written, consentId: null);
+        return Start(clock, tenant, by, new Grounds(SupportMode.BreakGlass, written.Length > ReasonMaxLength ? written[..ReasonMaxLength] : written, ConsentId: null));
     }
+
+    /// <summary>On what a session is opened: the company's code, or a written reason.</summary>
+    private sealed record Grounds(SupportMode Mode, string? Reason, SupportConsentId? ConsentId);
 
     /// <summary>Ends it now; refused once ended or past its hour.</summary>
     public Result<SupportSession> End(TimeProvider clock, string? actor, bool byOperator)
@@ -217,21 +217,32 @@ public sealed class SupportSession : AggregateRoot<SupportSessionId>, ITenantOwn
         { OccurredAt = clock.GetUtcNow() });
     }
 
-    private static SupportSession Start(
-        TimeProvider clock, TenantId tenant, SupportMode mode, string operatorSubject, string? operatorName, string? reason, SupportConsentId? consentId)
+    private static SupportSession Start(TimeProvider clock, TenantId tenant, SupportOperator by, Grounds grounds)
     {
         ArgumentNullException.ThrowIfNull(clock);
-        ArgumentException.ThrowIfNullOrWhiteSpace(operatorSubject);
-        var name = string.IsNullOrWhiteSpace(operatorName) ? null : operatorName.Trim();
+        ArgumentNullException.ThrowIfNull(by);
+        ArgumentException.ThrowIfNullOrWhiteSpace(by.Subject);
+        var name = string.IsNullOrWhiteSpace(by.Name) ? null : by.Name.Trim();
         if (name is { Length: > OperatorNameMaxLength })
         {
             name = name[..OperatorNameMaxLength];
         }
 
-        var session = new SupportSession(EntityId.New<SupportSessionId>(clock), tenant, mode, operatorSubject, name, reason, consentId, clock.GetUtcNow());
+        var now = clock.GetUtcNow();
+        var session = new SupportSession(EntityId.New<SupportSessionId>(clock))
+        {
+            TenantId = tenant,
+            Mode = grounds.Mode,
+            OperatorSubject = by.Subject,
+            OperatorName = name,
+            Reason = grounds.Reason,
+            ConsentId = grounds.ConsentId,
+            StartedAt = now,
+            EndsAt = now + Lifetime,
+        };
         session.Raise(new SupportSessionStarted(
-            session.Id.Value, mode == SupportMode.Consent ? "consent" : "break_glass", operatorSubject, name, reason, consentId?.Value, session.EndsAt)
-        { OccurredAt = session.StartedAt });
+            session.Id.Value, grounds.Mode == SupportMode.Consent ? "consent" : "break_glass", by.Subject, name, grounds.Reason, grounds.ConsentId?.Value, session.EndsAt)
+        { OccurredAt = now });
         return session;
     }
 }

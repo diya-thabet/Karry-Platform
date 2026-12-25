@@ -11,14 +11,18 @@ internal sealed class FieldSigners(IdentityDbContext db) : IFieldSigners
     {
         var id = new UserId(userId);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false);
-        return user switch
-        {
-            null => new FieldSignerRefusal(FieldSignerRefusals.Unknown),
-            { Kind: not UserKind.Field } or { EmployeeId: null } => new FieldSignerRefusal(FieldSignerRefusals.NotFieldUser),
-            { Status: UserStatus.Deactivated } => new FieldSignerRefusal(FieldSignerRefusals.Deactivated, user.DeactivatedAt),
-            { Status: not UserStatus.Active } => new FieldSignerRefusal(FieldSignerRefusals.Inactive),
-            _ when !user.Roles.Any(r => r.SiteId is null || r.SiteId == siteId) => new FieldSignerRefusal(FieldSignerRefusals.NotOnSite),
-            _ => null,
-        };
+        return user is null ? new FieldSignerRefusal(FieldSignerRefusals.Unknown) : AccountRefusal(user) ?? SiteRefusal(user, siteId);
     }
+
+    /// <summary>The account itself cannot sign: not a field user, deactivated, or not active yet.</summary>
+    private static FieldSignerRefusal? AccountRefusal(UserAccount user) => user switch
+    {
+        { Kind: not UserKind.Field } or { EmployeeId: null } => new FieldSignerRefusal(FieldSignerRefusals.NotFieldUser),
+        { Status: UserStatus.Deactivated } => new FieldSignerRefusal(FieldSignerRefusals.Deactivated, user.DeactivatedAt),
+        { Status: not UserStatus.Active } => new FieldSignerRefusal(FieldSignerRefusals.Inactive),
+        _ => null,
+    };
+
+    private static FieldSignerRefusal? SiteRefusal(UserAccount user, Guid siteId) =>
+        user.Roles.Any(r => r.SiteId is null || r.SiteId == siteId) ? null : new FieldSignerRefusal(FieldSignerRefusals.NotOnSite);
 }

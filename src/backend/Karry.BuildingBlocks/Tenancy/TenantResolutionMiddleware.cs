@@ -191,8 +191,8 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
         finally
         {
             // After the response: the outcome is known. CancellationToken.None: a client that hung up was still served.
-            await request.Sessions.RecordRequestAsync(request.Tenant, request.SessionId, context.Request.Method, path, context.Response.StatusCode, CancellationToken.None)
-                .ConfigureAwait(false);
+            var made = new RecordedSupportRequest(request.Tenant, request.SessionId) { Method = context.Request.Method, Path = path, Status = context.Response.StatusCode };
+            await request.Sessions.RecordRequestAsync(made, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
