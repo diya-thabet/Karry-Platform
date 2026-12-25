@@ -1,14 +1,11 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Karry.BuildingBlocks.Idempotency;
 using Karry.BuildingBlocks.Outbox;
 using Karry.Modules.Identity.Application;
 using Karry.Modules.Tenancy.Infrastructure;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace Karry.Modules.Identity.Tests.Api;
 
@@ -41,10 +38,10 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
         message.Link.ToString().Should().StartWith($"https://{slug}.karry.test/invitation#token=", "the token is in the fragment: never sent to a server");
         message.CompanyName.Should().Be($"Carrière {slug}");
 
-        var account = await AccountAsync(email);
+        var account = await host.Keycloak.AccountAsync(email);
         account.GetProperty("enabled").GetBoolean().Should().BeFalse("usable only after the invitation is accepted");
         account.GetProperty("attributes").GetProperty("tenant_id")[0].GetString().Should().Be(first.GetProperty("id").GetString());
-        (await RealmRolesAsync(account.GetProperty("id").GetString()!)).Should().Contain("mfa-required", "tenant admin is privileged");
+        (await host.Keycloak.RealmRolesAsync(account.GetProperty("id").GetString()!)).Should().Contain("mfa-required", "tenant admin is privileged");
     }
 
     [Fact]
@@ -70,7 +67,7 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
     {
         var (tenant, admin) = await TenantWithAdminAsync();
         var email = $"op-{Guid.NewGuid():N}@example.test";
-        (await InviteAsync(admin, tenant, email, "site-manager")).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await InviteAsync(admin, email, "site-manager")).StatusCode.Should().Be(HttpStatusCode.Created);
         var token = host.Sender.TokenFor(email);
 
         var weak = await AcceptAsync(token, "short");
@@ -96,7 +93,7 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
     {
         var (tenant, admin) = await TenantWithAdminAsync();
         var email = $"late-{Guid.NewGuid():N}@example.test";
-        await InviteAsync(admin, tenant, email, "commercial");
+        await InviteAsync(admin, email, "commercial");
         var token = host.Sender.TokenFor(email);
 
         host.Clock.Advance(TimeSpan.FromDays(7));
@@ -104,7 +101,7 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
 
         expired.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await CodeAsync(expired)).Should().Be("identity.invitation_expired");
-        (await AccountAsync(email)).GetProperty("enabled").GetBoolean().Should().BeFalse("nothing was activated");
+        (await host.Keycloak.AccountAsync(email)).GetProperty("enabled").GetBoolean().Should().BeFalse("nothing was activated");
     }
 
     [Theory]
@@ -124,27 +121,27 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
     {
         var (tenant, admin) = await TenantWithAdminAsync();
         var email = $"leaver-{Guid.NewGuid():N}@example.test";
-        var invited = await InviteAsync(admin, tenant, email, "storekeeper");
+        var invited = await InviteAsync(admin, email, "storekeeper");
         var userId = (await invited.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("userId").GetGuid();
         await AcceptAsync(host.Sender.TokenFor(email), Password);
         using var browser = new KeycloakBrowser(host.Keycloak);
         var (_, tokens) = await browser.ExchangeAsync(await browser.LoginAsync(await browser.StartAsync(cancellationToken: Ct), email, Password, Ct), Ct);
-        var leaver = TestTokens.ForTenant(tenant, await SubjectAsync(email));
-        (await SendAsync(HttpMethod.Get, "/api/v1/identity/me", leaver)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var leaver = TestTokens.ForTenant(tenant, await host.SubjectAsync(email));
+        (await SendAsync(ApiCall.Get("/api/v1/identity/me") with { Token = leaver })).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var deactivated = await SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{userId}/deactivate", admin);
-        var again = await SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{userId}/deactivate", admin);
+        var deactivated = await SendAsync(ApiCall.Post($"/api/v1/identity/users/{userId}/deactivate") with { Token = admin });
+        var again = await SendAsync(ApiCall.Post($"/api/v1/identity/users/{userId}/deactivate") with { Token = admin });
 
         deactivated.StatusCode.Should().Be(HttpStatusCode.NoContent);
         again.StatusCode.Should().Be(HttpStatusCode.NoContent, "idempotent");
-        var refused = await SendAsync(HttpMethod.Get, "/api/v1/identity/me", leaver);
+        var refused = await SendAsync(ApiCall.Get("/api/v1/identity/me") with { Token = leaver });
         refused.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "the still-valid access token is refused (well within 60 s)");
         (await CodeAsync(refused)).Should().Be("auth.revoked");
         (await browser.RefreshAsync(tokens.GetProperty("refresh_token").GetString()!, Ct)).Status.Should().Be(HttpStatusCode.BadRequest, "Keycloak sessions ended");
         using var later = new KeycloakBrowser(host.Keycloak);
         (await later.LoginAsync(await later.StartAsync(cancellationToken: Ct), email, Password, Ct)).Code.Should().BeNull("the account is disabled");
 
-        var record = await (await SendAsync(HttpMethod.Get, $"/api/v1/identity/users/{userId}", admin)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var record = await (await SendAsync(ApiCall.Get($"/api/v1/identity/users/{userId}") with { Token = admin })).Content.ReadFromJsonAsync<JsonElement>(Ct);
         record.GetProperty("status").GetString().Should().Be("deactivated");
         record.GetProperty("lastName").GetString().Should().Be("Invitee", "historical records keep the user's name");
     }
@@ -153,12 +150,12 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
     public async Task An_administrator_cannot_deactivate_themselves_and_others_cannot_manage_users()
     {
         var (tenant, admin) = await TenantWithAdminAsync();
-        var me = await (await SendAsync(HttpMethod.Get, "/api/v1/identity/me", admin)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var me = await (await SendAsync(ApiCall.Get("/api/v1/identity/me") with { Token = admin })).Content.ReadFromJsonAsync<JsonElement>(Ct);
         var stranger = TestTokens.ForTenant(tenant, "not-a-karry-user");
 
-        var self = await SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{me.GetProperty("id").GetGuid()}/deactivate", admin);
-        var invite = await InviteAsync(stranger, tenant, "x@example.test", "operator");
-        var list = await SendAsync(HttpMethod.Get, "/api/v1/identity/users", stranger);
+        var self = await SendAsync(ApiCall.Post($"/api/v1/identity/users/{me.GetProperty("id").GetGuid()}/deactivate") with { Token = admin });
+        var invite = await InviteAsync(stranger, "x@example.test", "operator");
+        var list = await SendAsync(ApiCall.Get("/api/v1/identity/users") with { Token = stranger });
 
         self.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
         (await CodeAsync(self)).Should().Be("identity.cannot_deactivate_self");
@@ -173,13 +170,13 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
     {
         var (tenant, admin) = await TenantWithAdminAsync();
         var email = $"planner-{Guid.NewGuid():N}@example.test";
-        await InviteAsync(admin, tenant, email, "maintenance-planner");
+        await InviteAsync(admin, email, "maintenance-planner");
         await AcceptAsync(host.Sender.TokenFor(email), Password);
-        var manager = TestTokens.ForTenant(tenant, await SubjectAsync(email));
+        var manager = TestTokens.ForTenant(tenant, await host.SubjectAsync(email));
 
-        (await InviteAsync(manager, tenant, $"x-{Guid.NewGuid():N}@example.test", "operator")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await SendAsync(HttpMethod.Get, "/api/v1/identity/users", manager)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await SendAsync(HttpMethod.Get, "/api/v1/identity/me", manager)).StatusCode.Should().Be(HttpStatusCode.OK, "everyone sees their own profile");
+        (await InviteAsync(manager, $"x-{Guid.NewGuid():N}@example.test", "operator")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await SendAsync(ApiCall.Get("/api/v1/identity/users") with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await SendAsync(ApiCall.Get("/api/v1/identity/me") with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.OK, "everyone sees their own profile");
     }
 
     [Fact]
@@ -188,10 +185,10 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
         var (tenantA, adminA) = await TenantWithAdminAsync();
         var (tenantB, adminB) = await TenantWithAdminAsync();
         var email = $"shared-{Guid.NewGuid():N}@example.test";
-        await InviteAsync(adminA, tenantA, email, "operator");
+        await InviteAsync(adminA, email, "operator");
         await AcceptAsync(host.Sender.TokenFor(email), Password);
 
-        var second = await InviteAsync(adminB, tenantB, email, "operator");
+        var second = await InviteAsync(adminB, email, "operator");
 
         second.StatusCode.Should().Be(HttpStatusCode.Conflict, "one realm: an e-mail is one Keycloak account (ADR-0012)");
         (await CodeAsync(second)).Should().Be("identity.account_exists");
@@ -203,11 +200,9 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
     {
         var (tenant, admin) = await TenantWithAdminAsync();
 
-        var created = await SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", admin,
-            new { firstName = "Karim", lastName = "Trabelsi", employeeId = "EMP-042", pin = "804613", roles = new[] { new { role = "weighmaster" } } });
-        var duplicate = await SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", admin,
-            new { firstName = "Other", lastName = "Person", employeeId = "EMP-042", pin = "804613", roles = new[] { new { role = "operator" } } });
-        var list = await (await SendAsync(HttpMethod.Get, "/api/v1/identity/users?limit=200", admin)).Content.ReadAsStringAsync(Ct);
+        var created = await SendAsync(ApiCall.Post("/api/v1/identity/field-users", new { firstName = "Karim", lastName = "Trabelsi", employeeId = "EMP-042", pin = "804613", roles = new[] { new { role = "weighmaster" } } }) with { Token = admin });
+        var duplicate = await SendAsync(ApiCall.Post("/api/v1/identity/field-users", new { firstName = "Other", lastName = "Person", employeeId = "EMP-042", pin = "804613", roles = new[] { new { role = "operator" } } }) with { Token = admin });
+        var list = await (await SendAsync(ApiCall.Get("/api/v1/identity/users?limit=200") with { Token = admin })).Content.ReadAsStringAsync(Ct);
 
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var body = await created.Content.ReadAsStringAsync(Ct);
@@ -225,15 +220,14 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
         var second = $"seat-{Guid.NewGuid():N}@example.test";
         var third = $"seat-{Guid.NewGuid():N}@example.test";
 
-        (await InviteAsync(admin, tenant, second, "operator")).StatusCode.Should().Be(HttpStatusCode.Created, "2 of 2");
-        (await SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", admin,
-            new { firstName = "Field", lastName = "Worker", employeeId = "EMP-900", pin = "804613", roles = new[] { new { role = "operator" } } }))
+        (await InviteAsync(admin, second, "operator")).StatusCode.Should().Be(HttpStatusCode.Created, "2 of 2");
+        (await SendAsync(ApiCall.Post("/api/v1/identity/field-users", new { firstName = "Field", lastName = "Worker", employeeId = "EMP-900", pin = "804613", roles = new[] { new { role = "operator" } } }) with { Token = admin }))
             .StatusCode.Should().Be(HttpStatusCode.Created, "field users are never counted or limited");
-        var grace = await InviteAsync(admin, tenant, third, "operator");
+        var grace = await InviteAsync(admin, third, "operator");
         grace.StatusCode.Should().Be(HttpStatusCode.Created, "3 of 2 is within the grace");
-        (await SeatsAsync(tenant)).Should().Be(3, "the administrator, an open invitation and an accepted one; not the field user");
+        (await host.SeatsAsync(tenant)).Should().Be(3, "the administrator, an open invitation and an accepted one; not the field user");
 
-        var refused = await InviteAsync(admin, tenant, $"seat-{Guid.NewGuid():N}@example.test", "operator");
+        var refused = await InviteAsync(admin, $"seat-{Guid.NewGuid():N}@example.test", "operator");
         refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var problem = await refused.Content.ReadFromJsonAsync<JsonElement>(Ct);
         problem.GetProperty("code").GetString().Should().Be("billing.limit_reached");
@@ -242,9 +236,9 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
         problem.GetProperty("usage").GetInt64().Should().Be(3);
 
         var user = (await grace.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("userId").GetGuid();
-        (await SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{user}/deactivate", admin)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await SeatsAsync(tenant)).Should().Be(2, "a deactivated user frees the seat");
-        (await InviteAsync(admin, tenant, $"seat-{Guid.NewGuid():N}@example.test", "operator")).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await SendAsync(ApiCall.Post($"/api/v1/identity/users/{user}/deactivate") with { Token = admin })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await host.SeatsAsync(tenant)).Should().Be(2, "a deactivated user frees the seat");
+        (await InviteAsync(admin, $"seat-{Guid.NewGuid():N}@example.test", "operator")).StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
@@ -253,11 +247,11 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
     {
         var (tenant, admin) = await TenantWithAdminAsync();
         var email = $"audit-{Guid.NewGuid():N}@example.test";
-        var invited = await InviteAsync(admin, tenant, email, "finance");
+        var invited = await InviteAsync(admin, email, "finance");
         var userId = (await invited.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("userId").GetGuid();
-        await SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{userId}/deactivate", admin);
+        await SendAsync(ApiCall.Post($"/api/v1/identity/users/{userId}/deactivate") with { Token = admin });
 
-        var entries = await LedgerAsync(tenant);
+        var entries = await new TenantMembers(host).LedgerAsync(tenant);
 
         entries.Select(e => e.Type).Should().Contain(["identity.user_invited.v1", "identity.user_deactivated.v1"]);
         string.Join('\n', entries.Select(e => e.Payload)).Should().Contain(userId.ToString()).And.NotContain(email).And.NotContain("Invitee");
@@ -269,7 +263,7 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
     {
         var (tenant, admin) = await TenantWithAdminAsync();
         var email = $"locked-{Guid.NewGuid():N}@example.test";
-        await InviteAsync(admin, tenant, email, "weighmaster");
+        await InviteAsync(admin, email, "weighmaster");
         await AcceptAsync(host.Sender.TokenFor(email), Password);
         using var browser = new KeycloakBrowser(host.Keycloak);
         for (var attempt = 0; attempt < 6; attempt++)
@@ -288,14 +282,14 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
         second.Imported.Should().Be(0, "each Keycloak event is recorded once");
 
         // A crash after recording but before saving the cursor: the next run reads everything again.
-        await ExecuteAsync("DELETE FROM identity.import_cursors");
+        await host.ExecuteAsync("DELETE FROM identity.import_cursors");
         var replay = await import.RunAsync(Ct);
         replay.Imported.Should().Be(0, "Keycloak's event ID is the key: nothing is recorded twice");
         replay.AlreadyImported.Should().BeGreaterThanOrEqualTo(6);
-        var subject = await SubjectAsync(email);
-        var reasons = await ReasonsAsync(subject);
+        var subject = await host.SubjectAsync(email);
+        var reasons = await host.ReasonsAsync(subject);
         reasons.Should().HaveCount(6).And.Contain("invalid_user_credentials").And.Contain("user_temporarily_disabled", "the lockout is audited");
-        var ledger = (await LedgerAsync(tenant)).Where(e => e.Type == "identity.sign_in_failed.v1").ToList();
+        var ledger = (await new TenantMembers(host).LedgerAsync(tenant)).Where(e => e.Type == "identity.sign_in_failed.v1").ToList();
         ledger.Should().HaveCount(6);
         string.Join('\n', ledger.Select(e => e.Payload)).Should().Contain("\"locked\":true").And.NotContain(email).And.NotContain("127.0.0.1").And.NotContain("172.");
     }
@@ -306,26 +300,18 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
         var (tenant, admin) = await TenantWithAdminAsync();
         for (var i = 0; i < 3; i++)
         {
-            await InviteAsync(admin, tenant, $"page{i}-{Guid.NewGuid():N}@example.test", "operator");
+            await InviteAsync(admin, $"page{i}-{Guid.NewGuid():N}@example.test", "operator");
         }
 
-        var first = await (await SendAsync(HttpMethod.Get, "/api/v1/identity/users?limit=2", admin)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var first = await (await SendAsync(ApiCall.Get("/api/v1/identity/users?limit=2") with { Token = admin })).Content.ReadFromJsonAsync<JsonElement>(Ct);
         var cursor = first.GetProperty("nextCursor").GetGuid();
-        var second = await (await SendAsync(HttpMethod.Get, $"/api/v1/identity/users?limit=2&cursor={cursor}", admin)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var second = await (await SendAsync(ApiCall.Get($"/api/v1/identity/users?limit=2&cursor={cursor}") with { Token = admin })).Content.ReadFromJsonAsync<JsonElement>(Ct);
 
         first.GetProperty("items").GetArrayLength().Should().Be(2);
         second.GetProperty("items").GetArrayLength().Should().Be(2, "admin + 3 invitees = 4 users");
         second.GetProperty("nextCursor").ValueKind.Should().Be(JsonValueKind.Null);
         second.GetProperty("items").EnumerateArray().Select(u => u.GetProperty("id").GetGuid())
             .Should().NotIntersectWith(first.GetProperty("items").EnumerateArray().Select(u => u.GetProperty("id").GetGuid()));
-    }
-
-    private async Task<long> SeatsAsync(Guid tenant)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<Karry.BuildingBlocks.Tenancy.ITenantContext>().Set(new Karry.SharedKernel.Tenancy.TenantId(tenant));
-        return await scope.ServiceProvider.GetServices<Karry.BuildingBlocks.Entitlements.IUsageSource>()
-            .Single(s => s.Metric == Karry.SharedKernel.Entitlements.Metrics.OfficeUsers).CountAsync(Ct);
     }
 
     private static string Slug() => $"id-{Guid.NewGuid():N}"[..20];
@@ -340,103 +326,21 @@ public sealed class IdentityApiTests(IdentityHost host) : IClassFixture<Identity
         var email = $"{slug}@example.test";
         var tenant = (await ProvisionAsync(slug, email)).GetProperty("id").GetGuid();
         (await AcceptAsync(host.Sender.TokenFor(email), Password)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        return (tenant, TestTokens.ForTenant(tenant, await SubjectAsync(email)));
+        return (tenant, TestTokens.ForTenant(tenant, await host.SubjectAsync(email)));
     }
 
     private async Task<JsonElement> ProvisionAsync(string slug, string adminEmail)
     {
-        var response = await SendAsync(HttpMethod.Post, "/api/v1/tenancy/tenants", TestTokens.ForPlatformOperator(),
-            new { slug, name = $"Carrière {slug}", admin = new { firstName = "Amel", lastName = "Admin", email = adminEmail } });
+        var response = await SendAsync(ApiCall.Post("/api/v1/tenancy/tenants", new { slug, name = $"Carrière {slug}", admin = new { firstName = "Amel", lastName = "Admin", email = adminEmail } }) with { Token = TestTokens.ForPlatformOperator() });
         response.IsSuccessStatusCode.Should().BeTrue(await response.Content.ReadAsStringAsync(Ct));
         return await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
     }
 
-    private Task<HttpResponseMessage> InviteAsync(string token, Guid tenant, string email, string role) =>
-        SendAsync(HttpMethod.Post, "/api/v1/identity/invitations", token,
-            new { firstName = "Test", lastName = "Invitee", email, roles = new[] { new { role, siteId = (Guid?)null } } });
+    private Task<HttpResponseMessage> InviteAsync(string token, string email, string role) =>
+        SendAsync(ApiCall.Post("/api/v1/identity/invitations", new { firstName = "Test", lastName = "Invitee", email, roles = new[] { new { role, siteId = (Guid?)null } } }) with { Token = token });
 
     private Task<HttpResponseMessage> AcceptAsync(string token, string password) =>
-        SendAsync(HttpMethod.Post, "/api/v1/identity/invitations/accept", null, new { token, password });
+        SendAsync(ApiCall.Post("/api/v1/identity/invitations/accept", new { token, password }));
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? token, object? body = null)
-    {
-        using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
-        if (token is not null)
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
-
-        request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        return await host.Client.SendAsync(request, Ct);
-    }
-
-    private async Task<string> SubjectAsync(string email)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand("SELECT subject FROM identity.users WHERE email = $1", connection) { Parameters = { new() { Value = email } } };
-        return (string)(await command.ExecuteScalarAsync(Ct))!;
-    }
-
-    private async Task ExecuteAsync(string sql)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync(Ct);
-    }
-
-    private async Task<List<string>> ReasonsAsync(string subject)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(
-            "SELECT f.reason FROM identity.sign_in_failures f JOIN identity.users u ON u.id = f.user_id WHERE u.subject = $1 ORDER BY f.occurred_at", connection)
-        {
-            Parameters = { new() { Value = subject } },
-        };
-        await using var reader = await command.ExecuteReaderAsync(Ct);
-        var reasons = new List<string>();
-        while (await reader.ReadAsync(Ct))
-        {
-            reasons.Add(reader.GetString(0));
-        }
-
-        return reasons;
-    }
-
-    private async Task<List<(string Type, string Payload)>> LedgerAsync(Guid tenant)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand("SELECT event_type, payload::text FROM audit.ledger_entries WHERE tenant_id = $1 ORDER BY seq", connection)
-        {
-            Parameters = { new() { Value = tenant } },
-        };
-        await using var reader = await command.ExecuteReaderAsync(Ct);
-        var entries = new List<(string, string)>();
-        while (await reader.ReadAsync(Ct))
-        {
-            entries.Add((reader.GetString(0), reader.GetString(1)));
-        }
-
-        return entries;
-    }
-
-    private async Task<JsonElement> AccountAsync(string username)
-    {
-        using var response = await host.Keycloak.AdminAsync(HttpMethod.Get, $"users?username={Uri.EscapeDataString(username)}&exact=true", cancellationToken: Ct);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct))[0];
-    }
-
-    private async Task<List<string>> RealmRolesAsync(string userId)
-    {
-        using var response = await host.Keycloak.AdminAsync(HttpMethod.Get, $"users/{userId}/role-mappings/realm", cancellationToken: Ct);
-        return [.. (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).EnumerateArray().Select(r => r.GetProperty("name").GetString()!)];
-    }
+    private Task<HttpResponseMessage> SendAsync(ApiCall call) => host.Client.SendAsync(call, Ct);
 }

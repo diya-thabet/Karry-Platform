@@ -1,19 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text.Json;
 using ClosedXML.Excel;
-using Karry.BuildingBlocks.Entitlements;
-using Karry.BuildingBlocks.Idempotency;
-using Karry.BuildingBlocks.Tenancy;
 using Karry.Modules.Assets.Application;
-using Karry.SharedKernel.Entitlements;
-using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace Karry.Modules.Assets.Tests;
 
@@ -36,13 +26,13 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     {
         var tenant = await CompanyWithSitesAsync("CAR-NORD", "CAR-SUD");
         var rows = Enumerable.Range(1, 1000).Select(i => Fleet(i)).ToList();
-        var broken = rows.Select((row, index) => index % 50 == 7 ? Break(row, index / 50) : row).ToList();
+        var broken = rows.Select((row, index) => index % 50 == 7 ? Mistakes[index / 50 % Mistakes.Length](row) : row).ToList();
 
         var stopwatch = Stopwatch.StartNew();
-        var job = await ImportAsync(tenant, "assets", Workbook(AssetHeaders, broken));
-        var report = await JobAsync(tenant, job);
+        var job = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, broken), Ct);
+        var report = await Imports.JobAsync(tenant, job, Ct);
         (report.GetProperty("status").GetString(), report.GetProperty("rows").GetInt32()).Should().Be(("validated", 1000));
-        var errors = await IssuesAsync(tenant, job, "error");
+        var errors = await Imports.IssuesAsync(tenant, job, "error", Ct);
         errors.Select(e => e.Row).Distinct().Should().HaveCount(20, "20 rows are wrong, each reported");
         errors.Should().Contain([
             (9, "A9", "assets.code_invalid"),
@@ -53,12 +43,12 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
             (259, "J259", "imports.date_invalid"),
             (309, "I309", "assets.year_invalid"),
         ]);
-        (await PostAsync(tenant, $"/api/v1/imports/{job}/commit")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
-        (await UsageAsync(tenant)).Should().Be(0, "nothing is committed while one error remains");
+        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await host.UsageAsync(tenant)).Should().Be(0, "nothing is committed while one error remains");
 
-        var fixedJob = await ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows));
-        (await JobAsync(tenant, fixedJob)).GetProperty("errors").GetInt32().Should().Be(0);
-        (await PostAsync(tenant, $"/api/v1/imports/{fixedJob}/commit")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var fixedJob = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows), Ct);
+        (await Imports.JobAsync(tenant, fixedJob, Ct)).GetProperty("errors").GetInt32().Should().Be(0);
+        (await Imports.RequestCommitAsync(tenant, fixedJob, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
         await host.RunImportsAsync();
         stopwatch.Stop();
 
@@ -69,11 +59,11 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     /// <summary>The thousand machines, each ledgered, with their types' default meters (100 haul trucks have hours and km).</summary>
     private async Task FleetShouldBeCommittedAsync(Guid tenant, Guid job)
     {
-        var committed = await JobAsync(tenant, job);
+        var committed = await Imports.JobAsync(tenant, job, Ct);
         (committed.GetProperty("status").GetString(), committed.GetProperty("created").GetInt32()).Should().Be(("committed", 1000));
-        (await UsageAsync(tenant)).Should().Be(1000);
-        (await ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_registered.v1'")).Should().Be(1000);
-        (await ScalarAsync<long>($"SELECT count(*) FROM assets.meters WHERE tenant_id = '{tenant}'")).Should().Be(1000 + 100, "the types' default meters: 100 haul trucks have hours and km");
+        (await host.UsageAsync(tenant)).Should().Be(1000);
+        (await host.ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_registered.v1'")).Should().Be(1000);
+        (await host.ScalarAsync<long>($"SELECT count(*) FROM assets.meters WHERE tenant_id = '{tenant}'")).Should().Be(1000 + 100, "the types' default meters: 100 haul trucks have hours and km");
     }
 
     [Fact]
@@ -83,15 +73,15 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         string?[][] File(bool withMistakes) => [.. DemoFleetFile.Rows(withMistakes).Select(r => r.ToArray())];
         var headers = DemoFleetFile.Headers.ToArray();
 
-        var job = await ImportAsync(tenant, "assets", Workbook(headers, File(withMistakes: true)));
-        (await IssuesAsync(tenant, job, "error")).Select(i => (i.Row, i.Cell, i.Code))
+        var job = await Imports.ImportAsync(tenant, "assets", Workbook(headers, File(withMistakes: true)), Ct);
+        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Select(i => (i.Row, i.Cell, i.Code))
             .Should().Equal(DemoFleetFile.ExpectedIssues.Select(i => (i.Row, (string?)i.Cell, (string?)i.Code)), "every planted mistake, and nothing else");
-        (await IssuesAsync(tenant, job, "warning")).Should().BeEmpty();
-        (await PostAsync(tenant, $"/api/v1/imports/{job}/commit")).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await Imports.IssuesAsync(tenant, job, "warning", Ct)).Should().BeEmpty();
+        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 
-        var done = await CommitAsync(tenant, "assets", Workbook(headers, File(withMistakes: false)));
+        var done = await Imports.ImportAndCommitAsync(tenant, "assets", Workbook(headers, File(withMistakes: false)), Ct);
         (done.GetProperty("created").GetInt32(), done.GetProperty("rows").GetInt32()).Should().Be((60, 60));
-        (await ScalarAsync<long>($"SELECT count(*) FROM assets.assets a JOIN organization.sites s ON s.id = a.site_id WHERE a.tenant_id = '{tenant}' AND s.code = 'LAV-SUD'"))
+        (await host.ScalarAsync<long>($"SELECT count(*) FROM assets.assets a JOIN organization.sites s ON s.id = a.site_id WHERE a.tenant_id = '{tenant}' AND s.code = 'LAV-SUD'"))
             .Should().Be(14);
     }
 
@@ -100,56 +90,56 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
     {
         var tenant = await CompanyWithSitesAsync("CAR-NORD", "CAR-SUD");
         var rows = Enumerable.Range(1, 5).Select(i => Fleet(i)).ToList();
-        await CommitAsync(tenant, "assets", Workbook(AssetHeaders, rows));
+        await Imports.ImportAndCommitAsync(tenant, "assets", Workbook(AssetHeaders, rows), Ct);
 
-        var again = await ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows));
-        (await PreviewAsync(tenant, again)).Should().AllSatisfy(r => r.Action.Should().Be("unchanged"));
-        await PostAsync(tenant, $"/api/v1/imports/{again}/commit");
+        var again = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows), Ct);
+        (await Imports.PreviewAsync(tenant, again, Ct)).Should().AllSatisfy(r => r.Action.Should().Be("unchanged"));
+        await Imports.RequestCommitAsync(tenant, again, Ct);
         await host.RunImportsAsync();
-        var repeated = await JobAsync(tenant, again);
+        var repeated = await Imports.JobAsync(tenant, again, Ct);
         (repeated.GetProperty("created").GetInt32(), repeated.GetProperty("unchanged").GetInt32()).Should().Be((0, 5));
-        (await UsageAsync(tenant)).Should().Be(5, "TC-P1-ORG-002: no duplicates");
+        (await host.UsageAsync(tenant)).Should().Be(5, "TC-P1-ORG-002: no duplicates");
 
         rows[1] = rows[1] with { Name = "Pelle renommée" };
         rows[2] = rows[2] with { Site = "car-nord" }; // PEL-0003 was on CAR-SUD; codes match without case
-        var changed = await ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows));
-        (await PreviewAsync(tenant, changed)).Select(r => r.Action).Should().Equal("unchanged", "update", "update", "unchanged", "unchanged");
-        await PostAsync(tenant, $"/api/v1/imports/{changed}/commit");
+        var changed = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, rows), Ct);
+        (await Imports.PreviewAsync(tenant, changed, Ct)).Select(r => r.Action).Should().Equal("unchanged", "update", "update", "unchanged", "unchanged");
+        await Imports.RequestCommitAsync(tenant, changed, Ct);
         await host.RunImportsAsync();
 
-        (await JobAsync(tenant, changed)).GetProperty("updated").GetInt32().Should().Be(2);
+        (await Imports.JobAsync(tenant, changed, Ct)).GetProperty("updated").GetInt32().Should().Be(2);
 
-        var twice = await ImportAsync(tenant, "assets", Workbook(AssetHeaders, [Fleet(7), Fleet(8), Fleet(7) with { Code = "pel-0007" }]));
-        (await IssuesAsync(tenant, twice, "error")).Should().Equal((2, "A2", "imports.key_duplicate"), (4, "A4", "imports.key_duplicate"));
-        (await PreviewAsync(tenant, twice)).Should().Equal(("PEL-0008", "create"));
-        (await ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_changed.v1'")).Should().Be(1);
-        (await ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_moved.v1'")).Should().Be(1);
+        var twice = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, [Fleet(7), Fleet(8), Fleet(7) with { Code = "pel-0007" }]), Ct);
+        (await Imports.IssuesAsync(tenant, twice, "error", Ct)).Should().Equal((2, "A2", "imports.key_duplicate"), (4, "A4", "imports.key_duplicate"));
+        (await Imports.PreviewAsync(tenant, twice, Ct)).Should().Equal(("PEL-0008", "create"));
+        (await host.ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_changed.v1'")).Should().Be(1);
+        (await host.ScalarAsync<long>($"SELECT count(*) FROM audit.ledger_entries WHERE tenant_id = '{tenant}' AND event_type = 'assets.asset_moved.v1'")).Should().Be(1);
     }
 
     [Fact]
     public async Task A_site_archived_between_the_preview_and_the_commit_stops_the_whole_file()
     {
-        var tenant = await ProvisionAsync();
-        await SiteAsync(tenant, "CAR-SUD");
-        var north = await SiteAsync(tenant, "CAR-NORD");
-        var job = await ImportAsync(tenant, "assets", Workbook(AssetHeaders, [.. Enumerable.Range(1, 4).Select(i => Fleet(i))]));
-        (await JobAsync(tenant, job)).GetProperty("errors").GetInt32().Should().Be(0);
-        (await PostAsync(tenant, $"/api/v1/imports/{job}/commit")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var tenant = await host.ProvisionAsync();
+        await host.SiteAsync(tenant, "CAR-SUD");
+        var north = await host.SiteAsync(tenant, "CAR-NORD");
+        var job = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, [.. Enumerable.Range(1, 4).Select(i => Fleet(i))]), Ct);
+        (await Imports.JobAsync(tenant, job, Ct)).GetProperty("errors").GetInt32().Should().Be(0);
+        (await Imports.RequestCommitAsync(tenant, job, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        (await PostAsync(tenant, $"/api/v1/organization/sites/{north}/archive")).IsSuccessStatusCode.Should().BeTrue();
+        (await host.AdminAsync(tenant, ApiCall.Post($"/api/v1/organization/sites/{north}/archive"))).IsSuccessStatusCode.Should().BeTrue();
         await host.RunImportsAsync();
 
-        var after = await JobAsync(tenant, job);
+        var after = await Imports.JobAsync(tenant, job, Ct);
         (after.GetProperty("status").GetString(), after.GetProperty("errors").GetInt32()).Should().Be(("validated", 2));
-        (await IssuesAsync(tenant, job, "error")).Select(i => i.Code).Should().AllBe("assets.site_invalid");
-        (await UsageAsync(tenant)).Should().Be(0, "the rows on the other site are not written either");
+        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Select(i => i.Code).Should().AllBe("assets.site_invalid");
+        (await host.UsageAsync(tenant)).Should().Be(0, "the rows on the other site are not written either");
     }
 
     [Fact]
     public async Task Meter_rows_add_missing_meters_and_record_readings_that_never_go_back()
     {
         var tenant = await CompanyWithSitesAsync("CAR-NORD", "CAR-SUD");
-        await CommitAsync(tenant, "assets", Workbook(AssetHeaders, [Fleet(1), Fleet(2)]));
+        await Imports.ImportAndCommitAsync(tenant, "assets", Workbook(AssetHeaders, [Fleet(1), Fleet(2)]), Ct);
         var yesterday = DateTime.UtcNow.Date.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         var file = Workbook(MeterHeaders,
@@ -160,21 +150,21 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
             ["PEL-9999", "hours", "10", null],
             ["PEL-0002", "litres", "10", null],
         ]);
-        var job = await ImportAsync(tenant, "meters", file);
-        (await IssuesAsync(tenant, job, "error")).Should().Equal(
+        var job = await Imports.ImportAsync(tenant, "meters", file, Ct);
+        (await Imports.IssuesAsync(tenant, job, "error", Ct)).Should().Equal(
             (4, "C4", "assets.reading_invalid"),
             (5, "A5", "assets.asset_not_found"),
             (6, "B6", "assets.meter_kind_invalid"));
-        (await PreviewAsync(tenant, job)).Should().Equal(("PEL-0001/hours", "update"), ("PEL-0001/km", "create"));
+        (await Imports.PreviewAsync(tenant, job, Ct)).Should().Equal(("PEL-0001/hours", "update"), ("PEL-0001/km", "create"));
 
-        var clean = await CommitAsync(tenant, "meters", Workbook(MeterHeaders, [["PEL-0001", "hours", "4250.5", yesterday], ["PEL-0001", "km", "120", null]]));
+        var clean = await Imports.ImportAndCommitAsync(tenant, "meters", Workbook(MeterHeaders, [["PEL-0001", "hours", "4250.5", yesterday], ["PEL-0001", "km", "120", null]]), Ct);
         (clean.GetProperty("created").GetInt32(), clean.GetProperty("updated").GetInt32()).Should().Be((1, 1));
-        (await ScalarAsync<decimal>($"SELECT last_value FROM assets.meters WHERE tenant_id = '{tenant}' AND kind = 'Hours' AND asset_id = (SELECT id FROM assets.assets WHERE tenant_id = '{tenant}' AND code = 'PEL-0001')"))
+        (await host.ScalarAsync<decimal>($"SELECT last_value FROM assets.meters WHERE tenant_id = '{tenant}' AND kind = 'Hours' AND asset_id = (SELECT id FROM assets.assets WHERE tenant_id = '{tenant}' AND code = 'PEL-0001')"))
             .Should().Be(4250.5m);
 
-        var backwards = await ImportAsync(tenant, "meters", Workbook(MeterHeaders, [["PEL-0001", "hours", "4250.5", null], ["PEL-0001", "km", "100", null]]));
-        (await PreviewAsync(tenant, backwards)).Should().Equal(("PEL-0001/hours", "unchanged"));
-        (await IssuesAsync(tenant, backwards, "error")).Should().Equal((3, "C3", "assets.reading_decreased"));
+        var backwards = await Imports.ImportAsync(tenant, "meters", Workbook(MeterHeaders, [["PEL-0001", "hours", "4250.5", null], ["PEL-0001", "km", "100", null]]), Ct);
+        (await Imports.PreviewAsync(tenant, backwards, Ct)).Should().Equal(("PEL-0001/hours", "unchanged"));
+        (await Imports.IssuesAsync(tenant, backwards, "error", Ct)).Should().Equal((3, "C3", "assets.reading_decreased"));
     }
 
     [Fact]
@@ -183,7 +173,7 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         var tenant = await CompanyWithSitesAsync("CAR-NORD");
         await CompanyWithSitesAsync("AUTRE-SITE");
 
-        using var template = await SendAsync(HttpMethod.Get, "/api/v1/imports/templates/assets?language=fr", Admin(tenant));
+        using var template = await host.AdminAsync(tenant, ApiCall.Get("/api/v1/imports/templates/assets?language=fr"));
         template.StatusCode.Should().Be(HttpStatusCode.OK);
         using (var workbook = new XLWorkbook(await template.Content.ReadAsStreamAsync(Ct)))
         {
@@ -194,8 +184,8 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         }
 
         host.Limits.ByTenant[tenant] = 2; // the grace allows 3
-        var job = await ImportAsync(tenant, "assets", Workbook(AssetHeaders, [.. Enumerable.Range(1, 4).Select(i => Fleet(i) with { Site = "CAR-NORD" })]));
-        var issues = await IssuesAsync(tenant, job, "error");
+        var job = await Imports.ImportAsync(tenant, "assets", Workbook(AssetHeaders, [.. Enumerable.Range(1, 4).Select(i => Fleet(i) with { Site = "CAR-NORD" })]), Ct);
+        var issues = await Imports.IssuesAsync(tenant, job, "error", Ct);
         issues.Should().Equal((0, null, "billing.limit_reached"));
     }
 
@@ -213,17 +203,17 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
         AcquiredOn = "2019-03-15",
     };
 
-    /// <summary>One of seven mistakes, in turn (rows 9, 59, 109, ... of the sheet).</summary>
-    private static FleetRow Break(FleetRow row, int which) => (which % 7) switch
-    {
-        0 => row with { Code = "pel 0001!" },
-        1 => row with { Name = null },
-        2 => row with { Type = "rocket" },
-        3 => row with { Site = "NOWHERE" },
-        4 => row with { Year = "deux mille" },
-        5 => row with { AcquiredOn = "31/02/2020" },
-        _ => row with { Year = "1890" },
-    };
+    /// <summary>One mistake per row, in turn (rows 9, 59, 109, ... of the sheet).</summary>
+    private static readonly Func<FleetRow, FleetRow>[] Mistakes =
+    [
+        row => row with { Code = "pel 0001!" },
+        row => row with { Name = null },
+        row => row with { Type = "rocket" },
+        row => row with { Site = "NOWHERE" },
+        row => row with { Year = "deux mille" },
+        row => row with { AcquiredOn = "31/02/2020" },
+        row => row with { Year = "1890" },
+    ];
 
     /// <summary>A row of the fleet file, in the columns of <see cref="AssetHeaders"/>.</summary>
     private sealed record FleetRow
@@ -279,89 +269,16 @@ public sealed class AssetImportsTests(AssetsHost host) : IClassFixture<AssetsHos
 
     private ImportDriver Imports => new(host.Client, host.RunImportsAsync);
 
-    /// <summary>Uploads and validates; returns the job.</summary>
-    private Task<Guid> ImportAsync(Guid tenant, string kind, byte[] file) => Imports.ImportAsync(tenant, kind, file, Ct);
-
-    /// <summary>Uploads, validates (no error expected) and commits; returns the committed job.</summary>
-    private Task<JsonElement> CommitAsync(Guid tenant, string kind, byte[] file) => Imports.ImportAndCommitAsync(tenant, kind, file, Ct);
-
-    private Task<JsonElement> JobAsync(Guid tenant, Guid job) => Imports.JobAsync(tenant, job, Ct);
-
-    private Task<IReadOnlyList<(int Row, string? Cell, string? Code)>> IssuesAsync(Guid tenant, Guid job, string severity) => Imports.IssuesAsync(tenant, job, severity, Ct);
-
-    private Task<IReadOnlyList<(string? Key, string? Action)>> PreviewAsync(Guid tenant, Guid job) => Imports.PreviewAsync(tenant, job, Ct);
-
-    private Task<HttpResponseMessage> PostAsync(Guid tenant, string path) => SendAsync(HttpMethod.Post, path, Admin(tenant));
-
-    /// <summary>The company's administrator.</summary>
-    private static string Admin(Guid tenant) => TestTokens.ForTenant(tenant, "admin-1");
-
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string token, object? body = null)
-    {
-        using var request = new HttpRequestMessage(method, path);
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        if (method != HttpMethod.Get)
-        {
-            request.Headers.Add(IdempotencyOptions.HeaderName, Guid.NewGuid().ToString());
-        }
-
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return await host.Client.SendAsync(request, Ct);
-    }
-
-    private async Task<Guid> SiteAsync(Guid tenant, string code)
-    {
-        using var response = await SendAsync(HttpMethod.Post, "/api/v1/organization/sites", Admin(tenant), new
-        {
-            code,
-            name = $"Carrière {code}",
-            type = "quarry",
-            address = new { line = "Route de Bizerte km 12", city = "Tunis", region = (string?)null, postalCode = "1000", country = "TN" },
-            location = new { latitude = 36.8045, longitude = 10.0056 },
-            boundary = (object?)null,
-            timeZone = "Africa/Tunis",
-            currency = (string?)null,
-        });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
-    }
-
     /// <summary>A new company with these sites.</summary>
     private async Task<Guid> CompanyWithSitesAsync(params string[] sites)
     {
-        var tenant = await ProvisionAsync();
+        var tenant = await host.ProvisionAsync();
         foreach (var site in sites)
         {
-            await SiteAsync(tenant, site);
+            await host.SiteAsync(tenant, site);
         }
 
         return tenant;
     }
 
-    private async Task<Guid> ProvisionAsync()
-    {
-        var slug = $"a-{Guid.NewGuid():N}"[..20];
-        using var response = await SendAsync(HttpMethod.Post, "/api/v1/tenancy/tenants", TestTokens.ForPlatformOperator(), new { slug, name = $"Carrière {slug}" });
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
-    }
-
-    private async Task<long> UsageAsync(Guid tenant)
-    {
-        await using var scope = host.Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<ITenantContext>().Set(new TenantId(tenant));
-        return await scope.ServiceProvider.GetServices<IUsageSource>().Single(s => s.Metric == Metrics.Assets).CountAsync(Ct);
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        await using var connection = new NpgsqlConnection(host.Database.Admin);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        return (T)(await command.ExecuteScalarAsync(Ct))!;
-    }
 }

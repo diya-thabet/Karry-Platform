@@ -30,8 +30,11 @@ public interface IMeterDirectory
 }
 
 /// <summary>A machine as other modules see it: its code, its type (a code of the type catalogue) and its site assignments, oldest first.</summary>
-public sealed record AssetSummary(Guid AssetId, string Code, string Type, IReadOnlyList<AssetSiteAssignment> Sites)
+public sealed record AssetSummary(Guid AssetId, string Code, string Type)
 {
+    /// <summary>Where the machine was assigned, oldest first.</summary>
+    public required IReadOnlyList<AssetSiteAssignment> Sites { get; init; }
+
     /// <summary>What the machine's own fuel tank holds, in litres; null when unknown (the refuel's check, RULE-FUEL-02).</summary>
     public decimal? FuelTankLitres { get; init; }
 

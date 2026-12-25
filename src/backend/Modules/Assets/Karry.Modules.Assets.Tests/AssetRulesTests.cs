@@ -10,6 +10,8 @@ public sealed class AssetRulesTests
 {
     private static readonly DateOnly Today = new(2026, 10, 27);
 
+    private static readonly AssetDescription Described = new("Pelle", "excavator", null, null, null, null, null, null);
+
     [Theory]
     [InlineData("pel-01", "PEL-01")]
     [InlineData(" CR/2.1 ", "CR/2.1")]
@@ -34,17 +36,17 @@ public sealed class AssetRulesTests
     [Fact]
     public void Details_out_of_bounds_are_refused_with_their_error()
     {
-        Error(name: "").Should().Be("assets.name_invalid");
-        Error(name: new string('n', 101)).Should().Be("assets.name_invalid");
-        Error(type: "crane").Should().Be("assets.type_invalid");
-        Error(make: new string('m', 61)).Should().Be("assets.text_too_long");
-        Error(plate: new string('p', 21)).Should().Be("assets.text_too_long");
-        Error(year: 1949).Should().Be("assets.year_invalid");
-        Error(year: 2028).Should().Be("assets.year_invalid", "next year is the latest (a machine on order)");
-        Error(acquiredOn: Today.AddDays(1)).Should().Be("assets.acquired_on_invalid");
-        Error(acquiredOn: new DateOnly(1949, 12, 31)).Should().Be("assets.acquired_on_invalid");
-        Error().Should().BeNull();
-        Error(year: 1950, acquiredOn: new DateOnly(1950, 1, 1), name: new string('n', 100), plate: new string('p', 20)).Should().BeNull("the bounds themselves are accepted");
+        Error(Described with { Name = "" }).Should().Be("assets.name_invalid");
+        Error(Described with { Name = new string('n', 101) }).Should().Be("assets.name_invalid");
+        Error(Described with { Type = "crane" }).Should().Be("assets.type_invalid");
+        Error(Described with { Make = new string('m', 61) }).Should().Be("assets.text_too_long");
+        Error(Described with { Plate = new string('p', 21) }).Should().Be("assets.text_too_long");
+        Error(Described with { Year = 1949 }).Should().Be("assets.year_invalid");
+        Error(Described with { Year = 2028 }).Should().Be("assets.year_invalid", "next year is the latest (a machine on order)");
+        Error(Described with { AcquiredOn = Today.AddDays(1) }).Should().Be("assets.acquired_on_invalid");
+        Error(Described with { AcquiredOn = new DateOnly(1949, 12, 31) }).Should().Be("assets.acquired_on_invalid");
+        Error(Described).Should().BeNull();
+        Error(Described with { Year = 1950, AcquiredOn = new DateOnly(1950, 1, 1), Name = new string('n', 100), Plate = new string('p', 20) }).Should().BeNull("the bounds themselves are accepted");
     }
 
     [Fact]
@@ -99,10 +101,9 @@ public sealed class AssetRulesTests
 
     private static AssetDetails Details() => new("Pelle", "excavator", "Caterpillar", "336", null, null, 2021, null);
 
-    private static string? Error(
-        string name = "Pelle", string type = "excavator", string? make = null, string? plate = null, int? year = null, DateOnly? acquiredOn = null)
+    private static string? Error(AssetDescription described)
     {
-        var result = AssetRules.Details(new AssetDescription(name, type, make, null, null, plate, year, acquiredOn), Today);
+        var result = AssetRules.Details(described, Today);
         return result.IsSuccess ? null : result.Error.Code;
     }
 }

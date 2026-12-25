@@ -26,7 +26,7 @@ public sealed class FakeRegistry : IAssetDirectory, IMeterDirectory, IMeterEvent
         ArgumentNullException.ThrowIfNull(asked);
         var machine = Guid.CreateVersion7();
         IReadOnlyList<AssetSiteAssignment> sites = [new(asked.Site, new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero))];
-        machines[machine] = new AssetSummary(machine, "EXC-1", "excavator", sites) { Disposed = asked.Disposed };
+        machines[machine] = new AssetSummary(machine, "EXC-1", "excavator") { Sites = sites, Disposed = asked.Disposed };
         return (machine, Add(new MeterSummary(Guid.CreateVersion7(), machine, "EXC-1", "hours", "ok", sites)));
     }
 

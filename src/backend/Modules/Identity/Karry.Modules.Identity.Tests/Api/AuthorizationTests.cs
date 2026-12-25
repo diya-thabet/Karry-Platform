@@ -46,11 +46,11 @@ public sealed class AuthorizationTests(IdentityHost host) : IClassFixture<Identi
         var tenant = await api.TenantAsync();
         var token = await api.MemberAsync(tenant, (role, null));
 
-        await ExpectAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/identity/users", token), listUsers, HttpStatusCode.OK);
-        await ExpectAsync(await api.SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", token, FieldUser(Roles.Operator, null)), createUsers, HttpStatusCode.Created);
-        await ExpectAsync(await api.SendAsync(HttpMethod.Post, "/api/v1/audit/verify", token), verifyLedger, HttpStatusCode.OK);
-        (await api.SendAsync(HttpMethod.Get, "/api/v1/identity/me", token)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await api.SendAsync(HttpMethod.Get, "/api/v1/tenancy/current", token)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await ExpectAsync(await api.SendAsync(ApiCall.Get("/api/v1/identity/users") with { Token = token }), listUsers, HttpStatusCode.OK);
+        await ExpectAsync(await api.SendAsync(ApiCall.Post("/api/v1/identity/field-users", FieldUser(Roles.Operator, null)) with { Token = token }), createUsers, HttpStatusCode.Created);
+        await ExpectAsync(await api.SendAsync(ApiCall.Post("/api/v1/audit/verify") with { Token = token }), verifyLedger, HttpStatusCode.OK);
+        (await api.SendAsync(ApiCall.Get("/api/v1/identity/me") with { Token = token })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await api.SendAsync(ApiCall.Get("/api/v1/tenancy/current") with { Token = token })).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -61,8 +61,8 @@ public sealed class AuthorizationTests(IdentityHost host) : IClassFixture<Identi
         var manager = await api.MemberAsync(tenant, (Roles.SiteManager, SiteA));
         var operatorToken = await api.MemberAsync(tenant, (Roles.Operator, null));
 
-        var managerAccess = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/identity/me/access", manager), HttpStatusCode.OK);
-        var operatorAccess = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/identity/me/access", operatorToken), HttpStatusCode.OK);
+        var managerAccess = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get("/api/v1/identity/me/access") with { Token = manager }), HttpStatusCode.OK);
+        var operatorAccess = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get("/api/v1/identity/me/access") with { Token = operatorToken }), HttpStatusCode.OK);
 
         managerAccess.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()).Should()
             .Contain(["identity.users.read", "identity.users.manage"]).And.NotContain("identity.roles.read");
@@ -75,9 +75,9 @@ public sealed class AuthorizationTests(IdentityHost host) : IClassFixture<Identi
         var tenant = await api.TenantAsync();
         var stranger = TestTokens.ForTenant(tenant, "not-a-karry-user");
 
-        await ExpectAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/identity/users", stranger), allowed: false, HttpStatusCode.OK);
-        await ExpectAsync(await api.SendAsync(HttpMethod.Post, "/api/v1/audit/verify", stranger), allowed: false, HttpStatusCode.OK);
-        (await api.SendAsync(HttpMethod.Get, "/api/v1/identity/me", stranger)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await ExpectAsync(await api.SendAsync(ApiCall.Get("/api/v1/identity/users") with { Token = stranger }), allowed: false, HttpStatusCode.OK);
+        await ExpectAsync(await api.SendAsync(ApiCall.Post("/api/v1/audit/verify") with { Token = stranger }), allowed: false, HttpStatusCode.OK);
+        (await api.SendAsync(ApiCall.Get("/api/v1/identity/me") with { Token = stranger })).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -90,14 +90,14 @@ public sealed class AuthorizationTests(IdentityHost host) : IClassFixture<Identi
         var onB = await api.FieldUserAsync(tenant, (Roles.Operator, SiteB));
         var everywhere = await api.FieldUserAsync(tenant, (Roles.Storekeeper, null));
 
-        var list = await (await api.SendAsync(HttpMethod.Get, "/api/v1/identity/users", manager)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var list = await (await api.SendAsync(ApiCall.Get("/api/v1/identity/users") with { Token = manager })).Content.ReadFromJsonAsync<JsonElement>(Ct);
         var ids = list.GetProperty("items").EnumerateArray().Select(u => u.GetProperty("id").GetGuid()).ToList();
 
         ids.Should().Contain(onA).And.NotContain(onB).And.NotContain(everywhere);
-        (await api.SendAsync(HttpMethod.Get, $"/api/v1/identity/users/{onA}", manager)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await api.SendAsync(HttpMethod.Get, $"/api/v1/identity/users/{onB}", manager)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await api.SendAsync(HttpMethod.Get, $"/api/v1/identity/users/{everywhere}", manager)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await api.SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{onB}/deactivate", manager)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await api.SendAsync(ApiCall.Get($"/api/v1/identity/users/{onA}") with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await api.SendAsync(ApiCall.Get($"/api/v1/identity/users/{onB}") with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await api.SendAsync(ApiCall.Get($"/api/v1/identity/users/{everywhere}") with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await api.SendAsync(ApiCall.Post($"/api/v1/identity/users/{onB}/deactivate") with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -111,9 +111,9 @@ public sealed class AuthorizationTests(IdentityHost host) : IClassFixture<Identi
             await api.FieldUserAsync(tenant, (Roles.Operator, SiteB));
         }
 
-        var first = await (await api.SendAsync(HttpMethod.Get, "/api/v1/identity/users?limit=2", manager)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var first = await (await api.SendAsync(ApiCall.Get("/api/v1/identity/users?limit=2") with { Token = manager })).Content.ReadFromJsonAsync<JsonElement>(Ct);
         var cursor = first.GetProperty("nextCursor").GetGuid();
-        var second = await (await api.SendAsync(HttpMethod.Get, $"/api/v1/identity/users?limit=2&cursor={cursor}", manager)).Content.ReadFromJsonAsync<JsonElement>(Ct);
+        var second = await (await api.SendAsync(ApiCall.Get($"/api/v1/identity/users?limit=2&cursor={cursor}") with { Token = manager })).Content.ReadFromJsonAsync<JsonElement>(Ct);
 
         first.GetProperty("items").GetArrayLength().Should().Be(2);
         second.GetProperty("items").GetArrayLength().Should().Be(2, "the manager (on A) and the third operator of A");
@@ -128,11 +128,11 @@ public sealed class AuthorizationTests(IdentityHost host) : IClassFixture<Identi
         var onA = await api.FieldUserAsync(tenant, (Roles.Operator, SiteA));
         var onAandB = await api.FieldUserAsync(tenant, (Roles.Operator, SiteA), (Roles.Operator, SiteB));
 
-        (await api.SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", manager, FieldUser(Roles.Operator, SiteA))).StatusCode.Should().Be(HttpStatusCode.Created);
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", manager, FieldUser(Roles.Operator, SiteB)), HttpStatusCode.Forbidden, "identity.scope_exceeded");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, "/api/v1/identity/field-users", manager, FieldUser(Roles.Operator, null)), HttpStatusCode.Forbidden, "identity.scope_exceeded");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{onAandB}/deactivate", manager), HttpStatusCode.Forbidden, "identity.scope_exceeded");
-        (await api.SendAsync(HttpMethod.Post, $"/api/v1/identity/users/{onA}/deactivate", manager)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await api.SendAsync(ApiCall.Post("/api/v1/identity/field-users", FieldUser(Roles.Operator, SiteA)) with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.Created);
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post("/api/v1/identity/field-users", FieldUser(Roles.Operator, SiteB)) with { Token = manager }), HttpStatusCode.Forbidden, "identity.scope_exceeded");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post("/api/v1/identity/field-users", FieldUser(Roles.Operator, null)) with { Token = manager }), HttpStatusCode.Forbidden, "identity.scope_exceeded");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"/api/v1/identity/users/{onAandB}/deactivate") with { Token = manager }), HttpStatusCode.Forbidden, "identity.scope_exceeded");
+        (await api.SendAsync(ApiCall.Post($"/api/v1/identity/users/{onA}/deactivate") with { Token = manager })).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]
@@ -181,6 +181,5 @@ public sealed class AuthorizationTests(IdentityHost host) : IClassFixture<Identi
     }
 
     private Task<HttpResponseMessage> InviteAsync(string token, string role, Guid? site) =>
-        api.SendAsync(HttpMethod.Post, "/api/v1/identity/invitations", token,
-            new { firstName = "New", lastName = "Colleague", email = $"c-{Guid.NewGuid():N}@example.test", roles = new[] { new { role, siteId = site } } });
+        api.SendAsync(ApiCall.Post("/api/v1/identity/invitations", new { firstName = "New", lastName = "Colleague", email = $"c-{Guid.NewGuid():N}@example.test", roles = new[] { new { role, siteId = site } } }) with { Token = token });
 }

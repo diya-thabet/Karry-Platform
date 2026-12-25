@@ -34,14 +34,14 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
 
         // Read out loud over the phone: case, spaces and O for 0 do not matter.
         var typed = code.ToLowerInvariant().Replace("-", " ", StringComparison.Ordinal).Replace('0', 'o');
-        var session = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { code = typed }), HttpStatusCode.Created);
+        var session = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { code = typed }) with { Token = operatorToken }), HttpStatusCode.Created);
         session.GetProperty("mode").GetString().Should().Be("consent");
         session.GetProperty("tenantId").GetGuid().Should().Be(company.Id);
         session.GetProperty("operatorName").GetString().Should().Be("Anna Support");
         session.GetProperty("endsAt").GetDateTimeOffset().Should().Be(host.Clock.GetUtcNow().AddHours(1));
         session.GetProperty("active").GetBoolean().Should().BeTrue();
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { code }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { code }) with { Token = operatorToken }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
         var ledger = await api.LedgerAsync(company.Id);
         ledger.Select(e => e.Type).Should().ContainInOrder("identity.support_consent_created.v1", "identity.support_session_started.v1");
         var started = ledger.Single(e => e.Type == "identity.support_session_started.v1").Payload;
@@ -59,18 +59,18 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
         var operatorToken = TestTokens.ForPlatformOperator();
         var code = await CodeAsync(company);
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(other.Id), operatorToken, new { code }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { code = "0000-0000-0000-0000" }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(other.Id), new { code }) with { Token = operatorToken }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { code = "0000-0000-0000-0000" }) with { Token = operatorToken }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
         host.Logs.Entries.Should().Contain(e => e.EventId == 2206 && e.Message.Contains(company.Id.ToString(), StringComparison.Ordinal),
             "an operator trying codes is visible in the logs");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { code = "not a code" }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
-        (await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { code, reason = new string('r', 40) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { reason = "Customer unreachable" }), HttpStatusCode.BadRequest, "support.reason_required");
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(Guid.CreateVersion7()), operatorToken, new { code }), HttpStatusCode.NotFound, "support.tenant_not_found");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { code = "not a code" }) with { Token = operatorToken }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
+        (await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { }) with { Token = operatorToken })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { code, reason = new string('r', 40) }) with { Token = operatorToken })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { reason = "Customer unreachable" }) with { Token = operatorToken }), HttpStatusCode.BadRequest, "support.reason_required");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(Guid.CreateVersion7()), new { code }) with { Token = operatorToken }), HttpStatusCode.NotFound, "support.tenant_not_found");
 
         host.Clock.Advance(TimeSpan.FromMinutes(30));
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { code }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { code }) with { Token = operatorToken }), HttpStatusCode.UnprocessableEntity, "support.consent_invalid");
         (await api.LedgerAsync(company.Id)).Select(e => e.Type).Should().NotContain("identity.support_session_started.v1");
     }
 
@@ -82,7 +82,7 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
         var operatorToken = TestTokens.ForPlatformOperator("op-sami", ("given_name", "Sami"), ("family_name", "Ops"));
         const string reason = "INC-42: weighbridge totals wrong, customer unreachable at night";
 
-        var session = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { reason }), HttpStatusCode.Created);
+        var session = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { reason }) with { Token = operatorToken }), HttpStatusCode.Created);
 
         session.GetProperty("mode").GetString().Should().Be("break_glass");
         session.GetProperty("reason").GetString().Should().Be(reason);
@@ -106,21 +106,21 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
         var first = await StartAsync(company, anna);
         var second = await StartAsync(company, anna);
 
-        var list = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Sessions, company.Admin), HttpStatusCode.OK);
+        var list = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Sessions) with { Token = company.Admin }), HttpStatusCode.OK);
         list.GetProperty("items").EnumerateArray().Select(s => s.GetProperty("id").GetGuid()).Should().BeEquivalentTo([first, second]);
         list.GetProperty("items")[0].TryGetProperty("operator", out _).Should().BeFalse("the company sees the operator's name, not their account");
 
-        var ended = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, $"{Sessions}/{first}/end", company.Admin), HttpStatusCode.OK);
+        var ended = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post($"{Sessions}/{first}/end") with { Token = company.Admin }), HttpStatusCode.OK);
         ended.GetProperty("active").GetBoolean().Should().BeFalse();
         ended.GetProperty("endedAt").GetDateTimeOffset().Should().Be(host.Clock.GetUtcNow());
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"{OperatorSessions(company.Id)}/{first}/end", anna), HttpStatusCode.UnprocessableEntity, "support.session_ended");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"{OperatorSessions(company.Id)}/{first}/end") with { Token = anna }), HttpStatusCode.UnprocessableEntity, "support.session_ended");
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"{OperatorSessions(company.Id)}/{second}/end", omar), HttpStatusCode.NotFound, "support.session_not_found");
-        (await api.SendAsync(HttpMethod.Post, $"{OperatorSessions(company.Id)}/{second}/end", anna)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"{OperatorSessions(company.Id)}/{second}/end") with { Token = omar }), HttpStatusCode.NotFound, "support.session_not_found");
+        (await api.SendAsync(ApiCall.Post($"{OperatorSessions(company.Id)}/{second}/end") with { Token = anna })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var ends = (await api.LedgerAsync(company.Id)).Where(e => e.Type == "identity.support_session_ended.v1").Select(e => e.Payload).ToList();
         ends.Select(e => e.GetProperty("byOperator").GetBoolean()).Should().Equal(false, true);
-        var operatorList = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, OperatorSessions(company.Id), omar), HttpStatusCode.OK);
+        var operatorList = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(OperatorSessions(company.Id)) with { Token = omar }), HttpStatusCode.OK);
         operatorList.GetProperty("items").GetArrayLength().Should().Be(2);
     }
 
@@ -133,9 +133,9 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
 
         host.Clock.Advance(TimeSpan.FromHours(1));
 
-        var list = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, Sessions, company.Admin), HttpStatusCode.OK);
+        var list = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get(Sessions) with { Token = company.Admin }), HttpStatusCode.OK);
         list.GetProperty("items").EnumerateArray().Single(s => s.GetProperty("id").GetGuid() == id).GetProperty("active").GetBoolean().Should().BeFalse();
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"{Sessions}/{id}/end", company.Admin), HttpStatusCode.UnprocessableEntity, "support.session_ended");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"{Sessions}/{id}/end") with { Token = company.Admin }), HttpStatusCode.UnprocessableEntity, "support.session_ended");
     }
 
     [Fact]
@@ -145,12 +145,12 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
         var executive = await api.MemberAsync(company.Id, (Roles.Executive, null));
         var stale = await api.MemberAsync(company.Id, host.Clock.GetUtcNow().AddHours(-2), (Roles.TenantAdmin, null));
 
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Post, Consents, executive));
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Get, Sessions, executive));
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, Consents, stale), HttpStatusCode.Unauthorized, "auth.step_up_required");
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), company.Admin, new { reason = new string('r', 40) }));
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Get, OperatorSessions(company.Id), company.Admin));
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, $"{Sessions}/{Guid.CreateVersion7()}/end", company.Admin), HttpStatusCode.NotFound, "support.session_not_found");
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Post(Consents) with { Token = executive }));
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Get(Sessions) with { Token = executive }));
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(Consents) with { Token = stale }), HttpStatusCode.Unauthorized, "auth.step_up_required");
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { reason = new string('r', 40) }) with { Token = company.Admin }));
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Get(OperatorSessions(company.Id)) with { Token = company.Admin }));
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post($"{Sessions}/{Guid.CreateVersion7()}/end") with { Token = company.Admin }), HttpStatusCode.NotFound, "support.session_not_found");
     }
 
     [Fact]
@@ -161,18 +161,18 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
         var session = await StartAsync(company, anna);
         var header = Header(company.Id, session);
 
-        var quote = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/probe/quote", anna, headers: header), HttpStatusCode.OK);
+        var quote = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Get("/api/v1/probe/quote") with { Token = anna, SupportSession = header }), HttpStatusCode.OK);
         quote.TryGetProperty("unitPrice", out _).Should().BeFalse("support sees costs masked, whatever the company's roles see");
         quote.GetProperty("maskedFields").EnumerateArray().Select(f => f.GetString()).Should().Equal("unitPrice");
-        (await api.SendAsync(HttpMethod.Get, "/api/v1/identity/users", anna, headers: header)).StatusCode.Should().Be(HttpStatusCode.OK);
-        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(HttpMethod.Get, "/api/v1/identity/devices", anna, headers: header));
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Post, Consents, anna, headers: header), HttpStatusCode.Forbidden, "support.read_only");
+        (await api.SendAsync(ApiCall.Get("/api/v1/identity/users") with { Token = anna, SupportSession = header })).StatusCode.Should().Be(HttpStatusCode.OK);
+        await TenantMembers.ExpectForbiddenAsync(await api.SendAsync(ApiCall.Get("/api/v1/identity/devices") with { Token = anna, SupportSession = header }));
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Post(Consents) with { Token = anna, SupportSession = header }), HttpStatusCode.Forbidden, "support.read_only");
         await TenantMembers.ExpectProblemAsync(
-            await api.SendAsync(HttpMethod.Post, "/api/v1/identity/invitations", anna, new { firstName = "X", lastName = "Y", email = "x@y.test", roles = Array.Empty<object>() }, header),
+            await api.SendAsync(ApiCall.Post("/api/v1/identity/invitations", new { firstName = "X", lastName = "Y", email = "x@y.test", roles = Array.Empty<object>() }) with { Token = anna, SupportSession = header }),
             HttpStatusCode.Forbidden, "support.read_only");
         var someone = Guid.CreateVersion7();
-        (await api.SendAsync(HttpMethod.Get, $"/api/v1/identity/users/{someone}", anna, headers: header)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await api.SendAsync(HttpMethod.Get, Sessions, company.Admin)).StatusCode.Should().Be(HttpStatusCode.OK, "the company's own calls are not support requests");
+        (await api.SendAsync(ApiCall.Get($"/api/v1/identity/users/{someone}") with { Token = anna, SupportSession = header })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await api.SendAsync(ApiCall.Get(Sessions) with { Token = company.Admin })).StatusCode.Should().Be(HttpStatusCode.OK, "the company's own calls are not support requests");
 
         var requests = (await api.LedgerAsync(company.Id)).Where(e => e.Type == "identity.support_request.v1").Select(e => e.Payload).ToList();
         requests.Select(r => (r.GetProperty("method").GetString(), r.GetProperty("path").GetString(), r.GetProperty("status").GetInt32()))
@@ -199,10 +199,10 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
 
         async Task RefusedAsync(string token, string header) =>
             await TenantMembers.ExpectProblemAsync(
-                await api.SendAsync(HttpMethod.Get, Quote, token, headers: new Dictionary<string, string> { ["Karry-Support-Session"] = header }),
+                await api.SendAsync(ApiCall.Get(Quote) with { Token = token, SupportSession = header }),
                 HttpStatusCode.Forbidden, "support.session_invalid");
 
-        await TenantMembers.ExpectProblemAsync(await api.SendAsync(HttpMethod.Get, Quote, anna), HttpStatusCode.Forbidden, "tenant.missing");
+        await TenantMembers.ExpectProblemAsync(await api.SendAsync(ApiCall.Get(Quote) with { Token = anna }), HttpStatusCode.Forbidden, "tenant.missing");
         await RefusedAsync(omar, $"{company.Id}.{session}");
         await RefusedAsync(anna, $"{other.Id}.{session}");
         await RefusedAsync(anna, $"{company.Id}.{Guid.CreateVersion7()}");
@@ -214,17 +214,17 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
         // ADR-0029 §5: an operator signed in without a second factor is asked to sign in again, here too.
         var withoutMfa = TestTokens.Create("op-anna", (KarryPolicies.PlatformRoleClaim, KarryPolicies.OperatorRole), (KarryPolicies.AmrClaim, "pwd"));
         await TenantMembers.ExpectProblemAsync(
-            await api.SendAsync(HttpMethod.Get, Quote, withoutMfa, headers: Header(company.Id, session)), HttpStatusCode.Unauthorized, KarryPolicies.MfaRequiredCode);
+            await api.SendAsync(ApiCall.Get(Quote) with { Token = withoutMfa, SupportSession = Header(company.Id, session) }), HttpStatusCode.Unauthorized, KarryPolicies.MfaRequiredCode);
         await TenantMembers.ExpectProblemAsync(
-            await api.SendAsync(HttpMethod.Get, $"/api/v1/identity/tenants/{company.Id}/support-sessions", withoutMfa), HttpStatusCode.Unauthorized, KarryPolicies.MfaRequiredCode);
+            await api.SendAsync(ApiCall.Get($"/api/v1/identity/tenants/{company.Id}/support-sessions") with { Token = withoutMfa }), HttpStatusCode.Unauthorized, KarryPolicies.MfaRequiredCode);
 
         // A company's own token keeps its own company: the header does not move it elsewhere.
         var otherAdmin = await api.MemberAsync(other.Id, (Roles.TenantAdmin, null));
-        var own = await api.SendAsync(HttpMethod.Get, Sessions, otherAdmin, headers: Header(company.Id, session));
+        var own = await api.SendAsync(ApiCall.Get(Sessions) with { Token = otherAdmin, SupportSession = Header(company.Id, session) });
         (await TenantMembers.JsonAsync(own, HttpStatusCode.OK)).GetProperty("items").GetArrayLength().Should().Be(0);
 
-        (await api.SendAsync(HttpMethod.Get, Quote, anna, headers: Header(company.Id, session))).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await api.SendAsync(HttpMethod.Post, $"{Sessions}/{session}/end", company.Admin)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await api.SendAsync(ApiCall.Get(Quote) with { Token = anna, SupportSession = Header(company.Id, session) })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await api.SendAsync(ApiCall.Post($"{Sessions}/{session}/end") with { Token = company.Admin })).StatusCode.Should().Be(HttpStatusCode.OK);
         await RefusedAsync(anna, $"{company.Id}.{session}");
 
         var later = await StartAsync(company, anna);
@@ -232,26 +232,26 @@ public sealed class SupportApiTests(IdentityHost host) : IClassFixture<IdentityH
         await RefusedAsync(anna, $"{company.Id}.{later}");
     }
 
-    private static Dictionary<string, string> Header(Guid tenant, Guid session) => new() { ["Karry-Support-Session"] = $"{tenant}.{session}" };
+    private static string Header(Guid tenant, Guid session) => $"{tenant}.{session}";
 
     private async Task<Company> CompanyAsync()
     {
         var (id, slug) = await api.CompanyAsync();
         var subject = $"admin-{Guid.NewGuid():N}";
-        await api.InsertAsync(id, "Office", [(Roles.TenantAdmin, null)], subject, employeeId: null);
+        await api.InsertAsync(id, Person.Office(subject, (Roles.TenantAdmin, null)));
         return new Company(id, slug, api.Recent(id, subject));
     }
 
     private async Task<string> CodeAsync(Company company)
     {
-        var created = await TenantMembers.JsonAsync(await api.SendAsync(HttpMethod.Post, Consents, company.Admin), HttpStatusCode.Created);
+        var created = await TenantMembers.JsonAsync(await api.SendAsync(ApiCall.Post(Consents) with { Token = company.Admin }), HttpStatusCode.Created);
         created.GetProperty("expiresAt").GetDateTimeOffset().Should().Be(host.Clock.GetUtcNow().AddMinutes(30));
         return created.GetProperty("code").GetString()!;
     }
 
     private async Task<Guid> StartAsync(Company company, string operatorToken) =>
         (await TenantMembers.JsonAsync(
-            await api.SendAsync(HttpMethod.Post, OperatorSessions(company.Id), operatorToken, new { code = await CodeAsync(company) }), HttpStatusCode.Created))
+            await api.SendAsync(ApiCall.Post(OperatorSessions(company.Id), new { code = await CodeAsync(company) }) with { Token = operatorToken }), HttpStatusCode.Created))
         .GetProperty("id").GetGuid();
 
     private async Task EmailAsync(Guid tenant, string email)

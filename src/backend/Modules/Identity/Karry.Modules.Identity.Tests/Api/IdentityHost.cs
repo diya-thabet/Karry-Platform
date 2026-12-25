@@ -20,6 +20,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using OpenTelemetry;
+using OpenTelemetry.Logs;
 
 namespace Karry.Modules.Identity.Tests.Api;
 
@@ -53,30 +55,15 @@ public sealed class CapturingSupportNotifier : ISupportNotifier
 }
 
 /// <summary>Keeps the event IDs the host logs at warning or above, to check security-relevant log events.</summary>
-public sealed class CapturingLogs : ILoggerProvider
+public sealed class CapturingLogs : BaseProcessor<LogRecord>
 {
     public ConcurrentQueue<(int EventId, string Message)> Entries { get; } = new();
 
-    public ILogger CreateLogger(string categoryName) => new Logger(this);
-
-    public void Dispose()
+    public override void OnEnd(LogRecord data)
     {
-    }
-
-    private sealed class Logger(CapturingLogs logs) : ILogger
-    {
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
-
-        public void Log<TState>(
-            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        if (data.LogLevel >= LogLevel.Warning)
         {
-            if (IsEnabled(logLevel))
-            {
-                logs.Entries.Enqueue((eventId.Id, formatter(state, exception)));
-            }
+            Entries.Enqueue((data.EventId.Id, data.FormattedMessage ?? string.Empty));
         }
     }
 }
@@ -161,7 +148,11 @@ public sealed class IdentityHost : IAsyncLifetime
         Keycloak = await keycloak;
 
         var builder = WebApplication.CreateBuilder();
-        builder.Logging.AddProvider(Logs);
+        builder.Logging.AddOpenTelemetry(logs =>
+        {
+            logs.IncludeFormattedMessage = true;
+            logs.AddProcessor(Logs);
+        });
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {

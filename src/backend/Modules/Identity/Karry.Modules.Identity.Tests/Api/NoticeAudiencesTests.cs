@@ -23,8 +23,8 @@ public sealed class NoticeAudiencesTests(IdentityHost host) : IClassFixture<Iden
     {
         var (tenant, slug) = await api.CompanyAsync();
         var site = Guid.CreateVersion7();
-        var manager = await api.InsertAsync(tenant, "Office", [(Roles.SiteManager, site)], $"mgr-{Guid.NewGuid():N}", employeeId: null);
-        var gone = await api.InsertAsync(tenant, "Office", [(Roles.SiteManager, site)], $"old-{Guid.NewGuid():N}", employeeId: null);
+        var manager = await api.InsertAsync(tenant, Person.Office($"mgr-{Guid.NewGuid():N}", (Roles.SiteManager, site)));
+        var gone = await api.InsertAsync(tenant, Person.Office($"old-{Guid.NewGuid():N}", (Roles.SiteManager, site)));
         var operatorOnly = await api.FieldUserAsync(tenant, (Roles.Operator, site));
         await ExecuteAsync($"UPDATE identity.users SET email = 'awa.camara@{slug}.test', first_name = 'Awa', last_name = 'Camara' WHERE id = '{manager}'");
         await ExecuteAsync($"UPDATE identity.users SET email = 'left@{slug}.test', status = 'Deactivated' WHERE id = '{gone}'");
