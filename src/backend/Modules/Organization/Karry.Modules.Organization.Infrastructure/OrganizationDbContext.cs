@@ -4,6 +4,8 @@ using Karry.Modules.Organization.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Karry.Modules.Organization.Infrastructure;
 
@@ -14,6 +16,8 @@ namespace Karry.Modules.Organization.Infrastructure;
 public sealed class OrganizationDbContext(DbContextOptions<OrganizationDbContext> options) : ModuleDbContext(options)
 {
     public const string SchemaName = "organization";
+
+    private static readonly ValueConverter<SiteId, Guid> SiteIds = new(id => id.Value, value => new SiteId(value));
 
     public override string Schema => SchemaName;
 
@@ -35,78 +39,81 @@ public sealed class OrganizationDbContext(DbContextOptions<OrganizationDbContext
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.HasPostgresExtension("postgis");
-        modelBuilder.Entity<Site>(site =>
-        {
-            site.ToTable("sites", t =>
-            {
-                t.HasCheckConstraint("ck_sites_boundary_valid", "boundary IS NULL OR ST_IsValid(boundary)");
-                t.HasCheckConstraint("ck_sites_archived", "(status = 'Archived') = (archived_at IS NOT NULL)");
-            });
-            site.Property(s => s.Version).IsRecordVersion();
-            site.HasKey(s => s.Id);
-            site.Property(s => s.Id).HasConversion(id => id.Value, value => new SiteId(value)).ValueGeneratedNever();
-            site.Property(s => s.Code).HasMaxLength(SiteRules.CodeMaxLength);
-            site.HasIndex(s => new { s.TenantId, s.Code }).IsUnique();
-            site.Property(s => s.Name).HasMaxLength(SiteRules.NameMaxLength);
-            site.Property(s => s.Type).HasConversion<string>().HasMaxLength(20);
-            site.Property(s => s.AddressLine).HasMaxLength(SiteRules.AddressMaxLength);
-            site.Property(s => s.City).HasMaxLength(SiteRules.NameMaxLength);
-            site.Property(s => s.Region).HasMaxLength(SiteRules.NameMaxLength);
-            site.Property(s => s.PostalCode).HasMaxLength(20);
-            site.Property(s => s.Country).HasMaxLength(2);
-            site.Property(s => s.Location).HasColumnType($"geometry(Point, {SiteRules.Srid})");
-            site.Property(s => s.Boundary).HasColumnType($"geometry(Polygon, {SiteRules.Srid})");
-            site.Property(s => s.TimeZone).HasMaxLength(64);
-            site.Property(s => s.Currency).HasMaxLength(3);
-            site.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
-            site.Ignore(s => s.Address);
-            site.Ignore(s => s.Details);
-            site.Ignore(s => s.DomainEvents);
-            site.Ignore(s => s.AggregateKey);
-        });
+        Configure(modelBuilder.Entity<Site>());
+        Configure(modelBuilder.Entity<ShiftPattern>());
+        Configure(modelBuilder.Entity<NonWorkingDay>());
+        Configure(modelBuilder.Entity<ShiftInstance>());
+    }
 
-        var siteId = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<SiteId, Guid>(id => id.Value, value => new SiteId(value));
-
-        modelBuilder.Entity<ShiftPattern>(pattern =>
+    private static void Configure(EntityTypeBuilder<Site> site)
+    {
+        site.ToTable("sites", t =>
         {
-            pattern.ToTable("shift_patterns");
-            pattern.HasKey(p => p.Id);
-            pattern.Property(p => p.Id).HasConversion(id => id.Value, value => new ShiftPatternId(value)).ValueGeneratedNever();
-            pattern.Property(p => p.SiteId).HasConversion(siteId);
-            pattern.HasOne<Site>().WithMany().HasForeignKey(p => p.SiteId).OnDelete(DeleteBehavior.Restrict);
-            pattern.HasIndex(p => new { p.TenantId, p.SiteId, p.EffectiveFrom }).IsUnique();
-            pattern.Property(p => p.Shifts).HasColumnType("jsonb").HasConversion(ShiftsJson.Converter, ShiftsJson.Comparer);
-            pattern.Ignore(p => p.DomainEvents);
-            pattern.Ignore(p => p.AggregateKey);
+            t.HasCheckConstraint("ck_sites_boundary_valid", "boundary IS NULL OR ST_IsValid(boundary)");
+            t.HasCheckConstraint("ck_sites_archived", "(status = 'Archived') = (archived_at IS NOT NULL)");
         });
+        site.Property(s => s.Version).IsRecordVersion();
+        site.HasKey(s => s.Id);
+        site.Property(s => s.Id).HasConversion(id => id.Value, value => new SiteId(value)).ValueGeneratedNever();
+        site.Property(s => s.Code).HasMaxLength(SiteRules.CodeMaxLength);
+        site.HasIndex(s => new { s.TenantId, s.Code }).IsUnique();
+        site.Property(s => s.Name).HasMaxLength(SiteRules.NameMaxLength);
+        site.Property(s => s.Type).HasConversion<string>().HasMaxLength(20);
+        site.Property(s => s.AddressLine).HasMaxLength(SiteRules.AddressMaxLength);
+        site.Property(s => s.City).HasMaxLength(SiteRules.NameMaxLength);
+        site.Property(s => s.Region).HasMaxLength(SiteRules.NameMaxLength);
+        site.Property(s => s.PostalCode).HasMaxLength(20);
+        site.Property(s => s.Country).HasMaxLength(2);
+        site.Property(s => s.Location).HasColumnType($"geometry(Point, {SiteRules.Srid})");
+        site.Property(s => s.Boundary).HasColumnType($"geometry(Polygon, {SiteRules.Srid})");
+        site.Property(s => s.TimeZone).HasMaxLength(64);
+        site.Property(s => s.Currency).HasMaxLength(3);
+        site.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+        site.Ignore(s => s.Address);
+        site.Ignore(s => s.Details);
+        site.Ignore(s => s.DomainEvents);
+        site.Ignore(s => s.AggregateKey);
+    }
 
-        modelBuilder.Entity<NonWorkingDay>(day =>
-        {
-            day.ToTable("non_working_days");
-            day.HasKey(d => d.Id);
-            day.Property(d => d.Id).HasConversion(id => id.Value, value => new NonWorkingDayId(value)).ValueGeneratedNever();
-            day.Property(d => d.SiteId).HasConversion(siteId);
-            day.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId).OnDelete(DeleteBehavior.Restrict);
-            day.HasIndex(d => new { d.TenantId, d.SiteId, d.Date }).IsUnique();
-            day.Property(d => d.Kind).HasConversion<string>().HasMaxLength(20);
-            day.Property(d => d.Name).HasMaxLength(ShiftRules.DayNameMaxLength);
-            day.Ignore(d => d.DomainEvents);
-            day.Ignore(d => d.AggregateKey);
-        });
+    private static void Configure(EntityTypeBuilder<ShiftPattern> pattern)
+    {
+        pattern.ToTable("shift_patterns");
+        pattern.HasKey(p => p.Id);
+        pattern.Property(p => p.Id).HasConversion(id => id.Value, value => new ShiftPatternId(value)).ValueGeneratedNever();
+        pattern.Property(p => p.SiteId).HasConversion(SiteIds);
+        pattern.HasOne<Site>().WithMany().HasForeignKey(p => p.SiteId).OnDelete(DeleteBehavior.Restrict);
+        pattern.HasIndex(p => new { p.TenantId, p.SiteId, p.EffectiveFrom }).IsUnique();
+        pattern.Property(p => p.Shifts).HasColumnType("jsonb").HasConversion(ShiftsJson.Converter, ShiftsJson.Comparer);
+        pattern.Ignore(p => p.DomainEvents);
+        pattern.Ignore(p => p.AggregateKey);
+    }
 
-        modelBuilder.Entity<ShiftInstance>(instance =>
-        {
-            instance.ToTable("shift_instances", t => t.HasCheckConstraint("ck_shift_instances_order", "ends_at > starts_at"));
-            instance.HasKey(i => i.Id);
-            instance.Property(i => i.Id).ValueGeneratedNever();
-            instance.Property(i => i.SiteId).HasConversion(siteId);
-            instance.HasOne<Site>().WithMany().HasForeignKey(i => i.SiteId).OnDelete(DeleteBehavior.Restrict);
-            instance.HasIndex(i => new { i.TenantId, i.SiteId, i.Date, i.ShiftCode }).IsUnique();
-            instance.HasIndex(i => new { i.SiteId, i.StartsAt });
-            instance.Property(i => i.ShiftCode).HasMaxLength(ShiftRules.CodeMaxLength);
-            instance.Property(i => i.ShiftName).HasMaxLength(ShiftRules.NameMaxLength);
-            instance.Property(i => i.TimeZone).HasMaxLength(64);
-        });
+    private static void Configure(EntityTypeBuilder<NonWorkingDay> day)
+    {
+        day.ToTable("non_working_days");
+        day.HasKey(d => d.Id);
+        day.Property(d => d.Id).HasConversion(id => id.Value, value => new NonWorkingDayId(value)).ValueGeneratedNever();
+        day.Property(d => d.SiteId).HasConversion(SiteIds);
+        day.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId).OnDelete(DeleteBehavior.Restrict);
+        day.HasIndex(d => new { d.TenantId, d.SiteId, d.Date }).IsUnique();
+        day.Property(d => d.Kind).HasConversion<string>().HasMaxLength(20);
+        day.Property(d => d.Name).HasMaxLength(ShiftRules.DayNameMaxLength);
+        day.Ignore(d => d.DomainEvents);
+        day.Ignore(d => d.AggregateKey);
+    }
+
+    private static void Configure(EntityTypeBuilder<ShiftInstance> instance)
+    {
+        instance.ToTable("shift_instances", t => t.HasCheckConstraint("ck_shift_instances_order", "ends_at > starts_at"));
+        instance.HasKey(i => i.Id);
+        instance.Property(i => i.Id).ValueGeneratedNever();
+        instance.Property(i => i.SiteId).HasConversion(SiteIds);
+        instance.HasOne<Site>().WithMany().HasForeignKey(i => i.SiteId).OnDelete(DeleteBehavior.Restrict);
+        instance.HasIndex(i => new { i.TenantId, i.SiteId, i.Date, i.ShiftCode }).IsUnique();
+        instance.HasIndex(i => new { i.SiteId, i.StartsAt });
+        instance.Property(i => i.ShiftCode).HasMaxLength(ShiftRules.CodeMaxLength);
+        instance.Property(i => i.ShiftName).HasMaxLength(ShiftRules.NameMaxLength);
+        instance.Property(i => i.TimeZone).HasMaxLength(64);
     }
 
     /// <summary>A version's shifts as one JSON document (always read and written whole).</summary>
@@ -114,7 +121,7 @@ public sealed class OrganizationDbContext(DbContextOptions<OrganizationDbContext
     {
         private sealed record Row(string Code, string Name, string Start, string End, IReadOnlyList<string> Days);
 
-        public static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<IReadOnlyList<ShiftDefinition>, string> Converter =
+        public static readonly ValueConverter<IReadOnlyList<ShiftDefinition>, string> Converter =
             new(shifts => Write(shifts), json => Read(json));
 
         public static readonly ValueComparer<IReadOnlyList<ShiftDefinition>> Comparer = new(

@@ -102,11 +102,18 @@ public sealed class ShiftResolution(ISiteStore sites, IShiftStore store) : IShif
 }
 
 /// <summary>What one reconciliation of stored instances changed.</summary>
-public readonly record struct InstanceChanges(int Added, int Changed, int Removed)
+public readonly record struct InstanceChanges
 {
-    public static InstanceChanges operator +(InstanceChanges a, InstanceChanges b) => new(a.Added + b.Added, a.Changed + b.Changed, a.Removed + b.Removed);
+    public int Added { get; init; }
 
-    public static InstanceChanges Add(InstanceChanges a, InstanceChanges b) => a + b;
+    public int Changed { get; init; }
+
+    public int Removed { get; init; }
+
+    public static InstanceChanges operator +(InstanceChanges a, InstanceChanges b) => Add(a, b);
+
+    public static InstanceChanges Add(InstanceChanges a, InstanceChanges b) =>
+        new() { Added = a.Added + b.Added, Changed = a.Changed + b.Changed, Removed = a.Removed + b.Removed };
 }
 
 /// <summary>
@@ -141,19 +148,19 @@ public sealed class ShiftInstances(IShiftStore store, TimeProvider clock)
             if (wanted is null)
             {
                 store.Remove(instance);
-                changes += new InstanceChanges(0, 0, 1);
+                changes += new InstanceChanges { Removed = 1 };
             }
             else if (!instance.Matches(wanted))
             {
                 instance.Apply(wanted);
-                changes += new InstanceChanges(0, 1, 0);
+                changes += new InstanceChanges { Changed = 1 };
             }
         }
 
         foreach (var shift in computed.Where(c => !stored.Any(i => i.Date == c.Date && i.ShiftCode == c.Code)))
         {
             store.Add(ShiftInstance.From(clock, site.TenantId, site.Id, shift));
-            changes += new InstanceChanges(1, 0, 0);
+            changes += new InstanceChanges { Added = 1 };
         }
 
         return changes;
@@ -231,15 +238,17 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
 
     /// <summary>Removes a version not yet in effect.</summary>
     public Task<Result<bool>> RemovePatternAsync(SiteId siteId, DateOnly effectiveFrom, CancellationToken cancellationToken) =>
-        RemoveAsync(siteId, new Removal<ShiftPattern>(
-            async token => (await store.PatternsAsync(siteId, token).ConfigureAwait(false)).SingleOrDefault(p => p.EffectiveFrom == effectiveFrom),
-            PatternNotFound,
-            today => effectiveFrom <= today,
-            pattern =>
-            {
-                pattern.Remove(clock, caller.Subject);
-                store.Remove(pattern);
-            }), cancellationToken);
+        RemoveAsync(siteId, new Removal(token => PatternRemovalAsync(siteId, effectiveFrom, token), PatternNotFound, today => effectiveFrom <= today), cancellationToken);
+
+    private async Task<Action?> PatternRemovalAsync(SiteId siteId, DateOnly effectiveFrom, CancellationToken cancellationToken)
+    {
+        var pattern = (await store.PatternsAsync(siteId, cancellationToken).ConfigureAwait(false)).SingleOrDefault(p => p.EffectiveFrom == effectiveFrom);
+        return pattern is null ? null : () =>
+        {
+            pattern.Remove(clock, caller.Subject);
+            store.Remove(pattern);
+        };
+    }
 
     /// <summary>The non-working days of a range (by default the year from the site's today).</summary>
     public async Task<Result<IReadOnlyList<NonWorkingDay>>> NonWorkingDaysAsync(SiteId siteId, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
@@ -294,26 +303,26 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
     }
 
     public Task<Result<bool>> RemoveNonWorkingDayAsync(SiteId siteId, DateOnly date, CancellationToken cancellationToken) =>
-        RemoveAsync(siteId, new Removal<NonWorkingDay>(
-            async token => (await store.NonWorkingDaysAsync(siteId, date, date, token).ConfigureAwait(false)).SingleOrDefault(),
-            DayNotFound,
-            today => date < today,
-            day =>
-            {
-                day.Remove(clock, caller.Subject);
-                store.Remove(day);
-            }), cancellationToken);
+        RemoveAsync(siteId, new Removal(token => DayRemovalAsync(siteId, date, token), DayNotFound, today => date < today), cancellationToken);
+
+    private async Task<Action?> DayRemovalAsync(SiteId siteId, DateOnly date, CancellationToken cancellationToken)
+    {
+        var day = (await store.NonWorkingDaysAsync(siteId, date, date, cancellationToken).ConfigureAwait(false)).SingleOrDefault();
+        return day is null ? null : () =>
+        {
+            day.Remove(clock, caller.Subject);
+            store.Remove(day);
+        };
+    }
 
     /// <summary>
-    /// What a removal differs in: how the record is found, its 404, which dates are past for it, and how it is removed
-    /// (in the ledger, then from the store).
+    /// What a removal differs in: how the record is found (what removes it, from the ledger's view then the store's; null
+    /// when there is none), its 404, and which dates are past for it.
     /// </summary>
-    private sealed record Removal<T>(Func<CancellationToken, Task<T?>> Find, Error NotFound, Func<DateOnly, bool> InPast, Action<T> Remove)
-        where T : class;
+    private sealed record Removal(Func<CancellationToken, Task<Action?>> Find, Error NotFound, Func<DateOnly, bool> InPast);
 
     /// <summary>A record of a managed site removed, if found and not past; the stored instances follow in the same save.</summary>
-    private async Task<Result<bool>> RemoveAsync<T>(SiteId siteId, Removal<T> removal, CancellationToken cancellationToken)
-        where T : class
+    private async Task<Result<bool>> RemoveAsync(SiteId siteId, Removal removal, CancellationToken cancellationToken)
     {
         var site = await ManagedSiteAsync(siteId, cancellationToken).ConfigureAwait(false);
         if (!site.IsSuccess)
@@ -321,7 +330,7 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
             return site.Error;
         }
 
-        if (await removal.Find(cancellationToken).ConfigureAwait(false) is not { } found)
+        if (await removal.Find(cancellationToken).ConfigureAwait(false) is not { } remove)
         {
             return removal.NotFound;
         }
@@ -332,7 +341,7 @@ public sealed class ShiftOperations(IShiftStore store, SiteOperations sites, Shi
             return DateInPast(today);
         }
 
-        removal.Remove(found);
+        remove();
         return await ReconcileAndSaveAsync(site.Value, cancellationToken).ConfigureAwait(false) ? true : RecordVersions.Conflict;
     }
 

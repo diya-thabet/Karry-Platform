@@ -23,16 +23,7 @@ internal sealed class SiteStore(OrganizationDbContext db) : ISiteStore
             db.Sites.Add(site);
         }
 
-        try
-        {
-            await db.SaveChangesSerializedAsync(cancellationToken).ConfigureAwait(false);
-            return true;
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            db.ChangeTracker.Clear();
-            return false;
-        }
+        return await TrySaveAllAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<Site>> FindByCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken) =>

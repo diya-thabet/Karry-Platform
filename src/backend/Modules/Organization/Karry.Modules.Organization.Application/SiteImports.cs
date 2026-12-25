@@ -91,16 +91,23 @@ public sealed class SiteImport(
 
     private TenantId Tenant => tenant.Current ?? throw new InvalidOperationException("Sites need a tenant.");
 
-    private async Task<(ImportValidation Validation, List<SiteDetails> Creates, List<Site> Changed)> PrepareAsync(
-        IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
+    /// <summary>What a file would do: its rows' plan, the sites to create and the ones changed.</summary>
+    private sealed record Prepared(ImportPlanner Planner)
+    {
+        public List<SiteDetails> Creates { get; } = [];
+
+        public List<Site> Changed { get; } = [];
+
+        public ImportValidation Validation => Planner.Validation;
+    }
+
+    private async Task<Prepared> PrepareAsync(IReadOnlyList<ImportRow> rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rows);
         var companyZone = (await tenants.FindAsync(Tenant, cancellationToken).ConfigureAwait(false))?.TimeZone;
         var codes = rows.Select(CodeOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList();
         var existing = (await store.FindByCodesAsync(codes, cancellationToken).ConfigureAwait(false)).ToDictionary(s => s.Code, StringComparer.Ordinal);
-        var planner = new ImportPlanner(rows, "code", CodeOf);
-        var creates = new List<SiteDetails>();
-        var changed = new List<Site>();
+        var prepared = new Prepared(new ImportPlanner(rows, "code", CodeOf));
         foreach (var row in rows)
         {
             var reader = new RowReader(row);
@@ -108,33 +115,38 @@ public sealed class SiteImport(
             var site = details is null ? null : existing.GetValueOrDefault(details.Code);
             reader.AddIf(site is { Status: SiteStatus.Archived }, "code", Archived);
             await CheckCurrencyAsync(reader, (site, details?.Currency), cancellationToken).ConfigureAwait(false);
-            if (!planner.Accept(reader) || details is null)
+            if (prepared.Planner.Accept(reader) && details is not null)
             {
-                continue;
+                PlanRow(prepared, row, (site, details));
             }
-
-            if (site is null)
-            {
-                creates.Add(details);
-                planner.Plan(row, details.Code, ImportAction.Create);
-                continue;
-            }
-
-            var change = site.Change(clock, details with { Boundary = site.Boundary }, caller.Subject);
-            if (change.Value)
-            {
-                changed.Add(site);
-            }
-
-            planner.Plan(row, site.Code, change.Value);
         }
 
-        if (creates.Count > 0 && await limits.CheckCreateAsync(Metrics.Sites, creates.Count, cancellationToken).ConfigureAwait(false) is { } refused)
+        var creates = prepared.Creates.Count;
+        if (creates > 0 && await limits.CheckCreateAsync(Metrics.Sites, creates, cancellationToken).ConfigureAwait(false) is { } refused)
         {
-            planner.FileIssue(refused);
+            prepared.Planner.FileIssue(refused);
         }
 
-        return (planner.Validation, creates, changed);
+        return prepared;
+    }
+
+    /// <summary>A new code is a site to create; a known one takes the row's details and keeps its boundary.</summary>
+    private void PlanRow(Prepared prepared, ImportRow row, (Site? Site, SiteDetails Details) read)
+    {
+        if (read.Site is not { } site)
+        {
+            prepared.Creates.Add(read.Details);
+            prepared.Planner.Plan(row, read.Details.Code, ImportAction.Create);
+            return;
+        }
+
+        var change = site.Change(clock, read.Details with { Boundary = site.Boundary }, caller.Subject);
+        if (change.Value)
+        {
+            prepared.Changed.Add(site);
+        }
+
+        prepared.Planner.Plan(row, site.Code, change.Value);
     }
 
     private async Task CheckCurrencyAsync(RowReader reader, (Site? Site, string? Next) change, CancellationToken cancellationToken)
