@@ -1,4 +1,4 @@
-import type { ChecklistItemRow, ChecklistTemplateRow, KarryOfflineDb, OutboxCommand, SafetyHoldRow } from "@karry/offline";
+import type { ChecklistItemRow, ChecklistTemplateRow, KarryOfflineDb, OutboxRecord, SafetyHoldRow } from "@karry/offline";
 
 /** The command of a signed pre-start checklist (ADR-0035 §3) and the record type its envelope names. */
 export const checklistCommand = "fieldops.checklist.submit.v1";
@@ -83,19 +83,19 @@ export async function holdOn(db: KarryOfflineDb, machine: { id: string; type: st
 }
 
 /** This tablet's signed checklists that the last pull does not reflect: not sent, or answered after that pull. */
-async function signedSinceLastPull(db: KarryOfflineDb): Promise<OutboxCommand[]> {
+async function signedSinceLastPull(db: KarryOfflineDb): Promise<OutboxRecord[]> {
   const lastPull = (await db.syncState.get("safetyHolds"))?.lastSuccessAt ?? null;
-  const answeredSince = (c: OutboxCommand) => lastPull === null || (c.answeredAt !== null && c.answeredAt > lastPull);
+  const answeredSince = (c: OutboxRecord) => lastPull === null || (c.answeredAt !== null && c.answeredAt > lastPull);
   return (await signedChecklists(db)).filter((c) => c.status !== "confirmed" || answeredSince(c));
 }
 
 /** The checklists this tablet signed that the server has not refused. */
-async function signedChecklists(db: KarryOfflineDb): Promise<OutboxCommand[]> {
+async function signedChecklists(db: KarryOfflineDb): Promise<OutboxRecord[]> {
   return db.outbox.where("status").anyOf("pending", "waiting", "confirmed").filter((c) => c.type === checklistCommand).toArray();
 }
 
 /** The hold a signed checklist opens on the machine: its critical items answered Not OK; null when it opens none. */
-async function holdOfCommand(db: KarryOfflineDb, machine: { id: string; type: string }, command: OutboxCommand): Promise<Hold | null> {
+async function holdOfCommand(db: KarryOfflineDb, machine: { id: string; type: string }, command: OutboxRecord): Promise<Hold | null> {
   const record = (command.payload as { record?: Partial<ChecklistRecord> }).record;
   if (record?.assetId !== machine.id || !Array.isArray(record.answers)) {
     return null;
@@ -135,7 +135,7 @@ export async function checkedRecently(db: KarryOfflineDb, operatorId: string, as
 }
 
 /** Which machine a signed checklist is about, who signed it and when (NaN when the record does not say). */
-function signingOf(command: OutboxCommand): { assetId: string | undefined; signerId: unknown; at: number } {
+function signingOf(command: OutboxRecord): { assetId: string | undefined; signerId: unknown; at: number } {
   const { record, envelope } = command.payload as { record?: Partial<ChecklistRecord>; envelope?: { signer?: { userId?: unknown } } };
   return {
     assetId: record?.assetId,
