@@ -12,7 +12,7 @@ namespace Karry.Modules.Organization.Application;
 public sealed class SiteCurrencyChange(ITenantDirectory tenants, IEnumerable<ISiteCurrencyUse> uses)
 {
     public static readonly Error InUse = Error.Conflict(
-        "organization.site_currency_in_use", "The stores of this site hold stock valued in its present currency. Empty them before you change the currency.");
+        "organization.site_currency_in_use", "This site has stock, or goods on the road, valued in its present currency. Empty its stores and finish its transfers before you change the currency.");
 
     /// <summary>Why <paramref name="site"/> may not get the currency <paramref name="next"/> (null: the company's); null when it may.</summary>
     public async Task<Error?> RefusalAsync(Site site, string? next, CancellationToken cancellationToken)

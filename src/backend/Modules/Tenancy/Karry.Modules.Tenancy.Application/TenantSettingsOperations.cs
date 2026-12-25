@@ -47,7 +47,7 @@ public interface ITenantSettingsStore
 public sealed class TenantSettingsOperations(ITenantSettingsStore store, IEnumerable<ICompanyCurrencyUse> uses, TimeProvider clock)
 {
     public static readonly Error CurrencyInUse = Error.Conflict(
-        "tenant.currency_in_use", "Stores hold stock valued in the company's present currency. Empty them before you change the currency.");
+        "tenant.currency_in_use", "Stores hold stock, or goods are on the road, valued in the company's present currency. Empty the stores and finish the transfers before you change the currency.");
 
     /// <summary>
     /// New settings. With <paramref name="expectedVersion"/> (the form's <c>If-Match</c>), only the version the person

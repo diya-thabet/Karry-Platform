@@ -28,12 +28,22 @@ internal sealed class StockCurrencyUse(InventoryDbContext db, ISiteCurrencies cu
     }
 
     /// <summary>
-    /// The sites with something worth money in another currency than <paramref name="currency"/>. Goods on the road
-    /// (ADR-0060 §1) are to be added here, for the site they left and the site they go to: both questions read this.
+    /// The sites with something worth money in another currency than <paramref name="currency"/>: in a store, or on the
+    /// road (ADR-0060 §1), which counts for the site it left and the one it goes to since it may enter either.
     /// </summary>
-    private IQueryable<Guid> SitesValuedInAnother(string currency) =>
-        from balance in db.Balances
-        join store in db.Warehouses on balance.WarehouseId equals store.Id
-        where balance.Value != 0 && balance.Currency != currency
-        select store.SiteId;
+    private IQueryable<Guid> SitesValuedInAnother(string currency)
+    {
+        var held = from balance in db.Balances
+                   join store in db.Warehouses on balance.WarehouseId equals store.Id
+                   where balance.Value != 0 && balance.Currency != currency
+                   select store.SiteId;
+        var open = db.Transit.Where(entry => entry.Currency != currency)
+            .GroupBy(entry => entry.TransferId)
+            .Where(entries => entries.Sum(entry => entry.Value) != 0)
+            .Select(entries => entries.Key);
+        var onTheRoad = from store in db.Warehouses
+                        where db.Transfers.Any(transfer => open.Contains(transfer.Id) && (transfer.FromId == store.Id || transfer.ToId == store.Id))
+                        select store.SiteId;
+        return held.Union(onTheRoad);
+    }
 }

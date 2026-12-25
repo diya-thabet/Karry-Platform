@@ -76,6 +76,29 @@ public sealed class StockCurrencyTests(InventoryHost host) : IClassFixture<Inven
     }
 
     [Fact]
+    public async Task Goods_on_the_road_hold_the_currency_of_both_sites_until_they_are_settled()
+    {
+        var road = await TransferDriver.StartAsync(host);
+        var item = await road.Sender.ItemAsync("FILTRE");
+        await road.Sender.ReceiveAsync(new { itemId = item, quantity = 2, unitPrice = 5 });
+        var transfer = await road.SendAsync(new { itemId = item, quantity = 2 });
+        (await HeldAsync(road)).Should().Be((true, true, true), "the sender's store is empty, and what left it may come back");
+
+        await road.ReceiveAsync(transfer, new { line = 0, missing = 2 });
+        (await HeldAsync(road)).Should().Be((true, true, true), "what is missing still has its value");
+
+        await road.SettleAsync(transfer, road.OtherSite, new { line = 0, outcome = "arrived", quantity = 1, reason = "Second camion" });
+        await road.SettleAsync(transfer, road.OtherSite, new { line = 0, outcome = "written-off", quantity = 1, reason = "Perdu" });
+        (await HeldAsync(road)).Should().Be((false, true, true), "only the receiving store holds something now");
+    }
+
+    private async Task<(bool Sender, bool Receiver, bool Company)> HeldAsync(TransferDriver road)
+    {
+        var receiver = await AsCompanyAsync(road.Sender, services => services.GetRequiredService<ISiteCurrencyUse>().IsValuedInAnotherAsync(road.OtherSite, Other, Ct));
+        return (await SiteIsHeldAsync(road.Sender, Other), receiver, await CompanyIsHeldAsync(road.Sender, Other));
+    }
+
+    [Fact]
     public async Task An_emptied_store_takes_the_new_currency_with_its_next_goods()
     {
         var store = await StoreAsync();
