@@ -108,5 +108,10 @@ internal sealed class AssetDirectory(AssetsDbContext db) : IAssetDirectory
     }
 
     private static AssetSummary Summary(Asset asset) =>
-        new(asset.Id.Value, asset.Code, asset.Type, [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))]) { FuelTankLitres = asset.FuelTankLitres, Disposed = asset.Status == AssetStatus.Disposed };
+        new(asset.Id.Value, asset.Code, asset.Type)
+        {
+            Sites = [.. asset.Sites.OrderBy(s => s.From).Select(s => new AssetSiteAssignment(s.SiteId, s.From))],
+            FuelTankLitres = asset.FuelTankLitres,
+            Disposed = asset.Status == AssetStatus.Disposed,
+        };
 }

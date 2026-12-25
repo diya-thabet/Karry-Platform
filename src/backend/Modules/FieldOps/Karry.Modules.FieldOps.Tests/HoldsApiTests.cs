@@ -85,7 +85,7 @@ public sealed class HoldsApiTests(FieldOpsHost host) : IClassFixture<FieldOpsHos
         var tenant = await ProvisionAsync();
         var (north, south) = (Guid.CreateVersion7(), Guid.CreateVersion7());
         var (held, heldAsset) = await HoldAsync(tenant, north);
-        host.Assets.All[heldAsset] = new AssetSummary(heldAsset, "PE-07", "excavator", []);
+        host.Assets.All[heldAsset] = new AssetSummary(heldAsset, "PE-07", "excavator") { Sites = [] };
         var (released, _) = await HoldAsync(tenant, north);
         var (elsewhere, _) = await HoldAsync(tenant, south);
         (await ReleaseAsync(tenant, released, Reason)).StatusCode.Should().Be(HttpStatusCode.OK);

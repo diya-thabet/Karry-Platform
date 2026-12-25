@@ -27,7 +27,7 @@ public sealed class FakeIssueTargets : IWorkOrderDirectory, IAssetDirectory, ISt
     public Guid AddMachine(bool disposed = false)
     {
         var id = Guid.NewGuid();
-        machines[id] = new AssetSummary(id, "PEL-01", "excavator", []) { Disposed = disposed };
+        machines[id] = new AssetSummary(id, "PEL-01", "excavator") { Sites = [], Disposed = disposed };
         return id;
     }
 
