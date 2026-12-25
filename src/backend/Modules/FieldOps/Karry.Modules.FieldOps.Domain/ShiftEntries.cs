@@ -196,8 +196,7 @@ public static partial class ShiftEntryRules
     {
         // Exact: tenths of an hour against ticks (no floating point), as the field app computes it (shared vectors).
         var delta = run.EndValue - run.StartValue;
-        return delta < 0
-            || (run.MeterKind == "hours" && run.EndedAt > run.StartedAt && delta * TimeSpan.TicksPerHour > (run.EndedAt - run.StartedAt + tolerance).Ticks);
+        return delta < 0 || (run.MeterKind == "hours" && run.EndedAt > run.StartedAt && delta * TimeSpan.TicksPerHour > (run.EndedAt - run.StartedAt + tolerance).Ticks);
     }
 
     /// <summary>
