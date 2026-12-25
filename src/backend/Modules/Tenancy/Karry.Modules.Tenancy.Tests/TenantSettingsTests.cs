@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Karry.Modules.Tenancy.Domain;
 
 namespace Karry.Modules.Tenancy.Tests;
@@ -6,39 +7,55 @@ namespace Karry.Modules.Tenancy.Tests;
 [Trait("Story", "US-P1-TEN-04")]
 public sealed class TenantSettingsTests
 {
+    private static readonly UpdateTenantSettings Valid = new("Carrière", null, "fr", "EUR", "metric", "UTC", 1);
+
+    /// <summary>Settings with one wrong value each, and the code that refuses it.</summary>
+    public static TheoryData<UpdateTenantSettings, string> Refused { get; } = new()
+    {
+        { Valid with { LegalName = "x" }, "tenant.legal_name_invalid" },
+        { Valid with { PrimaryColour = "1F4E79" }, "tenant.colour_invalid" },
+        { Valid with { PrimaryColour = "#1F4E7G" }, "tenant.colour_invalid" },
+        { Valid with { PrimaryColour = "#FFD700" }, "tenant.colour_contrast" },
+        { Valid with { PrimaryColour = "#777777" }, "tenant.colour_contrast" },
+        { Valid with { Language = "de" }, "tenant.language_unsupported" },
+        { Valid with { Language = "AR" }, "tenant.language_unsupported" },
+        { Valid with { Currency = "EUO" }, "tenant.currency_unsupported" },
+        { Valid with { UnitSystem = "imperial-ish" }, "tenant.unit_system_invalid" },
+        { Valid with { UnitSystem = "1" }, "tenant.unit_system_invalid" },
+        { Valid with { TimeZone = "Mars/Olympus" }, "tenant.time_zone_unknown" },
+        { Valid with { FiscalYearStartMonth = 13 }, "tenant.fiscal_month_invalid" },
+        { Valid with { FiscalYearStartMonth = 0 }, "tenant.fiscal_month_invalid" },
+    };
+
     [Fact]
     public void Valid_settings_are_normalised()
     {
-        var settings = TenantSettings.Create("  Carrières   du Nord  SA ", "#1f4e79", "en", "TND", "imperial", "Africa/Tunis", 7).Value;
+        var settings = TenantSettingsRules.Create(new("  Carrières   du Nord  SA ", "#1f4e79", "en", "TND", "imperial", "Africa/Tunis", 7)).Value;
 
         settings.Should().Be(new TenantSettings("Carrières du Nord SA", "#1F4E79", "en", "TND", UnitSystem.Imperial, "Africa/Tunis", 7));
-        TenantSettings.Create("Carrières du Nord SA", "  ", "fr", "EUR", "Metric", "UTC", 1).Value.PrimaryColour.Should().BeNull("no colour means Karry's own");
+        TenantSettingsRules.Create(Valid with { PrimaryColour = "  ", UnitSystem = "Metric" }).Value.PrimaryColour.Should().BeNull("no colour means Karry's own");
     }
+
+    [Fact]
+    public void Settings_are_written_in_the_ledger_as_they_always_were() =>
+        JsonSerializer.Serialize(new TenantSettings("Nord SA", "#1F4E79", "en", "TND", UnitSystem.Imperial, "Africa/Tunis", 7), JsonSerializerOptions.Web).Should().Be(
+            """{"legalName":"Nord SA","primaryColour":"#1F4E79","language":"en","currency":"TND","unitSystem":2,"timeZone":"Africa/Tunis","fiscalYearStartMonth":7}""");
 
     [Theory]
     [InlineData("ar")]
     [InlineData("emk")]
     [InlineData("nqo")]
     public void A_company_can_default_to_Arabic_or_Malinke_in_either_script(string language) =>
-        TenantSettings.Create("Carrière", null, language, "XOF", "metric", "Africa/Conakry", 1).Value.Language.Should().Be(language);
+        TenantSettingsRules.Create(Valid with { Language = language, Currency = "XOF", TimeZone = "Africa/Conakry" }).Value.Language.Should().Be(language);
 
     [Theory]
-    [InlineData("x", "#1F4E79", "fr", "EUR", "metric", "UTC", 1, "tenant.legal_name_invalid")]
-    [InlineData("Carrière", "1F4E79", "fr", "EUR", "metric", "UTC", 1, "tenant.colour_invalid")]
-    [InlineData("Carrière", "#1F4E7G", "fr", "EUR", "metric", "UTC", 1, "tenant.colour_invalid")]
-    [InlineData("Carrière", "#FFD700", "fr", "EUR", "metric", "UTC", 1, "tenant.colour_contrast")]
-    [InlineData("Carrière", "#777777", "fr", "EUR", "metric", "UTC", 1, "tenant.colour_contrast")]
-    [InlineData("Carrière", null, "de", "EUR", "metric", "UTC", 1, "tenant.language_unsupported")]
-    [InlineData("Carrière", null, "AR", "EUR", "metric", "UTC", 1, "tenant.language_unsupported")]
-    [InlineData("Carrière", null, "fr", "EUO", "metric", "UTC", 1, "tenant.currency_unsupported")]
-    [InlineData("Carrière", null, "fr", "EUR", "imperial-ish", "UTC", 1, "tenant.unit_system_invalid")]
-    [InlineData("Carrière", null, "fr", "EUR", "1", "UTC", 1, "tenant.unit_system_invalid")]
-    [InlineData("Carrière", null, "fr", "EUR", "metric", "Mars/Olympus", 1, "tenant.time_zone_unknown")]
-    [InlineData("Carrière", null, "fr", "EUR", "metric", "UTC", 13, "tenant.fiscal_month_invalid")]
-    [InlineData("Carrière", null, "fr", "EUR", "metric", "UTC", 0, "tenant.fiscal_month_invalid")]
-    public void Invalid_values_are_refused_with_their_own_code(
-        string legalName, string? colour, string language, string currency, string units, string zone, int month, string code) =>
-        TenantSettings.Create(legalName, colour, language, currency, units, zone, month).Error!.Code.Should().Be(code);
+    [MemberData(nameof(Refused))]
+    public void Invalid_values_are_refused_with_their_own_code(UpdateTenantSettings asked, string code) =>
+        TenantSettingsRules.Create(asked).Error!.Code.Should().Be(code);
+
+    [Fact]
+    public void Of_several_wrong_values_the_first_of_the_form_is_reported() =>
+        TenantSettingsRules.Create(new(null, "red", null, null, null, null, 0)).Error!.Code.Should().Be("tenant.legal_name_invalid");
 
     [Theory]
     [InlineData("#767676", true)] // 4.54:1, the lightest grey that carries white text
@@ -46,7 +63,7 @@ public sealed class TenantSettingsTests
     [InlineData("#000000", true)]
     [InlineData("#FFFFFF", false)]
     public void A_brand_colour_must_carry_white_text(string colour, bool accepted) =>
-        TenantSettings.Create("Carrière", colour, "fr", "EUR", "metric", "UTC", 1).IsSuccess.Should().Be(accepted);
+        TenantSettingsRules.Create(Valid with { PrimaryColour = colour }).IsSuccess.Should().Be(accepted);
 
     [Fact]
     public void Changing_to_the_same_settings_raises_nothing()

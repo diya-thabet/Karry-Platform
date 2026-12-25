@@ -12,6 +12,7 @@ using Karry.Modules.Organization.Application;
 using Karry.Modules.Organization.Contracts;
 using Karry.Modules.Sales.Application;
 using Karry.Modules.Tenancy.Application;
+using Karry.Modules.Tenancy.Domain;
 using Karry.Modules.Weighbridge.Application;
 using Karry.SharedKernel.Tenancy;
 using Karry.Testing;

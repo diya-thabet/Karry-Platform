@@ -10,6 +10,7 @@ using Karry.Modules.Organization.Application;
 using Karry.Modules.Sales.Application;
 using Karry.Modules.Tenancy.Application;
 using Karry.Modules.Tenancy.Contracts;
+using Karry.Modules.Tenancy.Domain;
 using Karry.Modules.Weighbridge.Application;
 using Karry.SharedKernel.Tenancy;
 
@@ -227,7 +228,7 @@ internal static class DemoSeed
             if (current is { SettingsChangedAt: null })
             {
                 var applied = await settings.ServiceProvider.GetRequiredService<TenantSettingsOperations>()
-                    .UpdateAsync(id, data.Settings, actor: "seed-demo", cancellationToken).ConfigureAwait(false);
+                    .UpdateAsync(id, new SettingsChange(data.Settings, "seed-demo"), cancellationToken).ConfigureAwait(false);
                 if (!applied.IsSuccess)
                 {
                     throw new InvalidOperationException($"Demo tenant {tenant.Slug} settings: {applied.Error.Code}");
@@ -307,34 +308,39 @@ internal static class DemoSeed
     {
         foreach (var tenant in Tenants)
         {
-            await using var scope = services.CreateAsyncScope();
-            var id = await SeedCompanyAsync(services, tenant, new DemoCompanyData(Settings[tenant.Slug], Sites[tenant.Slug], Materials[tenant.Slug], Assets[tenant.Slug], FuelSites[tenant.Slug], Weighbridge.TryGetValue(tenant.Slug, out var desk) ? desk : null), cancellationToken).ConfigureAwait(false);
-
-            var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-            if (string.IsNullOrWhiteSpace(configuration["Identity:Keycloak:BaseUrl"]))
+            var desk = Weighbridge.TryGetValue(tenant.Slug, out var found) ? found : ((DemoSale, TruckInput[])?)null;
+            var data = new DemoCompanyData(Settings[tenant.Slug], Sites[tenant.Slug], Materials[tenant.Slug], Assets[tenant.Slug], FuelSites[tenant.Slug], desk);
+            var id = await SeedCompanyAsync(services, tenant, data, cancellationToken).ConfigureAwait(false);
+            if (HasKeycloak(services))
+            {
+                await using var users = services.CreateAsyncScope();
+                var created = await users.ServiceProvider.GetRequiredService<DemoUsersSeeder>().SeedAsync(id, PasswordOf(services), cancellationToken).ConfigureAwait(false);
+                Console.WriteLine($"{tenant.Slug}: {created} demo user(s) created");
+            }
+            else
             {
                 Console.WriteLine($"{tenant.Slug}: Identity:Keycloak:BaseUrl not set, no demo users");
-                continue;
             }
-
-            await using var users = services.CreateAsyncScope();
-            var created = await users.ServiceProvider.GetRequiredService<DemoUsersSeeder>().SeedAsync(
-                id, configuration["Identity:DemoPassword"] ?? DemoPassword, cancellationToken).ConfigureAwait(false);
-            Console.WriteLine($"{tenant.Slug}: {created} demo user(s) created");
         }
 
-        var appSettings = services.GetRequiredService<IConfiguration>();
-        if (string.IsNullOrWhiteSpace(appSettings["Identity:Keycloak:BaseUrl"]))
+        if (HasKeycloak(services))
         {
-            return;
+            await SeedOperatorsAsync(services, cancellationToken).ConfigureAwait(false);
         }
+    }
 
+    private static async Task SeedOperatorsAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
         var operators = services.GetRequiredService<IDemoOperatorAccounts>();
         foreach (var (email, firstName, lastName) in Operators)
         {
-            var account = new DemoOperator(email, firstName, lastName, appSettings["Identity:DemoPassword"] ?? DemoPassword);
-            await operators.EnsureOperatorAsync(account, cancellationToken).ConfigureAwait(false);
+            await operators.EnsureOperatorAsync(new DemoOperator(email, firstName, lastName, PasswordOf(services)), cancellationToken).ConfigureAwait(false);
             Console.WriteLine($"operator {email}: ready (second factor enrolled at the first sign-in)");
         }
     }
+
+    private static bool HasKeycloak(IServiceProvider services) =>
+        !string.IsNullOrWhiteSpace(services.GetRequiredService<IConfiguration>()["Identity:Keycloak:BaseUrl"]);
+
+    private static string PasswordOf(IServiceProvider services) => services.GetRequiredService<IConfiguration>()["Identity:DemoPassword"] ?? DemoPassword;
 }
