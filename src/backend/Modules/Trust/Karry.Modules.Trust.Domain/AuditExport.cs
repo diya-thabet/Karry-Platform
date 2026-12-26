@@ -19,6 +19,9 @@ public readonly record struct AuditExportId(Guid Value) : IEntityId<AuditExportI
 [AuditSubject("audit_export", nameof(ExportId))]
 public sealed record AuditExported(Guid ExportId, string Filters, long Rows, long? UpToSequence, string? Actor) : DomainEvent;
 
+/// <summary>What an export holds: the filters asked for (as JSON), how many entries, and the newest of them.</summary>
+public sealed record ExportedEntries(string Filters, long Rows, long? UpToSequence);
+
 public sealed class AuditExport : AggregateRoot<AuditExportId>, ITenantOwned
 {
     private AuditExport(AuditExportId id, TenantId tenantId, string filters)
@@ -42,9 +45,11 @@ public sealed class AuditExport : AggregateRoot<AuditExportId>, ITenantOwned
     /// <summary>The newest sequence the export covers: entries written meanwhile (this export's own among them) are not in it.</summary>
     public long? UpToSequence { get; private set; }
 
-    public static AuditExport Record(TimeProvider clock, TenantId tenant, string filters, long rows, long? upToSequence, string? actor)
+    public static AuditExport Record(TimeProvider clock, TenantId tenant, ExportedEntries entries, string? actor)
     {
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(entries);
+        var (filters, rows, upToSequence) = entries;
         ArgumentException.ThrowIfNullOrWhiteSpace(filters);
         ArgumentOutOfRangeException.ThrowIfNegative(rows);
         var export = new AuditExport(EntityId.New<AuditExportId>(clock), tenant, filters)

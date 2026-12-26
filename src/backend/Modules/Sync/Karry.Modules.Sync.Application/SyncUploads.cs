@@ -178,9 +178,7 @@ public sealed partial class SyncUploads(
 
         var key = await devices.FindAsync(caller.DeviceId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("An authenticated device has a key.");
-        // The tablet's clock against ours: the time it signed this request (whole seconds, so within a second plus the
-        // network time). Assertions are refused beyond 5 minutes of skew, so the offset stays within that.
-        var offset = caller.IssuedAt is { } signedAt ? DeviceClock.OffsetOf(signedAt, upload.Now) : 0;
+        var offset = OffsetOf(caller, upload.Now);
         session.MeasureClock(tenantId, offset, upload.Now);
         var earlier = session.Waiting.ToDictionary(w => w.Id);
         var plan = await InboxRules.DecideAsync(
@@ -200,10 +198,18 @@ public sealed partial class SyncUploads(
         }
 
         LogPlan(caller.DeviceId, plan);
-        return new BatchReceipt(
-            [.. plan.Decisions.Select(d => new CommandReceipt(d.Id.Value, d.Outcome.ToString().ToLowerInvariant(), d.Code, d.Retryable, d.Flags ?? []))],
-            plan.LastSequence, plan.MissingSequences, clock.GetUtcNow());
+        return ReceiptOf(plan);
     }
+
+    /// <summary>
+    /// The tablet's clock against ours: the time it signed this request (whole seconds, so within a second plus the
+    /// network time). Assertions are refused beyond 5 minutes of skew, so the offset stays within that.
+    /// </summary>
+    private static int OffsetOf(DeviceCaller caller, DateTimeOffset now) => caller.IssuedAt is { } signedAt ? DeviceClock.OffsetOf(signedAt, now) : 0;
+
+    private BatchReceipt ReceiptOf(UploadPlan plan) => new(
+        [.. plan.Decisions.Select(d => new CommandReceipt(d.Id.Value, d.Outcome.ToString().ToLowerInvariant(), d.Code, d.Retryable, d.Flags ?? []))],
+        plan.LastSequence, plan.MissingSequences, clock.GetUtcNow());
 
     /// <summary>
     /// A revoked tablet's new commands are stored quarantined, never handled (ADR-0031 §3). RULE-FO-07 (a security rule,
@@ -263,11 +269,15 @@ public sealed partial class SyncUploads(
             ? new SignedCommand(id, command.Sequence, command.Type!, deviceTime, CommandBody.Canonical(command)!, command.Signature!)
             : throw new InvalidOperationException("The batch was not validated.");
 
+    /// <summary>Base64url of exactly 64 bytes (r and s), and nothing after them.</summary>
+    private static bool TryDecode(string text, Span<byte> signature) =>
+        Base64Url.DecodeFromChars(text, signature, out var consumed, out var written) == System.Buffers.OperationStatus.Done
+        && consumed == text.Length && written == 64;
+
     private static bool Verify(DeviceKey key, SignedCommand command)
     {
         Span<byte> signature = stackalloc byte[75];
-        if (Base64Url.DecodeFromChars(command.Signature, signature, out var consumed, out var written) != System.Buffers.OperationStatus.Done
-            || consumed != command.Signature.Length || written != 64)
+        if (!TryDecode(command.Signature, signature))
         {
             return false;
         }

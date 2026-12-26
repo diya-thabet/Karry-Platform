@@ -24,8 +24,8 @@ public sealed class LedgerHashTests
         var canonical = LedgerHash.CanonicalPayload(Payload);
 
         LedgerHash.OfPayload(canonical).Should().Be(PayloadHash);
-        LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 1, "tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt).Should().Be(FirstEntry);
-        LedgerHash.OfEntry(FirstEntry, Tenant, 2, "tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt).Should().Be(SecondEntry);
+        LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 1), new("tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt)).Should().Be(FirstEntry);
+        LedgerHash.OfEntry(new(FirstEntry, Tenant, 2), new("tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt)).Should().Be(SecondEntry);
     }
 
     [Fact]
@@ -33,23 +33,23 @@ public sealed class LedgerHashTests
     {
         LedgerHash.Timestamp(OccurredAt).Should().Be("2026-10-23T08:00:00.123456Z");
         LedgerHash.Timestamp(OccurredAt.ToOffset(TimeSpan.FromHours(1))).Should().Be("2026-10-23T08:00:00.123456Z", "always UTC");
-        LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 1, "t.e.v1", PayloadHash, OccurredAt)
-            .Should().Be(LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 1, "t.e.v1", PayloadHash, LedgerHash.ToStoragePrecision(OccurredAt)));
+        LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 1), new("t.e.v1", PayloadHash, OccurredAt))
+            .Should().Be(LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 1), new("t.e.v1", PayloadHash, LedgerHash.ToStoragePrecision(OccurredAt))));
     }
 
     [Fact]
     public void Every_field_is_part_of_the_hash()
     {
-        var baseline = LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 1, "tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt);
+        var baseline = LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 1), new("tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt));
 
         string[] variants =
         [
-            LedgerHash.OfEntry(FirstEntry, Tenant, 1, "tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt),
-            LedgerHash.OfEntry(LedgerHash.Genesis, new TenantId(Guid.CreateVersion7()), 1, "tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt),
-            LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 2, "tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt),
-            LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 1, "tenancy.tenant_renamed.v1", PayloadHash, OccurredAt),
-            LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 1, "tenancy.tenant_provisioned.v1", SecondEntry, OccurredAt),
-            LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 1, "tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt.AddTicks(10)),
+            LedgerHash.OfEntry(new(FirstEntry, Tenant, 1), new("tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt)),
+            LedgerHash.OfEntry(new(LedgerHash.Genesis, new TenantId(Guid.CreateVersion7()), 1), new("tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt)),
+            LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 2), new("tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt)),
+            LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 1), new("tenancy.tenant_renamed.v1", PayloadHash, OccurredAt)),
+            LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 1), new("tenancy.tenant_provisioned.v1", SecondEntry, OccurredAt)),
+            LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 1), new("tenancy.tenant_provisioned.v1", PayloadHash, OccurredAt.AddTicks(10))),
         ];
 
         variants.Should().OnlyHaveUniqueItems().And.NotContain(baseline);
@@ -66,8 +66,8 @@ public sealed class LedgerHashTests
     [Fact]
     public void Sequences_start_at_one_and_event_types_cannot_inject_a_separator()
     {
-        ((Action)(() => LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 0, "t.e.v1", PayloadHash, OccurredAt))).Should().Throw<ArgumentOutOfRangeException>();
-        ((Action)(() => LedgerHash.OfEntry(LedgerHash.Genesis, Tenant, 1, "t.e.v1\nforged", PayloadHash, OccurredAt)))
+        ((Action)(() => LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 0), new("t.e.v1", PayloadHash, OccurredAt)))).Should().Throw<ArgumentOutOfRangeException>();
+        ((Action)(() => LedgerHash.OfEntry(new(LedgerHash.Genesis, Tenant, 1), new("t.e.v1\nforged", PayloadHash, OccurredAt))))
             .Should().Throw<ArgumentException>().WithMessage("*newline*");
     }
 }

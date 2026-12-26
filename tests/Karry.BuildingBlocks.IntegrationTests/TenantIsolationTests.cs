@@ -390,12 +390,11 @@ public sealed class TenantIsolationTests(PostgresFixture postgres) : IAsyncLifet
     {
         public System.Collections.Concurrent.ConcurrentQueue<(TenantId Tenant, int Records, bool InTransaction)> Calls { get; } = new();
 
-        public Task AppendAsync(System.Data.Common.DbConnection connection, System.Data.Common.DbTransaction transaction, TenantId? unitOfWorkTenant,
-            IReadOnlyList<LedgerRecord> records, CancellationToken cancellationToken)
+        public Task AppendAsync(LedgerTransaction transaction, IReadOnlyList<LedgerRecord> records, CancellationToken cancellationToken)
         {
             foreach (var group in records.GroupBy(r => r.Tenant))
             {
-                Calls.Enqueue((group.Key, group.Count(), transaction.Connection == connection));
+                Calls.Enqueue((group.Key, group.Count(), transaction.Transaction.Connection == transaction.Connection));
             }
 
             return Task.CompletedTask;

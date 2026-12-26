@@ -34,23 +34,41 @@ public sealed class SyncChanges(IEnumerable<ISyncSource> sources, TimeProvider c
     {
         ArgumentNullException.ThrowIfNull(scope);
         var now = clock.GetUtcNow();
-        DateTimeOffset? since = null;
-        if (!string.IsNullOrEmpty(cursor))
+        if (SinceOf(cursor, now, out var since) is { } refused)
         {
-            if (!DateTimeOffset.TryParseExact(cursor, CursorFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) || at > now + Overlap)
-            {
-                return Error.Validation("sync.cursor_invalid", "This cursor was not given by the server.");
-            }
-
-            if (now - at > CursorLifetime)
-            {
-                return CursorExpired;
-            }
-
-            since = at - Overlap;
+            return refused;
         }
 
-        // One after the other: each source uses its module's DbContext of this request.
+        var changes = await ChangesAsync(scope, since, cancellationToken).ConfigureAwait(false);
+        return new ChangeSet(since is null, now.UtcDateTime.ToString(CursorFormat, CultureInfo.InvariantCulture), now, changes);
+    }
+
+    /// <summary>Where a delta starts, null for a snapshot (no cursor); or why the cursor is refused.</summary>
+    private static Error? SinceOf(string? cursor, DateTimeOffset now, out DateTimeOffset? since)
+    {
+        since = null;
+        if (string.IsNullOrEmpty(cursor))
+        {
+            return null;
+        }
+
+        if (!DateTimeOffset.TryParseExact(cursor, CursorFormat, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) || at > now + Overlap)
+        {
+            return Error.Validation("sync.cursor_invalid", "This cursor was not given by the server.");
+        }
+
+        if (now - at > CursorLifetime)
+        {
+            return CursorExpired;
+        }
+
+        since = at - Overlap;
+        return null;
+    }
+
+    /// <summary>One source after the other: each uses its module's DbContext of this request.</summary>
+    private async Task<Dictionary<string, CollectionChanges>> ChangesAsync(SyncScope scope, DateTimeOffset? since, CancellationToken cancellationToken)
+    {
         var changes = new Dictionary<string, CollectionChanges>(StringComparer.Ordinal);
         foreach (var source in sources)
         {
@@ -60,6 +78,6 @@ public sealed class SyncChanges(IEnumerable<ISyncSource> sources, TimeProvider c
             }
         }
 
-        return new ChangeSet(since is null, now.UtcDateTime.ToString(CursorFormat, CultureInfo.InvariantCulture), now, changes);
+        return changes;
     }
 }

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using Karry.Modules.Trust.Application;
 using Microsoft.EntityFrameworkCore;
@@ -50,53 +51,23 @@ internal sealed class EfAuditLog(TrustDbContext db) : IAuditLog
             from subject in subjects.DefaultIfEmpty()
             select new Row { Entry = entry, Subject = subject };
 
-        if (query.Before is { } before)
-        {
-            rows = rows.Where(r => r.Entry.Seq < before);
-        }
-
-        if (query.Sites is { } sites)
-        {
-            rows = rows.Where(r => r.Subject != null && r.Subject.SiteId != null && sites.Contains(r.Subject.SiteId.Value));
-        }
-
-        if (query.SiteId is { } site)
-        {
-            rows = rows.Where(r => r.Subject != null && r.Subject.SiteId == site);
-        }
-
-        if (query.Actor is { } actor)
-        {
-            rows = rows.Where(r => r.Subject != null && r.Subject.Actor == actor);
-        }
-
-        if (query.EntityType is { } entityType)
-        {
-            rows = rows.Where(r => r.Subject != null && r.Subject.EntityType == entityType);
-        }
-
-        if (query.EntityId is { } entityId)
-        {
-            rows = rows.Where(r => r.Subject != null && r.Subject.EntityId == entityId);
-        }
-
-        if (query.EventType is { } eventType)
-        {
-            rows = rows.Where(r => r.Entry.EventType == eventType);
-        }
-
-        if (query.From is { } from)
-        {
-            rows = rows.Where(r => r.Entry.OccurredAt >= from);
-        }
-
-        if (query.To is { } to)
-        {
-            rows = rows.Where(r => r.Entry.OccurredAt <= to);
-        }
-
-        return rows;
+        rows = When(rows, query.Before, before => r => r.Entry.Seq < before);
+        rows = When(rows, query.Sites, sites => r => r.Subject != null && r.Subject.SiteId != null && sites.Contains(r.Subject.SiteId.Value));
+        rows = When(rows, query.SiteId, site => r => r.Subject != null && r.Subject.SiteId == site);
+        rows = When(rows, query.Actor, actor => r => r.Subject != null && r.Subject.Actor == actor);
+        rows = When(rows, query.EntityType, type => r => r.Subject != null && r.Subject.EntityType == type);
+        rows = When(rows, query.EntityId, id => r => r.Subject != null && r.Subject.EntityId == id);
+        rows = When(rows, query.EventType, type => r => r.Entry.EventType == type);
+        rows = When(rows, query.From, from => r => r.Entry.OccurredAt >= from);
+        return When(rows, query.To, to => r => r.Entry.OccurredAt <= to);
     }
+
+    /// <summary>The rows a filter keeps; every row when it is not asked for (an empty list of sites is asked for, and keeps none).</summary>
+    private static IQueryable<Row> When<T>(IQueryable<Row> rows, T? asked, Func<T, Expression<Func<Row, bool>>> filter)
+        where T : class => asked is null ? rows : rows.Where(filter(asked));
+
+    private static IQueryable<Row> When<T>(IQueryable<Row> rows, T? asked, Func<T, Expression<Func<Row, bool>>> filter)
+        where T : struct => asked is { } value ? rows.Where(filter(value)) : rows;
 
     private sealed class Row
     {

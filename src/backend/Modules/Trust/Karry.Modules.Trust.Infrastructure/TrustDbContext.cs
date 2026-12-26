@@ -195,6 +195,13 @@ public sealed class TrustDbContext(DbContextOptions<TrustDbContext> options) : M
     protected override void OnModuleModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        MapLedger(modelBuilder);
+        MapVerifications(modelBuilder);
+        MapEnvelopes(modelBuilder);
+    }
+
+    private static void MapLedger(ModelBuilder modelBuilder)
+    {
         modelBuilder.Entity<LedgerEntryRow>(entry =>
         {
             entry.ToTable("ledger_entries");
@@ -224,6 +231,11 @@ public sealed class TrustDbContext(DbContextOptions<TrustDbContext> options) : M
             subject.HasIndex(s => new { s.TenantId, s.EntityType, s.EntityId, s.Seq });
             subject.HasIndex(s => new { s.TenantId, s.SiteId, s.Seq });
         });
+    }
+
+    /// <summary>What is recorded about the ledger: its verifications, exports and anchors.</summary>
+    private static void MapVerifications(ModelBuilder modelBuilder)
+    {
         modelBuilder.Entity<VerificationRow>(verification =>
         {
             verification.ToTable("verifications");
@@ -244,6 +256,18 @@ public sealed class TrustDbContext(DbContextOptions<TrustDbContext> options) : M
             export.Ignore(e => e.DomainEvents);
             export.Ignore(e => e.AggregateKey);
         });
+        modelBuilder.Entity<AnchorRow>(anchor =>
+        {
+            anchor.ToTable("anchors");
+            anchor.HasKey(a => new { a.TenantId, a.Seq });
+            anchor.Property(a => a.EntryHash).HasMaxLength(64).IsFixedLength();
+            anchor.Property(a => a.ObjectKey).HasMaxLength(100);
+            anchor.Property(a => a.KeyId).HasMaxLength(64);
+        });
+    }
+
+    private static void MapEnvelopes(ModelBuilder modelBuilder)
+    {
         modelBuilder.Entity<SignatureEnvelopeRow>(envelope =>
         {
             envelope.ToTable("signature_envelopes");
@@ -272,14 +296,6 @@ public sealed class TrustDbContext(DbContextOptions<TrustDbContext> options) : M
             countersignature.Property(c => c.Signature).HasMaxLength(86);
             countersignature.HasOne<SignatureEnvelopeRow>().WithOne().HasForeignKey<EnvelopeCountersignatureRow>(c => c.EnvelopeId).OnDelete(DeleteBehavior.Restrict);
             countersignature.HasOne<ServerKeyRow>().WithMany().HasForeignKey(c => c.KeyId).OnDelete(DeleteBehavior.Restrict);
-        });
-        modelBuilder.Entity<AnchorRow>(anchor =>
-        {
-            anchor.ToTable("anchors");
-            anchor.HasKey(a => new { a.TenantId, a.Seq });
-            anchor.Property(a => a.EntryHash).HasMaxLength(64).IsFixedLength();
-            anchor.Property(a => a.ObjectKey).HasMaxLength(100);
-            anchor.Property(a => a.KeyId).HasMaxLength(64);
         });
     }
 }

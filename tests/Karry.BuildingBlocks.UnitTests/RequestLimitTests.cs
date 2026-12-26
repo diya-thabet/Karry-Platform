@@ -96,7 +96,7 @@ public sealed class RequestLimitTests : IAsyncLifetime
     [Fact]
     public async Task A_streamed_body_over_one_MiB_is_cut_off_while_it_arrives()
     {
-        using var response = await client.PostAsync(new Uri("/raw", UriKind.Relative), Chunked(2 * MiB), TestContext.Current.CancellationToken);
+        using var response = await client.PostAsync(new Uri("/raw", UriKind.Relative), Chunked(MiB + 1), TestContext.Current.CancellationToken);
 
         await AssertTooLargeAsync(response, MiB);
     }
@@ -104,7 +104,7 @@ public sealed class RequestLimitTests : IAsyncLifetime
     [Fact]
     public async Task The_limit_is_in_place_before_a_middleware_reads_the_body()
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/raw", UriKind.Relative)) { Content = Chunked(2 * MiB) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/raw", UriKind.Relative)) { Content = Chunked(MiB + 1) };
         request.Headers.Add("X-Read-Early", "1");
 
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
@@ -185,7 +185,11 @@ public sealed class RequestLimitTests : IAsyncLifetime
 
     private static StringContent Json(string name) => new(JsonSerializer.Serialize(new Command(name)), Encoding.UTF8, "application/json");
 
-    /// <summary>A body without <c>Content-Length</c>: the server only learns its size while reading it.</summary>
+    /// <summary>
+    /// A body without <c>Content-Length</c>: the server only learns its size while reading it. A test of the limit sends
+    /// one byte more than allowed, never much more: the server answers and closes at the limit, and a client still
+    /// sending then loses the answer to the closed connection.
+    /// </summary>
     private static StreamContent Chunked(int bytes)
     {
         var content = new StreamContent(new UnknownLengthStream(bytes));

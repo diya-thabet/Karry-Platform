@@ -43,7 +43,7 @@ public sealed partial class AnchorLedgers(IServiceScopeFactory scopes, IAnchorSi
                     continue; // nothing new since the last anchor
                 }
 
-                var anchor = new LedgerAnchor(tenant, head.Sequence, head.Hash, LedgerHash.ToStoragePrecision(clock.GetUtcNow()), signer.KeyId);
+                var anchor = new LedgerAnchor(tenant, new ChainHead(head.Sequence, head.Hash), LedgerHash.ToStoragePrecision(clock.GetUtcNow()), signer.KeyId);
                 await store.PutAsync(anchor, anchor.ToDocument(signer.Sign(anchor.SignedBytes())), cancellationToken).ConfigureAwait(false);
                 await books.RecordAsync(anchor, cancellationToken).ConfigureAwait(false);
                 anchored++;

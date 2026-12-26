@@ -14,7 +14,7 @@ public static class Countersignatures
     public static string Text(string envelopeHash, DateTimeOffset receivedAt)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(envelopeHash);
-        if (!envelopeHash.StartsWith("sha256:", StringComparison.Ordinal) || envelopeHash.Length != 71 || !envelopeHash[7..].All(char.IsAsciiHexDigitLower))
+        if (!IsContentHash(envelopeHash))
         {
             throw new ArgumentException("An envelope hash is sha256: and 64 lowercase hex characters.", nameof(envelopeHash));
         }
@@ -24,4 +24,7 @@ public static class Countersignatures
     }
 
     public static byte[] Digest(string envelopeHash, DateTimeOffset receivedAt) => SHA256.HashData(Encoding.UTF8.GetBytes(Text(envelopeHash, receivedAt)));
+
+    private static bool IsContentHash(string text) =>
+        text.StartsWith("sha256:", StringComparison.Ordinal) && text.Length == 71 && text[7..].All(char.IsAsciiHexDigitLower);
 }

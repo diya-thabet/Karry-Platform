@@ -152,22 +152,12 @@ public sealed class VerifyEnvelope(IEnvelopeEvidence evidence, IDeviceDirectory 
             return new(name, Fail, "No ledger entry records this envelope.");
         }
 
-        string canonical;
-        try
-        {
-            canonical = LedgerHash.CanonicalPayload(entry.Payload);
-        }
-        catch (FormatException)
+        if (CanonicalPayload(entry) is not { } canonical)
         {
             return new(name, Fail, "The ledger entry's payload is not canonical JSON.");
         }
 
-        using var payload = JsonDocument.Parse(canonical);
-        var names = payload.RootElement.TryGetProperty("envelopeHash", out var hash) && hash.GetString() == stored.EnvelopeHash;
-        var intact = canonical == entry.Payload && LedgerHash.OfPayload(entry.Payload) == entry.PayloadHash
-            && LedgerHash.OfEntry(entry.PreviousHash, entry.Tenant, entry.Sequence, entry.EventType, entry.PayloadHash, entry.OccurredAt) == entry.EntryHash;
-        var linked = entry.Sequence == 1 ? entry.PreviousHash == LedgerHash.Genesis : entry.PreviousHash == previousEntryHash;
-        return (names, intact, linked) switch
+        return (Names(canonical, stored.EnvelopeHash), IsIntact(entry, canonical), IsLinked(entry, previousEntryHash)) switch
         {
             (false, _, _) => new(name, Fail, "The ledger entry names another envelope."),
             (_, false, _) => new(name, Fail, "The ledger entry does not match its hash."),
@@ -175,4 +165,30 @@ public sealed class VerifyEnvelope(IEnvelopeEvidence evidence, IDeviceDirectory 
             _ => new(name, Pass),
         };
     }
+
+    private static string? CanonicalPayload(LedgerEntry entry)
+    {
+        try
+        {
+            return LedgerHash.CanonicalPayload(entry.Payload);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static bool Names(string canonical, string envelopeHash)
+    {
+        using var payload = JsonDocument.Parse(canonical);
+        return payload.RootElement.TryGetProperty("envelopeHash", out var hash) && hash.GetString() == envelopeHash;
+    }
+
+    /// <summary>The entry's own hashes, recomputed from what is stored.</summary>
+    private static bool IsIntact(LedgerEntry entry, string canonical) =>
+        canonical == entry.Payload && LedgerHash.OfPayload(entry.Payload) == entry.PayloadHash
+        && LedgerHash.OfEntry(new(entry.PreviousHash, entry.Tenant, entry.Sequence), new(entry.EventType, entry.PayloadHash, entry.OccurredAt)) == entry.EntryHash;
+
+    private static bool IsLinked(LedgerEntry entry, string? previousEntryHash) =>
+        entry.Sequence == 1 ? entry.PreviousHash == LedgerHash.Genesis : entry.PreviousHash == previousEntryHash;
 }
