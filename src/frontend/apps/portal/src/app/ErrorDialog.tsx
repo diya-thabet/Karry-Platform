@@ -192,6 +192,7 @@ const explained = new Set([
   "inventory.item_archived",
   "inventory.label_sheet_invalid",
   "inventory.item_stocked",
+  "inventory.item_packs_stocked",
   "inventory.receipt_quantity_invalid",
   "inventory.receipt_price_invalid",
   "inventory.receipt_pack_unknown",

@@ -87,6 +87,7 @@ public static class InventoryInfrastructure
         services.AddSyncCommandHandler<RecordSignedIssue>(RecordSignedIssue.Name);
         services.AddScoped<ISignedDeliveryStore, SignedDeliveryStore>();
         services.AddScoped<DeliverySettling>();
+        services.AddScoped<DeliveredGoods>();
         services.AddSyncCommandHandler<RecordSignedDelivery>(RecordSignedDelivery.Name);
     }
 }

@@ -38,6 +38,8 @@ public sealed class StockItem : AggregateRoot<StockItemId>, ITenantOwned
 
     public static readonly Error Stocked = Error.Conflict("inventory.item_stocked", "An item that has had stock keeps its unit and tracking.");
 
+    public static readonly Error PacksStocked = Error.Conflict("inventory.item_packs_stocked", "An item that has had stock keeps the packs it has, with their sizes. Add a new pack instead.");
+
     private StockItem(StockItemId id, TenantId tenantId, DateTimeOffset at)
         : base(id)
     {
@@ -61,7 +63,7 @@ public sealed class StockItem : AggregateRoot<StockItemId>, ITenantOwned
 
     public bool IsArchived { get; private set; }
 
-    /// <summary>When it first had stock; its unit and tracking are fixed from then on (ADR-0057 §7).</summary>
+    /// <summary>When it first had stock; its unit, its tracking and the packs it has are fixed from then on (ADR-0057 §7).</summary>
     public DateTimeOffset? StockedSince { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -100,6 +102,11 @@ public sealed class StockItem : AggregateRoot<StockItemId>, ITenantOwned
         if (StockedSince is not null && (sheet.Unit, sheet.Tracking) != (before.Unit, before.Tracking))
         {
             return Stocked;
+        }
+
+        if (StockedSince is not null && !sheet.KeepsPacksOf(before))
+        {
+            return PacksStocked;
         }
 
         Code = sheet.Code;

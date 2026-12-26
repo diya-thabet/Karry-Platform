@@ -2148,6 +2148,7 @@
   "errors.inventory.item_code_taken": "Nin kode bɛ minɛn wɛrɛ bolo kaban.",
   "errors.inventory.label_sheet_invalid": "Étiquette 1 ka se 240 ma bɔ, ka yɔrɔ 0 ka se 23 ma to feuille fɔlɔ kan.",
   "errors.inventory.item_stocked": "Minɛn min ye stock sɔrɔ, o hakɛ sumanan n’a kɔlɔsi cogo tɛ falen.",
+  "errors.inventory.item_packs_stocked": "Minɛn min ye stock sɔrɔ, o ka paquetw n’u hakɛ tɛ falen. Paquet kura dɔ fara u kan.",
   "errors.inventory.receipt_quantity_invalid": "Hakɛ ka kan ka tɛmɛ zero kan.",
   "errors.inventory.receipt_price_invalid": "Sɔngɔ ye zero ye wala ka tɛmɛ o kan.",
   "errors.inventory.receipt_pack_unknown": "Paquet tɛ minɛn na o tɔgɔ la.",

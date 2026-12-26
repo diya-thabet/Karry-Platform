@@ -2148,6 +2148,7 @@
   "errors.inventory.item_code_taken": "ߣߌ߲ ߞߏߘߋ ߓߍ ߡߌߣߍ߲ ߥߍߙߍ ߓߏߟߏ ߞߊߓߊ߲.",
   "errors.inventory.label_sheet_invalid": "ߋߕߌߞߎߋߕߕߋ ߁ ߞߊ ߛߋ ߂߄߀ ߡߊ ߓߐ߸ ߞߊ ߦߐߙߐ ߀ ߞߊ ߛߋ ߂߃ ߡߊ ߕߏ ߝߋߎߌߟߟߋ ߝߐߟߐ ߞߊ߲.",
   "errors.inventory.item_stocked": "ߡߌߣߍ߲ min ߦߋ ߛߕߏߗߞ ߛߐߙߐ߸ ߏ ߤߊߞߍ ߛߎߡߊߣߊ߲ ߣߊ ߞߐߟߐߛߌ ߗߏߜ߭ߏ ߕߍ ߝߊߟߋ߲.",
+  "errors.inventory.item_packs_stocked": "ߡߌߣߍ߲ min ߦߋ ߛߕߏߗߞ ߛߐߙߐ߸ ߏ ߞߊ ߔߊߞߎߋߕߥ ߣߎ ߤߊߞߍ ߕߍ ߝߊߟߋ߲. ߔߊߞߎߋߕ ߞߎߙߊ ߘߐ ߝߊߙߊ ߎ ߞߊ߲.",
   "errors.inventory.receipt_quantity_invalid": "ߤߊߞߍ ߞߊ ߞߊ߲ ߞߊ ߕߍߡߍ ߖ߭ߋߙߏ ߞߊ߲.",
   "errors.inventory.receipt_price_invalid": "ߛߐ߲ߜ߭ߐ ߦߋ ߖ߭ߋߙߏ ߦߋ ߥߊߟߊ ߞߊ ߕߍߡߍ ߏ ߞߊ߲.",
   "errors.inventory.receipt_pack_unknown": "ߔߊߞߎߋߕ ߕߍ ߡߌߣߍ߲ ߣߊ ߏ ߕߐߜ߭ߐ ߟߊ.",

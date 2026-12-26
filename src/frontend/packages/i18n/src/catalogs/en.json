@@ -2148,6 +2148,7 @@
   "errors.inventory.item_code_taken": "Another item already has this code.",
   "errors.inventory.label_sheet_invalid": "Print 1 to 240 labels, skipping 0 to 23 places of the first sheet.",
   "errors.inventory.item_stocked": "An item that has had stock keeps its unit and tracking.",
+  "errors.inventory.item_packs_stocked": "An item that has had stock keeps the packs it has, with their sizes. Add a new pack instead.",
   "errors.inventory.receipt_quantity_invalid": "A quantity is more than zero, to three decimals of the unit.",
   "errors.inventory.receipt_price_invalid": "A price is zero or more, to four decimals.",
   "errors.inventory.receipt_pack_unknown": "This item has no pack of that name.",

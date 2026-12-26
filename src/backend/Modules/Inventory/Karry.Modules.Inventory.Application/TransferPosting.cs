@@ -37,11 +37,18 @@ public sealed class TransferPosting(TransferStock moved, ITransferStore transfer
             },
             cancellationToken);
 
-    /// <summary>What the lines take out of the sender's stock, and what it is worth there.</summary>
-    public Task<Result<IReadOnlyList<IssueLine>>> TakeAsync(StockTransfer transfer, Warehouse from, CancellationToken cancellationToken)
+    /// <summary>
+    /// What the lines take out of the sender's stock, and what it is worth there: the quantity counted when the transfer was
+    /// prepared, whatever a pack holds today. The lines keep what was typed.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<IssueLine>>> TakeAsync(StockTransfer transfer, Warehouse from, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(transfer);
-        return moved.Taking.TakeAsync(from, [.. transfer.Lines.Select(line => line.Entered)], (transfer.Currency, ArchivedToo: false), cancellationToken);
+        var counted = transfer.Lines.Select(line => line.Entered with { Quantity = line.Quantity, Pack = null });
+        var taken = await moved.Taking.TakeAsync(from, [.. counted], (transfer.Currency, ArchivedToo: false), cancellationToken).ConfigureAwait(false);
+        return taken.IsSuccess
+            ? Result.Success<IReadOnlyList<IssueLine>>([.. taken.Value.Zip(transfer.Lines, (line, prepared) => line with { Entered = prepared.Entered })])
+            : taken.Error;
     }
 
     /// <summary>The goods are out of the sender's stock and on the road.</summary>
