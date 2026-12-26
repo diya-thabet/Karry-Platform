@@ -1,3 +1,4 @@
+using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.Maintenance.Domain;
 using Karry.SharedKernel.Results;
 
@@ -51,6 +52,9 @@ public sealed record MaintenancePlanInput
     public IReadOnlyList<MaintenancePlanTaskInput>? Tasks { get; init; }
 }
 
+/// <summary>The plan a change is for, and the version the person was looking at; null when they do not say (H-C1).</summary>
+public readonly record struct HeldPlan(PlanId Id, uint? Version = null);
+
 /// <summary>Keeping the plans: who sees them, who makes and changes them.</summary>
 public sealed class PlanOperations(IPlanStore store, PlanAccess access, PlanScopes scopes, PlanBaselines baselines)
 {
@@ -80,13 +84,18 @@ public sealed class PlanOperations(IPlanStore store, PlanAccess access, PlanScop
         return made.IsSuccess ? await SavedAsync(made.Value, cancellationToken).ConfigureAwait(false) : made.Error;
     }
 
-    public async Task<Result<PreventivePlan>> ReviseAsync(PlanId id, MaintenancePlanInput input, CancellationToken cancellationToken)
+    public async Task<Result<PreventivePlan>> ReviseAsync(HeldPlan held, MaintenancePlanInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var plan = await KeptAsync(id, cancellationToken).ConfigureAwait(false);
+        var plan = await KeptAsync(held.Id, cancellationToken).ConfigureAwait(false);
         if (!plan.IsSuccess)
         {
             return plan.Error;
+        }
+
+        if (!RecordVersions.Matches(plan.Value.Version, held.Version))
+        {
+            return RecordVersions.Conflict;
         }
 
         var draft = await scopes.DraftAsync(input with { AssetType = plan.Value.AssetType, AssetId = plan.Value.AssetId }, plan.Value, cancellationToken).ConfigureAwait(false);

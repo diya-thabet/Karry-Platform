@@ -90,6 +90,21 @@ describe("service plans (US-P4-MNT-07)", () => {
     expect(sent(api, "PUT")[0]).toMatchObject({ assetType: "excavator", tasks: [{ id: plan.tasks[0]?.id, estimatedMinutes: 90 }] });
   });
 
+  it("asks before saving a plan over a task someone added meanwhile", async () => {
+    const plan = servicePlan();
+    const api = fakeApi({ permissions: manage, plans: [plan] });
+    await renderAt(api, `/maintenance/plans/${plan.id}`);
+    const name = await screen.findByRole("textbox", { name: /^Task name/ });
+    fireEvent.change(name, { target: { value: "300 h service" } });
+    const [task] = plan.tasks;
+    api.elsewhere.plans(plan.id, { tasks: task ? [task, { ...task, id: "0192f0c1-0000-7000-8000-00000000f102", name: "Greasing" }] : [] });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show their version instead" }));
+
+    await waitFor(() => { expect(screen.getAllByRole("textbox", { name: /^Task name/ }).map((box) => (box as HTMLInputElement).value)).toEqual(["250 h service", "Greasing"]); });
+  });
+
   it("says when a task was last done on a machine", async () => {
     const api = fakeApi({ permissions: manage, due: [dueItem({ since: null })] });
     await renderAt(api, "/maintenance/plans");

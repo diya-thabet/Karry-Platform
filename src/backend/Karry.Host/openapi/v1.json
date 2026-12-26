@@ -10264,6 +10264,13 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -10344,6 +10351,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -10629,6 +10643,13 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -28543,6 +28564,7 @@
       "MaintenancePlanResponse": {
         "required": [
           "id",
+          "version",
           "name",
           "archived",
           "tasks"
@@ -28552,6 +28574,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "version": {
+            "type": "string",
+            "description": "Sent back as `If-Match` when the plan is changed."
           },
           "name": {
             "type": "string"
@@ -37782,6 +37808,7 @@
       "WorkOrderResponse": {
         "required": [
           "id",
+          "version",
           "number",
           "status",
           "type",
@@ -37805,6 +37832,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "version": {
+            "type": "string",
+            "description": "Sent back as `If-Match` with a report or its costs."
           },
           "number": {
             "type": "string"

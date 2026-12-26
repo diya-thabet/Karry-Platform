@@ -4,6 +4,7 @@ import { useTranslation } from "@karry/i18n";
 import { useToast } from "@karry/ui";
 import { useAccess, useApi } from "../app/api";
 import { useKeptKey } from "../app/useKeptKey";
+import { useVersionedSave } from "../app/versionedSave";
 import { useMachines } from "./machines";
 import type { Scope } from "./planDrafts";
 import { WorkOrdersReadPermission } from "./workOrders";
@@ -72,20 +73,26 @@ function useSaved(message: string) {
   };
 }
 
-/** Makes a plan (no plan given) or changes one; what a plan is for is set once. */
-export function useSavePlan(existing: Plan | null, done: (plan: Plan) => void) {
+/** The plan as typed, and the version its form was filled from. */
+interface TypedPlan { body: PlanInput; version: string | undefined; accept: (saved: Plan) => void }
+
+/** Makes a plan (no plan given) or changes one, on the version read (H-C1); what a plan is for is set once. */
+export function useSavePlan(existing: Plan | null, { body, version, accept }: TypedPlan, done: (plan: Plan) => void) {
   const api = useApi();
   const key = useKeptKey();
+  const queryClient = useQueryClient();
   const saved = useSaved("portal.plans.saved");
-  return useMutation({
-    mutationFn: async (body: PlanInput) => existing
-      ? (await api.PUT("/api/v1/maintenance/plans/{planId}", { params: { path: { planId: existing.id } }, body })).data
+  const path = { planId: existing?.id ?? "" };
+  return useVersionedSave<Plan>({
+    send: async (expected) => existing
+      ? (await api.PUT("/api/v1/maintenance/plans/{planId}", { params: { path, header: { "If-Match": expected ?? version ?? existing.version } }, body })).data
       : await key.send(body, async (headers) => (await api.POST("/api/v1/maintenance/plans", { headers, body })).data),
-    onSuccess: async (plan) => {
+    latest: async () => (await api.GET("/api/v1/maintenance/plans/{planId}", { params: { path } })).data,
+    accept,
+    onReloaded: async () => { await queryClient.invalidateQueries({ queryKey: plansKey }); },
+    onSaved: async (plan) => {
       await saved();
-      if (plan) {
-        done(plan);
-      }
+      done(plan);
     },
   });
 }

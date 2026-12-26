@@ -150,12 +150,38 @@ internal static class WorkOrderEndpoints
         await services.ReplyAsync(await services.Operations.ActAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> ReportAsync(
-        Guid workOrderId, WorkReportInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
-        await services.ReplyAsync(await services.Operations.ReportAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        WorkReportInput request, [AsParameters] WorkOrderEdit edit, [AsParameters] WorkOrderServices services) =>
+        await edit.ReplyAsync(services, held => services.Operations.ReportAsync(held, request, edit.Aborted)).ConfigureAwait(false);
 
     private static async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> CostAsync(
-        Guid workOrderId, WorkCostsInput request, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken) =>
-        await services.ReplyAsync(await services.Operations.CostAsync(new WorkOrderId(workOrderId), request, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+        WorkCostsInput request, [AsParameters] WorkOrderEdit edit, [AsParameters] WorkOrderServices services) =>
+        await edit.ReplyAsync(services, held => services.Operations.CostAsync(held, request, edit.Aborted)).ConfigureAwait(false);
+}
+
+/// <summary>
+/// A form saved on a work order. <c>If-Match</c>: the <c>version</c> the form was filled from; a newer work order is a 409
+/// (H-C1), so what a mechanic reported meanwhile is not replaced by what the form still showed.
+/// </summary>
+internal sealed class WorkOrderEdit
+{
+    [FromRoute]
+    public Guid WorkOrderId { get; set; }
+
+    [FromHeader(Name = "If-Match")]
+    public string? IfMatch { get; set; }
+
+    public HttpContext Context { get; set; } = null!;
+
+    public CancellationToken Aborted => Context.RequestAborted;
+
+    public async Task<Results<Ok<WorkOrderResponse>, ProblemHttpResult>> ReplyAsync(
+        WorkOrderServices services, Func<HeldWorkOrder, Task<Karry.SharedKernel.Results.Result<WorkOrder>>> save)
+    {
+        var expected = RecordVersionHttp.Expected(IfMatch);
+        return expected.IsSuccess
+            ? await services.ReplyAsync(await save(new HeldWorkOrder(new WorkOrderId(WorkOrderId), expected.Value)).ConfigureAwait(false), Aborted).ConfigureAwait(false)
+            : expected.Error.ToProblem();
+    }
 }
 
 /// <summary>What an endpoint needs: the operations, and the caller's right to see what a work order cost.</summary>
@@ -201,6 +227,9 @@ public sealed record WorkOrderListResponse(IReadOnlyList<WorkOrderResponse> Item
 public sealed record WorkOrderResponse : ISiteScoped
 {
     public required Guid Id { get; init; }
+
+    /// <summary>Sent back as <c>If-Match</c> with a report or its costs.</summary>
+    public required string Version { get; init; }
 
     public required string Number { get; init; }
 
@@ -286,6 +315,7 @@ public sealed record WorkOrderResponse : ISiteScoped
         return new()
         {
             Id = order.Id.Value,
+            Version = RecordVersionHttp.ETag(order.Version),
             Number = order.Number,
             Status = Name(order.Status),
             Type = Name(order.Type),

@@ -47,6 +47,20 @@ internal sealed class WorkOrderCalls(MaintenanceHost host, string token)
         return (listed.GetProperty("items").GetArrayLength(), listed.GetProperty("more").GetBoolean());
     }
 
+    /// <summary>Saves a form filled from <paramref name="version"/>.</summary>
+    public async Task<HttpResponseMessage> SaveAsync(string path, object body, JsonElement version)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/maintenance/{path}") { Content = JsonContent.Create(body) };
+        request.Headers.TryAddWithoutValidation("If-Match", version.GetString());
+        return await SendAsync(request);
+    }
+
+    public async Task<JsonElement> MakePlanAsync(object plan)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/maintenance/plans") { Content = JsonContent.Create(plan) };
+        return await Json(await SendAsync(request));
+    }
+
     public static async Task<JsonElement> Json(HttpResponseMessage response) =>
         JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct)).RootElement.Clone();
 

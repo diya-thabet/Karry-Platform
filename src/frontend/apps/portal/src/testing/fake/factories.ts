@@ -392,6 +392,7 @@ export function procurementAlert(overrides: Partial<components["schemas"]["Alert
 export function workOrder(overrides: Partial<components["schemas"]["WorkOrderResponse"]> = {}): components["schemas"]["WorkOrderResponse"] {
   return {
     id: "0192f0c1-0000-7000-8000-00000000e001",
+    version: '"1"',
     number: "OT-2026-0001",
     status: "requested",
     type: "corrective",
@@ -417,6 +418,7 @@ export function workOrder(overrides: Partial<components["schemas"]["WorkOrderRes
 export function servicePlan(overrides: Partial<components["schemas"]["MaintenancePlanResponse"]> = {}): components["schemas"]["MaintenancePlanResponse"] {
   return {
     id: "0192f0c1-0000-7000-8000-00000000f001",
+    version: '"1"',
     name: "Excavators",
     assetType: "excavator",
     archived: false,
