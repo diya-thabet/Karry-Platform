@@ -171,7 +171,7 @@ public sealed class AnchoringTests(LedgerDatabase postgres) : IClassFixture<Ledg
     {
         await WriteAsync(TenantA, 2);
         using var foreign = new SoftwareAnchorSigner(ECDsa.Create(ECCurve.NamedCurves.nistP256));
-        var forged = new LedgerAnchor(TenantA, 2, new string('a', 64), clock.GetUtcNow(), foreign.KeyId);
+        var forged = new LedgerAnchor(TenantA, new ChainHead(2, new string('a', 64)), clock.GetUtcNow(), foreign.KeyId);
         await store.PutAsync(forged, forged.ToDocument(foreign.Sign(forged.SignedBytes())), CancellationToken.None);
 
         (await VerifyAsync(TenantA)).Problem.Should().Contain("invalid signature");
@@ -180,13 +180,13 @@ public sealed class AnchoringTests(LedgerDatabase postgres) : IClassFixture<Ledg
     [Fact]
     public void Anchor_documents_round_trip_and_the_signature_covers_every_field()
     {
-        var anchor = new LedgerAnchor(TenantA, 42, new string('c', 64), clock.GetUtcNow(), signer.KeyId);
+        var anchor = new LedgerAnchor(TenantA, new ChainHead(42, new string('c', 64)), clock.GetUtcNow(), signer.KeyId);
         var parsed = LedgerAnchor.FromDocument(anchor.ToDocument(signer.Sign(anchor.SignedBytes())))!.Value;
 
         parsed.Anchor.Should().Be(anchor);
         signer.Verify(anchor.KeyId, anchor.SignedBytes(), parsed.Signature).Should().BeTrue();
-        signer.Verify(anchor.KeyId, (anchor with { Sequence = 43 }).SignedBytes(), parsed.Signature).Should().BeFalse();
-        signer.Verify(anchor.KeyId, (anchor with { EntryHash = new string('d', 64) }).SignedBytes(), parsed.Signature).Should().BeFalse();
+        signer.Verify(anchor.KeyId, (anchor with { Head = anchor.Head with { Sequence = 43 } }).SignedBytes(), parsed.Signature).Should().BeFalse();
+        signer.Verify(anchor.KeyId, (anchor with { Head = anchor.Head with { Hash = new string('d', 64) } }).SignedBytes(), parsed.Signature).Should().BeFalse();
         anchor.ObjectKey.Should().Be($"{TenantA}/00000000000000000042.json");
     }
 
@@ -260,7 +260,7 @@ public sealed class AnchoringTests(LedgerDatabase postgres) : IClassFixture<Ledg
         {
             var payload = row.Seq == from ? LedgerHash.CanonicalPayload(row.Payload.Replace("\"tonnes\":", "\"tonnes\":9", StringComparison.Ordinal)) : row.Payload;
             var payloadHash = LedgerHash.OfPayload(payload);
-            var hash = LedgerHash.OfEntry(previous, tenant, row.Seq, row.Type, payloadHash, row.At);
+            var hash = LedgerHash.OfEntry(new(previous, tenant, row.Seq), new(row.Type, payloadHash, row.At));
             await using var update = new NpgsqlCommand(
                 "UPDATE audit.ledger_entries SET payload = @p, payload_hash = @ph, prev_hash = @prev, entry_hash = @h WHERE tenant_id = @t AND seq = @s", connection);
             update.Parameters.AddWithValue("p", payload);

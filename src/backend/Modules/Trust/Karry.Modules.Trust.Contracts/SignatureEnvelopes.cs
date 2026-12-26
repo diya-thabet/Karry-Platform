@@ -3,9 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Karry.SharedKernel.Canonical;
-
-// Patterns end in \z and use [0-9], not $ and \d: in .NET, $ also matches before a final newline and \d matches
-// any Unicode digit, unlike the same patterns in JavaScript.
+using static Karry.Modules.Trust.Contracts.EnvelopeValues;
 
 namespace Karry.Modules.Trust.Contracts;
 
@@ -96,8 +94,7 @@ public static partial class SignatureEnvelopes
         }
 
         Span<byte> signature = stackalloc byte[75];
-        if (Base64Url.DecodeFromChars(deviceSignature, signature, out var consumed, out var written) != System.Buffers.OperationStatus.Done
-            || consumed != deviceSignature.Length || written != 64)
+        if (!TryDecode(deviceSignature, signature))
         {
             return false;
         }
@@ -106,29 +103,12 @@ public static partial class SignatureEnvelopes
         return key.VerifyData(Canonical(envelope), signature[..64], HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
     }
 
+    /// <summary>Base64url of exactly 64 bytes (r and s), and nothing after them.</summary>
+    private static bool TryDecode(string text, Span<byte> signature) =>
+        Base64Url.DecodeFromChars(text, signature, out var consumed, out var written) == System.Buffers.OperationStatus.Done
+        && consumed == text.Length && written == 64;
+
     private static string HashOf(byte[] canonical) => "sha256:" + Convert.ToHexStringLower(SHA256.HashData(canonical));
-
-    /// <summary>The members of <paramref name="value"/> are exactly <paramref name="required"/> plus any of <paramref name="optional"/>.</summary>
-    private static bool Shape(JsonElement value, string[] required, string[]? optional = null)
-    {
-        if (value.ValueKind != JsonValueKind.Object)
-        {
-            return false;
-        }
-
-        var names = value.EnumerateObject().Select(p => p.Name).ToList();
-        return required.All(names.Contains) && names.All(n => required.Contains(n) || (optional?.Contains(n) ?? false));
-    }
-
-    private static bool IsText(JsonElement value, int max) =>
-        value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text && text.Length <= max;
-
-    private static bool Matches(JsonElement value, Regex pattern, int max) =>
-        IsText(value, max) && pattern.IsMatch(value.GetString()!);
-
-    private static bool IsUuid(JsonElement value) => Matches(value, Uuid(), 36);
-
-    private static bool IsHash(JsonElement value) => Matches(value, ContentHash(), 71);
 
     private static bool IsSafeInteger(JsonElement value, out long result)
     {
@@ -147,30 +127,9 @@ public static partial class SignatureEnvelopes
         return true;
     }
 
-    private static bool InRange(JsonElement value, double min, double max) =>
-        value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var number) && IsWithin(number, min, max);
-
-    private static bool IsWithin(double number, double min, double max) => double.IsFinite(number) && number >= min && number <= max;
-
-    [GeneratedRegex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\z", RegexOptions.CultureInvariant)]
-    private static partial Regex Uuid();
-
-    [GeneratedRegex("^sha256:[0-9a-f]{64}\\z", RegexOptions.CultureInvariant)]
-    private static partial Regex ContentHash();
-
     [GeneratedRegex("^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*\\z", RegexOptions.CultureInvariant)]
     private static partial Regex RecordType();
 
     [GeneratedRegex("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,7})?(Z|[+-][0-9]{2}:[0-9]{2})\\z", RegexOptions.CultureInvariant)]
     private static partial Regex DeviceTime();
-}
-
-/// <summary>
-/// The handwritten signature images of stored envelopes, for documents that print them (the shift report, ADR-0040):
-/// the evidence hash of each envelope's image (the image itself is read from the evidence store). Envelopes without a
-/// handwritten signature, unknown or of another company (RLS), are left out.
-/// </summary>
-public interface IEnvelopeImages
-{
-    Task<IReadOnlyDictionary<Guid, string>> ImageHashesAsync(IReadOnlyCollection<Guid> envelopeIds, CancellationToken cancellationToken);
 }

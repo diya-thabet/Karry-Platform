@@ -89,7 +89,7 @@ internal sealed partial class PostgresEnvelopeRecorder(IDeviceDirectory devices,
             EventId = ledgerEventId,
             OccurredAt = submission.ReceivedAt,
         });
-        await ledger.AppendAsync(connection, transaction, tenant,
+        await ledger.AppendAsync(new LedgerTransaction(connection, transaction, tenant),
             [new LedgerRecord(tenant, ledgerEventId, EnvelopeLedger.ReceivedEvent, received, submission.ReceivedAt)], cancellationToken).ConfigureAwait(false);
         return new EnvelopeOutcome.Recorded(hash);
     }

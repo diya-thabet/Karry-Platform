@@ -82,14 +82,9 @@ public sealed class OpenBaoTransitSigner : IServerSigner, IDisposable
         };
         var data = await CallAsync(HttpMethod.Post, $"{options.Mount}/sign/{options.KeyName}", body, cancellationToken).ConfigureAwait(false);
 
-        // "vault:v{n}:{base64url of r || s}"
-        var parts = (data?["signature"]?.GetValue<string>() ?? string.Empty).Split(':');
-        if (parts.Length != 3 || parts[0] != "vault" || !parts[1].StartsWith('v') || !int.TryParse(parts[1][1..], NumberStyles.None, CultureInfo.InvariantCulture, out var version))
-        {
-            throw new InvalidOperationException("OpenBao answered a signature in an unexpected form.");
-        }
-
-        var signature = FromBase64Url(parts[2]);
+        var (version, encoded) = Parts(data?["signature"]?.GetValue<string>() ?? string.Empty)
+            ?? throw new InvalidOperationException("OpenBao answered a signature in an unexpected form.");
+        var signature = FromBase64Url(encoded);
         if (signature.Length != 64)
         {
             throw new InvalidOperationException("OpenBao answered a signature that is not IEEE P1363 P-256 (64 bytes).");
@@ -97,6 +92,12 @@ public sealed class OpenBaoTransitSigner : IServerSigner, IDisposable
 
         return new ServerSignature(KeyIdOf(version), signature);
     }
+
+    /// <summary><c>vault:v{n}:{base64url of r || s}</c>: the key's version and the signature; null for any other text.</summary>
+    private static (int Version, string Signature)? Parts(string answer) =>
+        answer.Split(':') is ["vault", ['v', .. var number], var signature] && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var version)
+            ? (version, signature)
+            : null;
 
     public async Task<IReadOnlyList<ServerKey>> KeysAsync(CancellationToken cancellationToken)
     {

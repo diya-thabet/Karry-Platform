@@ -51,7 +51,7 @@ public sealed class AuditExports(
 
         var current = tenant.Current ?? throw new InvalidOperationException("An export runs for a tenant.");
         var filters = JsonSerializer.Serialize(everything, FilterJson);
-        await store.AddAsync(AuditExport.Record(clock, current, filters, summary.Count, summary.Newest, caller.Subject), cancellationToken)
+        await store.AddAsync(AuditExport.Record(clock, current, new ExportedEntries(filters, summary.Count, summary.Newest), caller.Subject), cancellationToken)
             .ConfigureAwait(false);
 
         // Up to the newest entry counted: entries written since (this export's own entry first) stay out, so the file

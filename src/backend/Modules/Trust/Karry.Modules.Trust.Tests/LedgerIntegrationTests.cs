@@ -2,11 +2,8 @@ using Karry.BuildingBlocks.Ledger;
 using Karry.BuildingBlocks.Outbox;
 using Karry.BuildingBlocks.Persistence;
 using Karry.BuildingBlocks.Tenancy;
-using Karry.Modules.Trust.Application;
 using Karry.Modules.Trust.Domain;
 using Karry.Modules.Trust.Infrastructure;
-using Karry.SharedKernel.Domain;
-using Karry.SharedKernel.Identity;
 using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -14,67 +11,13 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using static Karry.Modules.Trust.Tests.TrustSql;
 
 namespace Karry.Modules.Trust.Tests;
 
-// A tenant-owned test aggregate whose unit of work writes the ledger through the real PostgresLedgerWriter.
-
-public readonly record struct BlastId(Guid Value) : IEntityId<BlastId>
-{
-    public static BlastId From(Guid value) => new(value);
-}
-
-[EventType("ledgerprobe.blast_recorded.v1")]
-[AuditSubject("blast", nameof(BlastId))]
-public sealed record BlastRecorded(Guid BlastId, decimal Tonnes, Guid? SiteId = null, string? Actor = null) : DomainEvent;
-
-public sealed class Blast : AggregateRoot<BlastId>, ITenantOwned
-{
-    private Blast(BlastId id, TenantId tenantId)
-        : base(id) => TenantId = tenantId;
-
-    public TenantId TenantId { get; private set; }
-
-    public decimal Tonnes { get; private set; }
-
-    public static Blast Record(TimeProvider clock, TenantId tenant, decimal tonnes, Guid? site = null)
-    {
-        var blast = new Blast(EntityId.New<BlastId>(clock), tenant) { Tonnes = tonnes };
-        blast.Raise(new BlastRecorded(blast.Id.Value, tonnes, site) { OccurredAt = clock.GetUtcNow() });
-        return blast;
-    }
-}
-
-public sealed class LedgerProbeDbContext(DbContextOptions<LedgerProbeDbContext> options) : ModuleDbContext(options)
-{
-    public override string Schema => "ledgerprobe";
-
-    public DbSet<Blast> Blasts => Set<Blast>();
-
-    protected override void OnModuleModelCreating(ModelBuilder modelBuilder) =>
-        modelBuilder.Entity<Blast>(blast =>
-        {
-            blast.ToTable("blasts");
-            blast.HasKey(b => b.Id);
-            blast.Property(b => b.Id).HasConversion(id => id.Value, value => BlastId.From(value));
-            blast.Property(b => b.Tonnes).HasPrecision(19, 4);
-            blast.Ignore(b => b.DomainEvents);
-            blast.Ignore(b => b.AggregateKey);
-        });
-}
-
-public sealed class LedgerDatabase : IAsyncLifetime
-{
-    public PostgresServer Server { get; private set; } = null!;
-
-    public async ValueTask InitializeAsync() => Server = await PostgresServer.StartAsync();
-
-    public async ValueTask DisposeAsync() => await Server.DisposeAsync();
-}
-
 /// <summary>The ledger on real PostgreSQL with the real roles and the real migration (US-P1-AUD-01).</summary>
 [Trait("Story", "US-P1-AUD-01")]
-public sealed class LedgerIntegrationTests(LedgerDatabase postgres) : IClassFixture<LedgerDatabase>, IAsyncLifetime
+public sealed partial class LedgerIntegrationTests(LedgerDatabase postgres) : IClassFixture<LedgerDatabase>, IAsyncLifetime
 {
     private static readonly TenantId TenantA = new(Guid.Parse("01970000-0000-7000-8000-00000000000a"));
     private static readonly TenantId TenantB = new(Guid.Parse("01970000-0000-7000-8000-00000000000b"));
@@ -137,7 +80,7 @@ public sealed class LedgerIntegrationTests(LedgerDatabase postgres) : IClassFixt
         var payload = LedgerHash.CanonicalPayload("""{"concurrent":true}""");
         var payloadHash = LedgerHash.OfPayload(payload);
         var at = LedgerHash.ToStoragePrecision(clock.GetUtcNow());
-        var hash = LedgerHash.OfEntry(head.EntryHash, TenantA, 2, "ledgerprobe.blast_recorded.v1", payloadHash, at);
+        var hash = LedgerHash.OfEntry(new(head.EntryHash, TenantA, 2), new("ledgerprobe.blast_recorded.v1", payloadHash, at));
         await using (var append = new NpgsqlCommand(
             $"""
             SELECT 1 FROM audit.ledger_heads WHERE tenant_id = '{TenantA}' FOR UPDATE;
@@ -334,220 +277,6 @@ public sealed class LedgerIntegrationTests(LedgerDatabase postgres) : IClassFixt
         LedgerVerifier.Verify([entry]).IsValid.Should().BeTrue();
     }
 
-    [Fact]
-    [Trait("Story", "US-P1-AUD-03")]
-    public async Task The_cli_reports_an_intact_chain_with_exit_code_0()
-    {
-        await SaveBlastAsync(TenantA, 1);
-        await SaveBlastAsync(TenantA, 2);
-        await SaveBlastAsync(TenantA, 3);
-
-        var (exit, output) = await CliAsync("verify", "--tenant", TenantA.ToString(), "--connection", database.App);
-
-        exit.Should().Be(0);
-        output.Should().StartWith($"OK tenant {TenantA}: 3 entries, head ");
-    }
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-03")]
-    [Trait("TestCase", "TC-P1-AUD-003")]
-    public async Task A_row_altered_by_a_superuser_is_reported_at_its_exact_sequence()
-    {
-        await SaveBlastAsync(TenantA, 1);
-        await SaveBlastAsync(TenantA, 2);
-        await SaveBlastAsync(TenantA, 3);
-
-        // Only a superuser can get past the triggers (by disabling them for the session): the chain still exposes it.
-        await ExecuteAsync(database.Admin,
-            """
-            SET session_replication_role = replica;
-            UPDATE audit.ledger_entries SET payload = replace(payload, '"tonnes":2', '"tonnes":20') WHERE seq = 2;
-            """);
-
-        var (exit, output) = await CliAsync("verify", "--tenant", TenantA.ToString(), "--connection", database.App);
-
-        exit.Should().Be(1);
-        output.Should().Contain("first broken sequence 2").And.Contain("payload does not match its hash").And.Contain("1 entries verified before it");
-    }
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-03")]
-    [Trait("TestCase", "TC-P1-AUD-003")]
-    public async Task A_deleted_row_is_reported_as_a_missing_sequence()
-    {
-        await SaveBlastAsync(TenantA, 1);
-        await SaveBlastAsync(TenantA, 2);
-        await SaveBlastAsync(TenantA, 3);
-        await ExecuteAsync(database.Admin, "SET session_replication_role = replica; DELETE FROM audit.ledger_entries WHERE seq = 2;");
-
-        var (exit, output) = await CliAsync("verify", "--tenant", TenantA.ToString(), "--connection", database.App);
-
-        exit.Should().Be(1);
-        output.Should().Contain("first broken sequence 2").And.Contain("sequence 2 is missing");
-    }
-
-    [Theory]
-    [Trait("Story", "US-P1-AUD-03")]
-    [InlineData]
-    [InlineData("verify")]
-    [InlineData("verify", "--tenant", "not-a-uuid")]
-    [InlineData("verify", "--tenant", "00000000-0000-0000-0000-000000000000")]
-    [InlineData("check", "--tenant", "01970000-0000-7000-8000-00000000000a")]
-    [InlineData("verify", "--tenant")]
-    public async Task Invalid_arguments_exit_with_code_2(params string[] args) =>
-        (await CliAsync(args)).Exit.Should().Be(2);
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-03")]
-    public async Task Without_a_connection_nor_its_environment_variable_the_auditor_is_told_how_to_give_one()
-    {
-        Environment.GetEnvironmentVariable(Karry.Tools.LedgerVerifier.LedgerVerifierCli.ConnectionVariable).Should().BeNull("the test runs without it");
-
-        var (exit, output) = await CliAsync("verify", "--tenant", TenantA.ToString());
-
-        exit.Should().Be(2);
-        output.Should().Contain("--connection").And.Contain(Karry.Tools.LedgerVerifier.LedgerVerifierCli.ConnectionVariable);
-    }
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-03")]
-    public async Task The_shipped_executable_prints_its_usage_and_exits_2_on_a_wrong_command()
-    {
-        var entry = typeof(Karry.Tools.LedgerVerifier.LedgerVerifierCli).Assembly.EntryPoint!;
-        string[] args = ["check"];
-
-        var exit = await Task.Run(() => entry.Invoke(null, [args]) switch
-        {
-            int code => code,
-            Task<int> task => task.GetAwaiter().GetResult(),
-            var other => throw new InvalidOperationException($"Unexpected entry point result {other}."),
-        });
-
-        exit.Should().Be(2, "karry-ledger runs the same CLI as the tests");
-    }
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-04")]
-    public async Task Every_entry_is_indexed_by_its_subject_in_the_same_transaction()
-    {
-        await SaveBlastAsync(TenantA, 1);
-        await SaveBlastAsync(TenantA, 2, Quarry);
-
-        var subjects = await SubjectsAsync(TenantA);
-        subjects.Select(s => s.Seq).Should().Equal(1L, 2L);
-        subjects.Should().OnlyContain(s => s.EntityType == "blast" && s.Actor == null);
-        subjects.Select(s => s.SiteId).Should().Equal(null, Quarry);
-        var payloads = (await EntriesAsync(TenantA)).Select(e => e.Payload).ToList();
-        subjects.Select(s => s.EntityId).Should().Equal(payloads.Select(p => System.Text.Json.JsonDocument.Parse(p).RootElement.GetProperty("blastId").GetString()));
-    }
-
-    [Theory]
-    [Trait("Story", "US-P1-AUD-04")]
-    [InlineData("UPDATE audit.ledger_subjects SET entity_id = 'forged'")]
-    [InlineData("DELETE FROM audit.ledger_subjects")]
-    [InlineData("TRUNCATE audit.ledger_subjects")]
-    public async Task Nobody_can_change_or_delete_the_subject_index(string sql)
-    {
-        await SaveBlastAsync(TenantA, 1);
-
-        foreach (var role in new[] { database.App, database.Owner })
-        {
-            var act = () => ExecuteAsync(role, $"SET app.tenant_id = '{TenantA}'; {sql}");
-            (await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);
-        }
-
-        (await ScalarAsync<long>(database.Admin, "SELECT count(*) FROM audit.ledger_subjects")).Should().Be(1);
-    }
-
-    [Theory]
-    [Trait("Story", "US-P1-AUD-03")]
-    [InlineData("UPDATE audit.verifications SET valid = true")]
-    [InlineData("DELETE FROM audit.verifications")]
-    [InlineData("TRUNCATE audit.verifications")]
-    public async Task Nobody_can_change_or_delete_a_recorded_integrity_check(string sql)
-    {
-        await using (var scope = Scope(TenantA))
-        {
-            await scope.ServiceProvider.GetRequiredService<IVerificationRecords>().RecordAsync(
-                new RecordedVerification(new LedgerVerificationReport(false, 7, 3, "entry 3 was altered", null, null, clock.GetUtcNow()), "user-1"),
-                TestContext.Current.CancellationToken);
-        }
-
-        foreach (var role in new[] { database.App, database.Owner })
-        {
-            var act = () => ExecuteAsync(role, $"SET app.tenant_id = '{TenantA}'; {sql}");
-            (await act.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.InsufficientPrivilege);
-        }
-
-        (await ScalarAsync<bool>(database.Admin, "SELECT valid FROM audit.verifications")).Should().BeFalse();
-    }
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-04")]
-    public async Task The_subject_index_is_isolated_per_tenant()
-    {
-        await SaveBlastAsync(TenantA, 1);
-        await SaveBlastAsync(TenantB, 1);
-
-        (await SubjectsAsync(TenantA)).Should().ContainSingle().Which.TenantId.Should().Be(TenantA);
-    }
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-04")]
-    public async Task The_backfill_indexes_entries_written_before_the_index_existed_and_runs_twice_safely()
-    {
-        await AppendWithoutSubjectAsync(TenantA, 3);
-        await AppendWithoutSubjectAsync(TenantB, 2);
-        await SaveBlastAsync(TenantA, 9); // already indexed
-        await AppendUnknownEventAsync(TenantA); // a newer version's event: left without a subject
-
-        var backfill = services.GetRequiredService<ILedgerSubjectBackfill>();
-        (await backfill.RunAsync([TenantA, TenantB], TestContext.Current.CancellationToken)).Should().Be(5);
-        (await backfill.RunAsync([TenantA, TenantB], TestContext.Current.CancellationToken)).Should().Be(0);
-
-        (await SubjectsAsync(TenantA)).Select(s => s.Seq).Should().Equal(1L, 2L, 3L, 4L);
-        (await SubjectsAsync(TenantB)).Select(s => s.Seq).Should().Equal(1L, 2L);
-        (await SubjectsAsync(TenantA)).Should().OnlyContain(s => s.EntityType == "blast" && s.EntityId != null);
-        (await SubjectsAsync(TenantB)).Should().OnlyContain(s => s.SiteId == Quarry);
-        LedgerVerifier.Verify(await EntriesAsync(TenantA)).IsValid.Should().BeTrue();
-    }
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-04")]
-    public async Task An_entry_without_a_site_takes_its_entitys_latest_site()
-    {
-        var blast = Guid.CreateVersion7();
-        var other = Guid.CreateVersion7();
-        await AppendAsync(TenantA, [Record(TenantA, blast, Quarry, subject: true), Record(TenantA, blast, null, subject: true)]); // same transaction
-        await AppendAsync(TenantA, [Record(TenantA, blast, null, subject: true), Record(TenantA, other, null, subject: true)]);
-        await AppendAsync(TenantA, [Record(TenantA, blast, Plant, subject: true), Record(TenantA, blast, null, subject: true)]); // moved
-        await AppendAsync(TenantB, [Record(TenantB, blast, null, subject: true)]); // another tenant's entity of the same ID
-
-        (await SubjectsAsync(TenantA)).Select(s => s.SiteId).Should().Equal(Quarry, Quarry, Quarry, null, Plant, Plant);
-        (await SubjectsAsync(TenantB)).Select(s => s.SiteId).Should().Equal([null]);
-    }
-
-    [Fact]
-    [Trait("Story", "US-P1-AUD-04")]
-    public async Task The_backfill_gives_entries_their_entitys_latest_site_too()
-    {
-        var indexed = Guid.CreateVersion7();
-        var fresh = Guid.CreateVersion7();
-        await AppendAsync(TenantA, [Record(TenantA, indexed, Quarry, subject: true), Record(TenantA, indexed, Plant, subject: true)]); // indexed before
-        await AppendAsync(TenantA, [Record(TenantA, indexed, null, subject: false), Record(TenantA, fresh, Quarry, subject: false), Record(TenantA, fresh, null, subject: false)]);
-
-        await services.GetRequiredService<ILedgerSubjectBackfill>().RunAsync([TenantA], TestContext.Current.CancellationToken);
-
-        (await SubjectsAsync(TenantA)).Select(s => s.SiteId).Should().Equal(Quarry, Plant, Plant, Quarry, Quarry);
-    }
-
-    private static async Task<(int Exit, string Output)> CliAsync(params string[] args)
-    {
-        await using var output = new StringWriter();
-        var exit = await Karry.Tools.LedgerVerifier.LedgerVerifierCli.RunAsync(args, output, TestContext.Current.CancellationToken);
-        return (exit, output.ToString());
-    }
-
     private ServiceProvider Build(string connectionString)
     {
         var collection = new ServiceCollection();
@@ -584,62 +313,5 @@ public sealed class LedgerIntegrationTests(LedgerDatabase postgres) : IClassFixt
         var trust = scope.ServiceProvider.GetRequiredService<TrustDbContext>();
         var rows = await trust.LedgerEntries.OrderBy(e => e.Seq).ToListAsync(TestContext.Current.CancellationToken);
         return [.. rows.Select(r => new LedgerEntry(r.TenantId, r.Seq, r.EventId, r.EventType, r.OccurredAt, r.Payload, r.PayloadHash, r.PrevHash, r.EntryHash))];
-    }
-
-    private async Task<List<LedgerSubjectRow>> SubjectsAsync(TenantId tenant)
-    {
-        await using var scope = Scope(tenant);
-        var trust = scope.ServiceProvider.GetRequiredService<TrustDbContext>();
-        return await trust.LedgerSubjects.AsNoTracking().OrderBy(s => s.Seq).ToListAsync(TestContext.Current.CancellationToken);
-    }
-
-    /// <summary>Entries as an older version wrote them: through the real writer, with no subject.</summary>
-    private Task AppendWithoutSubjectAsync(TenantId tenant, int count) =>
-        AppendAsync(tenant, [.. Enumerable.Range(1, count).Select(i =>
-        {
-            var blast = new BlastRecorded(Guid.CreateVersion7(), i, Quarry) { OccurredAt = clock.GetUtcNow() };
-            return new LedgerRecord(tenant, blast.EventId, EventTypeAttribute.NameOf(typeof(BlastRecorded)), EventSerializer.Serialize(blast), blast.OccurredAt);
-        })]);
-
-    /// <summary>A blast entry as the unit of work records it (with its subject) or as an older version did (without).</summary>
-    private LedgerRecord Record(TenantId tenant, Guid blast, Guid? site, bool subject)
-    {
-        var recorded = new BlastRecorded(blast, 1, site) { OccurredAt = clock.GetUtcNow() };
-        return new LedgerRecord(tenant, recorded.EventId, EventTypeAttribute.NameOf(typeof(BlastRecorded)), EventSerializer.Serialize(recorded),
-            recorded.OccurredAt, subject ? AuditSubject.Of(recorded) : null);
-    }
-
-    private Task AppendUnknownEventAsync(TenantId tenant) =>
-        AppendAsync(tenant, [new LedgerRecord(tenant, Guid.CreateVersion7(), "future.thing_happened.v1", "{}", clock.GetUtcNow())]);
-
-    private async Task AppendAsync(TenantId tenant, IReadOnlyList<LedgerRecord> records)
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var connection = new NpgsqlConnection(database.App);
-        await connection.OpenAsync(ct);
-        await using var transaction = await connection.BeginTransactionAsync(ct);
-        await using (var setTenant = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenant}', true)", connection, transaction))
-        {
-            await setTenant.ExecuteNonQueryAsync(ct);
-        }
-
-        await services.GetRequiredService<ILedgerWriter>().AppendAsync(connection, transaction, tenant, records, ct);
-        await transaction.CommitAsync(ct);
-    }
-
-    private static async Task<T> ScalarAsync<T>(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand(sql, connection);
-        return (T)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
-    }
-
-    private static async Task ExecuteAsync(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 }

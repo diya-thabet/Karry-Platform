@@ -118,7 +118,7 @@ public sealed class VerifyEndpointTests(LedgerDatabase postgres) : IClassFixture
         {
             var payload = $$"""{"n":{{seq}}}""";
             var payloadHash = Domain.LedgerHash.OfPayload(payload);
-            var hash = Domain.LedgerHash.OfEntry(previous, new(tenant), seq, "test.happened.v1", payloadHash, at);
+            var hash = Domain.LedgerHash.OfEntry(new(previous, new(tenant), seq), new("test.happened.v1", payloadHash, at));
             await using var connection = new NpgsqlConnection(admin);
             await connection.OpenAsync(TestContext.Current.CancellationToken);
             await using var insert = new NpgsqlCommand(

@@ -114,10 +114,11 @@ limits or exclusions. A file that would get worse at 10 is listed below with the
 | 21, packages | `DataTable` is made of rows (selection and swipe each in one place), `QuantityInput` of its unit, state and factors; the catalog check reads one key at a time; the tablet's searches have their own file (`search.ts`); canonical JSON writes each kind of value in its own function (vectors unchanged) |
 | 22, portal | Each state of a page (loading, empty, blocked, refused) is its own small component; hauliers have their own page file; quantity arithmetic (`materials/decimals.ts`) and the public ticket check (`verify/answer.ts`) are out of the screens |
 | 23, tablet app and browser tests | The running shift (`activeShift.ts`), the site's clock (`zoneClock.ts`) and ISO dates (`isoTime.ts`) have their own files; the camera screen is made of the stream, the live picture and the preview; signing a start and an end shares its steps, the signed record unchanged; the browser tests read the demo stack's addresses from one file (`demoStack.ts`) |
+| 24, Trust and canonical JSON | Strings and numbers of the canonical form have their own files, every escape and number form pinned by a test first; an entry's hash takes its place in the chain and its content (golden hashes unchanged); the ledger writer has one step per method (lock the head, write the entry, index its subject); the ledger, export and envelope tests are split by subject and share `TrustSql` and `EnrolledTablets` |
+| 25, Sync | A pull reads its cursor, then its sources; an upload measures the tablet's clock and writes its receipt in their own methods; what became of a tablet's commands is read by one method per state |
 
-Left from batch 1: `JsonCanonicalizer` and the ledger writer (with the signatures), the shared `Error` type (a code and a
-message are text by nature), and test files whose only finding is the share of plain values. `RequestLimitTests` has a race
-of its own (the server closes an oversized upload while the client still sends): about one run in six on Windows.
+One exception: the shared `Error` type (`SharedKernel/Results/Error.cs`, 9.38). Its factories take a code and a message,
+which are text by nature; moving members out or wrapping them in types does not make the code clearer.
 
 ## 5. Backlog (analysis of 28 Nov, job 8644925)
 

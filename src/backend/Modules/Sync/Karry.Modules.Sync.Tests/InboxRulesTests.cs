@@ -10,8 +10,8 @@ public sealed class InboxRulesTests
     private static readonly UploadCandidate[] NothingWaiting = [];
 
     /// <summary>Every command that reaches its handler is accepted; <paramref name="handled"/> collects them in order.</summary>
-    private static Task<UploadPlan> DecideAsync(long last, IReadOnlySet<CommandId> stored, UploadCandidate[] commands, UploadCandidate[]? waiting = null, List<UploadCandidate>? handled = null) =>
-        InboxRules.DecideAsync(new DeviceInbox(last, stored, waiting ?? NothingWaiting), commands, c =>
+    private static Task<UploadPlan> DecideAsync(DeviceInbox inbox, UploadCandidate[] commands, List<UploadCandidate>? handled = null) =>
+        InboxRules.DecideAsync(inbox, commands, c =>
         {
             handled?.Add(c);
             return Task.FromResult(UploadDecision.Accepted(c.Id));
@@ -52,7 +52,7 @@ public sealed class InboxRulesTests
     {
         var (first, second) = (Id(), Id());
 
-        var plan = await DecideAsync(4, NothingStored, [new(first, 5, true), new(second, 6, true)]);
+        var plan = await DecideAsync(new(4, NothingStored, NothingWaiting), [new(first, 5, true), new(second, 6, true)]);
 
         plan.Decisions.Should().Equal(new UploadDecision(first, UploadOutcome.Accepted, null), new UploadDecision(second, UploadOutcome.Accepted, null));
         plan.LastSequence.Should().Be(6);
@@ -64,7 +64,7 @@ public sealed class InboxRulesTests
     {
         var (stored, fresh) = (Id(), Id());
 
-        var plan = await DecideAsync(1, new HashSet<CommandId> { stored }, [new(stored, 1, true), new(fresh, 2, true), new(fresh, 2, true)]);
+        var plan = await DecideAsync(new(1, new HashSet<CommandId> { stored }, NothingWaiting), [new(stored, 1, true), new(fresh, 2, true), new(fresh, 2, true)]);
 
         plan.Decisions.Select(d => d.Outcome).Should().Equal(UploadOutcome.Duplicate, UploadOutcome.Accepted, UploadOutcome.Duplicate);
         plan.LastSequence.Should().Be(2);
@@ -75,7 +75,7 @@ public sealed class InboxRulesTests
     {
         var (forged, next) = (Id(), Id());
 
-        var plan = await DecideAsync(0, NothingStored, [new(forged, 1, false), new(next, 2, true)]);
+        var plan = await DecideAsync(new(0, NothingStored, NothingWaiting), [new(forged, 1, false), new(next, 2, true)]);
 
         plan.Decisions.Should().Equal(
             UploadDecision.Rejected(forged, InboxRules.SignatureInvalid, retryable: false),
@@ -90,7 +90,7 @@ public sealed class InboxRulesTests
         var (used, ahead, next) = (Id(), Id(), Id());
         var handled = new List<UploadCandidate>();
 
-        var plan = await DecideAsync(3, NothingStored, [new(used, 3, true), new(ahead, 5, true), new(next, 4, true)], handled: handled);
+        var plan = await DecideAsync(new(3, NothingStored, NothingWaiting), [new(used, 3, true), new(ahead, 5, true), new(next, 4, true)], handled: handled);
 
         plan.Decisions.Select(d => (d.Outcome, d.Code)).Should().Equal(
             (UploadOutcome.Rejected, InboxRules.SequenceReused), (UploadOutcome.Accepted, null), (UploadOutcome.Accepted, null));
@@ -104,7 +104,7 @@ public sealed class InboxRulesTests
     {
         var id = Id();
 
-        var plan = await DecideAsync(0, NothingStored, [new(id, 1, false), new(id, 1, true)]);
+        var plan = await DecideAsync(new(0, NothingStored, NothingWaiting), [new(id, 1, false), new(id, 1, true)]);
 
         plan.Decisions.Select(d => d.Outcome).Should().Equal(UploadOutcome.Rejected, UploadOutcome.Accepted);
     }
@@ -116,7 +116,7 @@ public sealed class InboxRulesTests
         var (second, third, first) = (Id(), Id(), Id());
         var handled = new List<UploadCandidate>();
 
-        var plan = await DecideAsync(0, NothingStored, [new(first, 1, true)], waiting: [new(third, 3, true), new(second, 2, true)], handled: handled);
+        var plan = await DecideAsync(new(0, NothingStored, [new(third, 3, true), new(second, 2, true)]), [new(first, 1, true)], handled: handled);
 
         handled.Select(c => c.Id).Should().Equal(first, second, third);
         plan.Decisions.Should().Equal(UploadDecision.Accepted(first));
@@ -130,7 +130,7 @@ public sealed class InboxRulesTests
     {
         var (four, seven) = (Id(), Id());
 
-        var plan = await DecideAsync(1, NothingStored, [new(seven, 7, true), new(four, 4, true)], waiting: [new(four, 4, true)]);
+        var plan = await DecideAsync(new(1, NothingStored, [new(four, 4, true)]), [new(seven, 7, true), new(four, 4, true)]);
 
         plan.Decisions.Select(d => d.Outcome).Should().Equal(UploadOutcome.Waiting, UploadOutcome.Waiting);
         plan.MissingSequences.Should().Equal(2, 3, 5, 6);
@@ -142,7 +142,7 @@ public sealed class InboxRulesTests
     {
         var (second, first) = (Id(), Id());
 
-        var plan = await DecideAsync(0, NothingStored, [new(second, 2, true), new(first, 1, true)], waiting: [new(second, 2, true)]);
+        var plan = await DecideAsync(new(0, NothingStored, [new(second, 2, true)]), [new(second, 2, true), new(first, 1, true)]);
 
         plan.Decisions.Should().Equal(UploadDecision.Accepted(second), UploadDecision.Accepted(first));
         plan.Promoted.Should().Equal(UploadDecision.Accepted(second));
@@ -151,7 +151,7 @@ public sealed class InboxRulesTests
     [Fact]
     public async Task Another_command_with_the_number_of_a_waiting_one_is_a_reused_number()
     {
-        var plan = await DecideAsync(0, NothingStored, [new(Id(), 3, true)], waiting: [new(Id(), 3, true)]);
+        var plan = await DecideAsync(new(0, NothingStored, [new(Id(), 3, true)]), [new(Id(), 3, true)]);
 
         plan.Decisions.Single().Code.Should().Be(InboxRules.SequenceReused);
     }
@@ -162,7 +162,7 @@ public sealed class InboxRulesTests
     {
         UploadCandidate[] waiting = [.. Enumerable.Range(0, InboxRules.MaxWaiting).Select(n => new UploadCandidate(Id(), 10 + (2 * n), true))]; // every other number missing
 
-        var plan = await DecideAsync(0, NothingStored, [new(Id(), 5_000, true)], waiting: waiting);
+        var plan = await DecideAsync(new(0, NothingStored, waiting), [new(Id(), 5_000, true)]);
 
         plan.Decisions.Single().Should().BeEquivalentTo(new { Outcome = UploadOutcome.Rejected, Code = InboxRules.TooFarAhead, Retryable = true });
         plan.MissingSequences.Should().HaveCount(InboxRules.MaxMissingListed, "an answer lists at most 100 numbers");

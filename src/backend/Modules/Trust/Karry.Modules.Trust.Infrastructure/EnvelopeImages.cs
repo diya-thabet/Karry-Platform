@@ -23,14 +23,20 @@ internal sealed class EnvelopeImages(TrustDbContext db) : IEnvelopeImages
         var images = new Dictionary<Guid, string>();
         foreach (var row in rows)
         {
-            using var envelope = JsonDocument.Parse(row.Canonical);
-            if (envelope.RootElement.TryGetProperty("handwritten", out var handwritten)
-                && handwritten.TryGetProperty("imageHash", out var image) && image.GetString() is { Length: > 0 } hash)
+            if (ImageHash(row.Canonical) is { Length: > 0 } hash)
             {
                 images[row.EnvelopeId] = hash;
             }
         }
 
         return images;
+    }
+
+    private static string? ImageHash(string canonical)
+    {
+        using var envelope = JsonDocument.Parse(canonical);
+        return envelope.RootElement.TryGetProperty("handwritten", out var handwritten) && handwritten.TryGetProperty("imageHash", out var image)
+            ? image.GetString()
+            : null;
     }
 }

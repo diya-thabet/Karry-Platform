@@ -1,5 +1,4 @@
 using System.Buffers.Text;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Karry.BuildingBlocks.Devices;
@@ -13,6 +12,7 @@ using Karry.SharedKernel.Tenancy;
 using Karry.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using static Karry.Modules.Trust.Tests.TrustSql;
 
 namespace Karry.Modules.Trust.Tests;
 
@@ -28,7 +28,7 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
     private static readonly DateTimeOffset ReceivedAt = new(2026, 11, 9, 6, 3, 0, TimeSpan.Zero);
     private static readonly JsonElement Vectors = JsonDocument.Parse(File.ReadAllText(Path.Combine(PostgresServer.RepositoryRoot(), "tests", "vectors", "signature-envelope.json"))).RootElement;
 
-    private readonly Devices devices = new();
+    private readonly EnrolledTablets devices = new();
     private KarryDatabase database = null!;
     private ServiceProvider services = null!;
 
@@ -60,7 +60,7 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
     [Fact]
     public async Task A_valid_envelope_is_stored_as_signed_with_its_ledger_entry_and_a_second_copy_adds_nothing()
     {
-        var submission = Submission(TenantA, VectorDevice, Minimal.GetProperty("envelope"), Minimal.GetProperty("deviceSignature").GetString()!);
+        var submission = Submission(Minimal);
 
         var first = await RecordAsync(submission);
         var again = await RecordAsync(submission with { CommandId = Guid.CreateVersion7() });
@@ -82,8 +82,8 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
     public async Task The_handwritten_signature_image_of_an_envelope_is_its_signed_image_hash_and_none_without_one()
     {
         var full = Vectors.GetProperty("valid")[1];
-        await RecordAsync(Submission(TenantA, VectorDevice, Minimal.GetProperty("envelope"), Minimal.GetProperty("deviceSignature").GetString()!));
-        await RecordAsync(Submission(TenantA, VectorDevice, full.GetProperty("envelope"), full.GetProperty("deviceSignature").GetString()!));
+        await RecordAsync(Submission(Minimal));
+        await RecordAsync(Submission(full));
         var (minimalId, fullId) = (Guid.Parse(Minimal.GetProperty("envelope").GetProperty("envelopeId").GetString()!), Guid.Parse(full.GetProperty("envelope").GetProperty("envelopeId").GetString()!));
 
         await using var scope = services.CreateAsyncScope();
@@ -102,7 +102,7 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
     {
         using var changed = JsonDocument.Parse(Minimal.GetProperty("tamperedCanonical").GetString()!);
 
-        var outcome = await RecordAsync(Submission(TenantA, VectorDevice, changed.RootElement, Minimal.GetProperty("deviceSignature").GetString()!));
+        var outcome = await RecordAsync(Submission(VectorDevice, Signed(Minimal) with { Envelope = changed.RootElement }));
 
         outcome.Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.SignatureInvalid));
         (await ScalarAsync<long>(database.Admin, "SELECT (SELECT count(*) FROM audit.signature_envelopes) + (SELECT count(*) FROM audit.ledger_entries)")).Should().Be(0);
@@ -111,16 +111,15 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
     [Fact]
     public async Task An_envelope_naming_another_tablet_a_malformed_one_and_an_unknown_tablet_are_refused()
     {
-        var envelope = Minimal.GetProperty("envelope");
-        var signature = Minimal.GetProperty("deviceSignature").GetString()!;
+        var signed = Signed(Minimal);
         using var malformed = JsonDocument.Parse(Vectors.GetProperty("invalid")[0].GetProperty("envelope").GetRawText());
         var unknownDevice = Guid.CreateVersion7();
-        using var otherTablet = Signed(Guid.CreateVersion7(), unknownDevice, 1, out var unknownSignature);
+        var otherTablet = Signed(Guid.CreateVersion7(), unknownDevice, 1);
 
-        (await RecordAsync(Submission(TenantA, Guid.CreateVersion7(), envelope, signature))).Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.DeviceMismatch));
-        (await RecordAsync(Submission(TenantA, VectorDevice, malformed.RootElement, signature))).Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.Invalid));
+        (await RecordAsync(Submission(Guid.CreateVersion7(), signed))).Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.DeviceMismatch));
+        (await RecordAsync(Submission(VectorDevice, signed with { Envelope = malformed.RootElement }))).Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.Invalid));
         devices.Keys.Remove(unknownDevice);
-        (await RecordAsync(Submission(TenantA, unknownDevice, otherTablet.RootElement, unknownSignature))).Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.SignatureInvalid));
+        (await RecordAsync(Submission(unknownDevice, otherTablet))).Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.SignatureInvalid));
     }
 
     [Fact]
@@ -129,7 +128,7 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
     {
         devices.Revoked.Add(VectorDevice);
 
-        var outcome = await RecordAsync(Submission(TenantA, VectorDevice, Minimal.GetProperty("envelope"), Minimal.GetProperty("deviceSignature").GetString()!));
+        var outcome = await RecordAsync(Submission(Minimal));
 
         outcome.Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.DeviceRevoked));
         (await ScalarAsync<long>(database.Admin, "SELECT count(*) FROM audit.signature_envelopes")).Should().Be(0);
@@ -140,53 +139,47 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
     public async Task The_same_envelope_ID_with_other_content_is_refused()
     {
         var (id, device) = (Guid.CreateVersion7(), Guid.CreateVersion7());
-        using var first = Signed(id, device, 1, out var firstSignature);
-        using var second = Signed(id, device, 2, out var secondSignature);
+        var first = Signed(id, device, 1);
+        var second = Signed(id, device, 2);
 
-        (await RecordAsync(Submission(TenantA, device, first.RootElement, firstSignature))).Should().BeOfType<EnvelopeOutcome.Recorded>();
-        (await RecordAsync(Submission(TenantA, device, second.RootElement, secondSignature))).Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.Conflict));
+        (await RecordAsync(Submission(device, first))).Should().BeOfType<EnvelopeOutcome.Recorded>();
+        (await RecordAsync(Submission(device, second))).Should().Be(new EnvelopeOutcome.Refused(EnvelopeCodes.Conflict));
     }
 
     [Fact]
     [Trait("TestCase", "TC-P2-SIG-007")]
     public async Task The_application_role_can_neither_change_nor_delete_an_envelope_and_another_company_does_not_see_it()
     {
-        await RecordAsync(Submission(TenantA, VectorDevice, Minimal.GetProperty("envelope"), Minimal.GetProperty("deviceSignature").GetString()!));
+        await RecordAsync(Submission(Minimal));
 
         foreach (var sql in new[] { "UPDATE audit.signature_envelopes SET record_version = 2", "DELETE FROM audit.signature_envelopes", "TRUNCATE audit.signature_envelopes" })
         {
-            await FluentActions.Awaiting(() => AsTenantAsync(TenantA, sql)).Should().ThrowAsync<PostgresException>(sql);
+            await FluentActions.Awaiting(() => AsTenantAsync(sql)).Should().ThrowAsync<PostgresException>(sql);
         }
 
         // The owner sees the row only under its tenant (RLS is forced), and then the trigger refuses the change.
         await FluentActions.Awaiting(() => ExecuteAsync(database.Owner, $"SELECT set_config('app.tenant_id', '{TenantA}', false); UPDATE audit.signature_envelopes SET record_version = 2"))
             .Should().ThrowAsync<PostgresException>("the trigger refuses even the owner").Where(e => e.MessageText.Contains("append-only", StringComparison.Ordinal));
-        (await AsTenantScalarAsync(TenantB, "SELECT count(*) FROM audit.signature_envelopes")).Should().Be(0);
-        (await AsTenantScalarAsync(TenantA, "SELECT count(*) FROM audit.signature_envelopes")).Should().Be(1);
+        (await EnvelopesSeenByAsync(TenantB)).Should().Be(0);
+        (await EnvelopesSeenByAsync(TenantA)).Should().Be(1);
     }
 
-    private static EnvelopeSubmission Submission(Guid tenant, Guid device, JsonElement envelope, string signature) =>
-        new(tenant, device, Guid.CreateVersion7(), envelope, signature, ReceivedAt);
+    private static EnvelopeSubmission Submission(Guid device, SignedEnvelope signed) =>
+        new(TenantA, device, Guid.CreateVersion7(), signed.Envelope, signed.Signature, ReceivedAt);
 
-    /// <summary>An envelope signed here by <paramref name="device"/>'s key (made on first use; <see cref="devices"/> then knows it).</summary>
-    private JsonDocument Signed(Guid envelopeId, Guid device, int recordVersion, out string signature)
+    /// <summary>A vector as its tablet sent it.</summary>
+    private static EnvelopeSubmission Submission(JsonElement vector) => Submission(VectorDevice, Signed(vector));
+
+    private static SignedEnvelope Signed(JsonElement vector) => new(vector.GetProperty("envelope"), vector.GetProperty("deviceSignature").GetString()!);
+
+    /// <summary>The minimal vector's envelope with another ID, tablet and version, signed by <paramref name="device"/>'s own key.</summary>
+    private SignedEnvelope Signed(Guid envelopeId, Guid device, int recordVersion)
     {
         var node = JsonNode.Parse(Minimal.GetProperty("envelope").GetRawText())!;
         node["envelopeId"] = envelopeId.ToString();
         node["recordVersion"] = recordVersion;
         node["signer"]!["deviceId"] = device.ToString();
-        var document = JsonDocument.Parse(node.ToJsonString());
-        if (!devices.Private.TryGetValue(device, out var parameters))
-        {
-            using var fresh = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-            parameters = fresh.ExportParameters(true);
-            devices.Private[device] = parameters;
-            devices.Keys[device] = (parameters.Q.X!, parameters.Q.Y!);
-        }
-
-        using var key = ECDsa.Create(parameters);
-        signature = Base64Url.EncodeToString(key.SignData(SignatureEnvelopes.Canonical(document.RootElement), HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation));
-        return document;
+        return devices.Sign(device, JsonSerializer.SerializeToElement(node));
     }
 
     private async Task<EnvelopeOutcome> RecordAsync(EnvelopeSubmission submission)
@@ -200,59 +193,20 @@ public sealed class EnvelopeRecorderTests(LedgerDatabase postgres) : IClassFixtu
         return outcome;
     }
 
-    private async Task AsTenantAsync(Guid tenant, string sql)
+    private Task AsTenantAsync(string sql) => TrustSql.AsTenantAsync(database.App, TenantA, async transaction =>
     {
-        await using var connection = new NpgsqlConnection(database.App);
-        await connection.OpenAsync(Ct);
-        await using var transaction = await connection.BeginTransactionAsync(Ct);
-        await using var command = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenant}', true); {sql}", connection, transaction);
+        await using var command = new NpgsqlCommand(sql, transaction.Connection, transaction);
         await command.ExecuteNonQueryAsync(Ct);
-        await transaction.CommitAsync(Ct);
-    }
+    });
 
-    private async Task<long> AsTenantScalarAsync(Guid tenant, string sql)
+    private async Task<long> EnvelopesSeenByAsync(Guid tenant)
     {
-        await using var connection = new NpgsqlConnection(database.App);
-        await connection.OpenAsync(Ct);
-        await using var transaction = await connection.BeginTransactionAsync(Ct);
-        await using (var set = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenant}', true)", connection, transaction))
+        var seen = -1L;
+        await TrustSql.AsTenantAsync(database.App, tenant, async transaction =>
         {
-            await set.ExecuteNonQueryAsync(Ct);
-        }
-
-        await using var command = new NpgsqlCommand(sql, connection, transaction);
-        return (long)(await command.ExecuteScalarAsync(Ct))!;
-    }
-
-    private static async Task<T> ScalarAsync<T>(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        return (T)(await command.ExecuteScalarAsync(Ct))!;
-    }
-
-    private static async Task ExecuteAsync(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync(Ct);
-    }
-
-    /// <summary>The enrolled tablets' public keys (Identity's directory in the host).</summary>
-    private sealed class Devices : IDeviceDirectory
-    {
-        public Dictionary<Guid, (byte[] X, byte[] Y)> Keys { get; } = [];
-
-        public Dictionary<Guid, ECParameters> Private { get; } = [];
-
-        public HashSet<Guid> Revoked { get; } = [];
-
-        public Task<DeviceKey?> FindAsync(Guid deviceId, CancellationToken cancellationToken) =>
-            Task.FromResult(Keys.TryGetValue(deviceId, out var key) ? new DeviceKey(deviceId, Guid.Empty, new ECPoint { X = key.X, Y = key.Y }, Revoked.Contains(deviceId)) : null);
-
-        public Task<bool> RememberAssertionAsync(Guid deviceId, string assertionId, DateTimeOffset expiresAt, CancellationToken cancellationToken) =>
-            Task.FromResult(true);
+            await using var command = new NpgsqlCommand("SELECT count(*) FROM audit.signature_envelopes", transaction.Connection, transaction);
+            seen = (long)(await command.ExecuteScalarAsync(Ct))!;
+        });
+        return seen;
     }
 }

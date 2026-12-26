@@ -10,6 +10,9 @@ namespace Karry.BuildingBlocks.Ledger;
 /// </summary>
 public sealed record LedgerRecord(TenantId Tenant, Guid EventId, string EventType, string Payload, DateTimeOffset OccurredAt, AuditSubject? Subject = null);
 
+/// <summary>The caller's open transaction and the tenant of its unit of work (null for platform work, such as provisioning).</summary>
+public sealed record LedgerTransaction(DbConnection Connection, DbTransaction Transaction, TenantId? UnitOfWorkTenant);
+
 /// <summary>
 /// Appends ledger entries <b>inside the caller's transaction</b> (ADR-0008): <see cref="Persistence.ModuleDbContext"/>
 /// calls it after saving the business change and outbox rows, before committing, so all three commit or roll back
@@ -17,6 +20,5 @@ public sealed record LedgerRecord(TenantId Tenant, Guid EventId, string EventTyp
 /// </summary>
 public interface ILedgerWriter
 {
-    Task AppendAsync(DbConnection connection, DbTransaction transaction, TenantId? unitOfWorkTenant,
-        IReadOnlyList<LedgerRecord> records, CancellationToken cancellationToken);
+    Task AppendAsync(LedgerTransaction transaction, IReadOnlyList<LedgerRecord> records, CancellationToken cancellationToken);
 }

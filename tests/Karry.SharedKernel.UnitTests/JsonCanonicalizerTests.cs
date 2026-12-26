@@ -36,7 +36,7 @@ public sealed class JsonCanonicalizerTests
             var value = BitConverter.UInt64BitsToDouble(bits);
             var raw = value.ToString("R", CultureInfo.InvariantCulture);
 
-            JsonCanonicalizer.SerializeNumber(raw, strict: false).Should().Be(vector.GetProperty("expected").GetString(), $"bits {bits:x16}");
+            CanonicalNumber.Serialize(raw, strict: false).Should().Be(vector.GetProperty("expected").GetString(), $"bits {bits:x16}");
         }
     }
 
@@ -106,6 +106,35 @@ public sealed class JsonCanonicalizerTests
     [Fact]
     public void Exact_decimals_survive_unchanged_in_strict_mode() =>
         JsonCanonicalizer.CanonicalText("""{"b":12.5,"a":-0.002,"c":1000000}""").Should().Be("""{"a":-0.002,"b":12.5,"c":1000000}""");
+
+    /// <summary>RFC 8785 §3.2.2.2: seven characters have a two-character escape, the other controls are written in hexadecimal.</summary>
+    [Fact]
+    public void Every_control_character_quote_and_backslash_is_written_with_its_own_escape()
+    {
+        var escapes = Enumerable.Range(0, 0x20).ToDictionary(code => (char)code, code => $"\\u{code:x4}");
+        (escapes['\b'], escapes['\t'], escapes['\n'], escapes['\f'], escapes['\r']) = ("\\b", "\\t", "\\n", "\\f", "\\r");
+        (escapes['"'], escapes['\\']) = ("\\\"", "\\\\");
+
+        foreach (var (character, escaped) in escapes)
+        {
+            JsonCanonicalizer.CanonicalText(JsonSerializer.Serialize($"a{character}b")).Should().Be($"\"a{escaped}b\"", $"character {(int)character:x4}");
+        }
+
+        JsonCanonicalizer.CanonicalText(JsonSerializer.Serialize("/\u007f\u00e9\u20ac")).Should().Be("\"/\u007f\u00e9\u20ac\"", "everything else stays as it is");
+    }
+
+    [Theory]
+    [InlineData("0", "0")]
+    [InlineData("-0.0", "0")]
+    [InlineData("1e20", "100000000000000000000")]
+    [InlineData("1e21", "1e+21")]
+    [InlineData("-125E-1", "-12.5")]
+    [InlineData("0.000001", "0.000001")]
+    [InlineData("0.0000001", "1e-7")]
+    [InlineData("0.00000015", "1.5e-7")]
+    [InlineData("1.5e300", "1.5e+300")]
+    public void A_number_is_written_in_each_form_of_ecmascript(string number, string expected) =>
+        JsonCanonicalizer.CanonicalText(number).Should().Be(expected);
 
     private static byte[] Hash(string json) => SHA256.HashData(JsonCanonicalizer.Canonicalize(json));
 

@@ -49,19 +49,27 @@ internal sealed class LedgerSubjectBackfill(IServiceScopeFactory scopes, EventSe
                 return added;
             }
 
-            foreach (var entry in entries)
-            {
-                if (await SubjectRowAsync(run, entry, cancellationToken).ConfigureAwait(false) is { } row)
-                {
-                    db.LedgerSubjects.Add(row);
-                    added++;
-                }
-            }
-
-            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            added += await IndexAsync(run, entries, cancellationToken).ConfigureAwait(false);
             db.ChangeTracker.Clear();
             after = entries[^1].Seq;
         }
+    }
+
+    /// <summary>Saves the subjects of one batch; how many it added.</summary>
+    private async Task<int> IndexAsync(TenantRun run, List<PendingEntry> entries, CancellationToken cancellationToken)
+    {
+        var added = 0;
+        foreach (var entry in entries)
+        {
+            if (await SubjectRowAsync(run, entry, cancellationToken).ConfigureAwait(false) is { } row)
+            {
+                run.Db.LedgerSubjects.Add(row);
+                added++;
+            }
+        }
+
+        await run.Db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return added;
     }
 
     private sealed record PendingEntry(long Seq, string EventType, string Payload);

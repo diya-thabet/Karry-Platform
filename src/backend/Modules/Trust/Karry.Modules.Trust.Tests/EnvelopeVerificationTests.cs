@@ -76,19 +76,11 @@ public sealed class EnvelopeVerificationTests(CountersignServices stack) : IClas
         await host.App.Services.GetRequiredService<CountersignEnvelopes>().RunAsync(Ct);
 
         // As the database superuser, with triggers off: what an insider with full access could do.
-        await ExecuteAsync(host.Database.Admin, $"SET session_replication_role = replica; {forge}");
+        await TrustSql.ExecuteAsync(host.Database.Admin, $"SET session_replication_role = replica; {forge}");
         var result = await host.VerifyAsync(id);
 
         result.Status.Should().Be("invalid", what);
         result.Checks[broken].Should().Be("fail", what);
-    }
-
-    private static async Task ExecuteAsync(string connectionString, string sql)
-    {
-        await using var connection = new NpgsqlConnection(connectionString);
-        await connection.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync(Ct);
     }
 
     private sealed record Verification(string Status, Dictionary<string, string> Checks);

@@ -37,6 +37,20 @@ public sealed class LedgerVerifierTests
         { "not-json", 6, "payload is not canonical JSON" },
     };
 
+    /// <summary>What each tampering does to the entry; "missing" takes it out of the chain.</summary>
+    private static readonly Dictionary<string, Func<LedgerEntry, LedgerEntry?>> Tampered = new()
+    {
+        ["payload"] = entry => entry with { Payload = entry.Payload.Replace("\"n\":3", "\"n\":30", StringComparison.Ordinal) },
+        ["payload-hash"] = entry => entry with { Payload = """{"n":33}""", PayloadHash = LedgerHash.OfPayload("""{"n":33}""") },
+        ["previous-hash"] = entry => entry with { PreviousHash = LedgerHash.Genesis },
+        ["entry-hash"] = entry => entry with { EntryHash = new string('f', 64) },
+        ["occurred-at"] = entry => entry with { OccurredAt = entry.OccurredAt.AddMinutes(-5) },
+        ["event-type"] = entry => entry with { EventType = "test.forged.v1" },
+        ["missing"] = _ => null,
+        ["non-canonical"] = entry => entry with { Payload = """{ "n": 2 }""" },
+        ["not-json"] = entry => entry with { Payload = "n=6" },
+    };
+
     [Theory]
     [MemberData(nameof(Tamperings))]
     [Trait("TestCase", "TC-P1-AUD-003")]
@@ -44,20 +58,11 @@ public sealed class LedgerVerifierTests
     {
         var chain = Chain(6);
         var index = sequence - 1;
-        var entry = chain[index];
-        chain[index] = tampering switch
+        if (Tampered[tampering](chain[index]) is { } changed)
         {
-            "payload" => entry with { Payload = entry.Payload.Replace("\"n\":3", "\"n\":30", StringComparison.Ordinal) },
-            "payload-hash" => entry with { Payload = """{"n":33}""", PayloadHash = LedgerHash.OfPayload("""{"n":33}""") },
-            "previous-hash" => entry with { PreviousHash = LedgerHash.Genesis },
-            "entry-hash" => entry with { EntryHash = new string('f', 64) },
-            "occurred-at" => entry with { OccurredAt = entry.OccurredAt.AddMinutes(-5) },
-            "event-type" => entry with { EventType = "test.forged.v1" },
-            "non-canonical" => entry with { Payload = """{ "n": 2 }""" },
-            "not-json" => entry with { Payload = "n=6" },
-            _ => entry,
-        };
-        if (tampering == "missing")
+            chain[index] = changed;
+        }
+        else
         {
             chain.RemoveAt(index);
         }
@@ -129,7 +134,7 @@ public sealed class LedgerVerifierTests
         {
             var payload = $$"""{"n":{{seq}}}""";
             var payloadHash = LedgerHash.OfPayload(payload);
-            var hash = LedgerHash.OfEntry(previous, Tenant, seq, "test.happened.v1", payloadHash, at);
+            var hash = LedgerHash.OfEntry(new(previous, Tenant, seq), new("test.happened.v1", payloadHash, at));
             entries.Add(new LedgerEntry(Tenant, seq, Guid.CreateVersion7(), "test.happened.v1", LedgerHash.ToStoragePrecision(at), payload, payloadHash, previous, hash));
             previous = hash;
             at = at.AddSeconds(1);

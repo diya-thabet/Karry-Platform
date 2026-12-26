@@ -105,7 +105,7 @@ public sealed class S3AnchorStoreTests(SeaweedFs seaweed) : IClassFixture<Seawee
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var signer = new SoftwareAnchorSigner(key);
-        var anchor = new LedgerAnchor(Tenant, sequence, new string('e', 64), clock.GetUtcNow(), signer.KeyId);
+        var anchor = new LedgerAnchor(Tenant, new ChainHead(sequence, new string('e', 64)), clock.GetUtcNow(), signer.KeyId);
         return (anchor, anchor.ToDocument(signer.Sign(anchor.SignedBytes())));
     }
 

@@ -95,18 +95,12 @@ public sealed class AuditLogQueries(IAuditLog log, ICallerAccess caller)
             return LimitInvalid;
         }
 
-        long? before = null;
-        if (search.Cursor is { } cursor)
+        if (!TryReadCursor(search.Cursor, out var before))
         {
-            if (!long.TryParse(cursor, NumberStyles.None, CultureInfo.InvariantCulture, out var sequence) || sequence < 1)
-            {
-                return CursorInvalid;
-            }
-
-            before = sequence;
+            return CursorInvalid;
         }
 
-        if (search.From is { } from && search.To is { } to && from > to)
+        if (search.From > search.To)
         {
             return RangeInvalid;
         }
@@ -120,6 +114,24 @@ public sealed class AuditLogQueries(IAuditLog log, ICallerAccess caller)
         return new AuditQuery(
             Blank(search.Actor), Blank(search.EntityType), Blank(search.EntityId), search.SiteId, Blank(search.EventType),
             search.From, search.To, scope.TenantWide ? null : scope.Sites, before, take + 1);
+    }
+
+    /// <summary>The sequence a page ends at, null for the first page; false when it is not a cursor the server gave.</summary>
+    private static bool TryReadCursor(string? cursor, out long? before)
+    {
+        before = null;
+        if (cursor is null)
+        {
+            return true;
+        }
+
+        if (!long.TryParse(cursor, NumberStyles.None, CultureInfo.InvariantCulture, out var sequence) || sequence < 1)
+        {
+            return false;
+        }
+
+        before = sequence;
+        return true;
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
@@ -140,7 +152,7 @@ public static class AuditChanges
     /// <summary>The changes of an event with <c>before</c> and <c>after</c> properties; none for other events.</summary>
     public static IReadOnlyList<AuditChange> Of(JsonObject? domainEvent)
     {
-        if (domainEvent is null || !domainEvent.ContainsKey("before") || !domainEvent.ContainsKey("after"))
+        if (domainEvent is null || !HasBothSides(domainEvent))
         {
             return [];
         }
@@ -149,6 +161,8 @@ public static class AuditChanges
         Compare(string.Empty, domainEvent["before"], domainEvent["after"], changes);
         return changes;
     }
+
+    private static bool HasBothSides(JsonObject domainEvent) => domainEvent.ContainsKey("before") && domainEvent.ContainsKey("after");
 
     private static void Compare(string path, JsonNode? before, JsonNode? after, List<AuditChange> changes)
     {

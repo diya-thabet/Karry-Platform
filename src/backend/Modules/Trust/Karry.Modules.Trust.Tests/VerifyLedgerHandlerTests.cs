@@ -116,7 +116,7 @@ public sealed class VerifyLedgerHandlerTests : IDisposable
     [Fact]
     public async Task An_anchor_of_another_tenant_in_this_tenants_prefix_is_reported()
     {
-        var foreign = new LedgerAnchor(new TenantId(Guid.CreateVersion7()), 1, chain[0].EntryHash, clock.GetUtcNow(), signer.KeyId);
+        var foreign = new LedgerAnchor(new TenantId(Guid.CreateVersion7()), new ChainHead(1, chain[0].EntryHash), clock.GetUtcNow(), signer.KeyId);
         anchors.Add(new StoredAnchor(foreign.ToDocument(signer.Sign(foreign.SignedBytes())), 1));
 
         (await Handler().HandleAsync(TestContext.Current.CancellationToken)).Problem.Should().Contain("not a valid anchor of this tenant");
@@ -184,7 +184,7 @@ public sealed class VerifyLedgerHandlerTests : IDisposable
 
     private void Anchor(int sequence)
     {
-        var anchor = new LedgerAnchor(Tenant, sequence, chain[sequence - 1].EntryHash, clock.GetUtcNow(), signer.KeyId);
+        var anchor = new LedgerAnchor(Tenant, new ChainHead(sequence, chain[sequence - 1].EntryHash), clock.GetUtcNow(), signer.KeyId);
         anchors.Add(new StoredAnchor(anchor.ToDocument(signer.Sign(anchor.SignedBytes())), 1));
     }
 
@@ -202,7 +202,7 @@ public sealed class VerifyLedgerHandlerTests : IDisposable
             var entry = chain[i];
             var payload = i == sequence - 1 ? """{"n":999}""" : entry.Payload;
             var payloadHash = LedgerHash.OfPayload(payload);
-            var hash = LedgerHash.OfEntry(previous, Tenant, entry.Sequence, entry.EventType, payloadHash, entry.OccurredAt);
+            var hash = LedgerHash.OfEntry(new(previous, Tenant, entry.Sequence), new(entry.EventType, payloadHash, entry.OccurredAt));
             chain[i] = entry with { Payload = payload, PayloadHash = payloadHash, PreviousHash = previous, EntryHash = hash };
             previous = hash;
         }

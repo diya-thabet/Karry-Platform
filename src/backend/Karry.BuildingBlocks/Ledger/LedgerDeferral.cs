@@ -92,7 +92,8 @@ public static class LedgerDeferral
                 end++;
             }
 
-            await writer.AppendAsync(connection, transaction, tenant, [.. records.Skip(start).Take(end - start).Select(r => r.Record)], cancellationToken)
+            await writer.AppendAsync(
+                new LedgerTransaction(connection, transaction, tenant), [.. records.Skip(start).Take(end - start).Select(r => r.Record)], cancellationToken)
                 .ConfigureAwait(false);
             start = end;
         }

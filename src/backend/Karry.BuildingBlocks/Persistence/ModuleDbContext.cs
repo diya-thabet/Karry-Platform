@@ -162,8 +162,8 @@ public abstract partial class ModuleDbContext : DbContext
         async Task<int> WriteAsync()
         {
             var written = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken).ConfigureAwait(false);
-            await writer.AppendAsync(Database.GetDbConnection(), Database.CurrentTransaction!.GetDbTransaction(), TenantContext?.Current,
-                ledger, cancellationToken).ConfigureAwait(false);
+            var transaction = new LedgerTransaction(Database.GetDbConnection(), Database.CurrentTransaction!.GetDbTransaction(), TenantContext?.Current);
+            await writer.AppendAsync(transaction, ledger, cancellationToken).ConfigureAwait(false);
             return written;
         }
     }
