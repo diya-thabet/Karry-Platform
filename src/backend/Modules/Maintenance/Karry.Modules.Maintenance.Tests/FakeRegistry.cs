@@ -30,6 +30,9 @@ public sealed class FakeRegistry : IAssetDirectory, IMeterDirectory, IMeterEvent
         return (machine, Add(new MeterSummary(Guid.CreateVersion7(), machine, "EXC-1", "hours", "ok", sites)));
     }
 
+    /// <summary>The machine is disposed of; it stays known.</summary>
+    public void Retire(Guid machine) => machines[machine] = machines[machine] with { Disposed = true };
+
     /// <summary>One more hour meter on the machine, in the given state.</summary>
     public void SecondMeter(MeterState state)
     {

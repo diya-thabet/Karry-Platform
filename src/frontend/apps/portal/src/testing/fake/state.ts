@@ -42,6 +42,7 @@ function maintenanceFigures(options: FakeApiOptions) {
   return {
     issuedPieces: options.issuedPieces ?? [],
     downtime: structuredClone(options.downtime ?? []),
+    moreWorkOrders: options.moreWorkOrders ?? false,
     kpis: structuredClone(options.kpis),
     backlog: structuredClone(options.backlog ?? { week: 0, month: 0, older: 0 }),
     stops: structuredClone(options.stops ?? []),

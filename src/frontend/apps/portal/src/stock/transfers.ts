@@ -4,7 +4,7 @@ import { StockReadPermission, StockTransferPermission } from "./api";
 import { today } from "./receiveDraft";
 import { stockKey, type StoreRef } from "./stockApi";
 import type { Transfer, TransferInput, TransferReceipt, TransferSettlementInput } from "./transferApi";
-import { useKeptKey } from "./useKeptKey";
+import { useKeptKey } from "../app/useKeptKey";
 
 const transfersKey = ["inventory", "transfers"] as const;
 

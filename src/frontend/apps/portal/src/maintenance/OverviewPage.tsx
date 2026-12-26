@@ -6,7 +6,7 @@ import { useAccess } from "../app/api";
 import { useAssetTypes } from "../assets/api";
 import { useSites } from "../sites/api";
 import { AlertsReadPermission, useAlerts } from "./alerts";
-import { useKpis, useWorkBacklog, type Kpis } from "./downtime";
+import { useKpis, useWorkBacklog, type Kpis } from "./figures";
 import { OutlookGantt } from "./OutlookGantt";
 import { WorkOrdersReadPermission } from "./workOrders";
 

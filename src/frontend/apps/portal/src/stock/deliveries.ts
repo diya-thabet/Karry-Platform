@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccess, useApi } from "../app/api";
 import { StockReadPermission, storeKey, type DeliveryLinePrice, type SignedDelivery } from "./api";
 import { stockKey, type StoreRef } from "./stockApi";
-import { useKeptKey } from "./useKeptKey";
+import { useKeptKey } from "../app/useKeptKey";
 
 const deliveriesKey = (store: StoreRef) => ["inventory", "stores", store.id, "signed-deliveries"] as const;
 

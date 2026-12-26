@@ -28,6 +28,12 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 ### Fixed
 
+- A stop recorded while the machine was still down can be ended, from the machine's stops. Before, it could not, and the
+  machine's availability kept falling.
+- The people of a site see all their work orders even when other sites have many newer ones, and the list says when it does
+  not show everything.
+- Work can no longer be started on a machine that was retired after the work was planned.
+- Pressing again after the network was lost no longer makes a second work order, maintenance plan or stop.
 - Services due after many hours or kilometres now count all the verified work of a machine since the last service, and the
   hours of a period, the stops of a shift and a part's wear chart go back as far as they are asked for; before, only the
   latest entries were read.

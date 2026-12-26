@@ -93,7 +93,6 @@ internal static class WorkOrderEndpoints
             .WithName("ReportOnWorkOrder");
     }
 
-    /// <summary><c>status</c> and <c>assetId</c> narrow the list; the newest 500 of the caller's sites.</summary>
     private static async Task<Ok<WorkBacklogResponse>> BacklogAsync(
         [FromQuery] Guid? siteId, [FromServices] WorkOrderOperations operations, [FromServices] TimeProvider clock, CancellationToken cancellationToken)
     {
@@ -101,6 +100,7 @@ internal static class WorkOrderEndpoints
         return TypedResults.Ok(new WorkBacklogResponse(backlog.Week, backlog.Month, backlog.Older));
     }
 
+    /// <summary><c>status</c> and <c>assetId</c> narrow the list; the newest 500 of the caller's sites.</summary>
     private static async Task<Results<Ok<WorkOrderListResponse>, ProblemHttpResult>> ListAsync(
         [AsParameters] WorkOrderListQuery query, [AsParameters] WorkOrderServices services, CancellationToken cancellationToken)
     {
@@ -111,7 +111,7 @@ internal static class WorkOrderEndpoints
 
         var status = query.Status is { } name ? Enum.Parse<WorkOrderStatus>(name.Replace("_", "", StringComparison.Ordinal), ignoreCase: true) : (WorkOrderStatus?)null;
         var found = await services.Operations.ListAsync(new WorkOrderFilter(status, query.AssetId), cancellationToken).ConfigureAwait(false);
-        return TypedResults.Ok(new WorkOrderListResponse(await services.RespondAllAsync(found, cancellationToken).ConfigureAwait(false)));
+        return TypedResults.Ok(new WorkOrderListResponse(await services.RespondAllAsync(found.Items, cancellationToken).ConfigureAwait(false), found.More));
     }
 
     private static async Task<Ok<WorkPeopleResponse>> PeopleAsync([FromServices] WorkMechanics mechanics, CancellationToken cancellationToken) =>
@@ -191,7 +191,8 @@ public sealed record IssuedPieceResponse(string ItemCode, string Serial);
 
 public sealed record IssuedPiecesResponse(IReadOnlyList<IssuedPieceResponse> Items);
 
-public sealed record WorkOrderListResponse(IReadOnlyList<WorkOrderResponse> Items);
+/// <summary>The newest work orders asked for; <c>More</c> when there are older ones the list leaves out.</summary>
+public sealed record WorkOrderListResponse(IReadOnlyList<WorkOrderResponse> Items, bool More);
 
 /// <summary>
 /// A work order. The cost fields are the sensitive field <c>maintenance.workorders.cost</c>, masked by site; <c>Priceable</c>

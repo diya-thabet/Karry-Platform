@@ -3,6 +3,7 @@ import type { components } from "@karry/api-client";
 import { useTranslation } from "@karry/i18n";
 import { useToast } from "@karry/ui";
 import { useAccess, useApi } from "../app/api";
+import { useKeptKey } from "../app/useKeptKey";
 import { useMachines } from "./machines";
 import type { Scope } from "./planDrafts";
 import { WorkOrdersReadPermission } from "./workOrders";
@@ -74,11 +75,12 @@ function useSaved(message: string) {
 /** Makes a plan (no plan given) or changes one; what a plan is for is set once. */
 export function useSavePlan(existing: Plan | null, done: (plan: Plan) => void) {
   const api = useApi();
+  const key = useKeptKey();
   const saved = useSaved("portal.plans.saved");
   return useMutation({
     mutationFn: async (body: PlanInput) => existing
       ? (await api.PUT("/api/v1/maintenance/plans/{planId}", { params: { path: { planId: existing.id } }, body })).data
-      : (await api.POST("/api/v1/maintenance/plans", { body })).data,
+      : await key.send(body, async (headers) => (await api.POST("/api/v1/maintenance/plans", { headers, body })).data),
     onSuccess: async (plan) => {
       await saved();
       if (plan) {

@@ -34,6 +34,7 @@ describe("the kept key of a posting", () => {
   it.each([
     ["it was posted", null],
     ["the stock refused it", new ApiError(409, "inventory.stock_short", undefined)],
+    ["the work order was refused", new ApiError(400, "maintenance.workorder_tasks_invalid", undefined)],
     ["the record had changed", new ApiError(409, "request.version_conflict", undefined)],
     ["a cost was sent by someone who may not give one", new ApiError(403, "auth.field_not_writable", undefined)],
   ])("is a new one once %s: the server would only repeat its answer", async (_, answer) => {

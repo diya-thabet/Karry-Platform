@@ -39,6 +39,14 @@ internal static class DowntimeEndpoints
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .WithName("CorrectDowntimeCause");
+
+        endpoints.MapPut("/downtime/{downtimeId:guid}/end", EndAsync)
+            .RequirePermission(MaintenancePermissions.InstallationsManage)
+            .RequiresFeature(Features.Maintenance)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithName("EndDowntime");
     }
 
     private static async Task<Results<Ok<DowntimeListResponse>, ProblemHttpResult>> ListAsync(
@@ -60,6 +68,13 @@ internal static class DowntimeEndpoints
     {
         var corrected = await operations.CorrectAsync(downtimeId, request, cancellationToken).ConfigureAwait(false);
         return corrected.IsSuccess ? TypedResults.Ok(DowntimeResponse.From(corrected.Value)) : corrected.Error.ToProblem();
+    }
+
+    private static async Task<Results<Ok<DowntimeResponse>, ProblemHttpResult>> EndAsync(
+        Guid downtimeId, DowntimeEnd request, [FromServices] DowntimeOperations operations, CancellationToken cancellationToken)
+    {
+        var ended = await operations.EndAsync(downtimeId, request, cancellationToken).ConfigureAwait(false);
+        return ended.IsSuccess ? TypedResults.Ok(DowntimeResponse.From(ended.Value)) : ended.Error.ToProblem();
     }
 }
 

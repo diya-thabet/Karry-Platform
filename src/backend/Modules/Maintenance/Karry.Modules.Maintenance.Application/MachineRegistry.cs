@@ -15,6 +15,9 @@ public sealed class MachineRegistry(IAssetDirectory assets, IMeterDirectory mete
 
     public static readonly Error ReadingUnknown = Error.Validation("maintenance.reading_unknown", "A reading is for a meter of this machine, once.");
 
+    /// <summary>The caller, as the one who does something now.</summary>
+    public Doer Me => new(clock, caller.Subject);
+
     /// <summary>The site the machine is on now; a move dated later does not count yet.</summary>
     public Guid? SiteOf(AssetSummary machine)
     {

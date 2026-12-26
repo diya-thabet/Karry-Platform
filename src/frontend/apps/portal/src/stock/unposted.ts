@@ -3,7 +3,7 @@ import { useAccess, useApi } from "../app/api";
 import { StockReadPermission, type IssueCorrection } from "./api";
 import { useMoved } from "./issues";
 import type { StoreRef } from "./stockApi";
-import { useKeptKey } from "./useKeptKey";
+import { useKeptKey } from "../app/useKeptKey";
 
 const unpostedKey = (store: StoreRef) => ["inventory", "stores", store.id, "unposted"] as const;
 

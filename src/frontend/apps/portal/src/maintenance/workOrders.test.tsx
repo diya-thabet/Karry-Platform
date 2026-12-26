@@ -38,6 +38,12 @@ describe("work orders (US-P4-MNT-08)", () => {
     expect(screen.queryByRole("link", { name: "New work order" })).not.toBeInTheDocument();
   });
 
+  it("says when the list leaves older work orders out", async () => {
+    await renderAt(fakeApi({ permissions: reader, workOrders: [order], moreWorkOrders: true }), "/maintenance/work-orders");
+
+    expect(await screen.findByText("Only the 1 newest are shown: choose a state to narrow the list.")).toBeInTheDocument();
+  });
+
   it("asks for work: the machine, what to do, one task a line", async () => {
     const machine = asset();
     const api = fakeApi({ permissions: all, assets: [machine] });

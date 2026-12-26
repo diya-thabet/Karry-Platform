@@ -31,6 +31,10 @@ public sealed class WorkRequests(IAssetDirectory machines, IInstallationStore in
         return replacement.IsSuccess ? Made(input, kinds, (machine.Value, replacement.Value)) : replacement.Error;
     }
 
+    /// <summary>Why no work may start on the machine now, or null when it may.</summary>
+    public async Task<Error?> MachineRefusalAsync(Guid assetId, CancellationToken cancellationToken) =>
+        await machines.FindAsync(assetId, cancellationToken).ConfigureAwait(false) is { Disposed: true } ? WorkOrderOperations.MachineRetired : null;
+
     private static (WorkOrderType Type, WorkOrderPriority Priority)? Kinds(RequestWorkInput input) =>
         Enum.TryParse<WorkOrderType>(input.Type, ignoreCase: true, out var type) && Enum.IsDefined(type)
         && Enum.TryParse<WorkOrderPriority>(input.Priority ?? "normal", ignoreCase: true, out var priority) && Enum.IsDefined(priority)

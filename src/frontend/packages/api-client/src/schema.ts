@@ -2068,6 +2068,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/maintenance/downtime/{downtimeId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["EndDowntime"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/kpis": {
         parameters: {
             query?: never;
@@ -5850,6 +5866,11 @@ export interface components {
         DowntimeCorrection: {
             cause: null | string;
         };
+        /** @description When the machine ran again. */
+        DowntimeEnd: {
+            /** Format: date-time */
+            endedAt: null | string;
+        };
         /** @description A downtime event a person records, as given. */
         DowntimeInput: {
             /** Format: uuid */
@@ -9388,8 +9409,10 @@ export interface components {
             planned: components["schemas"]["WorkPerson"][];
             candidates: components["schemas"]["WorkPerson"][];
         };
+        /** @description The newest work orders asked for; `More` when there are older ones the list leaves out. */
         WorkOrderListResponse: {
             items: components["schemas"]["WorkOrderResponse"][];
+            more: boolean;
         };
         /**
          * @description A work order. The cost fields are the sensitive field `maintenance.workorders.cost`, masked by site; `Priceable`
@@ -17050,6 +17073,59 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EndDowntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                downtimeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DowntimeEnd"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DowntimeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

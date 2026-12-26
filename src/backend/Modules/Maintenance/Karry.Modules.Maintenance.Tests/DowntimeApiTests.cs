@@ -67,6 +67,39 @@ public sealed class DowntimeApiTests(MaintenanceHost host) : IClassFixture<Maint
     }
 
     [Fact]
+    public async Task A_stop_recorded_as_still_down_is_ended_once_after_it_started_and_the_figures_stop_growing()
+    {
+        var yard = await YardAsync();
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(-10).ToUnixTimeSeconds());
+        var id = (await Json(await SendAsync(HttpMethod.Post, Route("downtime"), yard.Token, new { assetId = yard.Machine, startedAt = start, cause = "mechanical" }))).GetProperty("id").GetGuid();
+
+        (await EndAsync(yard, id, start.AddHours(-1))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "it cannot end before it started");
+        (await EndAsync(yard, id, DateTimeOffset.UtcNow.AddHours(1))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "nor in the future");
+        (await EndAsync(yard, id, null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var ended = await EndAsync(yard, id, start.AddHours(4).ToOffset(TimeSpan.FromHours(1)));
+        ended.StatusCode.Should().Be(HttpStatusCode.OK, await ended.Content.ReadAsStringAsync(Ct));
+
+        (await ListAsync(yard)).Should().ContainSingle().Which.GetProperty("endedAt").GetDateTimeOffset().Should().Be(start.AddHours(4));
+        var figures = await Json(await SendAsync(HttpMethod.Get, Route($"kpis?assetType=excavator&siteId={yard.Site}"), yard.Token));
+        figures.GetProperty("total").GetProperty("unplannedHours").GetDecimal().Should().Be(4m);
+        (await EndAsync(yard, id, start.AddHours(5))).StatusCode.Should().Be(HttpStatusCode.Conflict, "it has ended");
+        (await EndAsync(yard, Guid.CreateVersion7(), start.AddHours(5))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task The_stop_of_a_work_order_is_ended_by_the_work_only()
+    {
+        var yard = await YardAsync();
+        await ActAsync(yard, await ScheduledAsync(yard, type: "corrective", downtimeRequired: true), "start");
+        var stop = (await ListAsync(yard)).Should().ContainSingle().Which.GetProperty("id").GetGuid();
+
+        (await EndAsync(yard, stop, DateTimeOffset.UtcNow)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    private Task<HttpResponseMessage> EndAsync(Yard yard, Guid downtime, DateTimeOffset? endedAt) =>
+        SendAsync(HttpMethod.Put, Route($"downtime/{downtime}/end"), yard.Token, new { endedAt });
+
+    [Fact]
     public async Task Work_that_needs_the_machine_stopped_is_one_event_from_its_start_to_its_completion_again_open_on_a_rework()
     {
         var yard = await YardAsync();

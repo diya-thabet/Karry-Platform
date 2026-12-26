@@ -5,7 +5,17 @@ using Karry.SharedKernel.Results;
 namespace Karry.Modules.Maintenance.Application;
 
 /// <summary>What is asked for in a list of work orders.</summary>
-public sealed record WorkOrderFilter(WorkOrderStatus? Status, Guid? AssetId);
+public sealed record WorkOrderFilter(WorkOrderStatus? Status, Guid? AssetId)
+{
+    /// <summary>Only those of these sites; null for every site of the company.</summary>
+    public IReadOnlyCollection<Guid>? Sites { get; init; }
+
+    /// <summary>The newest so many.</summary>
+    public int Take { get; init; } = 500;
+}
+
+/// <summary>The newest work orders, and whether there are older ones left out.</summary>
+public sealed record WorkOrderPage(IReadOnlyList<WorkOrder> Items, bool More);
 
 /// <summary>Persistence port of work orders and their numbering (the caller's unit of work, RLS).</summary>
 public interface IWorkOrderStore
@@ -95,11 +105,13 @@ public sealed partial class WorkOrderOperations(
 
     public static readonly Error NumberBusy = Error.Conflict("maintenance.workorder_number_busy", "Another work order was made at the same moment: ask again.");
 
-    public async Task<IReadOnlyList<WorkOrder>> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken)
+    /// <summary>The newest work orders of the sites the caller sees.</summary>
+    public async Task<WorkOrderPage> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(filter);
         var seen = access.Seeing;
-        var all = await store.ListAsync(filter, cancellationToken).ConfigureAwait(false);
-        return [.. all.Where(o => seen.CoversSite(o.SiteId)).OrderByDescending(o => o.RequestedAt)];
+        var found = await store.ListAsync(filter with { Sites = seen.TenantWide ? null : seen.Sites, Take = filter.Take + 1 }, cancellationToken).ConfigureAwait(false);
+        return new WorkOrderPage([.. found.Take(filter.Take)], found.Count > filter.Take);
     }
 
     /// <summary>US-P4-ANA-02: the work waiting on the sites the caller sees (or on the one asked), by how long ago it was asked.</summary>
@@ -147,17 +159,30 @@ public sealed partial class WorkOrderOperations(
     {
         ArgumentNullException.ThrowIfNull(input);
         var step = new WorkStep(input.Action?.Trim().ToLowerInvariant() ?? "", input.Reason, PlanOf(input.Plan));
-        if (await PlanRefusalAsync(id, step, cancellationToken).ConfigureAwait(false) is { } refused)
+        if (await RefusalAsync(id, step, input, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return refused;
         }
 
-        if (step.Action == "verify" && await ReplacementRefusalAsync(id, input, cancellationToken).ConfigureAwait(false) is { } unfit)
-        {
-            return unfit;
-        }
-
         return await ChangeAsync(id, step.Action, order => order.Take(access.Me, step), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>What stands against the step outside the work order itself: its people, its machine or its parts.</summary>
+    private async Task<Error?> RefusalAsync(WorkOrderId id, WorkStep step, WorkStepInput input, CancellationToken cancellationToken) => step.Action switch
+    {
+        "schedule" => await PlanRefusalAsync(id, step, cancellationToken).ConfigureAwait(false),
+        "start" => await StartRefusalAsync(id, cancellationToken).ConfigureAwait(false),
+        "verify" => await ReplacementRefusalAsync(id, input, cancellationToken).ConfigureAwait(false),
+        _ => null,
+    };
+
+    /// <summary>Work does not start on a machine retired since it was asked for. What a mechanic signed on a tablet is still taken.</summary>
+    private async Task<Error?> StartRefusalAsync(WorkOrderId id, CancellationToken cancellationToken)
+    {
+        var order = await store.FindAsync(id, cancellationToken).ConfigureAwait(false);
+        return order is null || access.Refused(order, "start") is not null
+            ? null
+            : await requests.MachineRefusalAsync(order.AssetId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Marks a work order as stopping the machine, for one put on a planned stop.</summary>

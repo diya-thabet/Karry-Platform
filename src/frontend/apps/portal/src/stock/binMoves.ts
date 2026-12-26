@@ -3,7 +3,7 @@ import { useAccess, useApi } from "../app/api";
 import { StockReadPermission, type BinMoveInput, type Item, type StockRow } from "./api";
 import { emptyLine, toLines, type ReceiptLineRow } from "./receiveDraft";
 import { stockKey, type StoreRef } from "./stockApi";
-import { useKeptKey } from "./useKeptKey";
+import { useKeptKey } from "../app/useKeptKey";
 
 /** Where stock is that has no bin yet, among the bins to choose from. */
 export const Unplaced = "unplaced";

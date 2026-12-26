@@ -202,6 +202,8 @@ export interface FakeApiOptions {
   /** Procurement alerts (default: none). */
   alerts?: components["schemas"]["AlertResponse"][];
   downtime?: components["schemas"]["DowntimeResponse"][];
+  /** The list of work orders leaves older ones out. */
+  moreWorkOrders?: boolean;
   kpis?: components["schemas"]["KpiResponse"];
   backlog?: components["schemas"]["WorkBacklogResponse"];
   stops?: components["schemas"]["StopResponse"][];
