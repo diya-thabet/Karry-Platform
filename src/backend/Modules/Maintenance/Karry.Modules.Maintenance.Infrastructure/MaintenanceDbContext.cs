@@ -160,6 +160,8 @@ public sealed partial class MaintenanceDbContext(DbContextOptions<MaintenanceDbC
         downtime.Property(d => d.Cause).HasMaxLength(30);
         downtime.Property(d => d.Source).HasMaxLength(20);
         downtime.Property(d => d.Note).HasMaxLength(DowntimeEvent.NoteMaxLength);
+        downtime.Ignore(d => d.DomainEvents);
+        downtime.Ignore(d => d.AggregateKey);
         downtime.HasIndex(d => new { d.TenantId, d.AssetId, d.StartedAt });
         downtime.HasIndex(d => new { d.TenantId, d.WorkOrderId }).IsUnique().HasFilter("work_order_id IS NOT NULL");
     }

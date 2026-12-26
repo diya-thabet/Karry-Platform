@@ -13,11 +13,16 @@ internal sealed class WorkOrderStore(MaintenanceDbContext db) : IWorkOrderStore
     public async Task<IReadOnlyList<WorkOrder>> ListAsync(WorkOrderFilter filter, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        return await db.WorkOrders.AsNoTracking()
-            .Where(o => (filter.Status == null || o.Status == filter.Status) && (filter.AssetId == null || o.AssetId == filter.AssetId))
-            .OrderByDescending(o => o.RequestedAt)
-            .Take(500)
-            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        var found = db.WorkOrders.AsNoTracking()
+            .Where(o => (filter.Status == null || o.Status == filter.Status) && (filter.AssetId == null || o.AssetId == filter.AssetId));
+
+        // In the query, before the limit: a site with a few old orders is not hidden behind another's many new ones.
+        if (filter.Sites is { } sites)
+        {
+            found = found.Where(o => sites.Contains(o.SiteId));
+        }
+
+        return await found.OrderByDescending(o => o.RequestedAt).Take(filter.Take).ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<WaitingWork>> WaitingAsync(CancellationToken cancellationToken) =>

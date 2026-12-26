@@ -5,7 +5,7 @@ import { useMachines } from "../maintenance/machines";
 import { useWorkOrders, workOrdersKey, type WorkOrder } from "../maintenance/workOrders";
 import { StockReadPermission, type IssueInput, type ReturnLineInput } from "./api";
 import { stockKey, type StoreRef } from "./stockApi";
-import { useKeptKey } from "./useKeptKey";
+import { useKeptKey } from "../app/useKeptKey";
 
 const issuesKey = (store: StoreRef) => ["inventory", "stores", store.id, "issues"] as const;
 const returnsKey = (store: StoreRef) => ["inventory", "stores", store.id, "returns"] as const;
@@ -64,7 +64,7 @@ const takesParts = new Set(["approved", "scheduled", "in_progress", "completed"]
 
 /** What parts are issued to, by name: the work orders and the machines the person may see. */
 export function useIssueTargets() {
-  const orders = useWorkOrders({ status: "", assetId: "" }).data ?? [];
+  const orders = useWorkOrders({ status: "", assetId: "" }).data?.items ?? [];
   const machines = useMachines().data ?? [];
   const choice = (order: WorkOrder) => ({ value: order.id, label: `${order.number} — ${order.assetCode} — ${order.description}` });
   return {

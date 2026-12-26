@@ -3,6 +3,7 @@ import type { components } from "@karry/api-client";
 import { useTranslation } from "@karry/i18n";
 import { useToast } from "@karry/ui";
 import { useAccess, useApi } from "../app/api";
+import { useKeptKey } from "../app/useKeptKey";
 
 export type WorkOrder = components["schemas"]["WorkOrderResponse"];
 export type RequestWorkInput = components["schemas"]["RequestWorkInput"];
@@ -56,6 +57,7 @@ export function plannedInstant(value: string): string | null {
 export const workOrdersKey = ["maintenance", "work-orders"] as const;
 const workOrderKey = (id: string) => [...workOrdersKey, id] as const;
 
+/** The newest work orders of one's sites; `more` when there are older ones the list leaves out. */
 export function useWorkOrders(filter: { status: string; assetId: string }) {
   const api = useApi();
   const { can } = useAccess();
@@ -63,7 +65,7 @@ export function useWorkOrders(filter: { status: string; assetId: string }) {
     queryKey: [...workOrdersKey, filter],
     queryFn: async () => (await api.GET("/api/v1/maintenance/work-orders", {
       params: { query: { ...(filter.status ? { status: filter.status } : {}), ...(filter.assetId ? { assetId: filter.assetId } : {}) } },
-    })).data?.items ?? [],
+    })).data ?? { items: [], more: false },
     enabled: can(WorkOrdersReadPermission),
   });
 }
@@ -105,9 +107,10 @@ function useRefreshed(message: string, done?: (order: WorkOrder) => void) {
 
 export function useRequestWork(done: (order: WorkOrder) => void) {
   const api = useApi();
+  const key = useKeptKey();
   const onSuccess = useRefreshed("portal.workOrders.requested", done);
   return useMutation({
-    mutationFn: async (body: RequestWorkInput) => (await api.POST("/api/v1/maintenance/work-orders", { body })).data,
+    mutationFn: (body: RequestWorkInput) => key.send(body, async (headers) => (await api.POST("/api/v1/maintenance/work-orders", { headers, body })).data),
     onSuccess,
   });
 }

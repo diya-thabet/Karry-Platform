@@ -92,6 +92,30 @@ describe("a machine's downtime (US-P4-MNT-11)", () => {
     await waitFor(() => { expect(api.sent.find((call) => call.method === "POST")?.body).toMatchObject({ assetId: machine.id, cause: "mechanical", endedAt: null }); });
   });
 
+  it("ends a stop recorded as still down, once the machine ran again after it stopped", async () => {
+    const open = { assetId: machine.id, startedAt: "2026-12-10T08:00:00Z", endedAt: null };
+    const api = fakeApi({
+      permissions: all, assets: [machine],
+      downtime: [downtimeEvent(open), downtimeEvent({ ...open, id: "0192f0c1-0000-7000-8000-00000000d002", source: "work_order" })],
+    });
+    await renderAt(api, `/assets/${machine.id}`);
+    const region = await screen.findByRole("region", { name: "Downtime" });
+
+    // One button for two open stops: a work order ends its own.
+    fireEvent.click(await within(region).findByRole("button", { name: "End the stop" }));
+    const form = within(region).getByRole("form", { name: "End the stop" });
+    const ranAgain = within(form).getByLabelText(/^Ran again at/);
+    const end = within(form).getByRole("button", { name: "End the stop" });
+    fireEvent.change(ranAgain, { target: { value: "2026-12-09T08:00" } });
+    expect(end).toBeDisabled();
+    fireEvent.change(ranAgain, { target: { value: "2026-12-11T10:00" } });
+    fireEvent.click(end);
+
+    await waitFor(() => { expect(within(region).queryByRole("form", { name: "End the stop" })).not.toBeInTheDocument(); });
+    expect(api.sent.find((call) => call.method === "PUT")?.body).toEqual({ endedAt: new Date("2026-12-11T10:00").toISOString() });
+    expect(within(region).queryByRole("button", { name: "End the stop" })).not.toBeInTheDocument();
+  });
+
   it("is not shown to someone who may not see the parts", async () => {
     await renderAt(fakeApi({ permissions: ["assets.registry.read"], assets: [machine] }), `/assets/${machine.id}`);
     await screen.findByRole("heading", { level: 1 });

@@ -111,7 +111,7 @@ function workOrderRoutes(s: FakeState): Route[] {
 
   const list = on("GET", workOrdersPath, ({ url }) => {
     const status = url.searchParams.get("status");
-    return json(200, { items: s.workOrders.filter((o) => !status || o.status === status) });
+    return json(200, { items: s.workOrders.filter((o) => !status || o.status === status), more: s.moreWorkOrders });
   });
 
   const one = on("GET", workOrderPath, (_, [id]) => {

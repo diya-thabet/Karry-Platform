@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "../app/api";
 import { storeKey, type ReceiptInput } from "./api";
 import { stockKey, type StoreRef } from "./stockApi";
-import { useKeptKey } from "./useKeptKey";
+import { useKeptKey } from "../app/useKeptKey";
 
 /** Posts goods received, with the kept key of {@link useKeptKey}. */
 export function useReceive(store: StoreRef) {

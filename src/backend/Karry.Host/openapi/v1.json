@@ -9523,6 +9523,77 @@
         }
       }
     },
+    "/api/v1/maintenance/downtime/{downtimeId}/end": {
+      "put": {
+        "tags": [
+          "DowntimeEndpoints"
+        ],
+        "operationId": "EndDowntime",
+        "parameters": [
+          {
+            "name": "downtimeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DowntimeEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DowntimeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/maintenance/kpis": {
       "get": {
         "tags": [
@@ -24998,6 +25069,22 @@
           }
         }
       },
+      "DowntimeEnd": {
+        "required": [
+          "endedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        },
+        "description": "When the machine ran again."
+      },
       "DowntimeInput": {
         "type": "object",
         "properties": {
@@ -37675,7 +37762,8 @@
       },
       "WorkOrderListResponse": {
         "required": [
-          "items"
+          "items",
+          "more"
         ],
         "type": "object",
         "properties": {
@@ -37684,8 +37772,12 @@
             "items": {
               "$ref": "#/components/schemas/WorkOrderResponse"
             }
+          },
+          "more": {
+            "type": "boolean"
           }
-        }
+        },
+        "description": "The newest work orders asked for; `More` when there are older ones the list leaves out."
       },
       "WorkOrderResponse": {
         "required": [

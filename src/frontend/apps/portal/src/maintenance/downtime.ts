@@ -2,13 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@karry/api-client";
 import { useTranslation } from "@karry/i18n";
 import { useToast } from "@karry/ui";
-import { useAccess, useApi } from "../app/api";
-import { InstallationsReadPermission } from "./installed";
-import { workOrdersKey, WorkOrdersReadPermission } from "./workOrders";
+import { useApi } from "../app/api";
+import { useKeptKey } from "../app/useKeptKey";
+import { kpisKey } from "./figures";
 
 export type Downtime = components["schemas"]["DowntimeResponse"];
 export type DowntimeInput = components["schemas"]["DowntimeInput"];
-export type Kpis = components["schemas"]["KpiResponse"];
 
 export const downtimeCauses = ["mechanical", "electrical", "operational", "weather", "no_material", "planned_maintenance"] as const;
 
@@ -28,7 +27,9 @@ function useRefreshed(assetId: string, message: string, done?: () => void) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return async () => {
+    // The figures count what the machine was down: they are asked again with it.
     await queryClient.invalidateQueries({ queryKey: downtimeKey(assetId) });
+    await queryClient.invalidateQueries({ queryKey: kpisKey });
     toast({ status: "ok", title: t(message) });
     done?.();
   };
@@ -36,8 +37,23 @@ function useRefreshed(assetId: string, message: string, done?: () => void) {
 
 export function useRecordDowntime(assetId: string, done: () => void) {
   const api = useApi();
+  const key = useKeptKey();
   const onSuccess = useRefreshed(assetId, "portal.downtime.recorded", done);
-  return useMutation({ mutationFn: async (body: DowntimeInput) => (await api.POST("/api/v1/maintenance/downtime", { body })).data, onSuccess });
+  return useMutation({
+    mutationFn: (body: DowntimeInput) => key.send(body, async (headers) => (await api.POST("/api/v1/maintenance/downtime", { headers, body })).data),
+    onSuccess,
+  });
+}
+
+/** Says when the machine of a stop recorded by hand ran again. */
+export function useEndDowntime(downtime: Downtime, done: () => void) {
+  const api = useApi();
+  const onSuccess = useRefreshed(downtime.assetId, "portal.downtime.ended", done);
+  return useMutation({
+    mutationFn: async (endedAt: string) =>
+      (await api.PUT("/api/v1/maintenance/downtime/{downtimeId}/end", { params: { path: { downtimeId: downtime.id } }, body: { endedAt } })).data,
+    onSuccess,
+  });
 }
 
 export function useCorrectCause(assetId: string) {
@@ -47,27 +63,5 @@ export function useCorrectCause(assetId: string) {
     mutationFn: async ({ id, cause }: { id: string; cause: string }) =>
       (await api.PUT("/api/v1/maintenance/downtime/{downtimeId}/cause", { params: { path: { downtimeId: id } }, body: { cause } })).data,
     onSuccess,
-  });
-}
-
-/** Availability, MTTR and MTBF of a type of machine over the last 30 days; nothing is asked until a type is chosen. */
-export function useKpis(assetType: string, siteId: string) {
-  const api = useApi();
-  const { can } = useAccess();
-  return useQuery({
-    queryKey: ["maintenance", "kpis", assetType, siteId],
-    queryFn: async () => (await api.GET("/api/v1/maintenance/kpis", { params: { query: { assetType, ...(siteId ? { siteId } : {}) } } })).data ?? null,
-    enabled: assetType !== "" && can(InstallationsReadPermission),
-  });
-}
-
-/** The work not yet done, by age, counted by the server (the list is capped). */
-export function useWorkBacklog({ site }: { site: string }) {
-  const api = useApi();
-  const { can } = useAccess();
-  return useQuery({
-    queryKey: [...workOrdersKey, "backlog", site],
-    queryFn: async () => (await api.GET("/api/v1/maintenance/work-orders/backlog", { params: { query: site ? { siteId: site } : {} } })).data ?? null,
-    enabled: can(WorkOrdersReadPermission),
   });
 }

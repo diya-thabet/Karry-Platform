@@ -36,6 +36,9 @@ public sealed record DowntimeInput
 
 public sealed record DowntimeCorrection(string? Cause);
 
+/// <summary>When the machine ran again.</summary>
+public sealed record DowntimeEnd(DateTimeOffset? EndedAt);
+
 /// <summary>A machine's downtime in a period, with the site it is on.</summary>
 public sealed record MachineDowntime(Guid? SiteId, IReadOnlyList<DowntimeEvent> Events);
 
@@ -113,9 +116,21 @@ public sealed class DowntimeOperations(IDowntimeStore store, MachineRegistry reg
         Note = input.Note ?? "",
     };
 
-    public async Task<Result<DowntimeEvent>> CorrectAsync(Guid id, DowntimeCorrection input, CancellationToken cancellationToken)
+    public Task<Result<DowntimeEvent>> CorrectAsync(Guid id, DowntimeCorrection input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
+        return ChangeAsync(id, found => found.Correct(input.Cause?.Trim().ToLowerInvariant() ?? ""), cancellationToken);
+    }
+
+    public Task<Result<DowntimeEvent>> EndAsync(Guid id, DowntimeEnd input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return ChangeAsync(id, found => input.EndedAt is { } end ? found.End(registry.Me, end.ToUniversalTime()) : DowntimeEvent.EndInvalid, cancellationToken);
+    }
+
+    /// <summary>Changes an event of a machine the caller manages, and saves it.</summary>
+    private async Task<Result<DowntimeEvent>> ChangeAsync(Guid id, Func<DowntimeEvent, Result<bool>> change, CancellationToken cancellationToken)
+    {
         if (await store.FindAsync(id, cancellationToken).ConfigureAwait(false) is not { } found)
         {
             return DowntimeEvent.NotFound;
@@ -127,10 +142,10 @@ public sealed class DowntimeOperations(IDowntimeStore store, MachineRegistry reg
             return machine.Error.Code == MachineRegistry.NotFound.Code ? DowntimeEvent.NotFound : machine.Error;
         }
 
-        var corrected = found.Correct(input.Cause?.Trim().ToLowerInvariant() ?? "");
-        if (!corrected.IsSuccess)
+        var changed = change(found);
+        if (!changed.IsSuccess)
         {
-            return corrected.Error;
+            return changed.Error;
         }
 
         await store.SaveAsync(cancellationToken).ConfigureAwait(false);

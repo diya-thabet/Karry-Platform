@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApi } from "../app/api";
 import type { ReceiptLineInput } from "./api";
 import { openingsKey, stockKey, type StoreRef } from "./stockApi";
-import { useKeptKey } from "./useKeptKey";
+import { useKeptKey } from "../app/useKeptKey";
 
 /** Submits, approves and rejects the opening balances of one store; each answer refreshes the list (and an approval, the stock). */
 export function useOpeningMoves(store: StoreRef) {

@@ -41,9 +41,10 @@ function WorkOrders() {
       />
       <SelectField label={t("portal.workOrders.state")} value={status || any} onValueChange={(value) => { setStatus(value === any ? "" : value); }}
         options={[{ value: any, label: t("portal.workOrders.anyState") }, ...workOrderStatuses.map((value) => ({ value, label: t(`portal.workOrders.status.${value}`) }))]} />
+      {orders.data?.more && <p role="status" className="text-text-muted">{t("portal.workOrders.more", { count: orders.data.items.length })}</p>}
       <DataTable<WorkOrder>
         caption={t("portal.workOrders.title")}
-        rows={orders.data ?? []}
+        rows={orders.data?.items ?? []}
         rowKey={(order) => order.id}
         loading={orders.isPending && orders.fetchStatus !== "idle"}
         empty={<EmptyState title={t("portal.workOrders.none")} />}

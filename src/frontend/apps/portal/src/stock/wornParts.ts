@@ -4,7 +4,7 @@ import { StockReadPermission, type Item, type WornPartsInput } from "./api";
 import { targetInput, type PartsTarget } from "./partsTarget";
 import { emptyLine, toLines, type ReceiptLineRow } from "./receiveDraft";
 import { stockKey, type StoreRef } from "./stockApi";
-import { useKeptKey } from "./useKeptKey";
+import { useKeptKey } from "../app/useKeptKey";
 
 export const wornConditions = ["refurbish", "scrap"] as const;
 

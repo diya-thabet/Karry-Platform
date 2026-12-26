@@ -6,6 +6,7 @@ import { localInstant, type Asset } from "../assets/api";
 import { MaintenanceFeature } from "./api";
 import { downtimeCauses, useCorrectCause, useDowntime, useRecordDowntime, type Downtime } from "./downtime";
 import { InstallationsManagePermission, InstallationsReadPermission } from "./installed";
+import { StopEnd } from "./StopEnd";
 
 /** When a machine was down, why and how it was known (US-P4-MNT-11), for those who may see its parts. */
 export function DowntimePanel({ asset }: { asset: Asset }) {
@@ -71,7 +72,7 @@ function MachineDowntime({ asset }: { asset: Asset }) {
   const moment = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: "medium", timeStyle: "short" });
   const columns = [
     { key: "from", header: t("portal.downtime.from"), cell: (row: Downtime) => `${row.placed ? "≈ " : ""}${moment.format(new Date(row.startedAt))}` },
-    { key: "to", header: t("portal.downtime.to"), cell: (row: Downtime) => (row.endedAt ? moment.format(new Date(row.endedAt)) : t("portal.downtime.open")) },
+    { key: "to", header: t("portal.downtime.to"), cell: (row: Downtime) => <StopEnd row={row} manage={manage} moment={moment} /> },
     { key: "why", header: t("portal.downtime.why"), cell: (row: Downtime) => <Cause row={row} assetId={asset.id} manage={manage} /> },
     { key: "source", header: t("portal.downtime.source"), cell: (row: Downtime) => t(`portal.downtime.source.${row.source}`) },
   ];

@@ -25,7 +25,9 @@ A downtime event is a machine, a start, an end (open while the machine is still 
 Sources: a **work order** (one event per work order, unique on the work order: it opens at the start of the work, or at the
 breakdown's `reportedAt` when the work order came of a breakdown, and closes at completion or at cancellation; a rework
 reopens it and it ends at the next completion), a **shift stoppage** (reason and minutes on a verified entry, placed at the
-end of the entry's segment going back by its minutes: an approximation, marked as placed), or a **manual** event.
+end of the entry's segment going back by its minutes: an approximation, marked as placed), or a **manual** event
+(recorded without an end, it stays open until a person who may record stops says when the machine ran again; the end is
+after the start, not in the future, and given once).
 A stoppage adds downtime hours but **never a failure**, and a stoppage coded `breakdown` is dropped when the entry's whole
 segment window overlaps a maintenance event of the machine. Overlapping maintenance events of one machine are merged
 before any figure (a minute counts once).
