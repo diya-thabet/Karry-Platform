@@ -98,8 +98,13 @@ internal static class PlanEndpoints
     }
 
     private static async Task<Results<Ok<MaintenancePlanResponse>, ProblemHttpResult>> ReviseAsync(
-        Guid planId, MaintenancePlanInput request, [FromServices] PlanOperations plans, CancellationToken cancellationToken) =>
-        Reply(await plans.ReviseAsync(new PlanId(planId), request, cancellationToken).ConfigureAwait(false));
+        MaintenancePlanInput request, [AsParameters] PlanEdit edit, [FromServices] PlanOperations plans, CancellationToken cancellationToken)
+    {
+        var expected = RecordVersionHttp.Expected(edit.IfMatch);
+        return expected.IsSuccess
+            ? Reply(await plans.ReviseAsync(new HeldPlan(new PlanId(edit.PlanId), expected.Value), request, cancellationToken).ConfigureAwait(false))
+            : expected.Error.ToProblem();
+    }
 
     private static async Task<Results<Ok<MaintenancePlanResponse>, ProblemHttpResult>> ArchiveAsync(
         Guid planId, [FromServices] PlanOperations plans, CancellationToken cancellationToken) =>
@@ -129,6 +134,16 @@ internal static class PlanEndpoints
         result.IsSuccess ? TypedResults.Ok(MaintenancePlanResponse.From(result.Value)) : result.Error.ToProblem();
 }
 
+/// <summary>A plan's form saved. <c>If-Match</c>: the <c>version</c> it was filled from; a newer plan is a 409 (H-C1).</summary>
+internal sealed class PlanEdit
+{
+    [FromRoute]
+    public Guid PlanId { get; set; }
+
+    [FromHeader(Name = "If-Match")]
+    public string? IfMatch { get; set; }
+}
+
 public sealed record MaintenancePlanListResponse(IReadOnlyList<MaintenancePlanResponse> Items);
 
 public sealed record MaintenancePlanIntervalResponse(decimal? Use, string? Unit, int? Days);
@@ -155,6 +170,9 @@ public sealed record MaintenancePlanResponse
 {
     public required Guid Id { get; init; }
 
+    /// <summary>Sent back as <c>If-Match</c> when the plan is changed.</summary>
+    public required string Version { get; init; }
+
     public required string Name { get; init; }
 
     public string? AssetType { get; init; }
@@ -170,6 +188,7 @@ public sealed record MaintenancePlanResponse
     public static MaintenancePlanResponse From(PreventivePlan plan) => new()
     {
         Id = plan.Id.Value,
+        Version = RecordVersionHttp.ETag(plan.Version),
         Name = plan.Name,
         AssetType = plan.AssetType,
         AssetId = plan.AssetId,

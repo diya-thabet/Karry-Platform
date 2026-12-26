@@ -1,12 +1,12 @@
-import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Button, Checkbox } from "@karry/ui";
 import { useAccess } from "../app/api";
+import { useRecordDraft } from "../app/recordDraft";
+import { VersionConflict } from "../app/VersionConflict";
 import { LabourRows, type LabourRow } from "./WorkLabourRows";
 import { PartRows, type PartRow } from "./WorkPartRows";
 import { useMechanics, WorkOrdersWorkPermission, type WorkOrder } from "./workOrders";
-import { amountText, useSaveReport } from "./workReports";
-
+import { amountText, useSaveReport, type WorkReportInput } from "./workReports";
 
 /** The report as it stands on the work order, ready to be edited. */
 function draftOf(order: WorkOrder) {
@@ -42,31 +42,39 @@ type Edit = (change: (draft: Draft) => Draft) => void;
 /** A positive amount as typed, or null. */
 const positive = (text: string) => { const value = amountText(text); return value !== null && value > 0 ? value : null; };
 
-function ReportForm({ order }: { order: WorkOrder }) {
-  const { t } = useTranslation();
-  const mechanics = useMechanics(order.id);
-  const save = useSaveReport(order);
-  const [draft, setDraft] = useState(() => draftOf(order));
+/** The amounts as typed, and the report they make when each line is right; null while one is wrong. */
+function reportOf(draft: Draft) {
   const hours = draft.labour.map((row) => positive(row.hours));
   const quantities = draft.parts.map((row) => positive(row.quantity));
   const valid = !hours.includes(null) && !quantities.includes(null) && draft.parts.every((row) => row.name.trim() !== "");
+  const body: WorkReportInput | null = valid ? {
+    doneTasks: draft.done,
+    labour: draft.labour.map((row, at) => ({ mechanic: row.mechanic, hours: hours[at] ?? 0 })),
+    parts: draft.parts.map((row, at) => ({ name: row.name.trim(), quantity: quantities[at] ?? 0 })),
+  } : null;
+  return { hours, quantities, body };
+}
+
+function ReportForm({ order }: { order: WorkOrder }) {
+  const { t } = useTranslation();
+  const mechanics = useMechanics(order.id);
+  const { draft, setDraft, version, accept } = useRecordDraft(order, (record) => draftOf(record ?? order));
+  const { hours, quantities, body } = reportOf(draft);
+  const { save, conflict, keepMine, showTheirs } = useSaveReport(order, { body, version, accept });
   const planned = (order.plan?.mechanics ?? []).map((subject) => ({ value: subject, label: (mechanics.data?.planned ?? []).find((p) => p.subject === subject)?.name ?? subject }));
 
   return (
     <form noValidate aria-label={t("portal.workOrders.report")} className="flex flex-col gap-4" onSubmit={(event) => {
       event.preventDefault();
-      if (valid) {
-        save.mutate({
-          doneTasks: draft.done,
-          labour: draft.labour.map((row, at) => ({ mechanic: row.mechanic, hours: hours[at] ?? 0 })),
-          parts: draft.parts.map((row, at) => ({ name: row.name.trim(), quantity: quantities[at] ?? 0 })),
-        });
+      if (body) {
+        save.mutate(undefined);
       }
     }}>
       <TaskChecks order={order} done={draft.done} edit={setDraft} />
       <LabourRows rows={draft.labour} hours={hours} planned={planned} onRows={(labour) => { setDraft((d) => ({ ...d, labour })); }} />
       <PartRows rows={draft.parts} quantities={quantities} onRows={(parts) => { setDraft((d) => ({ ...d, parts })); }} />
-      <Button type="submit" className="self-start" loading={save.isPending} disabled={!valid}>{t("portal.workOrders.saveReport")}</Button>
+      {conflict && <VersionConflict onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} busy={save.isPending || body === null} />}
+      <Button type="submit" className="self-start" loading={save.isPending} disabled={body === null}>{t("portal.workOrders.saveReport")}</Button>
     </form>
   );
 }

@@ -30,6 +30,9 @@ December 2026; earlier work is in the [phase trackers](docs/04-phases).
 
 - A transfer takes out of the store the pieces counted when it was prepared, even if the size of the pack was changed since.
   Once an item has had stock, its packs keep their size; a new pack can be added.
+- A work order's report, its costs and a maintenance plan are no longer saved over what someone else changed meanwhile: the
+  form keeps what was typed, says so and asks which of the two to keep. Before, saving the report in the office could erase
+  the hours a mechanic had just sent from the tablet.
 - A stop recorded while the machine was still down can be ended, from the machine's stops. Before, it could not, and the
   machine's availability kept falling.
 - The people of a site see all their work orders even when other sites have many newer ones, and the list says when it does

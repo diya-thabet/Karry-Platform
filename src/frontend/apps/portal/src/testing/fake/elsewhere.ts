@@ -26,6 +26,8 @@ export function elsewhere(s: FakeState) {
     reviewItems: changer(s.reviewItems, (x) => x.id),
     integrityFlags: changer(s.integrityFlags, (x) => x.id),
     integrityRules: changer(s.integrityRules, (x) => x.rule),
+    workOrders: changer(s.workOrders, (x) => x.id),
+    plans: changer(s.plans, (x) => x.id),
     roles: changer(s.roles, (x) => x.code),
     /** A company's subscription for the operator console, by company ID. */
     subscriptions: (tenantId: string, change: Partial<Subscription>) => {

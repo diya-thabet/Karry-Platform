@@ -1,47 +1,55 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { components } from "@karry/api-client";
+import { useQueryClient } from "@tanstack/react-query";
+import type { ApiClient, components } from "@karry/api-client";
 import { useTranslation } from "@karry/i18n";
 import { useToast } from "@karry/ui";
 import { useApi } from "../app/api";
-import type { WorkOrder } from "./workOrders";
+import { useVersionedSave } from "../app/versionedSave";
+import { workOrderKey, workOrdersKey, type WorkOrder } from "./workOrders";
 
 export type WorkReportInput = components["schemas"]["WorkReportInput"];
 export type WorkCostsInput = components["schemas"]["WorkCostsInput"];
 
-const workOrdersKey = ["maintenance", "work-orders"] as const;
+/** A form on a work order: what it would send (null while something is wrong), and the version it was filled from. */
+interface Typed<B> { body: B | null; version: string | undefined; accept: (saved: WorkOrder) => void }
 
-/** Refreshes the work orders and says what was saved. */
-function useSaved(message: string) {
+/** Where a form is sent, and what is said once it is saved. */
+interface Place<B> { message: string; put: (api: ApiClient, call: { params: ReturnType<typeof paramsOf>; body: B }) => Promise<{ data?: WorkOrder }> }
+
+const paramsOf = (order: WorkOrder, version: string) => ({ path: { workOrderId: order.id }, header: { "If-Match": version } });
+
+/** Saves a form on the version it was filled from: what a mechanic reported meanwhile is never replaced unseen (H-C1). */
+function useWorkOrderSave<B>(order: WorkOrder, { body, version, accept }: Typed<B>, { message, put }: Place<B>) {
   const { t } = useTranslation();
+  const api = useApi();
   const queryClient = useQueryClient();
   const toast = useToast();
-  return async () => {
+  const refresh = async (current: WorkOrder) => {
+    queryClient.setQueryData(workOrderKey(order.id), current);
     await queryClient.invalidateQueries({ queryKey: workOrdersKey });
-    toast({ status: "ok", title: t(message) });
   };
+  return useVersionedSave<WorkOrder>({
+    send: async (expected) => (body === null ? undefined : (await put(api, { params: paramsOf(order, expected ?? version ?? order.version), body })).data),
+    latest: async () => (await api.GET("/api/v1/maintenance/work-orders/{workOrderId}", { params: { path: { workOrderId: order.id } } })).data,
+    accept,
+    onReloaded: refresh,
+    onSaved: async (saved) => {
+      await refresh(saved);
+      toast({ status: "ok", title: t(message) });
+    },
+  });
 }
 
 /** What was done: the checklist lines, the hours and the parts (US-P4-MNT-08 AC2). */
-export function useSaveReport(order: WorkOrder) {
-  const api = useApi();
-  const onSuccess = useSaved("portal.workOrders.reportSaved");
-  return useMutation({
-    mutationFn: async (body: WorkReportInput) =>
-      (await api.PUT("/api/v1/maintenance/work-orders/{workOrderId}/report", { params: { path: { workOrderId: order.id } }, body })).data,
-    onSuccess,
-  });
-}
+export const useSaveReport = (order: WorkOrder, typed: Typed<WorkReportInput>) => useWorkOrderSave(order, typed, {
+  message: "portal.workOrders.reportSaved",
+  put: async (api, call) => await api.PUT("/api/v1/maintenance/work-orders/{workOrderId}/report", call),
+});
 
 /** What the work cost (US-P4-MNT-10). */
-export function useSaveCosts(order: WorkOrder) {
-  const api = useApi();
-  const onSuccess = useSaved("portal.workOrders.costsSaved");
-  return useMutation({
-    mutationFn: async (body: WorkCostsInput) =>
-      (await api.PUT("/api/v1/maintenance/work-orders/{workOrderId}/costs", { params: { path: { workOrderId: order.id } }, body })).data,
-    onSuccess,
-  });
-}
+export const useSaveCosts = (order: WorkOrder, typed: Typed<WorkCostsInput>) => useWorkOrderSave(order, typed, {
+  message: "portal.workOrders.costsSaved",
+  put: async (api, call) => await api.PUT("/api/v1/maintenance/work-orders/{workOrderId}/costs", call),
+});
 
 /** An amount as typed, with up to three decimals; null when it is not one. */
 export function amountText(text: string): number | null {

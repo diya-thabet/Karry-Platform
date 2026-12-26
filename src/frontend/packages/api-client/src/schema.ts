@@ -6856,6 +6856,8 @@ export interface components {
         MaintenancePlanResponse: {
             /** Format: uuid */
             id: string;
+            /** @description Sent back as `If-Match` when the plan is changed. */
+            version: string;
             name: string;
             assetType?: null | string;
             /** Format: uuid */
@@ -9421,6 +9423,8 @@ export interface components {
         WorkOrderResponse: {
             /** Format: uuid */
             id: string;
+            /** @description Sent back as `If-Match` with a report or its costs. */
+            version: string;
             number: string;
             status: string;
             type: string;
@@ -17630,7 +17634,9 @@ export interface operations {
     CostWorkOrder: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-Match"?: string;
+            };
             path: {
                 workOrderId: string;
             };
@@ -17692,7 +17698,9 @@ export interface operations {
     ReportOnWorkOrder: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-Match"?: string;
+            };
             path: {
                 workOrderId: string;
             };
@@ -17931,7 +17939,9 @@ export interface operations {
     ReviseMaintenancePlan: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-Match"?: string;
+            };
             path: {
                 planId: string;
             };

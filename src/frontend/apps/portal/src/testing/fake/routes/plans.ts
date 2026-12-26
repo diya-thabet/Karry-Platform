@@ -1,5 +1,5 @@
 import type { components } from "@karry/api-client";
-import { json, on, problem, testId, type Route } from "../http";
+import { json, on, problem, stale, testId, versioned, type Route } from "../http";
 import { servicePlan } from "../factories";
 import type { FakeState } from "../state";
 
@@ -49,15 +49,9 @@ export function planRoutes(s: FakeState): Route[] {
     const found = s.plans.find((p) => p.id === id);
     return found ? json(200, found) : problem(404, "maintenance.plan_not_found");
   });
-  const change = on("PUT", planPath, ({ body }, [id = ""]) => {
-    const at = s.plans.findIndex((p) => p.id === id);
-    if (at < 0) {
-      return problem(404, "maintenance.plan_not_found");
-    }
-
-    s.plans[at] = made(s, body as PlanInput, id);
-    return json(200, s.plans[at]);
-  });
+  const plans = versioned(s.plans, "maintenance.plan_not_found");
+  const change = on("PUT", planPath, ({ body, ifMatch }, [id = ""]) => plans.with(id, (found, save) =>
+    stale(ifMatch, found) ? problem(409, "request.version_conflict") : save({ ...made(s, body as PlanInput, id), version: found.version })));
   const archive = on("POST", archivePath, (_, [id]) => {
     const found = s.plans.find((p) => p.id === id);
     if (!found) {

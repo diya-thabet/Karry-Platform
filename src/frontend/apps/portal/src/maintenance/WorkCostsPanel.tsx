@@ -1,7 +1,8 @@
-import { useState } from "react";
 import { intlLocale, useTranslation } from "@karry/i18n";
 import { Button, TextField } from "@karry/ui";
 import { useCurrentTenant } from "../app/api";
+import { useRecordDraft } from "../app/recordDraft";
+import { VersionConflict } from "../app/VersionConflict";
 import type { WorkOrder } from "./workOrders";
 import { amountText, useSaveCosts } from "./workReports";
 
@@ -75,25 +76,32 @@ function costsOf(draft: { rate: string; parts: string; external: string }, curre
   return { wrong, body };
 }
 
+const typedCosts = (order: WorkOrder) => ({ rate: order.labourRate?.toString() ?? "", parts: order.partsCost?.toString() ?? "0", external: order.externalCost?.toString() ?? "0" });
+
 function CostsForm({ order }: { order: WorkOrder }) {
   const { t } = useTranslation();
   const { tenant } = useCurrentTenant();
-  const save = useSaveCosts(order);
   const currency = order.costCurrency ?? tenant?.currency ?? "EUR";
-  const [draft, setDraft] = useState({ rate: order.labourRate?.toString() ?? "", parts: order.partsCost?.toString() ?? "0", external: order.externalCost?.toString() ?? "0" });
+  const { draft, setDraft, version, accept } = useRecordDraft(order, (record) => typedCosts(record ?? order));
   const { wrong, body } = costsOf(draft, currency);
+  const { save, conflict, keepMine, showTheirs } = useSaveCosts(order, { body, version, accept });
   const set = (key: keyof typeof draft) => (value: string) => { setDraft((d) => ({ ...d, [key]: value })); };
 
   return (
     <form noValidate aria-label={t("portal.workOrders.enterCosts")} className="grid max-w-xl items-end gap-4 md:grid-cols-3" onSubmit={(event) => {
       event.preventDefault();
       if (body) {
-        save.mutate(body);
+        save.mutate(undefined);
       }
     }}>
       <AmountField label={t("portal.workOrders.rateIn", { currency })} value={draft.rate} wrong={wrong.rate} onChange={set("rate")} />
       <AmountField label={t("portal.workOrders.partsIn", { currency })} value={draft.parts} wrong={wrong.parts} onChange={set("parts")} />
       <AmountField label={t("portal.workOrders.externalIn", { currency })} value={draft.external} wrong={wrong.external} onChange={set("external")} />
+      {conflict && (
+        <div className="md:col-span-3">
+          <VersionConflict onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} busy={save.isPending || body === null} />
+        </div>
+      )}
       <Button type="submit" className="md:col-span-3 md:justify-self-start" loading={save.isPending} disabled={body === null}>
         {t("portal.workOrders.saveCosts")}
       </Button>

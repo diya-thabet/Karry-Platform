@@ -1,3 +1,4 @@
+using Karry.BuildingBlocks.Persistence;
 using Karry.Modules.Maintenance.Domain;
 using Karry.SharedKernel.Authorization;
 using Karry.SharedKernel.Results;
@@ -36,6 +37,9 @@ public interface IWorkOrderStore
     /// <summary>Saves with its events; false, with nothing saved, when the number was taken or the work order changed meanwhile.</summary>
     Task<bool> TrySaveAsync(WorkOrder order, CancellationToken cancellationToken);
 }
+
+/// <summary>The work order a change is for, and the version the person was looking at; null when they do not say (H-C1).</summary>
+public readonly record struct HeldWorkOrder(WorkOrderId Id, uint? Version = null);
 
 /// <summary>A work order as asked (US-P4-MNT-08 AC2).</summary>
 public sealed record RequestWorkInput
@@ -164,7 +168,7 @@ public sealed partial class WorkOrderOperations(
             return refused;
         }
 
-        return await ChangeAsync(id, step.Action, order => order.Take(access.Me, step), cancellationToken).ConfigureAwait(false);
+        return await ChangeAsync(new HeldWorkOrder(id), step.Action, order => order.Take(access.Me, step), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>What stands against the step outside the work order itself: its people, its machine or its parts.</summary>
@@ -187,20 +191,20 @@ public sealed partial class WorkOrderOperations(
 
     /// <summary>Marks a work order as stopping the machine, for one put on a planned stop.</summary>
     internal async Task<Result<WorkOrder>> StopMachineAsync(WorkOrderId id, CancellationToken cancellationToken) =>
-        await ChangeAsync(id, "schedule", order => order.RequireDowntime(access.Me), cancellationToken).ConfigureAwait(false);
+        await ChangeAsync(new HeldWorkOrder(id), "schedule", order => order.RequireDowntime(access.Me), cancellationToken).ConfigureAwait(false);
 
-    public async Task<Result<WorkOrder>> ReportAsync(WorkOrderId id, WorkReportInput input, CancellationToken cancellationToken)
+    public async Task<Result<WorkOrder>> ReportAsync(HeldWorkOrder held, WorkReportInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         var report = input.ToReport();
-        return await ChangeAsync(id, "report", order => order.Report(access.Me, report), cancellationToken).ConfigureAwait(false);
+        return await ChangeAsync(held, "report", order => order.Report(access.Me, report), cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<Result<WorkOrder>> CostAsync(WorkOrderId id, WorkCostsInput input, CancellationToken cancellationToken)
+    public async Task<Result<WorkOrder>> CostAsync(HeldWorkOrder held, WorkCostsInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         var costs = input.ToCosts();
-        return await ChangeAsync(id, WorkOrderAccess.Costing, order => order.Cost(access.Me, costs), cancellationToken).ConfigureAwait(false);
+        return await ChangeAsync(held, WorkOrderAccess.Costing, order => order.Cost(access.Me, costs), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The mechanics a plan names, when each may do work where the work order is.</summary>
@@ -236,21 +240,26 @@ public sealed partial class WorkOrderOperations(
         plan is { Start: { } start, End: { } end } ? new WorkPlan(start, end, [.. (plan.Mechanics ?? []).Select(m => m.Trim())]) : null;
 
     private async Task<Result<WorkOrder>> ChangeAsync(
-        WorkOrderId id, string action, Func<WorkOrder, Result<bool>> change, CancellationToken cancellationToken)
+        HeldWorkOrder held, string action, Func<WorkOrder, Result<bool>> change, CancellationToken cancellationToken)
     {
-        var order = await store.FindAsync(id, cancellationToken).ConfigureAwait(false);
+        var order = await store.FindAsync(held.Id, cancellationToken).ConfigureAwait(false);
         if (access.Refused(order, action) is { } refused)
         {
             return refused;
         }
 
-        var changed = change(order!);
+        if (!RecordVersions.Matches(order!.Version, held.Version))
+        {
+            return RecordVersions.Conflict;
+        }
+
+        var changed = change(order);
         if (!changed.IsSuccess)
         {
             return changed.Error;
         }
 
-        var saved = !changed.Value || await store.TrySaveAsync(order!, cancellationToken).ConfigureAwait(false);
-        return saved ? order! : WorkOrder.StepRefused;
+        var saved = !changed.Value || await store.TrySaveAsync(order, cancellationToken).ConfigureAwait(false);
+        return saved ? order : WorkOrder.StepRefused;
     }
 }

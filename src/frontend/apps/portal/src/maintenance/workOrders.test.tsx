@@ -143,6 +143,37 @@ describe("work orders (US-P4-MNT-08)", () => {
     });
   });
 
+  it("does not save a report over what the mechanic sent meanwhile, and shows it when asked", async () => {
+    const underWay = workOrder({ status: "in_progress", tasks: [{ title: "Replace the hose", done: false }, { title: "Test the circuit", done: false }] });
+    const api = fakeApi({ permissions: all, workOrders: [underWay] });
+    await renderAt(api, detail);
+    const form = await screen.findByRole("form", { name: "What was done" });
+    fireEvent.click(within(form).getByRole("checkbox", { name: "Replace the hose" }));
+    api.elsewhere.workOrders(underWay.id, { tasks: [{ title: "Replace the hose", done: false }, { title: "Test the circuit", done: true }] });
+    fireEvent.click(within(form).getByRole("button", { name: "Save the report" }));
+
+    fireEvent.click(await within(form).findByRole("button", { name: "Show their version instead" }));
+
+    await waitFor(() => { expect(within(form).getByRole("checkbox", { name: "Test the circuit" })).toBeChecked(); });
+    expect(within(form).getByRole("checkbox", { name: "Replace the hose" })).not.toBeChecked();
+    expect(within(form).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("saves the costs after the report without a conflict with oneself", async () => {
+    const api = fakeApi({ permissions: all, workOrders: [workOrder({ status: "in_progress", priceable: true })] });
+    await renderAt(api, detail);
+    const report = await screen.findByRole("form", { name: "What was done" });
+    fireEvent.click(within(report).getByRole("checkbox", { name: "Replace the hose" }));
+    fireEvent.click(within(report).getByRole("button", { name: "Save the report" }));
+    expect(await screen.findByText("Report saved")).toBeInTheDocument();
+    const costs = screen.getByRole("form", { name: "Enter the cost" });
+    fireEvent.change(within(costs).getByRole("textbox", { name: /^Hourly rate/ }), { target: { value: "40" } });
+    fireEvent.click(within(costs).getByRole("button", { name: "Save the cost" }));
+
+    expect(await screen.findByText("Total")).toBeInTheDocument();
+    expect(screen.queryByText("Someone else saved a change here while you were editing.")).not.toBeInTheDocument();
+  });
+
   it("enters the cost for those who may, and shows the figures", async () => {
     const api = fakeApi({ permissions: all, workOrders: [workOrder({ status: "completed", priceable: true, labourHours: 2 })] });
     await renderAt(api, detail);

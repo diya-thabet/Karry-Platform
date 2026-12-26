@@ -1,6 +1,6 @@
 import type { components } from "@karry/api-client";
 import { json, on, problem, stale, testId, versioned, type Route } from "../http";
-import { fittedPart, libraryPart, part, workOrder } from "../factories";
+import { fittedPart, libraryPart, nextVersion, part, workOrder } from "../factories";
 import { downtimeRoutes } from "./downtime";
 import { stopRoutes } from "./stops";
 import { outlookRoutes } from "./outlook";
@@ -10,6 +10,7 @@ import type { FakeState } from "../state";
 import { planRoutes } from "./plans";
 
 type PartInput = components["schemas"]["ComponentInput"];
+type WorkOrder = components["schemas"]["WorkOrderResponse"];
 
 const partsPath = /^\/api\/v1\/maintenance\/component-types$/;
 const partPath = /^\/api\/v1\/maintenance\/component-types\/([^/]+)$/;
@@ -144,6 +145,7 @@ function workStepRoutes(s: FakeState): Route[] {
       return problem(404, "maintenance.workorder_not_found");
     }
 
+    found.version = nextVersion(found.version);
     found.status = reached[input.action ?? ""] ?? found.status;
     found.reason = input.reason ?? found.reason ?? null;
     found.plan = input.plan?.start && input.plan.end ? { start: input.plan.start, end: input.plan.end, mechanics: input.plan.mechanics ?? [] } : found.plan ?? null;
@@ -153,37 +155,36 @@ function workStepRoutes(s: FakeState): Route[] {
   return [ask, act];
 }
 
-/** What was done on a work order and what it cost. */
+/** What was done on a work order and what it cost, each saved on the version read (If-Match). */
 function workDoneRoutes(s: FakeState): Route[] {
-  const report = on("PUT", workReportPath, ({ body }, [id]) => {
-    const input = body as components["schemas"]["WorkReportInput"];
-    const found = s.workOrders.find((o) => o.id === id);
-    if (!found) {
-      return problem(404, "maintenance.workorder_not_found");
+  const orders = versioned(s.workOrders, "maintenance.workorder_not_found");
+  const edited = (path: RegExp, change: (found: WorkOrder, body: unknown) => void) => on("PUT", path, ({ body, ifMatch }, [id = ""]) => orders.with(id, (found, save) => {
+    if (stale(ifMatch, found)) {
+      return problem(409, "request.version_conflict");
     }
 
+    const next = { ...found };
+    change(next, body);
+    return save(next);
+  }));
+
+  const report = edited(workReportPath, (found, body) => {
+    const input = body as components["schemas"]["WorkReportInput"];
     const done = (input.doneTasks ?? []).map(Number);
     found.tasks = found.tasks.map((task, at) => ({ ...task, done: done.includes(at) }));
     found.labour = (input.labour ?? []).map((l) => ({ mechanic: l.mechanic ?? "", hours: Number(l.hours) }));
     found.parts = (input.parts ?? []).map((p) => ({ name: p.name ?? "", quantity: Number(p.quantity) }));
     found.labourHours = found.labour.reduce((sum, l) => sum + Number(l.hours), 0);
-    return json(200, found);
   });
 
-  const costs = on("PUT", workCostsPath, ({ body }, [id]) => {
+  const costs = edited(workCostsPath, (found, body) => {
     const input = body as components["schemas"]["WorkCostsInput"];
-    const found = s.workOrders.find((o) => o.id === id);
-    if (!found) {
-      return problem(404, "maintenance.workorder_not_found");
-    }
-
     found.costCurrency = input.currency ?? "EUR";
     found.labourRate = input.labourRate ?? null;
     found.partsCost = input.partsCost ?? 0;
     found.externalCost = input.externalCost ?? 0;
     found.labourCost = Number(input.labourRate ?? 0) * Number(found.labourHours);
     found.totalCost = found.labourCost + Number(found.partsCost) + Number(found.externalCost);
-    return json(200, found);
   });
 
   return [report, costs];

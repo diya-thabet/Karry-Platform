@@ -55,7 +55,7 @@ export function plannedInstant(value: string): string | null {
 }
 
 export const workOrdersKey = ["maintenance", "work-orders"] as const;
-const workOrderKey = (id: string) => [...workOrdersKey, id] as const;
+export const workOrderKey = (id: string) => [...workOrdersKey, id] as const;
 
 /** The newest work orders of one's sites; `more` when there are older ones the list leaves out. */
 export function useWorkOrders(filter: { status: string; assetId: string }) {

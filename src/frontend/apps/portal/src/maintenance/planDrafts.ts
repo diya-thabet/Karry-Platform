@@ -1,4 +1,4 @@
-import { useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import type { Plan, PlanTask } from "./plans";
 import type { components } from "@karry/api-client";
 
@@ -72,16 +72,20 @@ export function inputOf(draft: TaskDraft): TaskInput {
 export interface Scope { kind: "type" | "machine"; type: string; machine: string }
 
 /** Whether the plan can be saved: a name, the tasks right, and what it is for once it is new. */
-export function canSave(name: string, tasks: readonly TaskDraft[], scope: Scope | null): boolean {
+export function canSave({ name, tasks }: PlanDraft, scope: Scope | null): boolean {
   const scoped = scope === null || (scope.kind === "type" ? scope.type !== "" : scope.machine !== "");
   return name.trim() !== "" && tasks.length > 0 && tasks.every(isValid) && scoped;
 }
 
+/** A plan as it is typed. */
+export interface PlanDraft { name: string; tasks: TaskDraft[] }
+
+export const planDraftOf = (plan: Plan | null): PlanDraft => ({ name: plan?.name ?? "", tasks: plan ? plan.tasks.map(draftOf) : [emptyTask] });
+
 /** The tasks of a plan as they are typed: changed, added and removed one at a time. */
-export function useTaskDrafts(plan: Plan | null) {
-  const [tasks, setTasks] = useState<TaskDraft[]>(plan ? plan.tasks.map(draftOf) : [emptyTask]);
+export function taskEdits(setDraft: Dispatch<SetStateAction<PlanDraft>>) {
+  const setTasks = (next: (tasks: TaskDraft[]) => TaskDraft[]) => { setDraft((draft) => ({ ...draft, tasks: next(draft.tasks) })); };
   return {
-    tasks,
     change: (at: number, part: Partial<TaskDraft>) => { setTasks((current) => current.map((task, i) => (i === at ? { ...task, ...part } : task))); },
     remove: (at: number) => { setTasks((current) => current.filter((_, i) => i !== at)); },
     add: () => { setTasks((current) => [...current, emptyTask]); },

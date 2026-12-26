@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "@karry/i18n";
 import { Button, TextField } from "@karry/ui";
-import { canSave, inputOf, useTaskDrafts, type Scope, type TaskDraft } from "./planDrafts";
+import { useRecordDraft } from "../app/recordDraft";
+import { VersionConflict } from "../app/VersionConflict";
+import { canSave, inputOf, planDraftOf, taskEdits, type PlanDraft, type Scope } from "./planDrafts";
 import { PlanScopeFields } from "./PlanScopeFields";
 import { PlanTaskFields } from "./PlanTaskFields";
 import { useArchivePlan, useReplaceable, useSavePlan, type Plan, type PlanInput } from "./plans";
@@ -9,7 +11,7 @@ import { useArchivePlan, useReplaceable, useSavePlan, type Plan, type PlanInput 
 const fresh: Scope = { kind: "type", type: "", machine: "" };
 
 /** What is sent: what an existing plan is for stays as it was. */
-function bodyOf(name: string, plan: Plan | null, scope: Scope, tasks: readonly TaskDraft[]): PlanInput {
+function bodyOf({ name, tasks }: PlanDraft, plan: Plan | null, scope: Scope): PlanInput {
   return {
     name: name.trim(),
     assetType: plan ? (plan.assetType ?? null) : scope.kind === "type" ? scope.type : null,
@@ -27,27 +29,28 @@ function PlanFor({ plan, scope, change }: { plan: Plan | null; scope: Scope; cha
 /** Makes a plan or changes one: its name, what it is for (set once), and its tasks (US-P4-MNT-07 AC1). */
 export function PlanEditor({ plan, done }: { plan: Plan | null; done: (plan: Plan | null) => void }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(plan?.name ?? "");
+  const { draft, setDraft, version, accept } = useRecordDraft(plan, planDraftOf);
   const [scope, setScope] = useState<Scope>(fresh);
-  const drafts = useTaskDrafts(plan);
-  const save = useSavePlan(plan, done);
+  const edits = taskEdits(setDraft);
+  const { save, conflict, keepMine, showTheirs } = useSavePlan(plan, { body: bodyOf(draft, plan, scope), version, accept }, done);
   const replaceable = useReplaceable(plan, scope);
-  const ready = canSave(name, drafts.tasks, plan ? null : scope);
+  const ready = canSave(draft, plan ? null : scope);
 
   return (
     <form noValidate aria-label={plan?.name ?? t("portal.plans.new")} className="flex flex-col gap-4" onSubmit={(event) => {
       event.preventDefault();
       if (ready) {
-        save.mutate(bodyOf(name, plan, scope, drafts.tasks));
+        save.mutate(undefined);
       }
     }}>
-      <TextField label={t("portal.plans.name")} maxLength={120} value={name} onChange={(event) => { setName(event.currentTarget.value); }} />
+      <TextField label={t("portal.plans.name")} maxLength={120} value={draft.name} onChange={(event) => { const name = event.currentTarget.value; setDraft((current) => ({ ...current, name })); }} />
       <PlanFor plan={plan} scope={scope} change={setScope} />
-      {drafts.tasks.map((task, at) => (
-        <PlanTaskFields key={task.id || at} draft={task} replaceable={replaceable} change={(part) => { drafts.change(at, part); }} remove={() => { drafts.remove(at); }} />
+      {draft.tasks.map((task, at) => (
+        <PlanTaskFields key={task.id || at} draft={task} replaceable={replaceable} change={(part) => { edits.change(at, part); }} remove={() => { edits.remove(at); }} />
       ))}
+      {conflict && <VersionConflict onKeepMine={() => void keepMine()} onShowTheirs={() => void showTheirs()} busy={save.isPending || !ready} />}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={drafts.add}>{t("portal.plans.addTask")}</Button>
+        <Button variant="secondary" onClick={edits.add}>{t("portal.plans.addTask")}</Button>
         <Button type="submit" loading={save.isPending} disabled={!ready}>{t("portal.plans.save")}</Button>
         {plan && !plan.archived && <Archive plan={plan} done={() => { done(null); }} />}
       </div>
