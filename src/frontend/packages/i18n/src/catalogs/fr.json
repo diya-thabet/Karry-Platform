@@ -2148,6 +2148,7 @@
   "errors.inventory.item_code_taken": "Un autre article a déjà ce code.",
   "errors.inventory.label_sheet_invalid": "Imprimez 1 à 240 étiquettes, en sautant 0 à 23 emplacements de la première planche.",
   "errors.inventory.item_stocked": "Un article qui a eu du stock garde son unité et son suivi.",
+  "errors.inventory.item_packs_stocked": "Un article qui a eu du stock garde ses conditionnements et leur contenu. Ajoutez plutôt un nouveau conditionnement.",
   "errors.inventory.receipt_quantity_invalid": "Une quantité est supérieure à zéro, à trois décimales de l’unité.",
   "errors.inventory.receipt_price_invalid": "Un prix est nul ou positif, à quatre décimales.",
   "errors.inventory.receipt_pack_unknown": "Cet article n’a pas de conditionnement de ce nom.",

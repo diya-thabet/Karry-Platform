@@ -27,13 +27,32 @@ public interface ISignedDeliveryStore
     void Add(WaitingDelivery waiting);
 }
 
+/// <summary>What a signed delivery touches of the company: its stores and its items.</summary>
+public sealed class DeliveredGoods(IWarehouseStore stores, IStockItemStore items)
+{
+    public IWarehouseStore Stores => stores;
+
+    /// <summary>
+    /// The items have had stock from now on: the price comes days later, and the packs that were signed for have to be worth
+    /// the same then (ADR-0057 §7). An item the company does not have is left for whoever prices the delivery.
+    /// </summary>
+    public async Task MarkStockedAsync(IReadOnlyList<IssueLineInput> lines, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        foreach (var id in lines.Select(line => line.ItemId).Distinct())
+        {
+            (await items.FindAsync(new StockItemId(id), cancellationToken).ConfigureAwait(false))?.MarkStocked(clock);
+        }
+    }
+}
+
 /// <summary>
 /// <c>inventory.delivery.record.v1</c> (US-P5-INV-04 AC1; ADR-0059 §11): goods taken in on the store tablet. A delivery
 /// note often has no price, so nothing is posted: the delivery is kept and waits for someone to price it. Refused for
 /// good are only a wrong shape, an envelope bound to another record or that Trust refuses, a store the company does not
 /// have, and an ID used again with other content.
 /// </summary>
-public sealed class RecordSignedDelivery(ISignedDeliveryStore deliveries, IWarehouseStore stores, IStockStore stock, TabletEvidence evidence, TimeProvider clock) : ISyncCommandHandler
+public sealed class RecordSignedDelivery(ISignedDeliveryStore deliveries, DeliveredGoods goods, IStockStore stock, TabletEvidence evidence, TimeProvider clock) : ISyncCommandHandler
 {
     public const string Name = "inventory.delivery.record.v1";
 
@@ -58,7 +77,7 @@ public sealed class RecordSignedDelivery(ISignedDeliveryStore deliveries, IWareh
             return stored.EnvelopeId == payload.EnvelopeId() && stored.RecordHash == payload.RecordHash() ? OutcomeOf(stored) : Exists;
         }
 
-        if (await stores.FindAsync(new WarehouseId(record.WarehouseId), cancellationToken).ConfigureAwait(false) is not { } store)
+        if (await goods.Stores.FindAsync(new WarehouseId(record.WarehouseId), cancellationToken).ConfigureAwait(false) is not { } store)
         {
             return RecordSignedIssue.StoreUnknown;
         }
@@ -76,6 +95,7 @@ public sealed class RecordSignedDelivery(ISignedDeliveryStore deliveries, IWareh
         var kept = SignedDelivery.Keep(clock, (store.TenantId, new SignedDeliveryId(record.DeliveryId)), record.Content(), new DeliveryEvidence((payload.SignerId(), payload.EnvelopeId()), arrival, flags));
         deliveries.Add(kept);
         deliveries.Add(WaitingDelivery.Open(kept));
+        await goods.MarkStockedAsync(kept.Lines, clock, cancellationToken).ConfigureAwait(false);
         return await stock.TrySaveAsync(cancellationToken).ConfigureAwait(false)
             ? OutcomeOf(kept)
             : throw new InvalidOperationException($"Signed delivery {record.DeliveryId} was not kept.");

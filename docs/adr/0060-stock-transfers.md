@@ -38,7 +38,8 @@ arrives can differ from what left, and each side signs where there may be no net
 4. **A serial number on the road is still the company's.** Receiving the same number elsewhere is refused, and the
    serial finder says it is in transit.
 5. **Preparing is done online and gives the number.** It names both stores, the lines, the carrier, the vehicle, the
-   driver and the expected arrival. It reserves nothing: stock is checked at dispatch. A prepared transfer can be
+   driver and the expected arrival. It reserves nothing: stock is checked at dispatch.
+   What leaves is the quantity in base units counted when it was prepared; the document also keeps what was typed. A prepared transfer can be
    cancelled; a dispatched one cannot. Only the signing of the dispatch and of the receipt works offline, so a tablet
    never gives a number.
 6. **One receipt for each transfer.** For every line the receiver says what arrived in good condition, what is damaged

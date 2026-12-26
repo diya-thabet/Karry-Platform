@@ -35,8 +35,12 @@ and transfers can be valued. Sites may use a currency other than the company's.
    kept as an exception for a person to settle, and is not posted as a negative entry.
 6. **Quantities** are in the item's base unit, to three decimals. A receipt line may be given in one of the item's
    packs; the pack's factor turns it into base units, and the value is the number of packs times the price of one.
-7. **An item's unit and tracking are fixed once it has had stock.** The item records when; changing either is then
-   refused, from the screen and from the Excel import.
+7. **An item's unit, tracking and packs are fixed once it has had stock.** The item records when; changing the unit or
+   the tracking, and changing the size of a pack or taking one away, are then refused, from the screen and from the Excel
+   import. New packs can be added. Papers and signed records speak of "two cartons": they have to mean the same later. A
+   delivery signed on a store tablet counts as having had stock from the moment it is recorded, before it is priced.
+   What is left open: a delivery signed offline for an item that never had stock is worth what the pack is when the
+   tablet's record arrives, if someone changed the pack in between.
 8. **Posting is one at a time per company** (a transaction lock), so two receipts cannot both start from the same balance,
    receipt numbers (`GR-2026-0001`) stay apart and postings cannot deadlock.
 9. **Portal movements are recorded with the person's account** and their ledger entry. The signature of a person on a

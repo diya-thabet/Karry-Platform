@@ -97,6 +97,13 @@ public sealed partial record ItemSheet
         return rest == other && PartNumbers.SequenceEqual(other.PartNumbers) && Packs.SequenceEqual(other.Packs);
     }
 
+    /// <summary>Every pack of <paramref name="before"/> is still there, under its name and with its size; others may be new.</summary>
+    public bool KeepsPacksOf(ItemSheet before)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        return before.Packs.All(kept => Packs.Any(pack => string.Equals(pack.Name, kept.Name, StringComparison.OrdinalIgnoreCase) && pack.Quantity == kept.Quantity));
+    }
+
     private static ItemSheet Tidied(ItemInput input) => new()
     {
         Code = (input.Code ?? string.Empty).Trim().ToUpperInvariant(),

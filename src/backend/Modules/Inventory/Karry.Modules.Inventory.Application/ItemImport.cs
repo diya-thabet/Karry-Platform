@@ -30,6 +30,7 @@ public sealed class ItemImport(IStockItemStore store, ICallerAccess caller, IEnt
         [ItemLists.PacksInvalid.Code] = "packName",
         [StockItem.Archived.Code] = "code",
         [StockItem.Stocked.Code] = "unit",
+        [StockItem.PacksStocked.Code] = "packQuantity",
     };
 
     public override string Kind => "stock-items";

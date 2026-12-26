@@ -2148,6 +2148,7 @@
   "errors.inventory.item_code_taken": "لدى مادة أخرى هذا الرمز.",
   "errors.inventory.label_sheet_invalid": "اطبع من 1 إلى 240 ملصقًا، مع تخطي 0 إلى 23 موضعًا من الورقة الأولى.",
   "errors.inventory.item_stocked": "المادة التي كان لها مخزون تحتفظ بوحدتها وطريقة تتبعها.",
+  "errors.inventory.item_packs_stocked": "المادة التي كان لها مخزون تحتفظ بعبواتها وأحجامها. أضف عبوة جديدة بدلًا من ذلك.",
   "errors.inventory.receipt_quantity_invalid": "الكمية أكبر من الصفر، بثلاث خانات عشرية على الأكثر.",
   "errors.inventory.receipt_price_invalid": "السعر صفر أو أكثر، بأربع خانات عشرية على الأكثر.",
   "errors.inventory.receipt_pack_unknown": "ليس لهذه المادة عبوة بهذا الاسم.",
